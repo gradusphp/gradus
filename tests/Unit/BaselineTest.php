@@ -38,6 +38,44 @@ final class BaselineTest extends TestCase
         self::assertStringContainsString('href="/css/app.css"', $a, 'own absolute URLs become relative');
     }
 
+    public function testCsrfTokenIsRemovedFromInlineJavascript(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $t) => "<meta name=\"csrf-token\" content=\"{$t}\">\n<script>$.ajax({data: { _token: '{$t}', _method: 'PUT' }});</script>";
+
+        self::assertSame(
+            $normalizer->normalize($page('80iXndNwb79F2p8ucrrCmNuD076UOpODQ2PhFJdI'), 'text/html', self::BASE),
+            $normalizer->normalize($page('DqqUQltSNNHS5ISbScRgnR9lDTu3LkgVsqCQSbZo'), 'text/html', self::BASE),
+        );
+    }
+
+    public function testDebugQueryTimingsAreIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $json = static fn (float $t) => json_encode(['data' => [['id' => 1]], 'queries' => [['query' => 'select 1', 'bindings' => [], 'time' => $t]]]);
+
+        self::assertSame(
+            $normalizer->normalize($json(1.7), 'application/json', self::BASE),
+            $normalizer->normalize($json(2.2), 'application/json', self::BASE),
+        );
+        self::assertNotSame(
+            $normalizer->normalize('{"data":[{"id":1}]}', 'application/json', self::BASE),
+            $normalizer->normalize('{"data":[{"id":2}]}', 'application/json', self::BASE),
+        );
+    }
+
+    public function testBinaryDownloadsAreComparedByType(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+        self::assertSame(
+            $normalizer->normalize("PK\x03\x04\x00\x01timestampA", $xlsx, self::BASE),
+            $normalizer->normalize("PK\x03\x04\x00\x02timestampB", $xlsx, self::BASE),
+        );
+        self::assertSame("{binary {$xlsx}}\n", $normalizer->normalize("PK\x03\x04", $xlsx, self::BASE));
+    }
+
     public function testNormalizerKeepsRealChanges(): void
     {
         $normalizer = new ResponseNormalizer();

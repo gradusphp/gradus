@@ -64,7 +64,9 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 `baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.laravel-upgrader/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. The tool finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LARAVEL_UPGRADER_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
 
-The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database.
+The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database. Pending migrations in that copy are another common cause: run them on the copy before recording.
+
+**With real data, the copy can reach real people.** Recording visits every safe GET page, and old apps sometimes send mail or call APIs from GET routes. Before recording, point the copy's mail settings to nowhere (e.g. `MAIL_MAILER=log`, and `MAIL_HOST=sandbox.invalid` if the app uses PHPMailer or SMTP directly) and disable outgoing integrations.
 
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
@@ -77,6 +79,7 @@ The baseline is only as good as the data behind it: if many routes already fail 
 5. Agent loop for what rules cannot fix, bounded retries, stop and report when stuck
 6. MCP server so any agent can drive the tool
 7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine
+8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations
 
 ## License
 

@@ -63,10 +63,20 @@ final class FormLogin
         $response = $browser->getInternalResponse();
         $status = $response->getStatusCode();
 
+        $loginPath = rtrim((string) parse_url($loginUrl, PHP_URL_PATH), '/');
         if ($status >= 300 && $status < 400) {
-            $target = (string) parse_url((string) $response->getHeader('Location'), PHP_URL_PATH);
-            if (rtrim($target, '/') === rtrim((string) parse_url($loginUrl, PHP_URL_PATH), '/')) {
+            $location = (string) $response->getHeader('Location');
+            if (rtrim((string) parse_url($location, PHP_URL_PATH), '/') === $loginPath) {
                 throw new LoginFailed('Sent back to the login page: wrong credentials, inactive user, or a user the app does not let in (role, verification).');
+            }
+
+            // Accepted by the form, but some apps check more on every page (active flag, role) and
+            // log the session out at once. Open the landing page to find out now, not after every route.
+            $browser->request('GET', $location);
+            $landing = $browser->getInternalResponse();
+            if ($landing->getStatusCode() >= 300 && $landing->getStatusCode() < 400
+                && rtrim((string) parse_url((string) $landing->getHeader('Location'), PHP_URL_PATH), '/') === $loginPath) {
+                throw new LoginFailed("The form accepted the credentials, but the first page ({$location}) sent the user back to the login: the app rejects this user on every page (inactive account, missing role, or a database column/migration the app expects).");
             }
         } elseif ($status >= 400) {
             throw new LoginFailed("Submitting the login form returned HTTP {$status}" . ($status === 419 ? ' (CSRF/session expired: is SESSION_DOMAIN or APP_URL pointing elsewhere?)' : '') . '.');

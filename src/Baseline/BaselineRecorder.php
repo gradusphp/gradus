@@ -19,6 +19,8 @@ final class BaselineRecorder
         '#(^|/)(delete|destroy|remove|trash|purge|reset)(/|$|-)#i',
         // State-changing actions that old apps sometimes expose as GET links.
         '#(^|/)(toggle|activate|deactivate|approve|reject|send|resend|import|sync)(/|$|-)#i',
+        '#(^|/|-)mark-?as#i', // mark-as-read, report-markassent
+
         '#^_ignition/#',
         '#^(telescope|horizon|_debugbar|pulse)(/|$)#',
     ];

@@ -81,7 +81,8 @@ abstract class BaselineCommand extends Command
         }
 
         $cookie = (new FormLogin($this->http()))->login($baseUrl, $login, $password);
-        $io->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");
+        // stderr: keeps stdout clean for --json consumers.
+        $io->getErrorStyle()->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");
 
         return ['Cookie' => $cookie];
     }

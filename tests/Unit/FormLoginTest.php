@@ -26,11 +26,14 @@ final class FormLoginTest extends TestCase
         HTML;
 
     /** @param callable(array<string, string>): MockResponse $onSubmit */
-    private static function app(callable $onSubmit, ?array &$submitted = null): MockHttpClient
+    private static function app(callable $onSubmit, ?array &$submitted = null, ?MockResponse $landing = null): MockHttpClient
     {
-        return new MockHttpClient(function (string $method, string $url, array $options) use ($onSubmit, &$submitted) {
-            if ($method === 'GET') {
+        return new MockHttpClient(function (string $method, string $url, array $options) use ($onSubmit, &$submitted, $landing) {
+            if ($method === 'GET' && str_ends_with($url, '/admin')) {
                 return new MockResponse(self::LOGIN_PAGE, ['response_headers' => ['content-type: text/html', 'set-cookie: laravel_session=guest; path=/']]);
+            }
+            if ($method === 'GET') {
+                return $landing ?? new MockResponse('<h1>Dashboard</h1>', ['response_headers' => ['content-type: text/html']]);
             }
             parse_str((string) ($options['body'] ?? ''), $submitted);
 
@@ -60,6 +63,28 @@ final class FormLoginTest extends TestCase
         (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'wrong');
     }
 
+    public function testUserRejectedOnTheFirstPageIsReportedAtOnce(): void
+    {
+        $http = self::app(
+            static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin/dashboard', 'set-cookie: laravel_session=a; path=/']]),
+            landing: new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin']]),
+        );
+
+        $this->expectException(LoginFailed::class);
+        $this->expectExceptionMessage('sent the user back to the login');
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'secret');
+    }
+
+    public function testLandingPageErrorDoesNotFailTheLogin(): void
+    {
+        $http = self::app(
+            static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin/dashboard', 'set-cookie: laravel_session=a; path=/']]),
+            landing: new MockResponse('Server Error', ['http_code' => 500]),
+        );
+
+        self::assertStringContainsString('laravel_session=a', (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'secret'));
+    }
+
     public function testFormRenderedAgainMeansWrongCredentials(): void
     {
         $http = self::app(static fn () => new MockResponse(self::LOGIN_PAGE, ['http_code' => 200, 'response_headers' => ['content-type: text/html']]));
@@ -83,6 +108,6 @@ final class FormLoginTest extends TestCase
 
         $this->expectException(LoginFailed::class);
         $this->expectExceptionMessage('No form with a password field');
-        (new FormLogin($http))->login('http://app.test', new LoginConfig('/', 'tester'), 'secret');
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/home', 'tester'), 'secret');
     }
 }

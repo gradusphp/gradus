@@ -31,12 +31,25 @@ final class ResponseNormalizer
         if ($contentType !== null && str_contains($contentType, 'json')) {
             $data = json_decode($body, true);
             if ($data !== null || trim($body) === 'null') {
-                return json_encode(self::sortKeys($data), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+                return json_encode(self::sortKeys(self::withoutTimings($data)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
             }
+        }
+
+        // Files (exports, PDFs, images) embed creation timestamps: byte comparison is meaningless.
+        // Checking that the route still answers with the same kind of file is what matters.
+        if (self::isBinary($body, $contentType)) {
+            return '{binary ' . ($contentType !== null ? strtolower(trim(explode(';', $contentType)[0])) : 'content') . "}\n";
         }
 
         // Absolute URLs to the instance itself become relative, so a baseline can be compared across hosts.
         $body = str_replace([rtrim($baseUrl, '/'), str_replace('/', '\/', rtrim($baseUrl, '/'))], '', $body);
+
+        // The session's CSRF token, wherever it appears (inline JS, data attributes, …).
+        if (preg_match('/<meta\s+name=["\']csrf-token["\']\s+content=["\']([^"\']{20,})/i', $body, $m)
+            || preg_match('/name=["\']_token["\'][^>]*?value=["\']([^"\']{20,})/i', $body, $m)) {
+            $body = str_replace($m[1], '{csrf}', $body);
+        }
+
         $body = preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $body) ?? $body;
 
         $lines = array_map('rtrim', preg_split('/\R/', $body) ?: []);
@@ -51,6 +64,38 @@ final class ResponseNormalizer
         }
 
         return str_replace(rtrim($baseUrl, '/'), '', $location) ?: '/';
+    }
+
+    /**
+     * Query logs added in debug mode (e.g. DataTables' "queries": [{query, bindings, time}])
+     * carry timings that differ on every request.
+     */
+    private static function withoutTimings(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        if (array_key_exists('query', $data) && array_key_exists('time', $data)) {
+            $data['time'] = '{time}';
+        }
+
+        return array_map(self::withoutTimings(...), $data);
+    }
+
+    private static function isBinary(string $body, ?string $contentType): bool
+    {
+        $type = strtolower(trim(explode(';', (string) $contentType)[0]));
+        if ($type !== '') {
+            // Text is text/*, JSON/XML (incl. +json, +xml suffixes) and JavaScript. Not "xml" anywhere:
+            // application/vnd.openxmlformats-… is an Excel file.
+            $textual = str_starts_with($type, 'text/')
+                || preg_match('#[/+](json|xml)$#', $type)
+                || str_contains($type, 'javascript');
+
+            return !$textual;
+        }
+
+        return $body !== '' && (str_contains($body, "\0") || !mb_check_encoding($body, 'UTF-8'));
     }
 
     private static function sortKeys(mixed $data): mixed
