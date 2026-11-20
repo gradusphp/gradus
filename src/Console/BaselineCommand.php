@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Console;
+
+use LaravelUpgrader\Baseline\BaselineRecorder;
+use LaravelUpgrader\Baseline\FormLogin;
+use LaravelUpgrader\Baseline\LoginConfig;
+use LaravelUpgrader\Baseline\ResponseNormalizer;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/** Options shared by baseline:record and baseline:compare. */
+abstract class BaselineCommand extends Command
+{
+    public const PASSWORD_ENV = 'LARAVEL_UPGRADER_LOGIN_PASSWORD';
+
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project (the working copy being upgraded)', '.')
+            ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of a running local or staging instance (never production)')
+            ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary used to run artisan', 'php')
+            ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a required route parameter: --param=id=1')
+            ->addOption('header', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra request header: --header="Name: value"')
+            ->addOption('exclude', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra regex of route URIs to skip')
+            ->addOption('no-default-excludes', null, InputOption::VALUE_NONE, 'Do not skip logout/delete/debug routes by default')
+            ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, e.g. /login or /admin. Enables signing in before recording')
+            ->addOption('login-user', null, InputOption::VALUE_REQUIRED, 'Username or email of a TEST user. The password is asked (hidden) or read from $' . self::PASSWORD_ENV)
+            ->addOption('login-user-field', null, InputOption::VALUE_REQUIRED, 'Name of the username field, if it cannot be guessed')
+            ->addOption('login-password-field', null, InputOption::VALUE_REQUIRED, 'Name of the password field, if it cannot be guessed');
+    }
+
+    protected function baselineDir(InputInterface $input): string
+    {
+        $path = rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/');
+
+        return (string) ($input->getOption('dir') ?? "{$path}/.laravel-upgrader/baseline");
+    }
+
+    protected function http(): HttpClientInterface
+    {
+        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION]]);
+    }
+
+    /** Login settings from the command line, else the ones saved with the baseline. */
+    protected function loginConfig(InputInterface $input, ?LoginConfig $saved = null): ?LoginConfig
+    {
+        $url = $input->getOption('login-url');
+        $user = $input->getOption('login-user');
+        if ($url === null && $user === null) {
+            return $saved;
+        }
+        if ($url === null || $user === null) {
+            throw new \InvalidArgumentException('Signing in needs both --login-url and --login-user.');
+        }
+
+        return new LoginConfig((string) $url, (string) $user, $input->getOption('login-user-field'), $input->getOption('login-password-field'));
+    }
+
+    /** @return array<string, string> Headers carrying the authenticated session (empty without login). */
+    protected function authenticate(?LoginConfig $login, string $baseUrl, InputInterface $input, SymfonyStyle $io): array
+    {
+        if ($login === null) {
+            return [];
+        }
+
+        $password = getenv(self::PASSWORD_ENV);
+        if ($password === false || $password === '') {
+            if (!$input->isInteractive()) {
+                throw new \InvalidArgumentException('Password for ' . $login->username . ' not provided: set $' . self::PASSWORD_ENV . ' when running non-interactively.');
+            }
+            $password = (string) $io->askHidden("Password for test user '{$login->username}' (not saved)");
+        }
+
+        $cookie = (new FormLogin($this->http()))->login($baseUrl, $login, $password);
+        $io->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");
+
+        return ['Cookie' => $cookie];
+    }
+
+    /** @param array<string, string> $sessionHeaders */
+    protected function recorder(InputInterface $input, array $sessionHeaders = []): BaselineRecorder
+    {
+        $parameters = [];
+        foreach ((array) $input->getOption('param') as $pair) {
+            [$name, $value] = array_pad(explode('=', (string) $pair, 2), 2, null);
+            if ($value === null || $name === '') {
+                throw new \InvalidArgumentException("--param expects name=value, got '{$pair}'");
+            }
+            $parameters[$name] = $value;
+        }
+
+        $headers = [];
+        foreach ((array) $input->getOption('header') as $header) {
+            [$name, $value] = array_pad(explode(':', (string) $header, 2), 2, null);
+            if ($value === null) {
+                throw new \InvalidArgumentException("--header expects 'Name: value', got '{$header}'");
+            }
+            $headers[trim($name)] = trim($value);
+        }
+
+        $excludes = $input->getOption('no-default-excludes') ? [] : BaselineRecorder::DEFAULT_EXCLUDES;
+        foreach ((array) $input->getOption('exclude') as $regex) {
+            $pattern = '#' . str_replace('#', '\#', (string) $regex) . '#';
+            if (@preg_match($pattern, '') === false) {
+                throw new \InvalidArgumentException("Invalid --exclude regex: {$regex}");
+            }
+            $excludes[] = $pattern;
+        }
+
+        return new BaselineRecorder($this->http(), new ResponseNormalizer(), $excludes, $parameters, $sessionHeaders + $headers);
+    }
+}

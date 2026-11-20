@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Baseline;
+
+final class BaselineComparer
+{
+    /**
+     * @param list<Route> $currentRoutes
+     * @param array<string, Snapshot> $currentSnapshots keyed by path, for the same paths as the baseline
+     * @param array<string, string> $currentBodies
+     * @return list<Difference> most severe first
+     */
+    public function compare(Baseline $baseline, array $currentRoutes, array $currentSnapshots, array $currentBodies): array
+    {
+        $differences = [...$this->compareRoutes($baseline->routes, $currentRoutes)];
+
+        foreach ($baseline->snapshots as $path => $before) {
+            $after = $currentSnapshots[$path] ?? null;
+            if ($after === null) {
+                continue;
+            }
+            foreach ($this->compareSnapshot($before, $after, $baseline->bodies[$path] ?? '', $currentBodies[$path] ?? '') as $difference) {
+                $differences[] = $difference;
+            }
+        }
+
+        $rank = [Difference::ERROR => 0, Difference::WARNING => 1, Difference::INFO => 2];
+        usort($differences, static fn (Difference $a, Difference $b) => [$rank[$a->severity], $a->subject] <=> [$rank[$b->severity], $b->subject]);
+
+        return $differences;
+    }
+
+    /**
+     * @param list<Route> $before
+     * @param list<Route> $after
+     * @return iterable<Difference>
+     */
+    private function compareRoutes(array $before, array $after): iterable
+    {
+        $old = [];
+        foreach ($before as $route) {
+            $old[$route->key()] = $route;
+        }
+        $new = [];
+        foreach ($after as $route) {
+            $new[$route->key()] = $route;
+        }
+
+        foreach ($old as $key => $route) {
+            if (!isset($new[$key])) {
+                yield $route->isApplicationRoute()
+                    ? new Difference(Difference::ERROR, 'route_removed', $key, 'Application route no longer exists.')
+                    : new Difference(Difference::INFO, 'route_removed', $key, "Package route removed ({$route->action}).");
+                continue;
+            }
+            if (!$route->isApplicationRoute()) {
+                continue;
+            }
+            $current = $new[$key];
+            if ($current->action !== $route->action) {
+                yield new Difference(Difference::WARNING, 'route_changed', $key, "Handler changed: {$route->action} → {$current->action}.");
+            }
+            // Laravel 11+ lists middleware by alias or class depending on the app structure; compare as sets.
+            $lost = array_diff($route->middleware, $current->middleware);
+            $gained = array_diff($current->middleware, $route->middleware);
+            if ($lost !== [] || $gained !== []) {
+                yield new Difference(
+                    Difference::WARNING,
+                    'route_middleware',
+                    $key,
+                    'Middleware changed: ' . trim(($lost ? '-' . implode(', -', $lost) : '') . ' ' . ($gained ? '+' . implode(', +', $gained) : '')),
+                );
+            }
+        }
+
+        foreach ($new as $key => $route) {
+            if (!isset($old[$key])) {
+                yield new Difference(Difference::INFO, 'route_added', $key, "New route ({$route->action}).");
+            }
+        }
+    }
+
+    /** @return iterable<Difference> */
+    private function compareSnapshot(Snapshot $before, Snapshot $after, string $oldBody, string $newBody): iterable
+    {
+        $path = $before->path;
+
+        if ($after->failed()) {
+            yield new Difference($before->failed() ? Difference::INFO : Difference::ERROR, 'request_failed', $path, "Request failed: {$after->error}");
+
+            return;
+        }
+        if ($before->failed()) {
+            yield new Difference(Difference::INFO, 'request_recovered', $path, "Responds now (HTTP {$after->status}); it failed when the baseline was recorded.");
+
+            return;
+        }
+
+        if ($after->status >= 500) {
+            yield $before->status >= 500
+                ? new Difference(Difference::INFO, 'server_error', $path, "HTTP {$after->status}: was already failing in the baseline.")
+                : new Difference(Difference::ERROR, 'server_error', $path, "HTTP {$before->status} → {$after->status}: server error after the upgrade.", self::errorHint($newBody));
+
+            return;
+        }
+
+        if ($after->status !== $before->status) {
+            $broke = $before->status < 400 && $after->status >= 400;
+            yield new Difference($broke ? Difference::ERROR : Difference::WARNING, 'status_changed', $path, "HTTP {$before->status} → {$after->status}.");
+
+            return;
+        }
+
+        if ($after->location !== $before->location) {
+            yield new Difference(Difference::WARNING, 'redirect_changed', $path, "Redirect target changed: {$before->location} → {$after->location}.");
+        }
+        if ($after->contentType !== $before->contentType) {
+            yield new Difference(Difference::WARNING, 'content_type_changed', $path, "Content type changed: {$before->contentType} → {$after->contentType}.");
+        }
+        if ($after->bodyHash !== $before->bodyHash) {
+            yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody));
+        }
+    }
+
+    /** First lines of an error page usually name the exception: enough to start investigating. @return list<string> */
+    private static function errorHint(string $body): array
+    {
+        if (preg_match('#<title>(.*?)</title>#is', $body, $m)) {
+            return ['  ' . html_entity_decode(trim($m[1]))];
+        }
+
+        return array_map(static fn (string $l) => '  ' . mb_strimwidth($l, 0, 200, '…'), array_slice(explode("\n", $body), 0, 5));
+    }
+}

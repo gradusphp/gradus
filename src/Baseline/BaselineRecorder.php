@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Baseline;
+
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/**
+ * Requests every GET route that is safe to call and records the normalized
+ * responses. Meant for a local or staging instance with representative data,
+ * never for production: even GET routes can have side effects in old apps.
+ */
+final class BaselineRecorder
+{
+    /** Routes skipped unless the user removes them from the exclusions. */
+    public const DEFAULT_EXCLUDES = [
+        '#(^|/)(logout|log-out|signout|sign-out)(/|$)#i',
+        '#(^|/)(delete|destroy|remove|trash|purge|reset)(/|$|-)#i',
+        // State-changing actions that old apps sometimes expose as GET links.
+        '#(^|/)(toggle|activate|deactivate|approve|reject|send|resend|import|sync)(/|$|-)#i',
+        '#^_ignition/#',
+        '#^(telescope|horizon|_debugbar|pulse)(/|$)#',
+    ];
+
+    /**
+     * @param list<string> $excludes Regexes matched against the route URI.
+     * @param array<string, string> $parameters Values for required route parameters, by name (e.g. id=1).
+     * @param array<string, string> $headers Extra headers, e.g. a session Cookie to reach pages behind login.
+     */
+    public function __construct(
+        private readonly HttpClientInterface $http,
+        private readonly ResponseNormalizer $normalizer,
+        private readonly array $excludes = self::DEFAULT_EXCLUDES,
+        private readonly array $parameters = [],
+        private readonly array $headers = [],
+    ) {
+    }
+
+    /** @param list<Route> $routes */
+    public function record(array $routes, string $baseUrl, ?string $laravelVersion, ?callable $progress = null, ?LoginConfig $login = null): Baseline
+    {
+        $baseUrl = rtrim($baseUrl, '/');
+        $paths = [];
+        $skipped = [];
+
+        foreach ($routes as $route) {
+            if (!in_array('GET', $route->methods, true)) {
+                continue;
+            }
+            $path = $this->pathFor($route, $reason);
+            if ($path === null) {
+                $skipped[] = "/{$route->uri}: {$reason}";
+                continue;
+            }
+            $paths[$path] = true;
+        }
+
+        $snapshots = [];
+        $bodies = [];
+        foreach (array_keys($paths) as $path) {
+            [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
+            if ($progress !== null) {
+                $progress($snapshots[$path]);
+            }
+        }
+
+        return new Baseline(gmdate('Y-m-d\TH:i:s\Z'), $baseUrl, $laravelVersion, $routes, $snapshots, $bodies, $skipped, $login);
+    }
+
+    /** @return array{Snapshot, string} */
+    public function capture(string $baseUrl, string $path): array
+    {
+        try {
+            $response = $this->http->request('GET', $baseUrl . $path, [
+                'max_redirects' => 0,
+                'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $this->headers,
+            ]);
+            $status = $response->getStatusCode();
+            $responseHeaders = $response->getHeaders(false);
+            $body = $response->getContent(false);
+        } catch (\Throwable $e) {
+            return [new Snapshot($path, 0, null, null, '', $e->getMessage()), ''];
+        }
+
+        $contentType = $responseHeaders['content-type'][0] ?? null;
+        $normalized = $this->normalizer->normalize($body, $contentType, $baseUrl);
+
+        return [
+            new Snapshot(
+                $path,
+                $status,
+                $this->normalizer->normalizeLocation($responseHeaders['location'][0] ?? null, $baseUrl),
+                $contentType !== null ? strtolower(trim(explode(';', $contentType)[0])) : null,
+                sha1($normalized),
+            ),
+            $normalized,
+        ];
+    }
+
+    private function pathFor(Route $route, ?string &$reason): ?string
+    {
+        foreach ($this->excludes as $pattern) {
+            if (preg_match($pattern, $route->uri)) {
+                $reason = 'excluded (possible side effects)';
+
+                return null;
+            }
+        }
+
+        $path = '/' . ltrim($route->uri, '/');
+        foreach ($route->requiredParameters() as $name) {
+            if (!isset($this->parameters[$name])) {
+                $reason = "needs a value for {{$name}} (pass --param={$name}=…)";
+
+                return null;
+            }
+            $path = str_replace('{' . $name . '}', rawurlencode($this->parameters[$name]), $path);
+        }
+
+        // Optional parameters are left out: the route's default case.
+        $path = preg_replace('#/\{\w+\?\}#', '', $path) ?? $path;
+
+        return $path === '' ? '/' : $path;
+    }
+}

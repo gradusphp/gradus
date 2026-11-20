@@ -1,0 +1,83 @@
+# laravel-upgrader
+
+Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
+
+> Status: early development (0.1.0-dev). The read-only `audit` command works; automated upgrades are next.
+
+## Why
+
+Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. laravel-upgrader plans that path, checks every package against the target, lists known vulnerabilities, and (coming next) runs each step with a behavioral check before moving on.
+
+- **Runs locally.** Your code never leaves your machine, except what your own AI agent sends to its provider.
+- **Bring your own agent.** AI work runs on your Claude, ChatGPT or Gemini plan or API key. The tool never sees your credentials.
+- **Deterministic first.** Composer, Packagist metadata and Rector do the mechanical work; the agent handles what rules cannot.
+
+## Install (development)
+
+```bash
+git clone <repo> laravel-upgrader && cd laravel-upgrader
+composer install
+bin/laravel-upgrader list
+```
+
+Requires PHP 8.2+ and Composer.
+
+## Commands
+
+```bash
+# Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
+bin/laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
+bin/laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
+bin/laravel-upgrader audit /path/to/app -f markdown -o audit.md
+bin/laravel-upgrader audit /path/to/app -f json               # for CI and agents
+
+# Client report (PDF/HTML): plain language, effort estimate, technical appendix
+bin/laravel-upgrader audit /path/to/app -f pdf --lang=it \
+    --prepared-by="Your Agency" --client="Client Ltd" --logo=logo.png --rate=50
+
+# Behavioral baseline, on a working copy served locally or on staging (never production)
+bin/laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+    --login-url=/login --login-user=test@example.com         # password asked, never saved
+bin/laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
+
+# AI agents found on this machine
+bin/laravel-upgrader agents
+bin/laravel-upgrader agents --test=claude
+
+# Refresh Laravel/PHP release data from endoflife.date
+bin/laravel-upgrader data:sync
+```
+
+The audit never modifies or executes the project: `composer audit` runs with `--no-plugins --no-scripts`. It contacts Packagist (package names and versions only).
+
+## How the plan is built
+
+One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
+
+Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target `laravel/framework` release (e.g. `symfony/console`). Clashes that only appear when resolving the whole tree are caught later by a Composer dry run.
+
+## Client report and estimate
+
+`-f pdf` (or `-f html`) writes a report for non-technical readers: urgency in plain words, why it matters, the proposed steps with an effort range and, with `--rate`, amounts. Vulnerability counts in the summary only include packages that are deployed (dev-only tools are listed separately in the appendix). The effort coefficients live in `data/estimate.json`; tune a copy to your team's history and pass it with `--estimate-config`. The estimate is a starting point for a quote, to be reviewed by a person.
+
+## Behavioral baseline
+
+`baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.laravel-upgrader/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. The tool finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LARAVEL_UPGRADER_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
+
+The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database.
+
+`baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
+
+## Roadmap
+
+1. ~~Audit, upgrade plan, package compatibility, vulnerabilities~~
+2. ~~Client PDF report with effort estimate~~
+3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
+4. Upgrade steps: PHP (Rector sets), Laravel N→N+1 (rector-laravel + own rules), Composer resolution
+5. Agent loop for what rules cannot fix, bounded retries, stop and report when stuck
+6. MCP server so any agent can drive the tool
+7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine
+
+## License
+
+[Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md) (FSL-1.1-ALv2). Free for any use, including commercial use and paid upgrade work for your clients, except offering a competing product or service. Each version becomes Apache 2.0 two years after release.

@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Audit;
+
+use Composer\MetadataMinifier\MetadataMinifier;
+use Composer\Semver\Semver;
+use Composer\Semver\VersionParser;
+use LaravelUpgrader\Project\Dependency;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/**
+ * For each direct dependency, finds the newest stable release that works
+ * with the target Laravel major and PHP version, using Packagist metadata.
+ *
+ * This is a per-package check. Conflicts that only appear when the whole
+ * tree is resolved together are caught later by a Composer dry run.
+ */
+final class PackageCompatibility
+{
+    private const METADATA_URL = 'https://repo.packagist.org/p2/%s.json';
+    private const REQUIRED_DEV_OF_FRAMEWORK = ['phpunit/phpunit'];
+
+    private readonly VersionParser $parser;
+
+    public function __construct(private readonly HttpClientInterface $http)
+    {
+        $this->parser = new VersionParser();
+    }
+
+    /**
+     * @param array<string, Dependency> $dependencies
+     * @return array<string, PackageVerdict>
+     */
+    public function check(array $dependencies, int $targetLaravel, string $targetPhp): array
+    {
+        // Fire all requests first: the client runs them concurrently.
+        $framework = $this->http->request('GET', sprintf(self::METADATA_URL, 'laravel/framework'));
+        $responses = [];
+        foreach ($dependencies as $name => $dependency) {
+            $responses[$name] = $this->http->request('GET', sprintf(self::METADATA_URL, $name));
+        }
+
+        $frameworkRelease = self::latestStableOfMajor(
+            MetadataMinifier::expand($framework->toArray()['packages']['laravel/framework'] ?? []),
+            $targetLaravel,
+        );
+
+        $verdicts = [];
+        foreach ($responses as $name => $response) {
+            $dependency = $dependencies[$name];
+            try {
+                if ($response->getStatusCode() === 404) {
+                    $verdicts[$name] = new PackageVerdict($dependency, PackageVerdict::UNKNOWN, null, 'Not on Packagist (private or path repository): check by hand.');
+                    continue;
+                }
+                $versions = MetadataMinifier::expand($response->toArray()['packages'][$name] ?? []);
+            } catch (\Throwable $e) {
+                $verdicts[$name] = new PackageVerdict($dependency, PackageVerdict::UNKNOWN, null, 'Packagist lookup failed: ' . $e->getMessage());
+                continue;
+            }
+
+            $verdicts[$name] = $this->judge($dependency, $versions, $targetLaravel, $targetPhp, $frameworkRelease);
+        }
+
+        return $verdicts;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $versions Expanded Packagist metadata, newest first.
+     * @param array<string, mixed>|null $frameworkRelease Metadata of the target laravel/framework release:
+     *        its require/conflict maps catch clashes through shared dependencies (e.g. symfony/console).
+     */
+    public function judge(Dependency $dependency, array $versions, int $targetLaravel, string $targetPhp, ?array $frameworkRelease = null): PackageVerdict
+    {
+        $abandoned = $versions[0]['abandoned'] ?? false;
+
+        $compatible = [];
+        foreach ($versions as $version) {
+            $number = (string) $version['version'];
+            if (VersionParser::parseStability($number) !== 'stable') {
+                continue;
+            }
+            if ($this->supports($version, $targetLaravel, $targetPhp)
+                && ($frameworkRelease === null || $this->agreesWithFramework($dependency->name, $version, $frameworkRelease))) {
+                $compatible[] = ltrim($number, 'v');
+            }
+        }
+
+        if ($compatible === []) {
+            $note = "No stable release supports Laravel {$targetLaravel} with PHP {$targetPhp}.";
+            if ($abandoned !== false) {
+                $note .= ' Package is abandoned' . (is_string($abandoned) ? "; suggested replacement: {$abandoned}." : '.');
+            }
+
+            return new PackageVerdict($dependency, PackageVerdict::BLOCKED, null, $note);
+        }
+
+        usort($compatible, static fn (string $a, string $b) => version_compare($b, $a));
+        $latest = $compatible[0];
+
+        $insideCurrent = array_values(array_filter($compatible, fn (string $v) => Semver::satisfies($v, $dependency->constraint)));
+        if ($insideCurrent !== []) {
+            $status = PackageVerdict::OK;
+            $best = $insideCurrent[0];
+            $note = self::major($latest) > self::major($best) ? "Newer major also compatible: {$latest}." : '';
+
+            // A loose constraint ("*", ">=6") can hide a major jump from what is actually installed.
+            $installed = $dependency->installed;
+            if ($installed !== null && ctype_digit(explode('.', $installed)[0]) && self::major($best) > self::major($installed)) {
+                $status = PackageVerdict::BUMP;
+                $note = sprintf('Major jump %d → %d (constraint "%s" already allows it): check its upgrade notes.', self::major($installed), self::major($best), $dependency->constraint);
+            }
+        } else {
+            $status = PackageVerdict::BUMP;
+            $best = $latest;
+            $note = "Change constraint to ^{$this->majorConstraintOf($best)}.";
+        }
+
+        if ($abandoned !== false) {
+            $status = PackageVerdict::ABANDONED;
+            $note = 'Package is abandoned' . (is_string($abandoned) ? "; suggested replacement: {$abandoned}." : '; look for a maintained alternative.');
+        }
+
+        return new PackageVerdict($dependency, $status, $best, $note);
+    }
+
+    /**
+     * The target framework release and this package version must agree on
+     * every dependency they share, and neither may declare a conflict with the other.
+     *
+     * @param array<string, mixed> $version
+     * @param array<string, mixed> $framework
+     */
+    private function agreesWithFramework(string $name, array $version, array $framework): bool
+    {
+        $number = ltrim((string) $version['version'], 'v');
+        $frameworkRequire = is_array($framework['require'] ?? null) ? $framework['require'] : [];
+        // Laravel's testing layer extends PHPUnit, so the PHPUnit range the framework is
+        // tested against is a real requirement even though it only appears in require-dev.
+        foreach (self::REQUIRED_DEV_OF_FRAMEWORK as $package) {
+            if (isset($framework['require-dev'][$package])) {
+                $frameworkRequire[$package] ??= $framework['require-dev'][$package];
+            }
+        }
+        $frameworkConflict = is_array($framework['conflict'] ?? null) ? $framework['conflict'] : [];
+
+        if (isset($frameworkRequire[$name]) && !$this->satisfiedBy($number, (string) $frameworkRequire[$name])) {
+            return false;
+        }
+        if (isset($frameworkConflict[$name]) && $this->satisfiedBy($number, (string) $frameworkConflict[$name])) {
+            return false;
+        }
+
+        $require = is_array($version['require'] ?? null) ? $version['require'] : [];
+        foreach ($require as $package => $constraint) {
+            if ($package === 'php' || str_starts_with($package, 'ext-') || !isset($frameworkRequire[$package])) {
+                continue;
+            }
+            if (!$this->overlaps((string) $constraint, (string) $frameworkRequire[$package])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function satisfiedBy(string $version, string $constraint): bool
+    {
+        try {
+            return Semver::satisfies($version, $constraint);
+        } catch (\UnexpectedValueException) {
+            return true;
+        }
+    }
+
+    /** @param list<array<string, mixed>> $versions */
+    private static function latestStableOfMajor(array $versions, int $major): ?array
+    {
+        foreach ($versions as $version) {
+            $number = ltrim((string) $version['version'], 'v');
+            if (VersionParser::parseStability($number) === 'stable' && self::major($number) === $major) {
+                return $version;
+            }
+        }
+
+        return null;
+    }
+
+    private static function major(string $version): int
+    {
+        return (int) explode('.', $version)[0];
+    }
+
+    /** @param array<string, mixed> $version */
+    private function supports(array $version, int $targetLaravel, string $targetPhp): bool
+    {
+        $require = is_array($version['require'] ?? null) ? $version['require'] : [];
+        $conflict = is_array($version['conflict'] ?? null) ? $version['conflict'] : [];
+
+        if (isset($require['php']) && !$this->overlaps((string) $require['php'], "~{$targetPhp}.0")) {
+            return false;
+        }
+
+        $laravelTarget = "^{$targetLaravel}.0";
+        foreach ($require as $package => $constraint) {
+            if (($package === 'laravel/framework' || str_starts_with($package, 'illuminate/'))
+                && !$this->overlaps((string) $constraint, $laravelTarget)) {
+                return false;
+            }
+        }
+
+        foreach ($conflict as $package => $constraint) {
+            if ($package === 'laravel/framework' && $this->overlaps((string) $constraint, $laravelTarget)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function overlaps(string $a, string $b): bool
+    {
+        try {
+            return $this->parser->parseConstraints($a)->matches($this->parser->parseConstraints($b));
+        } catch (\UnexpectedValueException) {
+            // Unparseable constraints (e.g. "self.version") are not ours to judge.
+            return true;
+        }
+    }
+
+    /** "8.5.0" → "8.5", "4.0.7" → "4.0", "1.32.3" → "1.32" */
+    private function majorConstraintOf(string $version): string
+    {
+        $parts = explode('.', $version);
+
+        return $parts[0] . '.' . ($parts[1] ?? '0');
+    }
+}

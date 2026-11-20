@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Baseline\FormLogin;
+use LaravelUpgrader\Baseline\LoginConfig;
+use LaravelUpgrader\Baseline\LoginFailed;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class FormLoginTest extends TestCase
+{
+    private const LOGIN_PAGE = <<<'HTML'
+        <html><body>
+          <form action="/search" method="GET"><input type="text" name="q"></form>
+          <form id="loginForm" method="POST" action="/admin/check-login">
+            <input type="hidden" name="_token" value="csrf123">
+            <input type="text" name="username">
+            <input type="password" name="password">
+            <input type="checkbox" name="remember">
+          </form>
+        </body></html>
+        HTML;
+
+    /** @param callable(array<string, string>): MockResponse $onSubmit */
+    private static function app(callable $onSubmit, ?array &$submitted = null): MockHttpClient
+    {
+        return new MockHttpClient(function (string $method, string $url, array $options) use ($onSubmit, &$submitted) {
+            if ($method === 'GET') {
+                return new MockResponse(self::LOGIN_PAGE, ['response_headers' => ['content-type: text/html', 'set-cookie: laravel_session=guest; path=/']]);
+            }
+            parse_str((string) ($options['body'] ?? ''), $submitted);
+
+            return $onSubmit($submitted);
+        });
+    }
+
+    public function testSignsInThroughTheFormThatHasAPasswordField(): void
+    {
+        $http = self::app(static fn () => new MockResponse('', [
+            'http_code' => 302,
+            'response_headers' => ['location: http://app.test/admin/dashboard', 'set-cookie: laravel_session=authenticated; path=/'],
+        ]), $submitted);
+
+        $cookie = (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'secret');
+
+        self::assertSame(['_token' => 'csrf123', 'username' => 'tester', 'password' => 'secret'], $submitted, 'CSRF token kept, fields guessed, checkbox untouched');
+        self::assertStringContainsString('laravel_session=authenticated', $cookie);
+    }
+
+    public function testRedirectBackToLoginMeansWrongCredentials(): void
+    {
+        $http = self::app(static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin']]));
+
+        $this->expectException(LoginFailed::class);
+        $this->expectExceptionMessage('Sent back to the login page');
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'wrong');
+    }
+
+    public function testFormRenderedAgainMeansWrongCredentials(): void
+    {
+        $http = self::app(static fn () => new MockResponse(self::LOGIN_PAGE, ['http_code' => 200, 'response_headers' => ['content-type: text/html']]));
+
+        $this->expectException(LoginFailed::class);
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester'), 'wrong');
+    }
+
+    public function testExplicitFieldNamesAreUsed(): void
+    {
+        $http = self::app(static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: /home', 'set-cookie: s=1; path=/']]), $submitted);
+
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/admin', 'tester', 'username', 'password'), 'secret');
+
+        self::assertSame('tester', $submitted['username']);
+    }
+
+    public function testPageWithoutLoginForm(): void
+    {
+        $http = new MockHttpClient(new MockResponse('<html><body><h1>Hello</h1></body></html>', ['response_headers' => ['content-type: text/html']]));
+
+        $this->expectException(LoginFailed::class);
+        $this->expectExceptionMessage('No form with a password field');
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/', 'tester'), 'secret');
+    }
+}

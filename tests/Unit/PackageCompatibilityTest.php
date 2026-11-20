@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Audit\PackageCompatibility;
+use LaravelUpgrader\Audit\PackageVerdict;
+use LaravelUpgrader\Project\Dependency;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+
+final class PackageCompatibilityTest extends TestCase
+{
+    private PackageCompatibility $compatibility;
+
+    protected function setUp(): void
+    {
+        $this->compatibility = new PackageCompatibility(new MockHttpClient());
+    }
+
+    private static function version(string $version, array $require, array $conflict = []): array
+    {
+        return ['version' => $version, 'require' => $require, 'conflict' => $conflict];
+    }
+
+    public function testCompatibleWithinCurrentConstraint(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('vendor/pkg', '^2.0', '2.1.0', false),
+            [
+                self::version('2.4.0', ['php' => '^8.2', 'illuminate/support' => '^11.0|^12.0|^13.0']),
+                self::version('2.1.0', ['php' => '^8.1', 'illuminate/support' => '^10.0']),
+            ],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::OK, $verdict->status);
+        self::assertSame('2.4.0', $verdict->bestVersion);
+    }
+
+    public function testNeedsMajorBump(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('laravel/sanctum', '^3.3', '3.3.3', false),
+            [
+                self::version('v4.5.0', ['php' => '^8.2', 'illuminate/support' => '^11.0|^12.0|^13.0']),
+                self::version('v3.3.3', ['php' => '^8.0', 'illuminate/support' => '^9.21|^10.0']),
+            ],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('4.5.0', $verdict->bestVersion);
+    }
+
+    public function testBlockedWhenNoReleaseSupportsTheTarget(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('old/pkg', '^1.0', '1.0.0', false),
+            [self::version('1.0.0', ['php' => '^7.4|^8.0', 'illuminate/support' => '^8.0|^9.0'])],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BLOCKED, $verdict->status);
+        self::assertNull($verdict->bestVersion);
+    }
+
+    public function testConflictWithFrameworkExcludesRelease(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('nunomaduro/collision', '^7.0', '7.11.0', true),
+            [
+                self::version('v8.9.6', ['php' => '^8.2']),
+                self::version('v7.11.0', ['php' => '^8.1'], ['laravel/framework' => '>=11.0.0']),
+            ],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('8.9.6', $verdict->bestVersion);
+    }
+
+    public function testSharedDependencyClashWithTargetFramework(): void
+    {
+        $framework = self::version('v13.0.0', ['php' => '^8.3', 'symfony/console' => '^7.4|^8.0']);
+
+        $verdict = $this->compatibility->judge(
+            new Dependency('vendor/cli-tool', '^1.0', '1.2.0', true),
+            [
+                self::version('2.0.0', ['php' => '^8.2', 'symfony/console' => '^7.4']),
+                self::version('1.2.0', ['php' => '^8.1', 'symfony/console' => '^6.4']),
+            ],
+            13,
+            '8.5',
+            $framework,
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('2.0.0', $verdict->bestVersion);
+    }
+
+    public function testPhpunitMustMatchTheFrameworksTestedRange(): void
+    {
+        $framework = self::version('v13.0.0', ['php' => '^8.3']) + ['require-dev' => ['phpunit/phpunit' => '^11.5.50 || ^12.5.8']];
+
+        $verdict = $this->compatibility->judge(
+            new Dependency('phpunit/phpunit', '^10.1', '10.5.39', true),
+            [
+                self::version('12.5.9', ['php' => '>=8.3']),
+                self::version('10.5.67', ['php' => '>=8.1']),
+            ],
+            13,
+            '8.5',
+            $framework,
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('12.5.9', $verdict->bestVersion);
+    }
+
+    public function testLooseConstraintStillFlagsMajorJump(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('spatie/laravel-permission', '*', '6.10.1', false),
+            [
+                self::version('8.5.0', ['php' => '^8.3', 'illuminate/support' => '^12.0|^13.0']),
+                self::version('6.10.1', ['php' => '^8.0', 'illuminate/support' => '^8.12|^9.0|^10.0|^11.0']),
+            ],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertStringContainsString('6 → 8', $verdict->note);
+    }
+
+    public function testPhpRequirementIsRespected(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('vendor/pkg', '^1.0', '1.0.0', false),
+            [self::version('1.0.0', ['php' => '>=8.1 <8.4'])],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BLOCKED, $verdict->status);
+    }
+
+    public function testPreReleasesAreIgnored(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('vendor/pkg', '^1.0', '1.0.0', false),
+            [
+                self::version('2.0.0-beta1', ['illuminate/support' => '^13.0']),
+                self::version('1.0.0', ['illuminate/support' => '^10.0']),
+            ],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::BLOCKED, $verdict->status);
+    }
+
+    public function testAbandonedPackageIsReported(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('old/pkg', '^1.0', '1.0.0', false),
+            [['version' => '1.5.0', 'require' => ['php' => '>=7.0'], 'abandoned' => 'new/pkg']],
+            13,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::ABANDONED, $verdict->status);
+        self::assertStringContainsString('new/pkg', $verdict->note);
+    }
+}

@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Project;
+
+final class Project
+{
+    /**
+     * @param array<string, Dependency> $dependencies Direct dependencies (require + require-dev), keyed by name.
+     */
+    public function __construct(
+        public readonly string $path,
+        public readonly string $phpConstraint,
+        public readonly string $laravelConstraint,
+        public readonly ?string $laravelInstalled,
+        public readonly int $laravelMajor,
+        public readonly array $dependencies,
+        public readonly bool $hasLockFile,
+        public readonly bool $usesLegacySkeleton,
+        public readonly int $phpFileCount,
+        public readonly int $realTestCount,
+        public readonly int $autoloadedFileCount,
+        /** @var list<string> Packages installed only for development (composer.lock "packages-dev"): never deployed. */
+        public readonly array $devOnlyPackages = [],
+    ) {
+    }
+
+    /** Packages a Laravel upgrade must care about: everything except php, extensions and the framework itself. */
+    public function upgradablePackages(): array
+    {
+        return array_filter(
+            $this->dependencies,
+            static fn (Dependency $d) => $d->name !== 'laravel/framework' && str_contains($d->name, '/'),
+        );
+    }
+}

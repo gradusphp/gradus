@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Baseline\Baseline;
+use LaravelUpgrader\Baseline\BaselineComparer;
+use LaravelUpgrader\Baseline\BaselineRecorder;
+use LaravelUpgrader\Baseline\Difference;
+use LaravelUpgrader\Baseline\LineDiff;
+use LaravelUpgrader\Baseline\ResponseNormalizer;
+use LaravelUpgrader\Baseline\Route;
+use LaravelUpgrader\Baseline\Snapshot;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class BaselineTest extends TestCase
+{
+    private const BASE = 'http://app.test';
+
+    public function testNormalizerRemovesPerRequestNoise(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $token, string $mix) => <<<HTML
+            <meta name="csrf-token" content="{$token}">
+            <link href="http://app.test/css/app.css?id={$mix}" rel="stylesheet">
+            <script nonce="{$token}">window.Laravel = {"csrfToken": "{$token}"};</script>
+            <script src="/build/assets/app-{$mix}.js"></script>
+            <form><input type="hidden" name="_token" value="{$token}"></form>
+            HTML;
+
+        $a = $normalizer->normalize($page('aaaaaaaa11111111', 'abc123def456'), 'text/html', self::BASE);
+        $b = $normalizer->normalize($page('bbbbbbbb22222222', 'ffff0000eeee'), 'text/html', self::BASE);
+
+        self::assertSame($a, $b);
+        self::assertStringContainsString('href="/css/app.css"', $a, 'own absolute URLs become relative');
+    }
+
+    public function testNormalizerKeepsRealChanges(): void
+    {
+        $normalizer = new ResponseNormalizer();
+
+        self::assertNotSame(
+            $normalizer->normalize('<h1>Orders</h1>', 'text/html', self::BASE),
+            $normalizer->normalize('<h1>Order</h1>', 'text/html', self::BASE),
+        );
+    }
+
+    public function testJsonIsComparedIndependentlyOfKeyOrder(): void
+    {
+        $normalizer = new ResponseNormalizer();
+
+        self::assertSame(
+            $normalizer->normalize('{"b":1,"a":{"y":2,"x":1}}', 'application/json', self::BASE),
+            $normalizer->normalize('{"a":{"x":1,"y":2},"b":1}', 'application/json; charset=utf-8', self::BASE),
+        );
+    }
+
+    public function testRecorderSkipsUnsafeAndParameterizedRoutes(): void
+    {
+        $requested = [];
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested) {
+            $requested[] = $url;
+
+            return new MockResponse('ok', ['http_code' => 200, 'response_headers' => ['content-type: text/html']]);
+        });
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), BaselineRecorder::DEFAULT_EXCLUDES, ['id' => '7']);
+
+        $baseline = $recorder->record([
+            new Route(['GET', 'HEAD'], '/', 'home', 'Closure', ['web']),
+            new Route(['GET', 'HEAD'], 'admin/logout', null, 'App\\Http\\Controllers\\Auth@logout', ['web']),
+            new Route(['GET', 'HEAD'], 'users/{id}/{tab?}', null, 'App\\Http\\Controllers\\Users@show', ['web']),
+            new Route(['GET', 'HEAD'], 'posts/{slug}', null, 'App\\Http\\Controllers\\Posts@show', ['web']),
+            new Route(['POST'], 'orders', null, 'App\\Http\\Controllers\\Orders@store', ['web']),
+        ], self::BASE, '10.48.0');
+
+        self::assertSame([self::BASE . '/', self::BASE . '/users/7'], $requested);
+        self::assertCount(2, $baseline->skipped);
+        self::assertStringContainsString('{slug}', implode("\n", $baseline->skipped));
+    }
+
+    public function testComparerFlagsBreakageAndChanges(): void
+    {
+        $routes = [
+            new Route(['GET', 'HEAD'], 'dashboard', null, 'App\\Http\\Controllers\\Dashboard@index', ['web', 'auth']),
+            new Route(['GET', 'HEAD'], 'reports', null, 'App\\Http\\Controllers\\Reports@index', ['web', 'auth']),
+            new Route(['GET', 'HEAD'], 'about', null, 'Closure', ['web']),
+            new Route(['GET', 'HEAD'], '_ignition/health-check', null, 'Spatie\\Ignition\\Health', []),
+        ];
+        $baseline = new Baseline('2026-11-20T00:00:00Z', self::BASE, '10.48.0', $routes, [
+            '/dashboard' => new Snapshot('/dashboard', 200, null, 'text/html', sha1("a\n")),
+            '/about' => new Snapshot('/about', 200, null, 'text/html', sha1("<h1>About</h1>\n")),
+            '/legacy' => new Snapshot('/legacy', 500, null, 'text/html', 'x'),
+        ], ['/about' => "<h1>About</h1>\n"], []);
+
+        $currentRoutes = [
+            new Route(['GET', 'HEAD'], 'dashboard', null, 'App\\Http\\Controllers\\Dashboard@index', ['web']),  // lost "auth"!
+            new Route(['GET', 'HEAD'], 'about', null, 'Closure', ['web']),
+            new Route(['GET', 'HEAD'], 'up', null, 'Closure', []),
+        ];
+        $currentSnapshots = [
+            '/dashboard' => new Snapshot('/dashboard', 500, null, 'text/html', 'y'),
+            '/about' => new Snapshot('/about', 200, null, 'text/html', sha1("<h1>About us</h1>\n")),
+            '/legacy' => new Snapshot('/legacy', 500, null, 'text/html', 'x'),
+        ];
+
+        $differences = (new BaselineComparer())->compare($baseline, $currentRoutes, $currentSnapshots, ['/about' => "<h1>About us</h1>\n"]);
+        $byKind = [];
+        foreach ($differences as $d) {
+            $byKind[$d->kind][] = $d;
+        }
+
+        self::assertSame(Difference::ERROR, $differences[0]->severity, 'errors come first');
+        self::assertSame(Difference::ERROR, $byKind['server_error'][0]->severity, '200 → 500 is an error');
+        self::assertSame(Difference::INFO, $byKind['server_error'][1]->severity, '500 before and after is not blamed on the upgrade');
+        self::assertSame(Difference::ERROR, $byKind['route_removed'][0]->severity, 'app route removed');
+        self::assertSame(Difference::INFO, $byKind['route_removed'][1]->severity, 'package route removed');
+        self::assertStringContainsString('-auth', $byKind['route_middleware'][0]->message);
+        self::assertSame(Difference::WARNING, $byKind['body_changed'][0]->severity);
+        self::assertContains('+ <h1>About us</h1>', $byKind['body_changed'][0]->diff);
+        self::assertSame(Difference::INFO, $byKind['route_added'][0]->severity);
+    }
+
+    public function testBaselineRoundTripsThroughDisk(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-baseline-' . bin2hex(random_bytes(4));
+        $baseline = new Baseline('2026-11-20T00:00:00Z', self::BASE, '10.48.0',
+            [new Route(['GET', 'HEAD'], '/', null, 'Closure', ['web'])],
+            ['/' => new Snapshot('/', 200, null, 'text/html', sha1("hi\n"))],
+            ['/' => "hi\n"],
+            ['/x/{id}: needs a value'],
+        );
+        $baseline->save($dir);
+        $loaded = Baseline::load($dir);
+
+        self::assertEquals($baseline->snapshots, $loaded->snapshots);
+        self::assertSame("hi\n", $loaded->bodies['/']);
+        self::assertSame('/', $loaded->routes[0]->uri);
+    }
+
+    public function testLineDiffShowsOnlyTheChangeWithContext(): void
+    {
+        $old = implode("\n", range(1, 20));
+        $new = str_replace("\n10\n", "\nten\n", $old);
+
+        self::assertSame(['  8', '  9', '- 10', '+ ten', '  11', '  12'], LineDiff::diff($old, $new));
+    }
+}

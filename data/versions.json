@@ -1,0 +1,130 @@
+{
+    "generated_at": "2026-11-20T21:19:35Z",
+    "source": "https://endoflife.date",
+    "laravel": {
+        "8": {
+            "released": "2020-09-08",
+            "bugfix_until": "2022-07-26",
+            "security_until": "2023-01-24",
+            "php": [
+                "7.3",
+                "7.4",
+                "8.0",
+                "8.1"
+            ],
+            "latest": "8.83.29"
+        },
+        "9": {
+            "released": "2022-02-08",
+            "bugfix_until": "2023-08-08",
+            "security_until": "2024-02-06",
+            "php": [
+                "8.0",
+                "8.1",
+                "8.2"
+            ],
+            "latest": "9.52.23"
+        },
+        "10": {
+            "released": "2023-02-14",
+            "bugfix_until": "2024-08-06",
+            "security_until": "2025-02-04",
+            "php": [
+                "8.1",
+                "8.2",
+                "8.3"
+            ],
+            "latest": "10.50.4"
+        },
+        "11": {
+            "released": "2024-03-12",
+            "bugfix_until": "2025-09-03",
+            "security_until": "2026-03-12",
+            "php": [
+                "8.2",
+                "8.3",
+                "8.4"
+            ],
+            "latest": "11.57.1"
+        },
+        "12": {
+            "released": "2025-02-24",
+            "bugfix_until": "2026-08-13",
+            "security_until": "2027-02-24",
+            "php": [
+                "8.2",
+                "8.3",
+                "8.4",
+                "8.5"
+            ],
+            "latest": "12.73.0"
+        },
+        "13": {
+            "released": "2026-03-17",
+            "bugfix_until": "2027-09-30",
+            "security_until": "2028-03-17",
+            "php": [
+                "8.3",
+                "8.4",
+                "8.5"
+            ],
+            "latest": "13.43.0"
+        }
+    },
+    "php": {
+        "7.3": {
+            "released": "2018-12-06",
+            "active_until": "2020-12-06",
+            "security_until": "2021-12-06",
+            "latest": "7.3.33"
+        },
+        "7.4": {
+            "released": "2019-11-28",
+            "active_until": "2021-11-28",
+            "security_until": "2022-11-28",
+            "latest": "7.4.33"
+        },
+        "8.0": {
+            "released": "2020-11-26",
+            "active_until": "2022-11-26",
+            "security_until": "2023-11-26",
+            "latest": "8.0.30"
+        },
+        "8.1": {
+            "released": "2021-11-25",
+            "active_until": "2023-11-25",
+            "security_until": "2025-12-31",
+            "latest": "8.1.34"
+        },
+        "8.2": {
+            "released": "2022-12-08",
+            "active_until": "2024-12-31",
+            "security_until": "2026-12-31",
+            "latest": "8.2.35"
+        },
+        "8.3": {
+            "released": "2023-11-23",
+            "active_until": "2025-12-31",
+            "security_until": "2027-12-31",
+            "latest": "8.3.36"
+        },
+        "8.4": {
+            "released": "2024-11-21",
+            "active_until": "2026-12-31",
+            "security_until": "2028-12-31",
+            "latest": "8.4.27"
+        },
+        "8.5": {
+            "released": "2025-11-20",
+            "active_until": "2027-12-31",
+            "security_until": "2029-12-31",
+            "latest": "8.5.12"
+        },
+        "8.6": {
+            "released": "2026-11-19",
+            "active_until": "2028-12-31",
+            "security_until": "2030-12-31",
+            "latest": "8.6.0"
+        }
+    }
+}

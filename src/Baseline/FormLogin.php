@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Baseline;
+
+use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/**
+ * Signs in through the application's own login form, as a browser would:
+ * it finds the form that has a password field, fills it (the CSRF token is
+ * already in the form), submits it and keeps the session cookies.
+ *
+ * Works with custom login pages, not just Laravel's default /login.
+ * It cannot get past captchas or two-factor authentication.
+ */
+final class FormLogin
+{
+    public function __construct(private readonly HttpClientInterface $http)
+    {
+    }
+
+    /** @return string Value for a Cookie header carrying the authenticated session. */
+    public function login(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): string
+    {
+        $baseUrl = rtrim($baseUrl, '/');
+        $loginUrl = $baseUrl . '/' . ltrim($config->loginPath, '/');
+        $browser = new HttpBrowser($this->http);
+
+        $page = $browser->request('GET', $loginUrl);
+        $status = $browser->getInternalResponse()->getStatusCode();
+        if ($status >= 400) {
+            throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}.");
+        }
+
+        $formNode = self::loginForm($page);
+        if ($formNode === null) {
+            throw new LoginFailed("No form with a password field found at {$loginUrl}. Pass the page that shows the login form with --login-url.");
+        }
+
+        $passwordField = $config->passwordField ?? $formNode->filter('input[type=password]')->first()->attr('name');
+        $userField = $config->userField ?? self::guessUserField($formNode);
+        if ($userField === null || $passwordField === null) {
+            throw new LoginFailed('Could not tell which fields hold the username and password. Pass --login-user-field and --login-password-field.');
+        }
+
+        $form = $formNode->form();
+        foreach ([$userField, $passwordField] as $field) {
+            if (!$form->has($field)) {
+                throw new LoginFailed("The login form has no field named '{$field}'.");
+            }
+        }
+        $form[$userField] = $config->username;
+        $form[$passwordField] = $password;
+
+        // Judge the login by the form's own response, not by the page it redirects to:
+        // a landing page that errors (already broken, or broken by the upgrade) is the
+        // baseline's business, not a failed login.
+        $browser->followRedirects(false);
+        $result = $browser->submit($form);
+        $response = $browser->getInternalResponse();
+        $status = $response->getStatusCode();
+
+        if ($status >= 300 && $status < 400) {
+            $target = (string) parse_url((string) $response->getHeader('Location'), PHP_URL_PATH);
+            if (rtrim($target, '/') === rtrim((string) parse_url($loginUrl, PHP_URL_PATH), '/')) {
+                throw new LoginFailed('Sent back to the login page: wrong credentials, inactive user, or a user the app does not let in (role, verification).');
+            }
+        } elseif ($status >= 400) {
+            throw new LoginFailed("Submitting the login form returned HTTP {$status}" . ($status === 419 ? ' (CSRF/session expired: is SESSION_DOMAIN or APP_URL pointing elsewhere?)' : '') . '.');
+        } elseif (self::loginForm($result) !== null) {
+            // Some apps re-render the form with errors instead of redirecting.
+            throw new LoginFailed('Still on a login form after submitting: wrong credentials, inactive user, or the form needs more (captcha, 2FA).');
+        }
+
+        $cookies = $browser->getCookieJar()->allValues($baseUrl . '/');
+        if ($cookies === []) {
+            throw new LoginFailed('Signed in, but the application set no session cookie.');
+        }
+
+        return implode('; ', array_map(static fn (string $name, string $value) => "{$name}={$value}", array_keys($cookies), $cookies));
+    }
+
+    private static function loginForm(Crawler $page): ?Crawler
+    {
+        try {
+            $forms = $page->filter('form')->reduce(static fn (Crawler $form) => $form->filter('input[type=password]')->count() > 0);
+        } catch (\Throwable) {
+            return null; // not HTML
+        }
+
+        return $forms->count() > 0 ? $forms->first() : null;
+    }
+
+    private static function guessUserField(Crawler $form): ?string
+    {
+        $candidates = $form->filter('input')->reduce(static function (Crawler $input) {
+            $type = strtolower((string) ($input->attr('type') ?? 'text'));
+
+            return in_array($type, ['text', 'email'], true) && $input->attr('name') !== null;
+        });
+
+        // Prefer an obviously named field, else the first visible text input.
+        foreach ($candidates as $node) {
+            if (preg_match('/user|email|login|account|name/i', (string) $node->getAttribute('name'))) {
+                return $node->getAttribute('name');
+            }
+        }
+
+        return $candidates->count() > 0 ? $candidates->first()->attr('name') : null;
+    }
+}
