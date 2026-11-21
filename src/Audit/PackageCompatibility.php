@@ -126,9 +126,17 @@ final class PackageCompatibility
         } else {
             // The smallest jump that works: the lowest major with a compatible release, its newest release.
             // (Livewire 2 on Laravel 12: 3.x, not 4.x. Fewer breaking changes to deal with in one step.)
+            // Never below what is installed: old releases without an illuminate/* requirement look compatible with
+            // everything (yajra/laravel-datatables-oracle 1.5 "supports" Laravel 12).
             $status = PackageVerdict::BUMP;
-            $lowestMajor = min(array_map(static fn (string $v) => self::major($v), $compatible));
-            $best = array_values(array_filter($compatible, static fn (string $v) => self::major($v) === $lowestMajor))[0];
+            $installed = $dependency->installed;
+            $floor = $installed !== null && ctype_digit(explode('.', ltrim($installed, 'v'))[0]) ? self::major($installed) : null;
+            $forward = $floor === null ? $compatible : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor));
+            if ($forward === []) {
+                return new PackageVerdict($dependency, PackageVerdict::BLOCKED, null, "No release newer than {$installed} supports Laravel {$targetLaravel} with PHP {$targetPhp}.");
+            }
+            $lowestMajor = min(array_map(static fn (string $v) => self::major($v), $forward));
+            $best = array_values(array_filter($forward, static fn (string $v) => self::major($v) === $lowestMajor))[0];
             $suggested = '^' . $this->majorConstraintOf($best);
             $note = "Change constraint to {$suggested}.";
         }

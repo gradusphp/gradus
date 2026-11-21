@@ -207,6 +207,8 @@ final class PackageCompatibilityTest extends TestCase
                 self::version('3.6.4', ['php' => '^8.1', 'illuminate/support' => '^10.0|^11.0|^12.0']),
                 self::version('3.0.0', ['php' => '^8.1', 'illuminate/support' => '^10.0|^11.0|^12.0']),
                 self::version('2.12.6', ['php' => '^7.2.5|^8.0', 'illuminate/support' => '^7.0|^8.0|^9.0|^10.0']),
+                // An ancient release with no illuminate/* requirement "supports" everything: never a candidate.
+                self::version('1.5.0', ['php' => '>=5.4']),
             ],
             12,
             '8.2',
