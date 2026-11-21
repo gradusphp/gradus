@@ -10,6 +10,8 @@ use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Audit\UpgradePlanner;
 use LaravelUpgrader\Audit\UpgradeStep;
 use LaravelUpgrader\Baseline\Difference;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Baseline\TestUserManager;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\Project;
 use LaravelUpgrader\Project\ProjectInspector;
@@ -60,6 +62,9 @@ final class UpgradeRunner
         try {
             return $this->execute($options);
         } catch (UpgradeFailed $e) {
+            if (TestUser::load(rtrim((string) (realpath($options->path) ?: $options->path), '/')) !== null) {
+                $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: laravel-upgrader test-user:remove';
+            }
             // What was done and found so far matters most when the run stops.
             if ($this->commits !== []) {
                 $this->io->section('Commits made');
@@ -185,6 +190,11 @@ final class UpgradeRunner
         }
 
         $this->summary($branch, $startBranch);
+
+        if ($options->removeTestUser && TestUser::load($path) !== null) {
+            $deleted = (new TestUserManager($path, $binaries->for($php)))->remove();
+            $this->io->writeln('Test user ' . TestUser::EMAIL . ' removed (' . implode(', ', array_map(static fn ($t, $n) => "{$t}: {$n}", array_keys($deleted), $deleted)) . ').');
+        }
 
         return 0;
     }

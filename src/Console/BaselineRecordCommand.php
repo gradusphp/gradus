@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace LaravelUpgrader\Console;
 
 use LaravelUpgrader\Baseline\FormLogin;
+use LaravelUpgrader\Baseline\LoginConfig;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Baseline\TestUserManager;
+use Symfony\Component\Console\Input\InputOption;
 use LaravelUpgrader\Baseline\RouteDiscovery;
 use LaravelUpgrader\Baseline\Snapshot;
 use LaravelUpgrader\Project\ProjectInspector;
@@ -23,8 +27,8 @@ final class BaselineRecordCommand extends BaselineCommand
      */
     private function sessionKiller(\LaravelUpgrader\Baseline\Baseline $baseline, \LaravelUpgrader\Baseline\LoginConfig $login, string $url): ?string
     {
-        $password = getenv(self::PASSWORD_ENV);
-        if (!is_string($password) || $password === '') {
+        $password = $this->sessionPassword;
+        if ($password === null || $password === '') {
             return null;
         }
         $http = $this->http();
@@ -61,6 +65,31 @@ final class BaselineRecordCommand extends BaselineCommand
         return null;
     }
 
+    protected function configure(): void
+    {
+        parent::configure();
+        $this
+            ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create the tool\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
+            ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user the test user copies (default: the most privileged active users, tried in order)');
+    }
+
+    private function createTestUser(InputInterface $input, string $path, string $url, SymfonyStyle $io): LoginConfig
+    {
+        $loginPath = $input->getOption('login-url');
+        if ($loginPath === null) {
+            throw new \InvalidArgumentException('--create-test-user needs --login-url, the page with the login form.');
+        }
+        $manager = new TestUserManager($path, (string) $input->getOption('php-binary'));
+        $user = $manager->create(
+            $input->getOption('test-user-like'),
+            TestUserManager::signInCheck($this->http(), $url, (string) $loginPath),
+            static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}"),
+        );
+        $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .laravel-upgrader/test-user.json, removed when the upgrade completes.");
+
+        return TestUserManager::loginConfig((string) $loginPath);
+    }
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
@@ -75,7 +104,9 @@ final class BaselineRecordCommand extends BaselineCommand
             $path = (string) $input->getArgument('path');
             $project = (new ProjectInspector())->inspect($path);
             $routes = (new RouteDiscovery((string) $input->getOption('php-binary')))->discover($project->path);
-            $login = $this->loginConfig($input);
+            $login = $input->getOption('create-test-user')
+                ? $this->createTestUser($input, $project->path, (string) $url, $io)
+                : $this->loginConfig($input);
             $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());
@@ -91,6 +122,7 @@ final class BaselineRecordCommand extends BaselineCommand
 
         $dir = $this->baselineDir($input);
         $baseline->save($dir);
+        TestUser::keepOutOfGit($project->path);
 
         $byStatus = [];
         $failed = 0;

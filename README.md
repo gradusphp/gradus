@@ -39,7 +39,10 @@ bin/laravel-upgrader audit /path/to/app -f pdf --lang=it \
 # Behavioral baseline, on a working copy served locally or on staging (never production)
 bin/laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --login-user=test@example.com         # password asked, never saved
+bin/laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+    --login-url=/login --create-test-user                    # the tool creates its own test user
 bin/laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
+bin/laravel-upgrader test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
 
 # AI agents found on this machine
 bin/laravel-upgrader agents
@@ -86,6 +89,8 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 ## Behavioral baseline
 
 `baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.laravel-upgrader/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. The tool finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LARAVEL_UPGRADER_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
+
+**Test user created by the tool** (`--create-test-user`): the tool copies an existing active user with the most permissions (Spatie roles, admin flags or levels; or the one given with `--test-user-like=<id>`), so the copy inherits whatever columns, flags and roles the app relies on. It gets a standard identity, `laravel-upgrader@sandbox.invalid` / username `laravel-upgrader`, a **random** password (never a fixed one: a published default password would be an open admin login wherever a test user survived), no personal data and no two-factor secret. Candidates are tried until signing in actually works. The password is stored in `.laravel-upgrader/test-user.json` (mode 0600; the folder is added to `.git/info/exclude`), so `baseline:compare` and `upgrade` sign in without asking. The user and every row pointing to it are removed when `upgrade` completes, kept when it stops (to verify again), and removable any time with `test-user:remove`. It refuses to run when `APP_ENV=production`.
 
 The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database. Pending migrations in that copy are another common cause: run them on the copy before recording.
 

@@ -1,0 +1,294 @@
+<?php
+
+/*
+ * laravel-upgrader test user helper. Runs INSIDE the app (its PHP binary, config and database), so it works with
+ * whatever driver, hasher and user model the app has, from Laravel 9 to 13.
+ *
+ *   php test-user-helper.php <app path> <input.json>
+ *   input: {"action": "candidates"|"create"|"remove", "email", "username", "password", "template"}
+ *
+ * Prints "@@LU@@" followed by a JSON result. Never prints the password.
+ */
+
+declare(strict_types=1);
+
+$input = json_decode((string) file_get_contents($argv[2]), true);
+chdir($argv[1]);
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+$out = static function (array $data) { // no `never`: Laravel 9 apps may run PHP 8.0
+    echo "\n@@LU@@" . json_encode($data);
+    exit(0);
+};
+
+if ($app->environment('production')) {
+    $out(['error' => 'APP_ENV is production: test users are only created on working copies.']);
+}
+
+$guard = config('auth.defaults.guard');
+$provider = config("auth.guards.{$guard}.provider") ?? 'users';
+$modelClass = config("auth.providers.{$provider}.model");
+if (!is_string($modelClass) || !class_exists($modelClass)) {
+    $out(['error' => 'The app has no Eloquent user model in config/auth.php: create the test user by hand.']);
+}
+$model = new $modelClass();
+$table = $model->getTable();
+$pk = $model->getKeyName();
+$db = $model->getConnection();
+$schema = $db->getSchemaBuilder();
+$columns = $schema->getColumnListing($table);
+$has = static fn (string $c) => in_array($c, $columns, true);
+$morphTypes = array_values(array_unique([$modelClass, $model->getMorphClass()]));
+$passwordColumn = method_exists($model, 'getAuthPasswordName') ? $model->getAuthPasswordName() : 'password';
+
+$allTables = static function () use ($schema): array {
+    if (method_exists($schema, 'getTables')) {            // Laravel 11+
+        return array_map(static fn ($t) => is_array($t) ? $t['name'] : $t->name, $schema->getTables());
+    }
+    if (method_exists($schema, 'getAllTables')) {          // Laravel 9-10 (MySQL, SQLite, Postgres)
+        return array_map(static fn ($t) => (string) array_values((array) $t)[0], $schema->getAllTables());
+    }
+
+    return [];
+};
+
+/** Tables that point to a user: [table => [column, morph?]] */
+$references = static function () use ($allTables, $schema, $table): array {
+    $refs = [];
+    foreach ($allTables() as $other) {
+        if ($other === $table || $other === 'migrations') {
+            continue;
+        }
+        $cols = $schema->getColumnListing($other);
+        if (in_array('model_id', $cols, true) && in_array('model_type', $cols, true)) {
+            $refs[$other] = ['model_id', true, $cols];
+        } elseif (in_array('user_id', $cols, true)) {
+            $refs[$other] = ['user_id', false, $cols];
+        }
+    }
+
+    return $refs;
+};
+
+// The test user is found by its standard email, or its standard username when the table has no email column.
+$identity = $has('email') ? ['email', (string) ($input['email'] ?? '')] : [array_values(array_filter(['username', 'user_name', 'login'], $has))[0] ?? null, (string) ($input['username'] ?? '')];
+$remove = static function () use ($db, $table, $pk, $identity, $references, $morphTypes): array {
+    if ($identity[0] === null || $identity[1] === '') {
+        return [];
+    }
+    $email = $identity[1];
+    $ids = $db->table($table)->where($identity[0], $identity[1])->pluck($pk)->all();
+    $deleted = [];
+    if ($ids === []) {
+        return $deleted;
+    }
+    foreach ($references() as $other => [$column, $morph]) {
+        $query = $db->table($other)->whereIn($column, $ids);
+        if ($morph) {
+            $query->whereIn('model_type', $morphTypes);
+        }
+        $count = $query->delete();
+        if ($count > 0) {
+            $deleted[$other] = $count;
+        }
+    }
+    foreach (['password_resets', 'password_reset_tokens'] as $resets) {
+        try {
+            $db->table($resets)->where('email', $email)->delete();
+        } catch (Throwable) {
+        }
+    }
+    $deleted[$table] = $db->table($table)->whereIn($pk, $ids)->delete();
+
+    return $deleted;
+};
+
+$isActive = static function (array $row): bool {
+    foreach (['deleted_at', 'banned_at', 'blocked_at', 'disabled_at'] as $c) {
+        if (array_key_exists($c, $row) && $row[$c] !== null) {
+            return false;
+        }
+    }
+    foreach (['banned', 'is_banned', 'blocked', 'is_blocked', 'suspended', 'is_suspended', 'disabled', 'user_deleted', 'is_deleted'] as $c) {
+        if (array_key_exists($c, $row) && (string) $row[$c] !== '' && (string) $row[$c] !== '0') {
+            return false;
+        }
+    }
+    foreach (['is_active', 'active', 'enabled', 'is_enabled', 'email_active', 'status'] as $c) {
+        if (array_key_exists($c, $row) && in_array((string) $row[$c], ['0', 'inactive', 'disabled', 'suspended'], true)) {
+            return false;
+        }
+    }
+
+    return true;
+};
+
+$action = $input['action'] ?? '';
+$email = (string) ($input['email'] ?? '');
+
+if ($action === 'remove') {
+    $out(['deleted' => $remove()]);
+}
+
+if ($action === 'candidates') {
+    // Most privileged active users first: Spatie role permissions, then admin flags and levels.
+    $rows = $db->table($table)->get()->map(static fn ($r) => (array) $r)->filter($isActive)->filter(static fn ($r) => ($r['email'] ?? null) !== $email);
+    $score = [];
+    foreach ($rows as $row) {
+        $s = 0;
+        foreach (['is_superadmin' => 100000, 'is_super_admin' => 100000, 'superadmin' => 100000, 'is_admin' => 10000, 'admin' => 10000] as $c => $w) {
+            if (isset($row[$c]) && (string) $row[$c] === '1') {
+                $s += $w;
+            }
+        }
+        foreach (['auth_level', 'level', 'user_level', 'access_level'] as $c) {
+            if (isset($row[$c]) && is_numeric($row[$c])) {
+                $s += (int) $row[$c] * 100;
+            }
+        }
+        $score[(string) $row[$pk]] = $s;
+    }
+    if ($schema->hasTable('model_has_roles') && $schema->hasTable('role_has_permissions')) {
+        $perRole = $db->table('role_has_permissions')->selectRaw('role_id, count(*) as n')->groupBy('role_id')->pluck('n', 'role_id')->all();
+        foreach ($db->table('model_has_roles')->whereIn('model_type', $morphTypes)->get() as $link) {
+            if (isset($score[(string) $link->model_id])) {
+                $score[(string) $link->model_id] += 1000 + (int) ($perRole[$link->role_id] ?? 0) * 10;
+            }
+        }
+    }
+    arsort($score);
+    $out(['candidates' => array_slice(array_keys($score), 0, 8), 'table' => $table]);
+}
+
+if ($action !== 'create') {
+    $out(['error' => "Unknown action {$action}"]);
+}
+
+// A stale test user from an interrupted run is removed first.
+$remove();
+
+$template = $db->table($table)->where($pk, $input['template'])->first();
+if ($template === null) {
+    $out(['error' => "Template user {$input['template']} not found in {$table}."]);
+}
+$template = (array) $template;
+$row = $template;
+unset($row[$pk]);
+$changed = [];
+$set = static function (string $column, mixed $value) use (&$row, &$changed, $has): void {
+    if ($has($column) || array_key_exists($column, $row)) {
+        $row[$column] = $value;
+        $changed[$column] = true;
+    }
+};
+
+$now = date('Y-m-d H:i:s');
+foreach (array_keys($row) as $column) {
+    $lc = strtolower($column);
+    $value = $row[$column];
+    if ($lc === 'email') {
+        $set($column, $email);
+    } elseif (in_array($lc, ['username', 'user_name', 'login', 'nickname', 'alias'], true)) {
+        $set($column, $value === null ? null : (string) $input['username']);
+    } elseif (in_array($lc, ['name', 'first_name', 'firstname', 'given_name'], true)) {
+        $set($column, $value === null ? null : 'Laravel');
+    } elseif (in_array($lc, ['last_name', 'lastname', 'surname', 'family_name'], true)) {
+        $set($column, $value === null ? null : 'Upgrader');
+    } elseif (in_array($lc, ['display_name', 'full_name', 'fullname'], true)) {
+        $set($column, $value === null ? null : 'Laravel Upgrader');
+    } elseif (preg_match('/remember_token|api_token|two_factor|2fa|google2fa|activation|recovery|reset_token|confirmation_token|verification_token|social_(id|token)|provider_id/', $lc)) {
+        $set($column, null);
+    } elseif (str_contains($lc, 'mail') && is_string($value) && str_contains($value, '@')) {
+        $set($column, null);
+    } elseif (!preg_match('/(_active|_enabled|_verified|_confirmed|_id|_at|_count|_ext|_notification\w*)$/', $lc)
+        && preg_match('/phone|mobile|tel$|telephone|cell|address|street|city|zip|postal|province|region|birth|avatar|photo|picture|^lat$|^lng$|^lon|latitude|longitude|actuallat|actuallng|fiscal|tax_?code|vat|iban|ssn|piva|codice/', $lc)
+        && $value !== null && !is_int($value) && !is_float($value)) {
+        $set($column, null);
+    } elseif (in_array($lc, ['created_at', 'updated_at'], true)) {
+        $set($column, $now);
+    } elseif ($lc === 'email_verified_at') {
+        $set($column, $now);
+    } elseif (in_array($lc, ['deleted_at', 'last_login', 'last_login_at', 'last_seen_at'], true)) {
+        $set($column, null);
+    }
+}
+$row[$passwordColumn] = Illuminate\Support\Facades\Hash::make((string) $input['password']);
+
+// Insert, adapting to the table's constraints: NOT NULL columns get the template's value (or ''), a primary key
+// without auto-increment gets the next free value, a unique column that still collides gets a suffix.
+$id = null;
+for ($attempt = 0; $attempt < 15; $attempt++) {
+    try {
+        if (array_key_exists($pk, $row)) {
+            $db->table($table)->insert($row);
+            $id = $row[$pk];
+        } else {
+            $id = $db->table($table)->insertGetId($row, $pk);
+        }
+        break;
+    } catch (Illuminate\Database\QueryException $e) {
+        $message = $e->getMessage();
+        if (preg_match("/Column '(\\w+)' cannot be null|NOT NULL constraint failed: \\w+\\.(\\w+)|null value in column \"(\\w+)\"/", $message, $m)) {
+            $column = $m[1] ?: ($m[2] ?? '') ?: ($m[3] ?? '');
+            // A personal column that may not be empty: an empty string, unless the column is numeric.
+            $row[$column] = $template[$column] !== null && (!isset($changed[$column]) || is_numeric($template[$column])) ? $template[$column] : '';
+            continue;
+        }
+        if (preg_match('/Incorrect \\w+ value: .* for column (\\S+)/', $message, $m)) {
+            $parts = explode('.', str_replace(['`', '"', "'"], '', $m[1]));
+            $column = end($parts);
+            if (array_key_exists($column, $template)) {
+                $row[$column] = $template[$column];
+                continue;
+            }
+        }
+        if (preg_match("/Field '(\\w+)' doesn't have a default value/", $message, $m) && $m[1] === $pk) {
+            $max = $db->table($table)->max($pk);
+            $row[$pk] = is_numeric($max) ? (int) $max + 1 : uniqid('lu');
+            continue;
+        }
+        // Duplicate: MySQL names the value, SQLite the columns ("UNIQUE constraint failed: users.alias"), Postgres the key.
+        $colliding = [];
+        if (preg_match("/Duplicate entry '([^']*)'/", $message, $m)) {
+            $colliding = array_keys(array_filter($row, static fn ($v, $c) => is_string($v) && $v !== '' && str_contains($m[1], $v), ARRAY_FILTER_USE_BOTH));
+        } elseif (preg_match('/UNIQUE constraint failed: ([\w., ]+)/', $message, $m) || preg_match('/Key \(([\w, ]+)\)=/', $message, $m)) {
+            $colliding = array_map(static fn (string $c) => trim(str_contains($c, '.') ? substr($c, strrpos($c, '.') + 1) : $c), explode(',', $m[1]));
+        }
+        $colliding = array_values(array_filter($colliding, static fn ($c) => $c !== $pk && $c !== $passwordColumn && is_string($row[$c] ?? null) && $row[$c] !== ''));
+        if ($colliding !== []) {
+            $row[$colliding[0]] = substr((string) $row[$colliding[0]], 0, 40) . '-lu' . bin2hex(random_bytes(3));
+            continue;
+        }
+        $out(['error' => 'Could not insert the test user: ' . substr($message, 0, 300)]);
+    }
+}
+if ($id === null) {
+    $out(['error' => 'Could not insert the test user after several attempts.']);
+}
+
+// Permissions usually live next to the user: copy the template's rows in link tables (roles, permissions, teams…).
+$copied = [];
+foreach ($references() as $other => [$column, $morph, $cols]) {
+    $structural = array_filter($cols, static fn (string $c) => !preg_match('/^(id|.*_id|model_type|created_at|updated_at|team_id|.*_type)$/', $c));
+    if (count($cols) > 5 || $structural !== []) {
+        continue; // content, not a link table
+    }
+    $query = $db->table($other)->where($column, $template[$pk]);
+    if ($morph) {
+        $query->whereIn('model_type', $morphTypes);
+    }
+    foreach ($query->get() as $link) {
+        $link = (array) $link;
+        unset($link['id']);
+        $link[$column] = $id;
+        try {
+            $db->table($other)->insert($link);
+            $copied[$other] = ($copied[$other] ?? 0) + 1;
+        } catch (Throwable) {
+        }
+    }
+}
+
+$out(['id' => $id, 'table' => $table, 'copied' => $copied, 'username_column' => array_values(array_intersect(['username', 'user_name', 'login'], array_keys($row)))[0] ?? null]);

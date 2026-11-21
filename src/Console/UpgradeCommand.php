@@ -7,6 +7,7 @@ namespace LaravelUpgrader\Console;
 use LaravelUpgrader\Audit\PackageCompatibility;
 use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Baseline\Baseline;
+use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Upgrade\UpgradeFailed;
 use LaravelUpgrader\Upgrade\UpgradeOptions;
@@ -37,6 +38,7 @@ final class UpgradeCommand extends Command
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.laravel-upgrader/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
+            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user after a successful upgrade (default: removed)')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show the plan without changing anything');
     }
 
@@ -84,6 +86,7 @@ final class UpgradeCommand extends Command
                 testDbIsDisposable: (bool) $input->getOption('test-db-is-disposable'),
                 baselineDir: $baselineDir,
                 loginPassword: $password,
+                removeTestUser: !$input->getOption('keep-test-user'),
             )) === 0 ? self::SUCCESS : self::FAILURE;
         } catch (UpgradeFailed $e) {
             $io->error(['Upgrade stopped.', $e->getMessage()]);
@@ -110,6 +113,10 @@ final class UpgradeCommand extends Command
         $password = getenv(BaselineCommand::PASSWORD_ENV);
         if (is_string($password) && $password !== '') {
             return $password;
+        }
+        $testUser = TestUser::load(dirname($baselineDir, 2));
+        if ($testUser !== null && $testUser->email === $login->username) {
+            return $testUser->password;
         }
         if (!$input->isInteractive()) {
             throw new UpgradeFailed('The baseline signs in as ' . $login->username . ': set $' . BaselineCommand::PASSWORD_ENV . ' when running non-interactively.');

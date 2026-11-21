@@ -8,6 +8,7 @@ use LaravelUpgrader\Baseline\BaselineRecorder;
 use LaravelUpgrader\Baseline\FormLogin;
 use LaravelUpgrader\Baseline\LoginConfig;
 use LaravelUpgrader\Baseline\ResponseNormalizer;
+use LaravelUpgrader\Baseline\TestUser;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,6 +21,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 abstract class BaselineCommand extends Command
 {
     public const PASSWORD_ENV = 'LARAVEL_UPGRADER_LOGIN_PASSWORD';
+
+    /** The password used to sign in during this run (kept in memory only, for re-checks). */
+    protected ?string $sessionPassword = null;
 
     protected function configure(): void
     {
@@ -73,6 +77,11 @@ abstract class BaselineCommand extends Command
         }
 
         $password = getenv(self::PASSWORD_ENV);
+        // The tool's own test user: its password is stored with the baseline, nobody has to type it.
+        $testUser = TestUser::load(rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/'));
+        if ($testUser !== null && $login->username === $testUser->email) {
+            $password = $testUser->password;
+        }
         if ($password === false || $password === '') {
             if (!$input->isInteractive()) {
                 throw new \InvalidArgumentException('Password for ' . $login->username . ' not provided: set $' . self::PASSWORD_ENV . ' when running non-interactively.');
@@ -81,6 +90,7 @@ abstract class BaselineCommand extends Command
         }
 
         $cookie = (new FormLogin($this->http()))->login($baseUrl, $login, $password);
+        $this->sessionPassword = $password;
         // stderr: keeps stdout clean for --json consumers.
         $io->getErrorStyle()->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");
 

@@ -21,6 +21,8 @@ final class UpgradeOptions
         public readonly bool $testDbIsDisposable = false,
         public readonly ?string $baselineDir = null,
         public readonly ?string $loginPassword = null,
+        /** Remove the tool's test user once the whole upgrade succeeded. */
+        public readonly bool $removeTestUser = true,
     ) {
     }
 }

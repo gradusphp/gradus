@@ -53,7 +53,9 @@ final class FormLogin
                 throw new LoginFailed("The login form has no field named '{$field}'.");
             }
         }
-        $form[$userField] = $config->username;
+        $userInput = $formNode->filter('input[name="' . $userField . '"]');
+        $looksLikeEmail = str_contains(strtolower($userField), 'mail') || ($userInput->count() > 0 && strtolower((string) $userInput->attr('type')) === 'email');
+        $form[$userField] = $config->alternateUsername !== null && !$looksLikeEmail ? $config->alternateUsername : $config->username;
         $form[$passwordField] = $password;
 
         // Judge the login by the form's own response, not by the page it redirects to:
