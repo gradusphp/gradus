@@ -65,6 +65,23 @@ final class BaselineTest extends TestCase
         );
     }
 
+    public function testLivewireRenderNoiseIsIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $key, string $id, string $sum) => "<div @click=\"open = ! open\" wire:key=\"{$key}\"></div>"
+            . "<div wire:id=\"{$id}\" wire:initial-data=\"{&quot;fingerprint&quot;:{&quot;id&quot;:&quot;{$id}&quot;,&quot;name&quot;:&quot;dossiers&quot;},&quot;serverMemo&quot;:{&quot;htmlHash&quot;:&quot;{$sum}&quot;,&quot;checksum&quot;:&quot;{$sum}{$sum}&quot;}}\"></div>";
+
+        self::assertSame(
+            $normalizer->normalize($page('6b018a75b6b73', 'aB3dE5gH7jK9mN1pQ3sT', '1a2b3c4d'), 'text/html', self::BASE),
+            $normalizer->normalize($page('6b018a9c055c6', 'zY8xW6vU4tS2rQ0pO9nM', '9f8e7d6c'), 'text/html', self::BASE),
+        );
+        self::assertNotSame(
+            $normalizer->normalize('<li wire:key="dossier-1">', 'text/html', self::BASE),
+            $normalizer->normalize('<li wire:key="dossier-2">', 'text/html', self::BASE),
+            'keys made of data are behavior',
+        );
+    }
+
     public function testCsrfTokenInJavascriptWithoutMetaTagIsIgnored(): void
     {
         $normalizer = new ResponseNormalizer();

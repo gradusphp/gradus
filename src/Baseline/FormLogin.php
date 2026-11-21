@@ -40,7 +40,8 @@ final class FormLogin
             throw new LoginFailed("No form with a password field found at {$loginUrl}. Pass the page that shows the login form with --login-url.");
         }
 
-        $passwordField = $config->passwordField ?? $formNode->filter('input[type=password]')->first()->attr('name');
+        $passwordInputs = self::passwordInputs($formNode);
+        $passwordField = $config->passwordField ?? ($passwordInputs->count() > 0 ? $passwordInputs->first()->attr('name') : null);
         $userField = $config->userField ?? self::guessUserField($formNode);
         if ($userField === null || $passwordField === null) {
             throw new LoginFailed('Could not tell which fields hold the username and password. Pass --login-user-field and --login-password-field.');
@@ -96,7 +97,7 @@ final class FormLogin
     private static function loginForm(Crawler $page): ?Crawler
     {
         try {
-            $forms = $page->filter('form')->reduce(static fn (Crawler $form) => $form->filter('input[type=password]')->count() > 0);
+            $forms = $page->filter('form')->reduce(static fn (Crawler $form) => self::passwordInputs($form)->count() > 0);
         } catch (\Throwable) {
             return null; // not HTML
         }
@@ -104,12 +105,37 @@ final class FormLogin
         return $forms->count() > 0 ? $forms->first() : null;
     }
 
+    /**
+     * Password inputs, including those whose type is set by JavaScript for a "show password" toggle
+     * (Alpine's :type="show ? 'password' : 'text'" in Breeze-style forms has no type attribute at all).
+     */
+    private static function passwordInputs(Crawler $form): Crawler
+    {
+        return $form->filter('input')->reduce(static function (Crawler $input) {
+            $type = strtolower((string) ($input->attr('type') ?? ''));
+            if ($type === 'password') {
+                return true;
+            }
+            if (in_array($type, ['hidden', 'checkbox', 'radio', 'submit', 'button'], true)) {
+                return false;
+            }
+            foreach ([':type', 'x-bind:type', 'v-bind:type'] as $bound) {
+                if (str_contains(strtolower((string) $input->attr($bound)), 'password')) {
+                    return true;
+                }
+            }
+
+            return (bool) preg_match('/^(password|passwd|pwd)$/i', (string) ($input->attr('name') ?? $input->attr('id')));
+        });
+    }
+
     private static function guessUserField(Crawler $form): ?string
     {
-        $candidates = $form->filter('input')->reduce(static function (Crawler $input) {
+        $passwords = array_map(static fn (\DOMNode $n) => $n, iterator_to_array(self::passwordInputs($form)));
+        $candidates = $form->filter('input')->reduce(static function (Crawler $input) use ($passwords) {
             $type = strtolower((string) ($input->attr('type') ?? 'text'));
 
-            return in_array($type, ['text', 'email'], true) && $input->attr('name') !== null;
+            return in_array($type, ['text', 'email'], true) && $input->attr('name') !== null && !in_array($input->getNode(0), $passwords, true);
         });
 
         // Prefer an obviously named field, else the first visible text input.

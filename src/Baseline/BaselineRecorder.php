@@ -26,6 +26,8 @@ final class BaselineRecorder
         // Sign-up and invitation pages consume invite tokens; some sign the current user out (seen: completeSignup).
         '#(^|/)(complete-?)?(register|sign-?up)(/|$)#i',
         '#reset-?password|password-?reset|password/reset#i', // completeResetPassword, password-reset/{token}
+        // Switches the session to another user (lab404/laravel-impersonate and similar).
+        '#(^|/)impersonat#i',
 
         '#^_ignition/#',
         '#^(telescope|horizon|_debugbar|pulse)(/|$)#',

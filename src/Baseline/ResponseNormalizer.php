@@ -25,6 +25,10 @@ final class ResponseNormalizer
         // Cache busting on static files: app.js?id=3f2a… (Mix), style.css?time=1795249260 (filemtime), ?v=2…
         // A static file's query string only ever changes its URL, never its content.
         '/(\.(?:js|css|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot))\?[\w.=&;%-]+(?=["\'\s)>])/i' => '$1',
+        // Livewire: random component ids, uniqid() keys, and per-render checksums in wire:initial-data / wire:snapshot
+        '/(wire:id=["\'])[A-Za-z0-9]{20}(?=["\'])/' => '$1{wire-id}',
+        '/((?:&quot;|")(?:checksum|htmlHash)(?:&quot;|")\s*:\s*(?:&quot;|"))[^&"]+/' => '$1{hash}',
+        '/((?:&quot;|")id(?:&quot;|")\s*:\s*(?:&quot;|"))[A-Za-z0-9]{20}(?=&quot;|")/' => '$1{wire-id}',
         // Vite build hashes: /build/assets/app-BxY12abc.js
         '#(/build/assets/[\w.-]+?)-[A-Za-z0-9_-]{8,}\.(js|css)#' => '$1.$2',
     ];
@@ -61,7 +65,13 @@ final class ResponseNormalizer
             $body = str_replace($m[1], '{csrf}', $body);
         }
 
+        // Livewire component ids, wherever they reappear: Livewire.find('…'), <!-- wire-end:… -->, @this.
+        if (preg_match_all('/wire:id=["\']([A-Za-z0-9]{20})["\']/', $body, $ids)) {
+            $body = str_replace(array_unique($ids[1]), '{wire-id}', $body);
+        }
+
         $body = preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $body) ?? $body;
+        $body = self::withoutUniqids($body);
 
         $lines = array_map('rtrim', preg_split('/\R/', $body) ?: []);
 
@@ -93,6 +103,20 @@ final class ResponseNormalizer
         }
 
         return array_map(self::withoutTimings(...), $data);
+    }
+
+    /**
+     * uniqid() values (13 hex digits, the first 8 being the Unix time) change on every request: wire:key="{{ uniqid() }}",
+     * x-on:show-modal6b018a74e0d8c. Only values whose time is within ten years of now are replaced, so ordinary hex
+     * data is left alone.
+     */
+    private static function withoutUniqids(string $body): string
+    {
+        $now = time();
+
+        return preg_replace_callback('/(?<![0-9a-f])[0-9a-f]{13}(?![0-9a-f])/', static function (array $m) use ($now) {
+            return abs(hexdec(substr($m[0], 0, 8)) - $now) < 315_360_000 ? '{uniqid}' : $m[0];
+        }, $body) ?? $body;
     }
 
     private static function isBinary(string $body, ?string $contentType): bool

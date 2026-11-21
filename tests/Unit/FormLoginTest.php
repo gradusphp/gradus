@@ -13,6 +13,28 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class FormLoginTest extends TestCase
 {
+    public function testPasswordFieldWithTypeSetByJavascriptIsFound(): void
+    {
+        $page = '<form method="POST" action="/login"><input type="hidden" name="_token" value="t0k3n">'
+            . '<input id="email" type="email" name="email">'
+            . '<input :type="show ? \'password\' : \'text\'" id="password" name="password"></form>';
+        $posted = null;
+        $http = new \Symfony\Component\HttpClient\MockHttpClient(function (string $method, string $url, array $options) use ($page, &$posted) {
+            if ($method === 'POST') {
+                parse_str((string) ($options['body'] ?? ''), $posted);
+
+                return new \Symfony\Component\HttpClient\Response\MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/home', 'set-cookie: laravel_session=s1; path=/']]);
+            }
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse(str_ends_with($url, '/home') ? '<h1>Home</h1>' : $page, ['http_code' => 200, 'response_headers' => ['content-type: text/html']]);
+        });
+
+        (new \LaravelUpgrader\Baseline\FormLogin($http))->login('http://app.test', new \LaravelUpgrader\Baseline\LoginConfig('/login', 'test@example.com'), 'secret');
+
+        self::assertSame('test@example.com', $posted['email'] ?? null);
+        self::assertSame('secret', $posted['password'] ?? null);
+    }
+
     private const LOGIN_PAGE = <<<'HTML'
         <html><body>
           <form action="/search" method="GET"><input type="text" name="q"></form>
