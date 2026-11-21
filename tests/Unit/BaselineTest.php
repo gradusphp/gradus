@@ -38,6 +38,22 @@ final class BaselineTest extends TestCase
         self::assertStringContainsString('href="/css/app.css"', $a, 'own absolute URLs become relative');
     }
 
+    public function testCacheBustingQueriesOnStaticFilesAreIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $q) => "<link href=\"/assets/css/style.css?{$q}\" rel=\"stylesheet\"><script src='/js/app.js?{$q}'></script>";
+
+        self::assertSame(
+            $normalizer->normalize($page('time=1795249260'), 'text/html', self::BASE),
+            $normalizer->normalize($page('v=2&amp;build=abc'), 'text/html', self::BASE),
+        );
+        self::assertNotSame(
+            $normalizer->normalize('<a href="/report?time=1">', 'text/html', self::BASE),
+            $normalizer->normalize('<a href="/report?time=2">', 'text/html', self::BASE),
+            'queries on app routes are behavior',
+        );
+    }
+
     public function testCsrfTokenIsRemovedFromInlineJavascript(): void
     {
         $normalizer = new ResponseNormalizer();

@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Console;
+
+use LaravelUpgrader\Audit\PackageCompatibility;
+use LaravelUpgrader\Audit\SecureReleaseChecker;
+use LaravelUpgrader\Baseline\Baseline;
+use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Upgrade\UpgradeFailed;
+use LaravelUpgrader\Upgrade\UpgradeOptions;
+use LaravelUpgrader\Upgrade\UpgradeRunner;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\HttpClient\HttpClient;
+
+#[AsCommand(name: 'upgrade', description: 'Apply the upgrade plan on a new git branch, one commit per change, verifying tests and baseline after every step')]
+final class UpgradeCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project: a git working copy, never production', '.')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
+            ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
+            ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
+            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
+            ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: laravel-upgrader/laravel-<target>')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
+            ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show the plan without changing anything');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+
+        $binaries = [];
+        foreach ((array) $input->getOption('php-binary') as $pair) {
+            if (!preg_match('/^(\d+\.\d+)=(.+)$/', (string) $pair, $m)) {
+                $io->error("--php-binary expects version=path, e.g. 8.5=/usr/bin/php8.5; got '{$pair}'.");
+
+                return self::INVALID;
+            }
+            $binaries[$m[1]] = $m[2];
+        }
+        foreach (['php', 'target-php'] as $option) {
+            $value = $input->getOption($option);
+            if ($value !== null && !preg_match('/^\d+\.\d+$/', (string) $value)) {
+                $io->error("--{$option} expects a minor version such as 8.4, got '{$value}'.");
+
+                return self::INVALID;
+            }
+        }
+
+        $path = (string) $input->getArgument('path');
+        $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
+
+        try {
+            $password = $this->loginPassword($baselineDir, $input, $io);
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+            $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);
+
+            return $runner->run(new UpgradeOptions(
+                path: $path,
+                currentPhp: $input->getOption('php'),
+                targetLaravel: $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
+                targetPhp: $input->getOption('target-php'),
+                allowInsecureIntermediate: (bool) $input->getOption('allow-insecure-intermediate'),
+                phpBinaries: $binaries,
+                composer: $input->getOption('composer'),
+                branch: $input->getOption('branch'),
+                dryRun: (bool) $input->getOption('dry-run'),
+                skipTests: (bool) $input->getOption('skip-tests'),
+                testDbIsDisposable: (bool) $input->getOption('test-db-is-disposable'),
+                baselineDir: $baselineDir,
+                loginPassword: $password,
+            )) === 0 ? self::SUCCESS : self::FAILURE;
+        } catch (UpgradeFailed $e) {
+            $io->error(['Upgrade stopped.', $e->getMessage()]);
+            $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported, or delete the branch to start over.');
+
+            return self::FAILURE;
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            $io->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+    }
+
+    /** The baseline's test user password, needed to verify pages behind login: env var or hidden prompt, never stored. */
+    private function loginPassword(string $baselineDir, InputInterface $input, SymfonyStyle $io): ?string
+    {
+        if (!is_file("{$baselineDir}/baseline.json") || $input->getOption('dry-run')) {
+            return null;
+        }
+        $login = Baseline::load($baselineDir)->login;
+        if ($login === null) {
+            return null;
+        }
+        $password = getenv(BaselineCommand::PASSWORD_ENV);
+        if (is_string($password) && $password !== '') {
+            return $password;
+        }
+        if (!$input->isInteractive()) {
+            throw new UpgradeFailed('The baseline signs in as ' . $login->username . ': set $' . BaselineCommand::PASSWORD_ENV . ' when running non-interactively.');
+        }
+
+        return (string) $io->askHidden("Password for test user '{$login->username}' (not saved)");
+    }
+}

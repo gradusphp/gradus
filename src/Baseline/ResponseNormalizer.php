@@ -20,8 +20,9 @@ final class ResponseNormalizer
         // window.Laravel = {csrfToken: "…"} and similar inline config
         '/(["\']?csrf_?token["\']?\s*[:=]\s*["\'])[^"\']*/i' => '$1{csrf}',
         '/(\snonce=["\'])[^"\']*/i' => '$1{nonce}',
-        // Laravel Mix cache busting: app.js?id=3f2a…
-        '/(\.(?:js|css|png|jpe?g|svg|webp|woff2?))\?(?:id|v|ver|version)=[\w.-]+/i' => '$1',
+        // Cache busting on static files: app.js?id=3f2a… (Mix), style.css?time=1795249260 (filemtime), ?v=2…
+        // A static file's query string only ever changes its URL, never its content.
+        '/(\.(?:js|css|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot))\?[\w.=&;%-]+(?=["\'\s)>])/i' => '$1',
         // Vite build hashes: /build/assets/app-BxY12abc.js
         '#(/build/assets/[\w.-]+?)-[A-Za-z0-9_-]{8,}\.(js|css)#' => '$1.$2',
     ];

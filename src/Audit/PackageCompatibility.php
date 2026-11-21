@@ -106,16 +106,28 @@ final class PackageCompatibility
             $best = $insideCurrent[0];
             $note = self::major($latest) > self::major($best) ? "Newer major also compatible: {$latest}." : '';
 
+            $suggested = null;
+
             // A loose constraint ("*", ">=6") can hide a major jump from what is actually installed.
+            // When the installed major already supports the target, pinning it is the smaller change.
             $installed = $dependency->installed;
             if ($installed !== null && ctype_digit(explode('.', $installed)[0]) && self::major($best) > self::major($installed)) {
-                $status = PackageVerdict::BUMP;
-                $note = sprintf('Major jump %d → %d (constraint "%s" already allows it): check its upgrade notes.', self::major($installed), self::major($best), $dependency->constraint);
+                $sameMajor = array_values(array_filter($insideCurrent, static fn (string $v) => self::major($v) === self::major($installed)));
+                if ($sameMajor !== []) {
+                    $best = $sameMajor[0];
+                    $suggested = '^' . self::major($installed) . '.0';
+                    $note = sprintf('Constraint "%s" would allow a jump to %d; %s already supports the target: pin to %s.', $dependency->constraint, self::major($latest), $best, $suggested);
+                } else {
+                    $status = PackageVerdict::BUMP;
+                    $suggested = '^' . $this->majorConstraintOf($best);
+                    $note = sprintf('Major jump %d → %d (constraint "%s" already allows it): check its upgrade notes.', self::major($installed), self::major($best), $dependency->constraint);
+                }
             }
         } else {
             $status = PackageVerdict::BUMP;
             $best = $latest;
-            $note = "Change constraint to ^{$this->majorConstraintOf($best)}.";
+            $suggested = '^' . $this->majorConstraintOf($best);
+            $note = "Change constraint to {$suggested}.";
         }
 
         if ($abandoned !== false) {
@@ -123,7 +135,7 @@ final class PackageCompatibility
             $note = 'Package is abandoned' . (is_string($abandoned) ? "; suggested replacement: {$abandoned}." : '; look for a maintained alternative.');
         }
 
-        return new PackageVerdict($dependency, $status, $best, $note);
+        return new PackageVerdict($dependency, $status, $best, $note, $suggested, $latest);
     }
 
     /**

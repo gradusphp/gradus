@@ -2,7 +2,7 @@
 
 Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
 
-> Status: early development (0.1.0-dev). The read-only `audit` command works; automated upgrades are next.
+> Status: early development (0.1.0-dev). `audit`, `baseline:*` and a first `upgrade` command work; the rule set is still small (see `docs/learned`).
 
 ## Why
 
@@ -51,6 +51,24 @@ bin/laravel-upgrader data:sync
 
 The audit never modifies or executes the project: `composer audit` runs with `--no-plugins --no-scripts`. It contacts Packagist (package names and versions only).
 
+## Upgrade
+
+```bash
+bin/laravel-upgrader upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
+bin/laravel-upgrader upgrade /path/to/copy --php=8.3               # apply it on a new branch
+bin/laravel-upgrader upgrade /path/to/copy --php=8.3 --target-php=8.4
+```
+
+Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `laravel-upgrader/laravel-<target>` and never pushes, pulls or touches remotes. Every change is its own commit:
+
+1. **Before each Laravel step**, rules that need the old version (e.g. duplicate route names: the name keeps pointing to the route it resolves to today).
+2. **Dependencies**: `laravel/framework`, the packages the audit found incompatible, and the skeleton's tool versions (`data/skeleton.json`, so `phpunit` and `collision` agree), then one `composer update -W`. Composer never runs with `--no-security-blocking`, except for an intermediate major you explicitly asked to stop on.
+3. **Code rules** for each major crossed (Carbon 3 `diffIn*()`, PHPUnit 12 attributes, Laravel Excel 4 return types, PHP 8.5 `PDO::MYSQL_ATTR_*`). They edit the exact spots found through the PHP AST, so diffs stay minimal; what they find but cannot change safely is listed at the end.
+4. **PHP steps** resolve the lock for the lowest PHP of the step (`config.platform.php`) and check it installs on both versions, so the code can be deployed before the server switches PHP. A package that refuses the new PHP is unblocked by moving the direct requirement that pulls it in.
+5. **Verification after every step**: the app's tests, compared by name with the run before any change (only new failures count, and tests that silently stopped running are caught), and the baseline if one was recorded (the tool serves the app with the step's PHP and signs in with `$LARAVEL_UPGRADER_LOGIN_PASSWORD`).
+
+The run stops at the first regression and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
+
 ## How the plan is built
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
@@ -80,7 +98,7 @@ The baseline is only as good as the data behind it: if many routes already fail 
 1. ~~Audit, upgrade plan, package compatibility, vulnerabilities~~
 2. ~~Client PDF report with effort estimate~~
 3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
-4. Upgrade steps: PHP (Rector sets), Laravel N→N+1 (rector-laravel + own rules), Composer resolution
+4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
 5. Agent loop for what rules cannot fix, bounded retries, stop and report when stuck
 6. MCP server so any agent can drive the tool
 7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine

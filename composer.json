@@ -10,6 +10,7 @@
         "composer/metadata-minifier": "^1.0",
         "composer/semver": "^3.4",
         "dompdf/dompdf": "^3.1",
+        "nikic/php-parser": "^5.0",
         "symfony/browser-kit": "^7.1",
         "symfony/console": "^7.1",
         "symfony/css-selector": "^7.1",

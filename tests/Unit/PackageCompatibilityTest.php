@@ -137,6 +137,26 @@ final class PackageCompatibilityTest extends TestCase
 
         self::assertSame(PackageVerdict::BUMP, $verdict->status);
         self::assertStringContainsString('6 → 8', $verdict->note);
+        self::assertSame('^8.5', $verdict->suggestedConstraint);
+    }
+
+    public function testLooseConstraintIsPinnedWhenTheInstalledMajorSupportsTheTarget(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('spatie/laravel-permission', '*', '6.10.1', false),
+            [
+                self::version('8.5.0', ['php' => '^8.3', 'illuminate/support' => '^12.0|^13.0']),
+                self::version('6.25.0', ['php' => '^8.0', 'illuminate/support' => '^8.12|^9.0|^10.0|^11.0|^12.0|^13.0']),
+                self::version('6.10.1', ['php' => '^8.0', 'illuminate/support' => '^8.12|^9.0|^10.0|^11.0']),
+            ],
+            12,
+            '8.5',
+        );
+
+        self::assertSame(PackageVerdict::OK, $verdict->status);
+        self::assertSame('6.25.0', $verdict->bestVersion);
+        self::assertSame('^6.0', $verdict->suggestedConstraint);
+        self::assertSame('8.5.0', $verdict->latestCompatible);
     }
 
     public function testPhpRequirementIsRespected(): void

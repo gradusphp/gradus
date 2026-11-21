@@ -24,6 +24,10 @@ final class PackageVerdict
         public readonly string $status,
         public readonly ?string $bestVersion,
         public readonly string $note,
+        /** Constraint to write in composer.json for the target, or null when the current one is right. */
+        public readonly ?string $suggestedConstraint = null,
+        /** Newest stable release compatible with the target, even outside the current constraint. */
+        public readonly ?string $latestCompatible = null,
     ) {
     }
 }

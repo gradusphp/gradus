@@ -1,0 +1,18 @@
+{
+    "_comment": "Versions the laravel/laravel skeleton and the official upgrade guide use for each major. Applied only to packages the app already requires, in whichever section it requires them.",
+    "11": {
+        "laravel/tinker": "^2.9",
+        "nunomaduro/collision": "^8.1",
+        "phpunit/phpunit": "^11.0.1"
+    },
+    "12": {
+        "laravel/tinker": "^2.10.1",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^11.5.3"
+    },
+    "13": {
+        "laravel/tinker": "^3.0",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.0"
+    }
+}

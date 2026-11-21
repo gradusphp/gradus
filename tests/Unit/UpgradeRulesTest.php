@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Audit\UpgradeStep;
+use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
+use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
+use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
+use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
+use LaravelUpgrader\Upgrade\StepContext;
+use LaravelUpgrader\Upgrade\TestRun;
+use PHPUnit\Framework\TestCase;
+
+final class UpgradeRulesTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/lu-rules-' . bin2hex(random_bytes(4));
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    private function file(string $relative, string $code): void
+    {
+        @mkdir(dirname("{$this->dir}/{$relative}"), 0777, true);
+        file_put_contents("{$this->dir}/{$relative}", $code);
+    }
+
+    private function read(string $relative): string
+    {
+        return (string) file_get_contents("{$this->dir}/{$relative}");
+    }
+
+    private static function laravelStep(int $from, int $to, array $before = [], array $after = []): StepContext
+    {
+        return new StepContext(new UpgradeStep(UpgradeStep::LARAVEL, (string) $from, (string) $to, ''), range($from + 1, $to), '8.3', '8.3', $before, $after);
+    }
+
+    public function testCarbonDiffInKeepsCarbon2Results(): void
+    {
+        $this->file('app/Service.php', <<<'PHP'
+            <?php
+            class Service {
+                public function f($a, $b, $c) {
+                    $days = $a->diffInDays($b);
+                    $cast = (int) $a->diffInDays($b);
+                    $guarded = $a->gt($b) ? 0 : (int) $a->diffInDays($b);
+                    $signed = $a->diffInDays($b, false);
+                    $abs = abs($a->diffInHours($c));
+                    $done = (int) abs($a->diffInMinutes($c));
+                    $nested = \Carbon\Carbon::parse($c->start)->diffInDays(\Carbon\Carbon::now());
+                    $label = "{$a->diffInDays($b)} days";
+                }
+            }
+            PHP);
+
+        $rule = new CarbonDiffInRule();
+        self::assertTrue($rule->appliesTo(self::laravelStep(10, 12)));
+        self::assertFalse($rule->appliesTo(self::laravelStep(10, 11)));
+        $outcome = $rule->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['app/Service.php'], $outcome->changedFiles);
+        $code = $this->read('app/Service.php');
+        self::assertStringContainsString('$days = (int) abs($a->diffInDays($b));', $code);
+        self::assertStringContainsString('$cast = (int) abs($a->diffInDays($b));', $code);
+        self::assertStringContainsString('? 0 : (int) abs($a->diffInDays($b));', $code);
+        self::assertStringContainsString('$signed = (int) $a->diffInDays($b, false);', $code, 'an explicit $absolute keeps its sign');
+        self::assertStringContainsString('$abs = (int) abs($a->diffInHours($c));', $code);
+        self::assertStringContainsString('$done = (int) abs($a->diffInMinutes($c));', $code, 'already safe: unchanged');
+        self::assertStringContainsString('$nested = (int) abs(\Carbon\Carbon::parse($c->start)->diffInDays(\Carbon\Carbon::now()));', $code);
+        self::assertStringContainsString('$label = "{$a->diffInDays($b)} days";', $code, 'inside a string a cast is not valid PHP: left alone');
+        self::assertStringContainsString('inside a string', implode("\n", $outcome->notes));
+        self::assertNotNull(\LaravelUpgrader\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
+
+        // Idempotent: a second run changes nothing.
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles);
+    }
+
+    public function testCarbonDiffInInBladeTemplates(): void
+    {
+        $this->file('resources/views/list.blade.php', <<<'BLADE'
+            @php
+                $daysDiff = \Carbon\Carbon::parse($value->start)->diffInDays(\Carbon\Carbon::now());
+            @endphp
+            <span>{{ $a->diffInDays($b) }} giorni</span>
+            @if($a->diffInDays($b) > 30) <b>late</b> @endif
+            <p>{{ $name }}</p>
+            BLADE);
+
+        (new CarbonDiffInRule())->apply($this->dir, self::laravelStep(11, 12));
+        $blade = $this->read('resources/views/list.blade.php');
+
+        self::assertStringContainsString('$daysDiff = (int) abs(\Carbon\Carbon::parse($value->start)->diffInDays(\Carbon\Carbon::now()));', $blade);
+        self::assertStringContainsString('{{ (int) abs($a->diffInDays($b)) }} giorni', $blade);
+        self::assertStringContainsString('@if((int) abs($a->diffInDays($b)) > 30)', $blade);
+        self::assertStringContainsString('<p>{{ $name }}</p>', $blade);
+    }
+
+    public function testPhpUnitAnnotationsBecomeAttributes(): void
+    {
+        $this->file('tests/Feature/DatesTest.php', <<<'PHP'
+            <?php
+            namespace Tests\Feature;
+
+            class DatesTest extends \Tests\TestCase
+            {
+                /**
+                 * @dataProvider invalidDates
+                 */
+                public function test_store(string $value): void {}
+
+                /**
+                 * Keeps the description.
+                 *
+                 * @test
+                 * @group slow
+                 * @depends test_store
+                 */
+                public function it_works(): void {}
+
+                /** @test */
+                public function one_liner(): void {}
+
+                /** @dataProvider \Tests\Data::dates */
+                public function external(string $d): void {}
+            }
+            PHP);
+
+        $step = self::laravelStep(12, 13, ['phpunit/phpunit' => '11.5.58'], ['phpunit/phpunit' => '12.5.45']);
+        $rule = new PhpUnitAttributesRule();
+        self::assertTrue($rule->appliesTo($step));
+        $rule->apply($this->dir, $step);
+        $code = $this->read('tests/Feature/DatesTest.php');
+
+        self::assertStringContainsString("    #[\\PHPUnit\\Framework\\Attributes\\DataProvider('invalidDates')]\n    public function test_store", $code);
+        self::assertStringContainsString("     * Keeps the description.\n     *\n     */\n    #[\\PHPUnit\\Framework\\Attributes\\Test]\n    #[\\PHPUnit\\Framework\\Attributes\\Group('slow')]\n    #[\\PHPUnit\\Framework\\Attributes\\Depends('test_store')]\n    public function it_works", $code);
+        self::assertStringContainsString("    #[\\PHPUnit\\Framework\\Attributes\\Test]\n    public function one_liner", $code);
+        self::assertStringContainsString("#[\\PHPUnit\\Framework\\Attributes\\DataProviderExternal(\\Tests\\Data::class, 'dates')]", $code);
+        self::assertStringNotContainsString('@dataProvider', $code);
+        self::assertNotNull(\LaravelUpgrader\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
+    }
+
+    public function testPdoMysqlConstantsAreGuarded(): void
+    {
+        $this->file('config/database.php', <<<'PHP'
+            <?php
+            return ['options' => extension_loaded('pdo_mysql') ? array_filter([
+                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_KEY : \PDO::MYSQL_ATTR_SSL_KEY) => env('X'),
+            ]) : []];
+            PHP);
+
+        $step = new StepContext(new UpgradeStep(UpgradeStep::PHP, '8.3', '8.5', ''), [], '8.3', '8.5');
+        $rule = new PdoMysqlConstantsRule();
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(new StepContext(new UpgradeStep(UpgradeStep::PHP, '8.3', '8.4', ''), [], '8.3', '8.4')));
+        $rule->apply($this->dir, $step);
+        $code = $this->read('config/database.php');
+
+        self::assertStringContainsString('(PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env(', $code);
+        self::assertSame(1, substr_count($code, 'ATTR_SSL_KEY : \PDO::MYSQL_ATTR_SSL_KEY'), 'already guarded: unchanged');
+    }
+
+    public function testLaravelExcel4ReturnTypes(): void
+    {
+        $this->file('app/Exports/ActivityExport.php', <<<'PHP'
+            <?php
+            namespace App\Exports;
+
+            use Maatwebsite\Excel\Concerns\FromCollection;
+            use Maatwebsite\Excel\Concerns\WithHeadings;
+            use Maatwebsite\Excel\Concerns\WithStyles;
+            use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+
+            class ActivityExport implements FromCollection, WithHeadings, WithStyles
+            {
+                public function collection()
+                {
+                    return collect([])->map(function ($row) {
+                        return $row;
+                    });
+                }
+
+                public function headings(): array
+                {
+                    return ['A'];
+                }
+
+                public function styles(Worksheet $sheet)
+                {
+                    $sheet->getStyle('A1')->getFont()->setBold(true);
+                    collect([1])->each(function ($i) {
+                        return $i;
+                    });
+                }
+            }
+            PHP);
+
+        $step = self::laravelStep(12, 13, ['maatwebsite/excel' => '3.1.70'], ['maatwebsite/excel' => '4.0.7']);
+        (new LaravelExcel4Rule())->apply($this->dir, $step);
+        $code = $this->read('app/Exports/ActivityExport.php');
+
+        self::assertStringContainsString('public function collection(): \Illuminate\Support\Enumerable', $code);
+        self::assertSame(1, substr_count($code, 'headings(): array'), 'already typed: unchanged');
+        self::assertStringContainsString("public function styles(Worksheet \$sheet): ?array", $code);
+        self::assertStringContainsString("        });\n\n        return null;\n    }", $code, 'a return inside a closure does not count');
+        self::assertNotNull(\LaravelUpgrader\Upgrade\Rule\SourceEdits::parse($code));
+    }
+
+    public function testTestRunComparisonCatchesSilentlyDroppedTests(): void
+    {
+        $junit = static fn (array $cases) => '<?xml version="1.0"?><testsuites><testsuite>' . implode('', array_map(
+            static fn ($c) => '<testcase class="T" name="' . $c[0] . '">' . ($c[1] ? '<error>T::' . $c[0] . "\nArgumentCountError: Too few arguments</error>" : '') . '</testcase>',
+            $cases,
+        )) . '</testsuite></testsuites>';
+
+        $before = TestRun::fromJunit($junit([['a', false], ['b with data set #0', false], ['b with data set #1', false], ['old', true]]));
+        $after = TestRun::fromJunit($junit([['a', false], ['b', true], ['old', true]]));
+
+        self::assertSame(['T::b' => 'ArgumentCountError: Too few arguments'], $after->newFailuresSince($before));
+        self::assertSame(['T::b with data set #0', 'T::b with data set #1'], $after->missingSince($before));
+    }
+    public function testRouteDefinitionsAreMatchedToTheMostSpecificUri(): void
+    {
+        $best = new \ReflectionMethod(\LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule::class, 'bestDefinition');
+        $definitions = [
+            ['uri' => '', 'verb' => 'get'],                       // Route::get('/') in a prefix group
+            ['uri' => 'update-status', 'verb' => 'post'],
+            ['uri' => 'acme/update-status', 'verb' => 'post'],
+            ['uri' => 'pending-tasks-list/{$type}', 'verb' => 'get'],
+        ];
+        $route = static fn (string $uri, string $method) => ['uri' => $uri, 'methods' => [$method]];
+
+        self::assertSame('update-status', $best->invoke(null, $definitions, $route('api/update-status', 'POST'))['uri']);
+        self::assertSame('acme/update-status', $best->invoke(null, $definitions, $route('api/acme/update-status', 'POST'))['uri']);
+        self::assertSame('pending-tasks-list/{$type}', $best->invoke(null, $definitions, $route('admin/pending-tasks-list/{$type}', 'GET'))['uri']);
+        self::assertNull($best->invoke(null, $definitions, $route('admin', 'GET')), 'an empty URI never matches');
+        self::assertNull($best->invoke(null, $definitions, $route('api/update-status', 'GET')), 'verb must match');
+    }
+}

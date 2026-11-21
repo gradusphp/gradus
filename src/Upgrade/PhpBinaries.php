@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade;
+
+use Symfony\Component\Process\ExecutableFinder;
+
+/** Finds a PHP binary for each minor version the plan goes through. */
+final class PhpBinaries
+{
+    /** @var array<string, string> */
+    private array $resolved = [];
+
+    /** @param array<string, string> $explicit minor => path, from --php-binary=8.3=/path */
+    public function __construct(private readonly Shell $shell, private readonly array $explicit = [])
+    {
+    }
+
+    public function for(string $minor): string
+    {
+        if (isset($this->resolved[$minor])) {
+            return $this->resolved[$minor];
+        }
+
+        $finder = new ExecutableFinder();
+        $candidates = array_filter([
+            $this->explicit[$minor] ?? null,
+            $finder->find("php{$minor}"),
+            "/opt/homebrew/opt/php@{$minor}/bin/php",
+            "/usr/local/opt/php@{$minor}/bin/php",
+            "/usr/bin/php{$minor}",
+            $finder->find('php'),
+        ]);
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate) && $this->versionOf($candidate) === $minor) {
+                return $this->resolved[$minor] = $candidate;
+            }
+            if (isset($this->explicit[$minor]) && $candidate === $this->explicit[$minor]) {
+                throw new UpgradeFailed("--php-binary={$minor}={$candidate} is not PHP {$minor}.");
+            }
+        }
+
+        throw new UpgradeFailed("No PHP {$minor} binary found. Install it or pass --php-binary={$minor}=/path/to/php.");
+    }
+
+    private function versionOf(string $binary): ?string
+    {
+        $result = $this->shell->run([$binary, '-r', 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;'], sys_get_temp_dir(), 30);
+
+        return $result->ok() ? trim($result->output) : null;
+    }
+}

@@ -18,6 +18,7 @@ final class Application extends SymfonyApplication
             new AuditCommand(),
             new BaselineRecordCommand(),
             new BaselineCompareCommand(),
+            new UpgradeCommand(),
             new AgentsCommand(),
             new DataSyncCommand(),
         ]);

@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade;
+
+use Symfony\Component\Process\ExecutableFinder;
+
+/**
+ * Composer, run with the PHP binary of the step. --no-security-blocking only for an intermediate major
+ * the user explicitly asked to stop on (--allow-insecure-intermediate): it is never deployed.
+ */
+final class Composer
+{
+    private readonly string $composer;
+
+    public function __construct(private readonly string $path, private readonly Shell $shell, ?string $composer = null)
+    {
+        $this->composer = $composer ?? (new ExecutableFinder())->find('composer')
+            ?? throw new UpgradeFailed('Composer not found in PATH; pass --composer=/path/to/composer.');
+    }
+
+    /**
+     * Rewrites constraints through Composer itself, so composer.json keeps its formatting.
+     *
+     * @param array<string, string> $constraints
+     */
+    public function require(string $php, array $constraints, bool $dev): void
+    {
+        if ($constraints === []) {
+            return;
+        }
+        $args = ['require', '--no-update', '--no-interaction', '--no-scripts'];
+        if ($dev) {
+            $args[] = '--dev';
+        }
+        foreach ($constraints as $name => $constraint) {
+            $args[] = "{$name}:{$constraint}";
+        }
+        $this->must($php, $args);
+    }
+
+    /** Resolve the lock for this PHP (the lowest the step must still run on), whatever binary runs Composer. */
+    public function setPlatformPhp(string $php, string $minor): void
+    {
+        $this->must($php, ['config', 'platform.php', "{$minor}.0"]);
+    }
+
+    public function update(string $php, bool $allowInsecure = false): ShellResult
+    {
+        return $this->run($php, ['update', '--with-all-dependencies', '--no-interaction', '--no-progress', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+    }
+
+    public function checkPlatformReqs(string $php): ShellResult
+    {
+        return $this->run($php, ['check-platform-reqs', '--lock', '--no-interaction']);
+    }
+
+    /** @param list<string> $args */
+    private function run(string $php, array $args): ShellResult
+    {
+        return $this->shell->run([$php, $this->composer, ...$args], $this->path, 1800, ['COMPOSER_NO_INTERACTION' => '1']);
+    }
+
+    /** @param list<string> $args */
+    private function must(string $php, array $args): void
+    {
+        $result = $this->run($php, $args);
+        if (!$result->ok()) {
+            throw new UpgradeFailed("composer {$args[0]} failed:\n" . $result->tail());
+        }
+    }
+}
