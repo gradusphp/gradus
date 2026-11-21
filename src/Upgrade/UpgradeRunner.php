@@ -44,6 +44,21 @@ final class UpgradeRunner
     private readonly Shell $shell;
     private readonly array $skeleton;
 
+    // The run's working set, set up by execute().
+    private string $path = '';
+    private UpgradeOptions $options;
+    private ProjectInspector $inspector;
+    private GitWorkspace $git;
+    private PhpBinaries $binaries;
+    private Composer $composer;
+    private ?TestSuite $tests = null;
+    private ?TestRun $before = null;
+    private BaselineVerifier $verifier;
+    private AppLog $log;
+    private ?AgentFixer $fixer = null;
+    private ?UpgradeState $state = null;
+    private int $target = 0;
+
     public function __construct(
         private readonly VersionCatalog $catalog,
         private readonly PackageCompatibility $compatibility,
@@ -62,7 +77,13 @@ final class UpgradeRunner
         try {
             return $this->execute($options);
         } catch (UpgradeFailed $e) {
-            if (TestUser::load(rtrim((string) (realpath($options->path) ?: $options->path), '/')) !== null) {
+            $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
+            if ($this->state !== null) {
+                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes];
+                $this->state->save($path);
+                $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
+            }
+            if (TestUser::load($path) !== null) {
                 $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: laravel-upgrader test-user:remove';
             }
             // What was done and found so far matters most when the run stops.
@@ -80,29 +101,43 @@ final class UpgradeRunner
     private function execute(UpgradeOptions $options): int
     {
         $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
-        $inspector = new ProjectInspector();
-        $project = $inspector->inspect($path);
+        $this->path = $path;
+        $this->options = $options;
+        $this->inspector = new ProjectInspector();
+        $project = $this->inspector->inspect($path);
         $planner = new UpgradePlanner($this->catalog);
+        $previous = UpgradeState::load($path);
 
-        $currentPhp = $options->currentPhp ?? $planner->assumedPhp($project->phpConstraint)
-            ?? throw new UpgradeFailed("Cannot infer the current PHP from '{$project->phpConstraint}'; pass --php.");
-        $target = $options->targetLaravel ?? $this->catalog->latestLaravelMajor();
-        if ($options->targetPhp !== null) {
-            $planner->validateTargetPhp($target, $options->targetPhp, new \DateTimeImmutable('today'));
+        if ($options->resume) {
+            if ($previous === null) {
+                throw new UpgradeFailed('Nothing to resume: no stopped upgrade in ' . UpgradeState::file($path) . '.');
+            }
+            $steps = $previous->steps;
+            $currentPhp = $previous->currentPhp;
+            $target = $previous->target;
+        } else {
+            $currentPhp = $options->currentPhp ?? $planner->assumedPhp($project->phpConstraint)
+                ?? throw new UpgradeFailed("Cannot infer the current PHP from '{$project->phpConstraint}'; pass --php.");
+            $target = $options->targetLaravel ?? $this->catalog->latestLaravelMajor();
+            if ($options->targetPhp !== null) {
+                $planner->validateTargetPhp($target, $options->targetPhp, new \DateTimeImmutable('today'));
+            }
+            $insecure = [];
+            if ($this->secureReleases !== null && $target > $project->laravelMajor + 1) {
+                $insecure = $this->secureReleases->majorsWithoutSecureRelease(range($project->laravelMajor + 1, $target - 1));
+            }
+            $steps = $planner->plan($project->laravelMajor, $currentPhp, $target, $insecure, $options->allowInsecureIntermediate, $options->targetPhp);
         }
-        $insecure = [];
-        if ($this->secureReleases !== null && $target > $project->laravelMajor + 1) {
-            $insecure = $this->secureReleases->majorsWithoutSecureRelease(range($project->laravelMajor + 1, $target - 1));
-        }
-        $steps = $planner->plan($project->laravelMajor, $currentPhp, $target, $insecure, $options->allowInsecureIntermediate, $options->targetPhp);
+        $this->target = $target;
 
-        $this->io->title('Laravel Upgrader — upgrade');
+        $this->io->title('Laravel Upgrader — upgrade' . ($options->resume ? ' (resumed)' : ''));
         $this->io->definitionList(
             ['Project' => $path],
-            ['From' => "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
+            ['From' => $options->resume ? "Laravel {$previous->steps[0]->from} on PHP {$currentPhp} (now Laravel {$project->laravelInstalled})" : "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
             ['To' => "Laravel {$target} on PHP " . array_reduce($steps, static fn (string $php, UpgradeStep $s) => $s->kind === UpgradeStep::PHP ? $s->to : $php, $currentPhp)],
+            ['Agent' => $options->agent?->label() ?? 'none (stops at what rules cannot fix)'],
         );
-        $this->io->listing(array_map(static fn (UpgradeStep $s) => $s->label(), $steps));
+        $this->io->listing(array_map(static fn (UpgradeStep $s, int $i) => ($options->resume && $i < $previous->done ? '✔ ' : '') . $s->label(), $steps, array_keys($steps)));
         if ($steps === []) {
             $this->io->success('Nothing to upgrade.');
 
@@ -115,52 +150,75 @@ final class UpgradeRunner
         }
 
         // Preflight: everything that can stop the run is checked before the first change.
-        $git = new GitWorkspace($path, $this->shell);
-        $git->assertReady();
+        $this->git = new GitWorkspace($path, $this->shell);
+        if ($options->resume) {
+            if ($this->git->currentBranch() !== $previous->branch) {
+                throw new UpgradeFailed("The stopped upgrade is on branch {$previous->branch}: check it out to resume (now on " . $this->git->currentBranch() . ').');
+            }
+            if ($previous->stoppedIn !== UpgradeState::VERIFY) {
+                // The step starts again from its dependencies: only committed changes count.
+                $this->git->assertReady();
+            }
+        } else {
+            $this->git->assertReady();
+            if ($previous !== null) {
+                $this->io->writeln('<comment>A stopped upgrade exists for this project; starting over (use --resume to continue it instead).</comment>');
+            }
+        }
         if (!$project->hasLockFile) {
             throw new UpgradeFailed('composer.lock is missing: run `composer install` on the current version first, so the starting point is reproducible.');
         }
-        $binaries = new PhpBinaries($this->shell, $options->phpBinaries);
-        $phpBinary = $binaries->for($currentPhp);
+        $this->binaries = new PhpBinaries($this->shell, $options->phpBinaries);
+        $phpBinary = $this->binaries->for($currentPhp);
         foreach ($steps as $step) {
             if ($step->kind === UpgradeStep::PHP) {
-                $binaries->for($step->to);
+                $this->binaries->for($step->to);
             }
         }
-        $composer = new Composer($path, $this->shell, $options->composer);
+        $this->composer = new Composer($path, $this->shell, $options->composer);
         $tests = new TestSuite($path, $this->shell);
         $runTests = !$options->skipTests && $tests->exists();
         if ($runTests && ($reason = $tests->unsafeReason($options->testDbIsDisposable)) !== null) {
             throw new UpgradeFailed($reason);
         }
-        $verifier = new BaselineVerifier($path, $options->baselineDir ?? "{$path}/.laravel-upgrader/baseline", $options->loginPassword);
+        $this->tests = $runTests ? $tests : null;
+        $this->verifier = new BaselineVerifier($path, $options->baselineDir ?? "{$path}/.laravel-upgrader/baseline", $options->loginPassword);
+        $this->log = new AppLog($path);
+        $this->fixer = $options->agent !== null ? new AgentFixer($options->agent, $path, $this->shell, $options->agentTimeout) : null;
+
+        if ($options->resume) {
+            $this->state = $previous;
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes] = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => []];
+            $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
+            $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
+            if ($this->tests !== null && $this->before === null) {
+                $this->tests = null;
+            }
+            $this->unstable = $previous->unstable;
+            $this->io->writeln("Resuming on branch <info>{$previous->branch}</info> at " . $steps[$previous->done]->label() . ($previous->stoppedIn === UpgradeState::VERIFY ? ' (verification)' : '') . '.');
+
+            return $this->runSteps($previous->stoppedIn === UpgradeState::VERIFY);
+        }
 
         $branch = $options->branch ?? 'laravel-upgrader/laravel-' . $target;
-        if ($git->branchExists($branch)) {
+        if ($this->git->branchExists($branch)) {
             throw new UpgradeFailed("Branch {$branch} already exists: delete it or pass --branch.");
         }
-        $startBranch = $git->currentBranch();
-        $git->createBranch($branch);
-        $this->io->writeln("Working on branch <info>{$branch}</info> (from {$startBranch}). Nothing is pushed.");
 
-        if (!$git->isTracked('composer.lock')) {
-            $this->commit($git, 'Track composer.lock (the upgrade needs a reproducible starting point)', ['composer.lock']);
-        }
-
-        $before = null;
+        // The current version first, before the branch exists: if the starting point is not sound, nothing is left behind.
         if ($runTests) {
             $this->io->section("Tests on the current version (PHP {$currentPhp})");
-            $before = $tests->run($phpBinary);
-            $this->io->writeln(sprintf('%d tests, %d failing before any change (not blamed on the upgrade).', $before->count(), count($before->failed)));
+            $this->before = $tests->run($phpBinary);
+            $this->io->writeln(sprintf('%d tests, %d failing before any change (not blamed on the upgrade).', $this->before->count(), count($this->before->failed)));
         } else {
             $this->notes[] = $options->skipTests ? 'Tests skipped (--skip-tests).' : 'No PHPUnit suite found: only the baseline verifies the upgrade.';
         }
-        if ($verifier->available()) {
+        if ($this->verifier->available()) {
             $this->io->section('Baseline on the current version');
             // Nothing changed yet, so any difference is noise (a clock, a random value). Ask twice: only what differs
             // both times means the baseline is out of date; one-off differences are remembered as unstable pages.
-            $first = self::significant($verifier->verify($phpBinary));
-            $persistent = $first === [] ? [] : array_intersect_key(self::significant($verifier->verify($phpBinary)), $first);
+            $first = self::significant($this->verifier->verify($phpBinary));
+            $persistent = $first === [] ? [] : array_intersect_key(self::significant($this->verifier->verify($phpBinary)), $first);
             if ($persistent !== []) {
                 throw new UpgradeFailed("Before any change, these pages already differ from the baseline (twice in a row):\n- "
                     . implode("\n- ", array_slice(array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}" . ($d->diff !== [] ? ' e.g. ' . trim((string) current(array_filter($d->diff, static fn (string $l) => $l !== '' && ($l[0] === '-' || $l[0] === '+')))) : ''), $persistent), 0, 10))
@@ -175,46 +233,210 @@ final class UpgradeRunner
             $this->notes[] = 'No baseline: run baseline:record before upgrading to verify pages, not only tests.';
         }
 
-        $php = $currentPhp;
-        foreach ($steps as $step) {
-            $this->io->section($step->label());
-            if ($step->kind === UpgradeStep::LARAVEL) {
-                $this->laravelStep($step, $path, $inspector, $composer, $git, $binaries->for($php), $php, $options->allowInsecureIntermediate && $step->insecureTarget);
-                $bin = $binaries->for($php);
-            } else {
-                $this->phpStep($step, $path, $inspector, $composer, $git, $binaries->for($step->from), $binaries->for($step->to), $target);
-                $php = $step->to;
-                $bin = $binaries->for($php);
-            }
-            $this->verify($step, $runTests ? $tests : null, $before, $verifier, $bin);
+
+        $startBranch = $this->git->currentBranch();
+        $this->git->createBranch($branch);
+        $this->io->writeln("Working on branch <info>{$branch}</info> (from {$startBranch}). Nothing is pushed.");
+        $this->state = new UpgradeState($branch, $startBranch, $currentPhp, $target, $options->allowInsecureIntermediate, $steps,
+            testsBefore: $this->before !== null ? ['names' => $this->before->names, 'failed' => $this->before->failed] : null, unstable: $this->unstable);
+        $this->state->save($path);
+
+        if (!$this->git->isTracked('composer.lock')) {
+            $this->commit('Track composer.lock (the upgrade needs a reproducible starting point)', ['composer.lock']);
         }
 
-        $this->summary($branch, $startBranch);
+        return $this->runSteps(false);
+    }
 
-        if ($options->removeTestUser && TestUser::load($path) !== null) {
-            $deleted = (new TestUserManager($path, $binaries->for($php)))->remove();
+    /** Applies and verifies the steps from the state's position; $verifyFirst: the current step is applied, only its verification is left. */
+    private function runSteps(bool $verifyFirst): int
+    {
+        $state = $this->state;
+        $php = $state->phpAfterDone();
+        for ($i = $state->done; $i < count($state->steps); $i++) {
+            $step = $state->steps[$i];
+            $this->io->section($step->label());
+            $applied = $verifyFirst && $i === $state->done;
+            if (!$applied) {
+                $state->stoppedIn = UpgradeState::PREPARE;
+                $state->stepLockBefore = self::locked($this->path);
+                $this->saveState();
+                if ($step->kind === UpgradeStep::LARAVEL) {
+                    $this->laravelStep($step, $this->binaries->for($php), $php, $this->options->allowInsecureIntermediate && $step->insecureTarget);
+                } else {
+                    try {
+                        $this->phpStep($step, $this->binaries->for($step->from), $this->binaries->for($step->to));
+                    } catch (SplitPhpStep $split) {
+                        $this->io->writeln("No lock installs on both PHP {$step->from} and {$step->to}: going through PHP {$split->via} first.");
+                        array_splice($state->steps, $i, 1, [
+                            new UpgradeStep(UpgradeStep::PHP, $step->from, $split->via, $step->reason),
+                            new UpgradeStep(UpgradeStep::PHP, $split->via, $step->to, $step->reason),
+                        ]);
+                        $this->binaries->for($split->via);
+                        $i--;
+                        continue;
+                    }
+                }
+            }
+            if ($step->kind === UpgradeStep::PHP) {
+                $php = $step->to;
+            }
+            $state->stoppedIn = UpgradeState::VERIFY;
+            $this->saveState();
+            $this->verifyAndFix($step, $this->binaries->for($php), $applied);
+            $state->done = $i + 1;
+            $state->stoppedIn = null;
+            $this->saveState();
+        }
+
+        $this->summary($state->branch, $state->startBranch);
+        UpgradeState::forget($this->path);
+        $this->state = null;
+
+        if ($this->options->removeTestUser && TestUser::load($this->path) !== null) {
+            $deleted = (new TestUserManager($this->path, $this->binaries->for($php)))->remove();
             $this->io->writeln('Test user ' . TestUser::EMAIL . ' removed (' . implode(', ', array_map(static fn ($t, $n) => "{$t}: {$n}", array_keys($deleted), $deleted)) . ').');
         }
 
         return 0;
     }
 
-    private function laravelStep(UpgradeStep $step, string $path, ProjectInspector $inspector, Composer $composer, GitWorkspace $git, string $bin, string $php, bool $allowInsecure): void
+    private function saveState(): void
     {
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes];
+        $this->state->save($this->path);
+    }
+
+    /**
+     * Verifies the step; what breaks goes to the agent, when there is one, until it is fixed or the attempts run out.
+     * Known migrations the step crosses go to the agent first, before anything is verified.
+     */
+    private function verifyAndFix(UpgradeStep $step, string $bin, bool $resumed): void
+    {
+        $migrations = Migration::active($this->state->stepLockBefore, self::locked($this->path));
+        $context = $this->agentContext($step, $migrations);
+        $changed = [];
+        $attempts = 0;
+
+        if ($resumed && $this->git->hasChanges()) {
+            $this->io->writeln('Uncommitted changes found: verifying them as the fix for this step.');
+        }
+        if ($this->fixer !== null) {
+            foreach ($migrations as $migration) {
+                $left = $migration->residueIn($this->path);
+                if ($resumed && $left === []) {
+                    continue; // already migrated before the stop
+                }
+                $this->io->writeln("<info>{$migration->title}</info>: code migration by {$this->fixer->label()}" . ($left !== [] ? ' (' . count($left) . ' place(s) known to break)' : '') . '…');
+                $attempts++;
+                $changed = [...$changed, ...$this->askAgent($step, $migration->goal(), $left === [] ? '' : "## Code still using the removed API\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $left)), $context)];
+            }
+        }
+
+        while (true) {
+            try {
+                $this->verify($step, $bin, $migrations);
+                break;
+            } catch (UpgradeFailed $e) {
+                if (!$e->fixable || $this->fixer === null || $attempts >= $this->options->agentAttempts) {
+                    if ($changed !== [] && $this->fixer !== null) {
+                        $this->notes[] = "Changes by {$this->fixer->label()} are left uncommitted in the working tree (" . count(array_unique($changed)) . ' file(s)): review them, fix the rest, then run upgrade --resume.';
+                    }
+                    if ($e->fixable && $this->fixer !== null) {
+                        throw new UpgradeFailed("{$e->getMessage()}\n\n{$this->fixer->label()} could not fix it in {$attempts} attempt(s): see .laravel-upgrader/agent/ for its tasks and answers.", $e->details, true);
+                    }
+                    throw $e;
+                }
+                $attempts++;
+                foreach (array_slice(explode("\n", $e->getMessage()), 0, 6) as $line) {
+                    $this->io->writeln("  {$line}");
+                }
+                $this->io->writeln("<comment>{$step->label()} broke something</comment>: asking {$this->fixer->label()} to fix it (attempt {$attempts}/{$this->options->agentAttempts})…");
+                $changed = [...$changed, ...$this->askAgent($step, 'After this upgrade step the app no longer behaves as before. Find the cause and fix it, so that it behaves exactly as recorded before the upgrade.', "## What broke\n\n{$e->getMessage()}\n\n{$e->details}", $context)];
+            }
+        }
+
+        $changed = array_values(array_unique($changed));
+        if ($changed !== []) {
+            $sha = $this->commit("{$step->label()}: code changes by {$this->fixer->label()}\n\nVerified by laravel-upgrader (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
+            $this->toReview[] = "Commit {$sha}: code written by {$this->fixer->label()} — verified, but read it like any other change.";
+        }
+        if ($this->git->hasChanges()) {
+            $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by laravel-upgrader.");
+        }
+    }
+
+    /**
+     * @param list<string> $context
+     * @return list<string> files changed
+     */
+    private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context): array
+    {
+        $result = $this->fixer->fix($step->label(), $goal, $problem, $context);
+        $this->io->writeln(sprintf('  %d file(s) changed%s.', count($result['changed']), $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : ''));
+        foreach ($result['sensitive'] as $file) {
+            $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
+        }
+
+        return $result['changed'];
+    }
+
+    /** @param list<Migration> $migrations @return list<string> */
+    private function agentContext(UpgradeStep $step, array $migrations): array
+    {
+        $lines = [];
+        if ($step->kind === UpgradeStep::LARAVEL) {
+            foreach ([...$step->via, (int) $step->to] as $major) {
+                $lines[] = "Laravel upgrade guide for {$major}.x: https://laravel.com/docs/{$major}.x/upgrade";
+            }
+        } else {
+            $lines[] = "PHP {$step->from} → {$step->to}: the code must run on both versions (servers switch PHP after the deploy).";
+        }
+        $now = self::locked($this->path);
+        $project = $this->inspector->inspect($this->path);
+        foreach ($project->dependencies as $name => $dependency) {
+            $from = $this->state->stepLockBefore[$name] ?? null;
+            $to = $now[$name] ?? null;
+            if ($from !== null && $to !== null && (int) $from !== (int) $to) {
+                $lines[] = "{$name} moved from {$from} to {$to} in this step.";
+            }
+        }
+        foreach ($migrations as $migration) {
+            $lines[] = "{$migration->title}: {$migration->guide}";
+        }
+        $lines[] = 'Commits of the upgrade so far: git log ' . $this->state->startBranch . '..HEAD';
+
+        return $lines;
+    }
+
+    private function laravelStep(UpgradeStep $step, string $bin, string $php, bool $allowInsecure): void
+    {
+        $path = $this->path;
+        $inspector = $this->inspector;
+        $composer = $this->composer;
         $next = (int) $step->to;
         $reached = [...$step->via, $next];
         $lockedBefore = self::locked($path);
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $bin);
 
         // Rules that must read the app while it still runs on the old version.
-        $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $path, $context, $git);
+        $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         $project = $inspector->inspect($path);
         [$require, $requireDev] = $this->constraintsFor($project, $next, $php);
         $this->io->writeln('Constraints: ' . implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($require + $requireDev), $require + $requireDev)));
         $composer->require($bin, $require, false);
         $composer->require($bin, $requireDev, true);
-        $composer->setPlatformPhp($bin, $php);
+        // Keep the lowest PHP the lock must still install on: a PHP step before this one left servers able to run
+        // anything from its lower end, and a Laravel step must not take that away (unless the new major needs more).
+        $floor = $php;
+        foreach (array_slice($this->state->steps, 0, $this->state->done) as $done) {
+            if ($done->kind === UpgradeStep::PHP) {
+                $floor = $done->from;
+            }
+        }
+        $minPhp = $this->catalog->phpSupportedBy($next)[0];
+        $composer->setPlatformPhp($bin, version_compare($floor, $minPhp, '<') ? $minPhp : $floor);
 
         $result = $composer->update($bin, $allowInsecure);
         if ($allowInsecure) {
@@ -225,14 +447,18 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
-        $this->commit($git, "{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')');
+        $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')');
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule()], $path, $context, $git);
+        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule()], $context);
     }
 
-    private function phpStep(UpgradeStep $step, string $path, ProjectInspector $inspector, Composer $composer, GitWorkspace $git, string $oldBin, string $newBin, int $laravel): void
+    private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
     {
+        $path = $this->path;
+        $inspector = $this->inspector;
+        $composer = $this->composer;
+        $laravel = $this->target;
         $lockedBefore = self::locked($path);
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
@@ -267,6 +493,12 @@ final class UpgradeRunner
             $result = $composer->update($newBin, false, $only);
             if (!$result->ok()) {
                 $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+                // A release that works on the new PHP may need more than the old one (Laravel Excel 4 needs 8.3,
+                // PhpSpreadsheet 1.x refuses 8.5): no lock installs on both ends, so the step goes through that PHP.
+                $needed = self::phpNeededBy($result->output . $result->errorOutput);
+                if ($needed !== null && version_compare($needed, $step->from, '>') && version_compare($needed, $step->to, '<')) {
+                    throw new SplitPhpStep($needed);
+                }
                 throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
             }
         }
@@ -274,11 +506,12 @@ final class UpgradeRunner
         if ($old !== []) {
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
-        $this->commit($git, "{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
+        $this->commit("{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
+        $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_starts_with($n, 'composer.json config.platform.php is ')));
         $this->notes[] = "composer.json config.platform.php is {$step->from}.0, so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
-        $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule()], $path, $context, $git);
+        $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule()], $context);
     }
 
     /** @return array{array<string, string>, array<string, string>} constraints for require and require-dev */
@@ -359,19 +592,19 @@ final class UpgradeRunner
     }
 
     /** @param list<CodeRule> $rules */
-    private function applyRules(array $rules, string $path, StepContext $context, GitWorkspace $git): void
+    private function applyRules(array $rules, StepContext $context): void
     {
         foreach ($rules as $rule) {
             if (!$rule->appliesTo($context)) {
                 continue;
             }
-            $outcome = $rule->apply($path, $context);
+            $outcome = $rule->apply($this->path, $context);
             foreach ($outcome->notes as $note) {
                 $this->notes[] = "[{$rule->id()}] {$note}";
             }
             if ($outcome->changedFiles !== []) {
                 $this->io->writeln(sprintf('  <info>%s</info>: %d file(s)', $rule->id(), count($outcome->changedFiles)));
-                $this->commit($git, $rule->title() . "\n\nRule {$rule->id()}, files:\n- " . implode("\n- ", $outcome->changedFiles));
+                $this->commit($rule->title() . "\n\nRule {$rule->id()}, files:\n- " . implode("\n- ", $outcome->changedFiles));
             }
         }
     }
@@ -392,25 +625,63 @@ final class UpgradeRunner
         return $out;
     }
 
-    private function verify(UpgradeStep $step, ?TestSuite $tests, ?TestRun $before, BaselineVerifier $verifier, string $bin): void
+    /**
+     * Tests (by name), the baseline, and code left on an API the step removed. Everything broken is reported at once,
+     * with what is needed to fix it: diffs, the app's log, the places to migrate.
+     *
+     * @param list<Migration> $migrations
+     */
+    private function verify(UpgradeStep $step, string $bin, array $migrations): void
     {
-        if ($tests !== null && $before !== null) {
-            $after = $tests->run($bin);
-            $new = $after->newFailuresSince($before);
-            $missing = $after->missingSince($before);
+        $problems = [];
+        $details = [];
+        $this->log->mark();
+
+        foreach (Migration::installed(self::locked($this->path)) as $migration) {
+            $left = $migration->residueIn($this->path);
+            if ($left !== []) {
+                $problems[] = "{$migration->title}: " . count($left) . " place(s) still use what the new major removed (guide: {$migration->guide})";
+                $details[] = "### {$migration->title}: code still using the removed API\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $left))
+                    . "\n\nHow to migrate:\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $migration->instructions));
+            }
+        }
+
+        if ($this->tests !== null && $this->before !== null) {
+            $after = $this->tests->run($bin);
+            $new = $after->newFailuresSince($this->before);
+            $missing = $after->missingSince($this->before);
             if ($new !== [] || $missing !== []) {
                 $lines = array_map(static fn ($n, $m) => "{$n}: {$m}", array_keys($new), $new);
                 if ($missing !== []) {
                     $lines[] = count($missing) . ' test(s) no longer run, e.g. ' . implode(', ', array_slice($missing, 0, 3));
                 }
-                throw new UpgradeFailed("Tests broke after {$step->label()}:\n- " . implode("\n- ", array_slice($lines, 0, 15)));
+                $problems[] = "Tests broke after {$step->label()}:\n  - " . implode("\n  - ", array_slice($lines, 0, 15));
+                $details[] = "### Tests\n\nRun them with: {$bin} vendor/bin/phpunit\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $lines));
+            } else {
+                $this->io->writeln(sprintf('Tests: %d run, no new failures.', $after->count()));
             }
-            $this->io->writeln(sprintf('Tests: %d run, no new failures.', $after->count()));
         }
-        if ($verifier->available()) {
-            $differences = array_values(array_filter($verifier->verify($bin), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
-            $changes = $this->assertBaselineClean($differences, "after {$step->label()}", $step->label());
-            $this->io->writeln($changes === 0 ? 'Baseline: same behavior.' : "Baseline: no breakage, <comment>{$changes} change(s) to review</comment>.");
+        if ($this->verifier->available()) {
+            $differences = array_values(array_filter($this->verifier->verify($bin), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
+            $errors = array_values(array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR));
+            if ($errors !== []) {
+                $problems[] = "Behavior broke after {$step->label()}:\n  - " . implode("\n  - ", array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}", array_slice($errors, 0, 15)));
+                $details[] = "### Pages that changed (baseline recorded before the upgrade)\n\n" . implode("\n\n", array_map(
+                    static fn (Difference $d) => "- {$d->subject}: {$d->message}" . ($d->diff !== [] ? "\n```diff\n" . implode("\n", array_slice($d->diff, 0, 40)) . "\n```" : ''),
+                    array_slice($errors, 0, 15),
+                ));
+            } else {
+                $changes = $this->assertBaselineClean($differences, "after {$step->label()}", $step->label());
+                $this->io->writeln($changes === 0 ? 'Baseline: same behavior.' : "Baseline: no breakage, <comment>{$changes} change(s) to review</comment>.");
+            }
+        }
+
+        if ($problems !== []) {
+            $logged = $this->log->errorsSinceMark();
+            if ($logged !== []) {
+                $details[] = "### Errors the app logged meanwhile (storage/logs)\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $logged));
+            }
+            throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true);
         }
     }
 
@@ -422,8 +693,20 @@ final class UpgradeRunner
     {
         $errors = array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR);
         $warnings = array_filter($differences, static fn (Difference $d) => $d->severity === Difference::WARNING);
+        // Each changed page is listed once, at the step where it first changed; its diffs, step by step, are kept
+        // in .laravel-upgrader/review/ so they can be read after the run (the test user may be gone by then).
+        $diffs = '';
         foreach ($warnings as $d) {
-            $this->toReview[] = "[{$stepLabel}] {$d->subject}: {$d->message} (baseline:compare --show-info shows the diff)";
+            $diffs .= "## {$d->subject}: {$d->message}\n\n```diff\n" . implode("\n", array_slice($d->diff, 0, 200)) . "\n```\n\n";
+            $seen = array_filter($this->toReview, static fn (string $r) => str_contains($r, "] {$d->subject}: "));
+            if ($seen === []) {
+                $this->toReview[] = "[{$stepLabel}] {$d->subject}: {$d->message} (diff in .laravel-upgrader/review/)";
+            }
+        }
+        if ($diffs !== '') {
+            @mkdir("{$this->path}/.laravel-upgrader/review", 0700, true);
+            $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($stepLabel)), '-');
+            file_put_contents("{$this->path}/.laravel-upgrader/review/{$slug}.md", "# Pages that changed after {$stepLabel} (compared with the baseline)\n\n{$diffs}");
         }
         if ($errors !== []) {
             throw new UpgradeFailed("Behavior broke {$when}:\n- " . implode("\n- ", array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}", array_slice($errors, 0, 15))));
@@ -433,12 +716,14 @@ final class UpgradeRunner
     }
 
     /** @param list<string> $paths */
-    private function commit(GitWorkspace $git, string $message, array $paths = []): void
+    private function commit(string $message, array $paths = []): ?string
     {
-        $sha = $git->commit($message, $paths);
+        $sha = $this->git->commit($message, $paths);
         if ($sha !== null) {
             $this->commits[] = "{$sha} " . strtok($message, "\n");
         }
+
+        return $sha;
     }
 
     private function summary(string $branch, string $startBranch): void
@@ -464,6 +749,18 @@ final class UpgradeRunner
         }
 
         return $versions;
+    }
+
+    /** The lowest PHP a release Composer wanted requires ("… require php ^8.3 -> your php version (8.2.0 …"), if any. */
+    private static function phpNeededBy(string $output): ?string
+    {
+        preg_match_all('/requires? php (?:\^|>=|~)\s*(\d+\.\d+)[^\n]*your php version/', $output, $m);
+        if ($m[1] === []) {
+            return null;
+        }
+        usort($m[1], 'version_compare');
+
+        return $m[1][0];
     }
 
     /** @return list<string> package names whose PHP requirement fails (from check-platform-reqs) */

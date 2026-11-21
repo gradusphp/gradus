@@ -33,6 +33,8 @@ final class ClaudeCodeAdapter extends CliAgentAdapter
             '--output-format', 'text',
             // Read-only runs may inspect but not modify; edit runs may change files in the working directory only.
             '--permission-mode', $allowEdits ? 'acceptEdits' : 'plan',
+            // Secrets stay local: the app's .env and the tool's own folder (test user password, recorded pages).
+            '--disallowedTools', 'Read(./.env*)', 'Read(./.laravel-upgrader/**)', 'Edit(./.laravel-upgrader/**)', 'Bash',
         ];
     }
 }

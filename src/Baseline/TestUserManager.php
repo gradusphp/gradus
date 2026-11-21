@@ -32,7 +32,7 @@ final class TestUserManager
         $tried = [];
         foreach ($candidates as $candidate) {
             $password = bin2hex(random_bytes(16));
-            $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password]);
+            $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password, 'prefer_id' => TestUser::lastId($this->projectPath)]);
             $user = new TestUser(TestUser::EMAIL, TestUser::USERNAME, $password, (string) $result['id'], (string) $candidate, date(DATE_ATOM));
             $user->save($this->projectPath);
             if ($progress !== null) {

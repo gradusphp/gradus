@@ -298,4 +298,43 @@ final class BaselineTest extends TestCase
             $normalizer->normalize($log('select count(*) as `aggregate` from t'), 'application/json', self::BASE),
         );
     }
+
+    public function testSpreadsheetExportsAreComparedByCellValues(): void
+    {
+        $xlsx = static function (string $created, string $amount): string {
+            $file = tempnam(sys_get_temp_dir(), 'lu-test-') . '.xlsx';
+            $zip = new \ZipArchive();
+            $zip->open($file, \ZipArchive::CREATE);
+            $zip->addFromString('docProps/core.xml', "<cp><created>{$created}</created></cp>");
+            $zip->addFromString('xl/workbook.xml', '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Hours" sheetId="1" r:id="rId1"/></sheets></workbook>');
+            $zip->addFromString('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>');
+            $zip->addFromString('xl/sharedStrings.xml', '<sst><si><t>Name</t></si><si><t>Mario</t></si></sst>');
+            $zip->addFromString('xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Hours</t></is></c></row>'
+                . "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>1</v></c><c r=\"B2\"><v>{$amount}</v></c></row></sheetData></worksheet>");
+            $zip->close();
+            $body = (string) file_get_contents($file);
+            unlink($file);
+
+            return $body;
+        };
+        $normalizer = new ResponseNormalizer();
+        $type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+        $one = $normalizer->normalize($xlsx('2026-11-21T10:00:00Z', '7.5'), $type, 'http://x');
+
+        self::assertSame("{spreadsheet}\n# Sheet: Hours\nA=Name\tB=Hours\nA=Mario\tB=7.5\n", $one);
+        self::assertSame($one, $normalizer->normalize($xlsx('2027-01-01T00:00:00Z', '7.5'), $type, 'http://x'), 'creation time is not content');
+        self::assertNotSame($one, $normalizer->normalize($xlsx('2026-11-21T10:00:00Z', '7'), $type, 'http://x'), 'a changed cell is');
+    }
+
+    public function testPagesOfPackageRoutesThatNoLongerExistAreNotBlamedOnTheApp(): void
+    {
+        $route = new Route(['GET', 'HEAD'], 'livewire/livewire.js.map', null, 'Livewire\\Controllers\\LivewireJavaScriptAssets@maps', []);
+        $before = new Snapshot('/livewire/livewire.js.map', 200, null, 'application/json', sha1('map'));
+        $baseline = new Baseline('2026-11-21', 'http://x', '9.0', [$route], ['/livewire/livewire.js.map' => $before], ['/livewire/livewire.js.map' => 'map'], []);
+
+        $differences = (new BaselineComparer())->compare($baseline, [], ['/livewire/livewire.js.map' => new Snapshot('/livewire/livewire.js.map', 404, null, 'text/html', sha1('404'))], ['/livewire/livewire.js.map' => '404']);
+
+        self::assertSame([['info', 'route_removed']], array_map(static fn (Difference $d) => [$d->severity, $d->kind], $differences));
+    }
 }

@@ -72,6 +72,32 @@ Run it on a git working copy (a clone or a sandbox, never production) with a cle
 
 The run stops at the first regression and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
 
+Some package majors need code changes no version bump can make, such as Livewire 2 → 3 (`data/migrations.json`). The tool also checks for code still using the removed API, which breaks even where the baseline cannot see it (Livewire actions sent by POST, for example), and the step fails while any remains.
+
+### With your coding agent
+
+```bash
+bin/laravel-upgrader upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
+```
+
+With `--agent`, what rules cannot do goes to your own agent, through its official CLI, on your plan or API key:
+
+- **Known migrations** the step crosses (Livewire 2 → 3): the agent gets the migration instructions and every place known to break.
+- **Regressions after a step**: the agent gets what broke, the page diffs, the errors the app logged, the failing tests and the packages that moved.
+
+The agent only edits files. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
+
+The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate), and only a verified fix is committed, as a commit of its own. After `--agent-attempts` (default 3) the run stops and leaves the agent's changes uncommitted. Tasks and answers are kept in `.laravel-upgrader/agent/`.
+
+### Resume after a stop
+
+```bash
+# fix what was reported, committed or not, then:
+bin/laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
+```
+
+The run's position is kept in `.laravel-upgrader/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
+
 ## How the plan is built
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
@@ -96,6 +122,8 @@ The baseline is only as good as the data behind it: if many routes already fail 
 
 **With real data, the copy can reach real people.** Recording visits every safe GET page, and old apps sometimes send mail or call APIs from GET routes. Before recording, point the copy's mail settings to nowhere (e.g. `MAIL_MAILER=log`, and `MAIL_HOST=sandbox.invalid` if the app uses PHPMailer or SMTP directly) and disable outgoing integrations.
 
+Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet, so an export that returns different data after a step is reported; other files (PDFs, images) are only checked for their type, because they embed their creation time.
+
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
 ## Roadmap
@@ -104,7 +132,7 @@ The baseline is only as good as the data behind it: if many routes already fail 
 2. ~~Client PDF report with effort estimate~~
 3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
 4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
-5. Agent loop for what rules cannot fix, bounded retries, stop and report when stuck
+5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
 6. MCP server so any agent can drive the tool
 7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine
 8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)

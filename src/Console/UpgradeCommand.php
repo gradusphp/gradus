@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LaravelUpgrader\Console;
 
+use LaravelUpgrader\Agent\AgentRegistry;
 use LaravelUpgrader\Audit\PackageCompatibility;
 use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Baseline\Baseline;
@@ -39,6 +40,10 @@ final class UpgradeCommand extends Command
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
             ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user after a successful upgrade (default: removed)')
+            ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified')
+            ->addOption('agent-attempts', null, InputOption::VALUE_REQUIRED, 'Agent attempts per step before stopping', '3')
+            ->addOption('agent-timeout', null, InputOption::VALUE_REQUIRED, 'Seconds per agent attempt', '1800')
+            ->addOption('resume', null, InputOption::VALUE_NONE, 'Continue a stopped upgrade on its branch, after fixing what it reported (uncommitted fixes are verified, then committed)')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show the plan without changing anything');
     }
 
@@ -64,6 +69,28 @@ final class UpgradeCommand extends Command
             }
         }
 
+        $agent = null;
+        if ($input->getOption('agent') !== null) {
+            try {
+                $agent = AgentRegistry::default()->get((string) $input->getOption('agent'));
+            } catch (\InvalidArgumentException $e) {
+                $io->error($e->getMessage());
+
+                return self::INVALID;
+            }
+            if (!$agent->isInstalled()) {
+                $io->error("{$agent->label()} is not installed. {$agent->authHint()}");
+
+                return self::INVALID;
+            }
+        }
+        $attempts = (int) $input->getOption('agent-attempts');
+        if ($attempts < 1) {
+            $io->error('--agent-attempts must be at least 1.');
+
+            return self::INVALID;
+        }
+
         $path = (string) $input->getArgument('path');
         $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
 
@@ -87,10 +114,17 @@ final class UpgradeCommand extends Command
                 baselineDir: $baselineDir,
                 loginPassword: $password,
                 removeTestUser: !$input->getOption('keep-test-user'),
+                agent: $agent,
+                agentAttempts: $attempts,
+                agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
+                resume: (bool) $input->getOption('resume'),
             )) === 0 ? self::SUCCESS : self::FAILURE;
         } catch (UpgradeFailed $e) {
             $io->error(['Upgrade stopped.', $e->getMessage()]);
-            $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported, or delete the branch to start over.');
+            if ($e->details !== '' && $output->isVerbose()) {
+                $io->writeln($e->details);
+            }
+            $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
 
             return self::FAILURE;
         } catch (\InvalidArgumentException | \RuntimeException $e) {

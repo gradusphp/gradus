@@ -50,7 +50,12 @@ final class ResponseNormalizer
             }
         }
 
-        // Files (exports, PDFs, images) embed creation timestamps: byte comparison is meaningless.
+        // Spreadsheet exports: what matters is the cells, not the bytes (the file embeds its creation time).
+        if (($cells = self::spreadsheetCells($body)) !== null) {
+            return $cells;
+        }
+
+        // Other files (PDFs, images) embed creation timestamps: byte comparison is meaningless.
         // Checking that the route still answers with the same kind of file is what matters.
         if (self::isBinary($body, $contentType)) {
             return '{binary ' . ($contentType !== null ? strtolower(trim(explode(';', $contentType)[0])) : 'content') . "}\n";
@@ -67,6 +72,18 @@ final class ResponseNormalizer
             $body = str_replace($m[1], '{csrf}', $body);
         }
 
+        // Livewire's own markup, which every Livewire major renders differently (state attributes, the inline
+        // styles and scripts of @livewireStyles/@livewireScripts, v3's Blade block markers): the framework's, not the app's.
+        $body = preg_replace([
+            '#(<!-- Livewire Styles -->)\s*<style\b.*?</style>#s',
+            '#(<!-- Livewire Scripts -->)\s*(?:<script\b.*?</script>\s*)+#s',
+            '#\s+wire:(?:initial-data|snapshot|effects)=(?:"[^"]*"|\'[^\']*\')#',
+            '#<!--\[if (?:END)?BLOCK\]><!\[endif\]-->#',
+            '#<!-- Livewire Component wire-end:[^>]* -->#',
+            // Laravel 11+ renders @csrf with autocomplete="off".
+            '#(value=["\']\{csrf\}["\'])\s+autocomplete=["\']off["\']#',
+        ], ['$1{livewire}', "\$1{livewire}\n", '', '', '', '$1'], $body) ?? $body;
+
         // Livewire component ids, wherever they reappear: Livewire.find('…'), <!-- wire-end:… -->, @this.
         if (preg_match_all('/wire:id=["\']([A-Za-z0-9]{20})["\']/', $body, $ids)) {
             $body = str_replace(array_unique($ids[1]), '{wire-id}', $body);
@@ -75,7 +92,8 @@ final class ResponseNormalizer
         $body = preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $body) ?? $body;
         $body = self::withoutUniqids($body);
 
-        $lines = array_map('rtrim', preg_split('/\R/', $body) ?: []);
+        // Indentation is the template engine's (Livewire 3's block markers shift it), not the page's content.
+        $lines = array_map('trim', preg_split('/\R/', $body) ?: []);
 
         return trim(implode("\n", array_filter($lines, static fn (string $l) => $l !== ''))) . "\n";
     }
@@ -119,6 +137,91 @@ final class ResponseNormalizer
         return preg_replace_callback('/(?<![0-9a-f])[0-9a-f]{13}(?![0-9a-f])/', static function (array $m) use ($now) {
             return abs(hexdec(substr($m[0], 0, 8)) - $now) < 315_360_000 ? '{uniqid}' : $m[0];
         }, $body) ?? $body;
+    }
+
+    /**
+     * An .xlsx file as text: each sheet by name, one line per row, cell values separated by tabs (shared and inline
+     * strings resolved, numbers as stored). Styles, widths and document properties are left out: an export that
+     * keeps its data but changes formatting is not a regression worth stopping for.
+     */
+    public static function spreadsheetCells(string $body): ?string
+    {
+        if (!str_starts_with($body, "PK\x03\x04") || !class_exists(\ZipArchive::class)) {
+            return null;
+        }
+        $file = tempnam(sys_get_temp_dir(), 'lu-xlsx-');
+        file_put_contents($file, $body);
+        $zip = new \ZipArchive();
+        if ($zip->open($file) !== true) {
+            @unlink($file);
+
+            return null;
+        }
+        try {
+            if ($zip->locateName('xl/workbook.xml') === false) {
+                return null;
+            }
+            $strings = [];
+            if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false && ($doc = @simplexml_load_string($xml)) !== false) {
+                foreach ($doc->si as $si) {
+                    $strings[] = self::xlsxText($si);
+                }
+            }
+            $targets = [];
+            if (($xml = $zip->getFromName('xl/_rels/workbook.xml.rels')) !== false && ($rels = @simplexml_load_string($xml)) !== false) {
+                foreach ($rels->Relationship as $rel) {
+                    $targets[(string) $rel['Id']] = ltrim(preg_replace('#^/?xl/#', '', (string) $rel['Target']) ?? '', '/');
+                }
+            }
+            $workbook = @simplexml_load_string((string) $zip->getFromName('xl/workbook.xml'));
+            if ($workbook === false) {
+                return null;
+            }
+            $out = "{spreadsheet}\n";
+            foreach ($workbook->sheets->sheet as $sheet) {
+                $id = (string) ($sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'] ?? '');
+                $out .= '# Sheet: ' . $sheet['name'] . "\n";
+                $data = @simplexml_load_string((string) $zip->getFromName('xl/' . ($targets[$id] ?? '')));
+                if ($data === false) {
+                    continue;
+                }
+                foreach ($data->sheetData->row ?? [] as $row) {
+                    $cells = [];
+                    foreach ($row->c as $c) {
+                        $type = (string) $c['t'];
+                        $value = match ($type) {
+                            's' => $strings[(int) $c->v] ?? '',
+                            'inlineStr' => self::xlsxText($c->is),
+                            default => (string) $c->v,
+                        };
+                        $column = preg_replace('/\d+/', '', (string) $c['r']) ?? '';
+                        $cells[] = ($column !== '' ? "{$column}=" : '') . str_replace(["\t", "\r", "\n"], ['\\t', '', '\\n'], $value);
+                    }
+                    $out .= implode("\t", $cells) . "\n";
+                }
+            }
+
+            return $out;
+        } finally {
+            $zip->close();
+            @unlink($file);
+        }
+    }
+
+    private static function xlsxText(?\SimpleXMLElement $node): string
+    {
+        if ($node === null) {
+            return '';
+        }
+        if (isset($node->t)) {
+            return (string) $node->t;
+        }
+        $text = '';
+        foreach ($node->r as $run) {
+            $text .= (string) $run->t;
+        }
+
+        return $text;
     }
 
     private static function isBinary(string $body, ?string $contentType): bool

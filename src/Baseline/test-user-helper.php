@@ -218,6 +218,11 @@ $row[$passwordColumn] = Illuminate\Support\Facades\Hash::make((string) $input['p
 
 // Insert, adapting to the table's constraints: NOT NULL columns get the template's value (or ''), a primary key
 // without auto-increment gets the next free value, a unique column that still collides gets a suffix.
+// The id the previous test user had, when it is free: pages that list users (or link to the test user) then
+// look the same as when the baseline was recorded with that user.
+if (isset($input['prefer_id']) && $input['prefer_id'] !== '' && !$db->table($table)->where($pk, $input['prefer_id'])->exists()) {
+    $row[$pk] = is_numeric($input['prefer_id']) ? (int) $input['prefer_id'] : (string) $input['prefer_id'];
+}
 $id = null;
 for ($attempt = 0; $attempt < 15; $attempt++) {
     try {

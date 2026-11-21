@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LaravelUpgrader\Upgrade;
 
+use LaravelUpgrader\Agent\AgentAdapter;
+
 final class UpgradeOptions
 {
     /** @param array<string, string> $phpBinaries minor => path */
@@ -23,6 +25,13 @@ final class UpgradeOptions
         public readonly ?string $loginPassword = null,
         /** Remove the tool's test user once the whole upgrade succeeded. */
         public readonly bool $removeTestUser = true,
+        /** The user's own coding agent, for what rules cannot fix (null: stop and report instead). */
+        public readonly ?AgentAdapter $agent = null,
+        /** Agent attempts per step before the run stops. */
+        public readonly int $agentAttempts = 3,
+        public readonly int $agentTimeout = 1800,
+        /** Continue a stopped run from .laravel-upgrader/upgrade-state.json. */
+        public readonly bool $resume = false,
     ) {
     }
 }

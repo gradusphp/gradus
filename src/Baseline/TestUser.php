@@ -58,6 +58,8 @@ final class TestUser
                 'note' => 'Created by laravel-upgrader on this working copy. Removed when the upgrade completes, or with: laravel-upgrader test-user:remove',
             ], JSON_PRETTY_PRINT) . "\n");
             chmod($file, 0600);
+            // Kept after the user is removed, so a new test user can take the same id (see test-user-helper.php).
+            file_put_contents(self::lastIdFile($projectPath), $this->id . "\n");
         } finally {
             umask($old);
         }
@@ -79,6 +81,18 @@ final class TestUser
             @mkdir("{$git}/info", 0755, true);
             file_put_contents($exclude, rtrim($current, "\n") . ($current === '' ? '' : "\n") . "/.laravel-upgrader/\n");
         }
+    }
+
+    public static function lastIdFile(string $projectPath): string
+    {
+        return rtrim($projectPath, '/') . '/.laravel-upgrader/last-test-user-id';
+    }
+
+    public static function lastId(string $projectPath): ?string
+    {
+        $id = trim((string) @file_get_contents(self::lastIdFile($projectPath)));
+
+        return $id !== '' ? $id : null;
     }
 
     public static function forget(string $projectPath): void

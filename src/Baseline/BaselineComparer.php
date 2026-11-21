@@ -16,7 +16,34 @@ final class BaselineComparer
     {
         $differences = [...$this->compareRoutes($baseline->routes, $currentRoutes)];
 
+        // Pages of package routes that the new package major no longer registers (Livewire 2's livewire.js.map):
+        // the route removal is already reported; the page itself is the package's, not the app's.
+        $current = array_map(static fn (Route $r) => '/' . ltrim($r->uri, '/'), $currentRoutes);
+        $gone = [];
+        foreach ($baseline->routes as $route) {
+            $uri = '/' . ltrim($route->uri, '/');
+            if (!$route->isApplicationRoute() && $route->requiredParameters() === [] && !in_array($uri, $current, true)) {
+                $gone[$uri] = true;
+            }
+        }
+
+        // A package's own pages (its JavaScript, its source maps) change with the package: worth knowing, not a regression.
+        $packagePaths = [];
+        foreach ($baseline->routes as $route) {
+            if (!$route->isApplicationRoute() && $route->requiredParameters() === []) {
+                $packagePaths['/' . ltrim($route->uri, '/')] = true;
+            }
+        }
+
         foreach ($baseline->snapshots as $path => $before) {
+            if (isset($gone[(string) strtok($path, '?')])) {
+                continue;
+            }
+            if (isset($packagePaths[(string) strtok($path, '?')]) && ($after = $currentSnapshots[$path] ?? null) !== null
+                && !$after->failed() && $after->status === $before->status && $after->bodyHash !== $before->bodyHash) {
+                $differences[] = new Difference(Difference::INFO, 'package_page_changed', $path, 'Page served by a package changed (new package version).');
+                continue;
+            }
             $after = $currentSnapshots[$path] ?? null;
             if ($after === null) {
                 continue;
@@ -141,6 +168,12 @@ final class BaselineComparer
         }
         if ($after->contentType !== $before->contentType) {
             yield new Difference(Difference::WARNING, 'content_type_changed', $path, "Content type changed: {$before->contentType} → {$after->contentType}.");
+        }
+        if ($after->bodyHash !== $before->bodyHash && str_starts_with($oldBody, '{binary ') && !str_starts_with($newBody, '{binary ') && $after->contentType === $before->contentType) {
+            // Recorded before file contents were compared (only the file type was kept).
+            yield new Difference(Difference::INFO, 'body_not_recorded', $path, 'File contents are compared since a newer version of the tool: re-record the baseline to check them.');
+
+            return;
         }
         if ($after->bodyHash !== $before->bodyHash) {
             yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody));

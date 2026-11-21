@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Console;
+
+use LaravelUpgrader\Baseline\LoginFailed;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Baseline\TestUserManager;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\HttpClient\HttpClient;
+
+#[AsCommand(name: 'test-user:create', description: 'Create the tool\'s test user (' . TestUser::EMAIL . ') again, e.g. to compare a finished upgrade with its baseline')]
+final class TestUserCreateCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project (a working copy, never production)', '.')
+            ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of the running copy')
+            ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, e.g. /login')
+            ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user to copy (default: the most privileged active users, tried in order)')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary that runs the app', 'php');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
+        if ($input->getOption('url') === null || $input->getOption('login-url') === null) {
+            $io->error('Pass --url (the running copy) and --login-url (the login page), so the new user can be checked by signing in.');
+
+            return self::INVALID;
+        }
+        if (TestUser::load($path) !== null) {
+            $io->error('A test user already exists for this copy (.laravel-upgrader/test-user.json): remove it first with test-user:remove.');
+
+            return self::FAILURE;
+        }
+        try {
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+            $user = (new TestUserManager($path, (string) $input->getOption('php-binary')))->create(
+                $input->getOption('test-user-like'),
+                TestUserManager::signInCheck($http, rtrim((string) $input->getOption('url'), '/'), (string) $input->getOption('login-url')),
+                static fn (string $m) => $io->writeln("<comment>›</comment> {$m}"),
+            );
+        } catch (LoginFailed $e) {
+            $io->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+        $io->success("Test user {$user->email} ready (copy of user #{$user->templateId}); password in .laravel-upgrader/test-user.json. Remove it with test-user:remove.");
+
+        return self::SUCCESS;
+    }
+}
