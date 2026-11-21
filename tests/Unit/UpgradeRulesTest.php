@@ -241,7 +241,8 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame('update-status', $best->invoke(null, $definitions, $route('api/update-status', 'POST'))['uri']);
         self::assertSame('acme/update-status', $best->invoke(null, $definitions, $route('api/acme/update-status', 'POST'))['uri']);
         self::assertSame('pending-tasks-list/{$type}', $best->invoke(null, $definitions, $route('admin/pending-tasks-list/{$type}', 'GET'))['uri']);
-        self::assertNull($best->invoke(null, $definitions, $route('admin', 'GET')), 'an empty URI never matches');
+        self::assertNull($best->invoke(null, $definitions, $route('admin', 'GET')), 'an empty URI does not match a prefixed route');
+        self::assertSame('', $best->invoke(null, $definitions, $route('/', 'GET'))['uri'], 'it matches the root route');
         self::assertNull($best->invoke(null, $definitions, $route('api/update-status', 'GET')), 'verb must match');
     }
 }

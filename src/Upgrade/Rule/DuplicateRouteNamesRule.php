@@ -14,9 +14,11 @@ use PhpParser\Node\Expr;
  * in Laravel 12 to the first (and `route:cache` refuses duplicates). Seen in a real app: route()
  * calls started building a different URL and threw for a missing parameter.
  *
- * Runs on the old version, before Composer: it asks the app which route each name resolves to today,
- * then removes ->name() from the other routes. Their URLs keep working; the name keeps pointing where
- * it did, on any version.
+ * Runs on the old version, before Composer: it asks the app which route each name resolves to today.
+ * Preferred fix: move that route's definition before the others, so "first" and "last" agree and every
+ * route keeps its name (Route::currentRouteName(), menus and language links stay the same). Only when the
+ * URIs cannot match the same paths, since definition order also decides matching. Otherwise ->name() is
+ * removed from the other routes: their URLs keep working, but pages that read their name change.
  */
 final class DuplicateRouteNamesRule implements CodeRule
 {
@@ -57,38 +59,63 @@ final class DuplicateRouteNamesRule implements CodeRule
                 $byName[$route['name']][] = $route;
             }
         }
-        $losers = [];
-        foreach ($byName as $name => $group) {
-            if (count($group) > 1) {
-                foreach ($group as $route) {
-                    if (!$route['winner']) {
-                        $losers[] = $route;
-                    }
-                }
-            }
-        }
-        if ($losers === []) {
+        $groups = array_filter($byName, static fn (array $group) => count($group) > 1);
+        if ($groups === []) {
             return new RuleOutcome([], $notes);
         }
 
         $changed = [];
         $definitions = $this->namedDefinitions($projectPath);
         $edits = [];
-        foreach ($losers as $route) {
-            $definition = self::bestDefinition($definitions, $route);
-            // The definition must belong to this route only: no other route has it as its best match.
-            $owners = $definition === null ? [] : array_filter($routes, static fn (array $r) => self::bestDefinition($definitions, $r) === $definition);
-            if ($definition === null || count($owners) !== 1) {
-                $notes[] = "Route name \"{$route['name']}\" is used by several routes; could not locate {$route['uri']} unambiguously: remove the duplicate name by hand.";
+        $sources = [];
+        foreach ($groups as $name => $group) {
+            // Same URI for all (custom /logout + Auth::routes()): route() builds the same URL whichever wins.
+            if (count(array_unique(array_map(static fn (array $r) => trim((string) $r['uri'], '/'), $group))) === 1) {
                 continue;
             }
-            $edits[$definition['file']] ??= new SourceEdits();
-            $edits[$definition['file']]->replace($definition['nameStart'], $definition['nameEnd'], '');
-            $notes[] = "Route {$route['uri']} no longer carries the name \"{$route['name']}\" (it pointed to another route on the current version).";
+            // Each route of the group must be located unambiguously: its definition is the best match of no other route.
+            $located = [];
+            foreach ($group as $route) {
+                $definition = self::bestDefinition($definitions, $route);
+                $owners = $definition === null ? [] : array_filter($routes, static fn (array $r) => self::bestDefinition($definitions, $r) === $definition);
+                if ($definition === null || count($owners) !== 1) {
+                    $notes[] = "Route name \"{$name}\" is used by several routes; could not locate {$route['uri']} unambiguously: fix the duplicate name by hand.";
+                    continue 2;
+                }
+                $located[] = [$route, $definition];
+            }
+            $winner = array_values(array_filter($located, static fn (array $p) => $p[0]['winner']))[0] ?? null;
+            $losers = array_values(array_filter($located, static fn (array $p) => !$p[0]['winner']));
+            if ($winner === null) {
+                continue;
+            }
+            [$winnerRoute, $winnerDef] = $winner;
+
+            $file = $winnerDef['file'];
+            $code = $sources[$file] ??= (string) file_get_contents("{$projectPath}/{$file}");
+            [$from, $to] = self::wholeLines($code, $winnerDef['stmtStart'], $winnerDef['stmtEnd']);
+            // Only whole lines move: nothing else may share them (a trailing // comment travels along).
+            $ownLines = trim(substr($code, $from, $winnerDef['stmtStart'] - $from)) === ''
+                && preg_match('#^\s*(//.*)?$#', substr($code, $winnerDef['stmtEnd'], $to - $winnerDef['stmtEnd']));
+            if ($ownLines && self::canReorder($winner, $losers)) {
+                $first = min(array_map(static fn (array $p) => $p[1]['stmtStart'], $losers));
+                [$insertAt] = self::wholeLines($code, $first, $first);
+                $edits[$file] ??= new SourceEdits();
+                $edits[$file]->replace($from, $to, '');
+                $edits[$file]->insert($insertAt, substr($code, $from, $to - $from));
+                $notes[] = "Route name \"{$name}\": the definition of {$winnerRoute['uri']} moved before the other route(s) with that name, so Laravel 11+ resolves it to the same route as today. Every route keeps its name.";
+                continue;
+            }
+
+            foreach ($losers as [$route, $definition]) {
+                $edits[$definition['file']] ??= new SourceEdits();
+                $edits[$definition['file']]->replace($definition['nameStart'], $definition['nameEnd'], '');
+                $notes[] = "Route {$route['uri']} no longer carries the name \"{$name}\" (it pointed to {$winnerRoute['uri']} on the current version). Pages that read the current route's name (menus, language links) change on {$route['uri']}: review them.";
+            }
         }
         foreach ($edits as $file => $fileEdits) {
             $absolute = "{$projectPath}/{$file}";
-            file_put_contents($absolute, $fileEdits->applyTo((string) file_get_contents($absolute)));
+            file_put_contents($absolute, $fileEdits->applyTo($sources[$file] ?? (string) file_get_contents($absolute)));
             $changed[] = $file;
         }
 
@@ -155,17 +182,65 @@ final class DuplicateRouteNamesRule implements CodeRule
                 if (!$uriArg instanceof Node\Arg || !$uriArg->value instanceof Node\Scalar\String_) {
                     continue;
                 }
+                $statement = $node;
+                while ($statement !== null && !$statement instanceof Node\Stmt\Expression) {
+                    $statement = $statement->getAttribute('parent');
+                }
+                if ($statement === null) {
+                    continue;
+                }
                 $definitions[] = [
                     'file' => $relative,
                     'uri' => trim($uriArg->value->value, '/'),
                     'verb' => $verb,
                     'nameStart' => $node->var->getEndFilePos() + 1,
                     'nameEnd' => $node->getEndFilePos() + 1,
+                    'stmtStart' => $statement->getStartFilePos(),
+                    'stmtEnd' => $statement->getEndFilePos() + 1,
+                    // Top-level statements have no parent node: the file itself is their block.
+                    'block' => ($parent = $statement->getAttribute('parent')) !== null ? spl_object_id($parent) : 0,
+                    'chainRoot' => $root === $node->var,
                 ];
             }
         }
 
         return $definitions;
+    }
+
+    /**
+     * Moving a definition is safe when all routes of the name are defined in the same block and none of their URIs
+     * can match a path another one matches (different segment counts, no optional parameters): then the order
+     * only decides which route the name resolves to.
+     *
+     * @param array{array, array} $winner
+     * @param list<array{array, array}> $losers
+     */
+    private static function canReorder(array $winner, array $losers): bool
+    {
+        [$winnerRoute, $winnerDef] = $winner;
+        $segments = static fn (string $uri) => count(array_filter(explode('/', trim($uri, '/')), 'strlen'));
+        if (str_contains($winnerRoute['uri'], '?}')) {
+            return false;
+        }
+        foreach ($losers as [$route, $definition]) {
+            if ($definition['file'] !== $winnerDef['file'] || $definition['block'] !== $winnerDef['block']
+                || $definition['stmtStart'] > $winnerDef['stmtStart'] || str_contains($route['uri'], '?}')
+                || $segments($route['uri']) === $segments($winnerRoute['uri'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return array{int, int} the full lines holding [$start, $end): from the line start to after its newline */
+    private static function wholeLines(string $code, int $start, int $end): array
+    {
+        $lineStart = strrpos(substr($code, 0, $start), "\n");
+        $lineStart = $lineStart === false ? 0 : $lineStart + 1;
+        $newline = strpos($code, "\n", max($end - 1, $start));
+
+        return [$lineStart, $newline === false ? strlen($code) : $newline + 1];
     }
 
     /**
@@ -194,8 +269,8 @@ final class DuplicateRouteNamesRule implements CodeRule
     private static function matches(array $definition, array $route): bool
     {
         $uri = trim((string) $route['uri'], '/');
-        // Route::get('/') inside a prefix group says nothing about where it lands: never a match.
-        if ($definition['uri'] === '' || ($uri !== $definition['uri'] && !str_ends_with($uri, '/' . $definition['uri']))) {
+        // Route::get('/') only matches the root route: inside a prefix group it lands on the prefix, which says nothing.
+        if ($definition['uri'] === '' ? $uri !== '' : ($uri !== $definition['uri'] && !str_ends_with($uri, '/' . $definition['uri']))) {
             return false;
         }
         $methods = array_map('strtolower', (array) ($route['methods'] ?? []));
