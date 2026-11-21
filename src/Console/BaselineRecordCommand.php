@@ -85,6 +85,7 @@ final class BaselineRecordCommand extends BaselineCommand
             TestUserManager::signInCheck($this->http(), $url, (string) $loginPath),
             static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}"),
         );
+        $user->rememberIdForBaseline($path);
         $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .laravel-upgrader/test-user.json, removed when the upgrade completes.");
 
         return TestUserManager::loginConfig((string) $loginPath);

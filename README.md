@@ -126,6 +126,10 @@ Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet,
 
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
+## Regression suite (developers)
+
+Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `laravel-upgrader/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
+
 ## Roadmap
 
 1. ~~Audit, upgrade plan, package compatibility, vulnerabilities~~
@@ -134,7 +138,7 @@ Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet,
 4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
 5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
 6. MCP server so any agent can drive the tool
-7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine
+7. ~~Unit tests in CI; local regression suite on real sandbox apps~~; public fixture apps (Laravel 9–13) in CI; weekly release-watch routine
 8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)
 
 ## License

@@ -58,8 +58,11 @@ final class TestUser
                 'note' => 'Created by laravel-upgrader on this working copy. Removed when the upgrade completes, or with: laravel-upgrader test-user:remove',
             ], JSON_PRETTY_PRINT) . "\n");
             chmod($file, 0600);
-            // Kept after the user is removed, so a new test user can take the same id (see test-user-helper.php).
-            file_put_contents(self::lastIdFile($projectPath), $this->id . "\n");
+            // The id the baseline was recorded with, kept after the user is removed so that a new test user can
+            // take the same id (see test-user-helper.php). Only baseline:record replaces it (rememberIdForBaseline).
+            if (self::lastId($projectPath) === null) {
+                file_put_contents(self::lastIdFile($projectPath), $this->id . "\n");
+            }
         } finally {
             umask($old);
         }
@@ -86,6 +89,12 @@ final class TestUser
     public static function lastIdFile(string $projectPath): string
     {
         return rtrim($projectPath, '/') . '/.laravel-upgrader/last-test-user-id';
+    }
+
+    /** A new baseline was recorded with this user: later test users should take its id. */
+    public function rememberIdForBaseline(string $projectPath): void
+    {
+        file_put_contents(self::lastIdFile($projectPath), $this->id . "\n");
     }
 
     public static function lastId(string $projectPath): ?string

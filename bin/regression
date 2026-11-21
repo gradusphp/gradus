@@ -1,0 +1,254 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Regression suite: runs `upgrade` from scratch on real apps kept as sandbox copies, and checks each one ends
+ * the way it is expected to (finished, or stopped at a known step). For the tool's developers, not shipped as a command.
+ *
+ *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep]
+ *
+ * The config lives next to the copies, outside this repository (the apps are private):
+ * {
+ *   "apps": {
+ *     "shop": {
+ *       "path": "shop",                       relative to the config's folder; must stay inside it
+ *       "start": "master",                    branch or commit the upgrade starts from
+ *       "lock": "locks/shop.lock",            optional: composer.lock to put in place when the start has none in git
+ *       "args": ["--php=8.3"],                passed to upgrade
+ *       "expect": "complete",                 or {"stops_at": "Laravel 9 → 12 (via 10, 11)"}
+ *       "agent": {"args": ["--agent=claude"], "expect": "complete"}   used with --with-agent (spends your agent plan)
+ *     }
+ *   }
+ * }
+ *
+ * Every copy must be a git working copy with no remote (a sandbox, never a real project) and no uncommitted change.
+ * The upgrade runs on branch laravel-upgrader/regression, recreated each time; the copy goes back to its branch afterwards
+ * (--keep leaves it on the regression branch). The baseline in <copy>/.laravel-upgrader/baseline is reused;
+ * the test user is created for the run and removed after it. Logs: <config folder>/regression-logs/.
+ */
+
+use LaravelUpgrader\Baseline\Baseline;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Upgrade\PhpBinaries;
+use LaravelUpgrader\Upgrade\Shell;
+use Symfony\Component\Process\Process;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+const BRANCH = 'laravel-upgrader/regression';
+
+$args = array_slice($argv, 1);
+$flags = array_values(array_filter($args, static fn (string $a) => str_starts_with($a, '--')));
+$positional = array_values(array_filter($args, static fn (string $a) => !str_starts_with($a, '--')));
+$unknown = array_diff($flags, ['--parallel', '--with-agent', '--keep']);
+if ($positional === [] || $unknown !== []) {
+    fwrite(STDERR, "Usage: bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep]\n");
+    exit(2);
+}
+$configFile = realpath($positional[0]);
+if ($configFile === false) {
+    fwrite(STDERR, "Config not found: {$positional[0]}\n");
+    exit(2);
+}
+$root = dirname($configFile);
+$config = json_decode((string) file_get_contents($configFile), true, flags: JSON_THROW_ON_ERROR);
+$names = array_slice($positional, 1) ?: array_keys($config['apps']);
+$withAgent = in_array('--with-agent', $flags, true);
+$keep = in_array('--keep', $flags, true);
+
+foreach ($names as $name) {
+    if (!isset($config['apps'][$name])) {
+        fwrite(STDERR, "No app named {$name} in {$configFile}\n");
+        exit(2);
+    }
+}
+
+// Several apps at once: one child per app (each has its own port and database), results gathered at the end.
+if (in_array('--parallel', $flags, true) && count($names) > 1) {
+    $children = [];
+    foreach ($names as $name) {
+        $children[$name] = new Process([PHP_BINARY, __FILE__, $configFile, $name, ...array_diff($flags, ['--parallel'])], null, null, null, null);
+        $children[$name]->start();
+    }
+    $failed = 0;
+    foreach ($children as $name => $child) {
+        $child->wait();
+        echo $child->getOutput();
+        fwrite(STDERR, $child->getErrorOutput());
+        $failed += $child->isSuccessful() ? 0 : 1;
+    }
+    summary(count($names), $failed);
+    exit($failed === 0 ? 0 : 1);
+}
+
+$failed = 0;
+foreach ($names as $name) {
+    $started = microtime(true);
+    try {
+        $verdict = runApp($name, $config['apps'][$name], $root, $withAgent, $keep);
+    } catch (Throwable $e) {
+        $verdict = [false, 'could not run: ' . $e->getMessage(), null];
+    }
+    [$ok, $message, $log] = $verdict;
+    $failed += $ok ? 0 : 1;
+    printf("%s %-20s %s (%d min)%s\n", $ok ? 'PASS' : 'FAIL', $name, $message, (int) round((microtime(true) - $started) / 60), $log ? "\n     log: {$log}" : '');
+}
+if (count($names) > 1 && !in_array('--parallel', $args, true)) {
+    summary(count($names), $failed);
+}
+exit($failed === 0 ? 0 : 1);
+
+function summary(int $total, int $failed): void
+{
+    echo $failed === 0 ? "\nAll {$total} apps behave as expected.\n" : "\n{$failed} of {$total} apps did not behave as expected.\n";
+}
+
+/** @return array{bool, string, ?string} passed, what happened, log file */
+function runApp(string $name, array $app, string $root, bool $withAgent, bool $keep): array
+{
+    $shell = new Shell();
+    $path = realpath("{$root}/{$app['path']}");
+    if ($path === false || !str_starts_with($path . '/', $root . '/') || $path === $root) {
+        return [false, "path {$app['path']} is not a folder inside {$root}", null];
+    }
+    $git = static fn (array $a, bool $must = true) => $must ? trim($shell->mustRun(['git', ...$a], $path)->output) : $shell->run(['git', ...$a], $path);
+    if ($git(['remote']) !== '') {
+        return [false, 'the copy has a git remote: the suite only runs on sandbox copies', null];
+    }
+    if ($git(['status', '--porcelain', '--untracked-files=no']) !== '') {
+        return [false, 'the copy has uncommitted changes: commit or stash them first', null];
+    }
+    $baselineDir = "{$path}/.laravel-upgrader/baseline";
+    if (!is_file("{$baselineDir}/baseline.json")) {
+        return [false, 'no baseline in .laravel-upgrader/baseline: record one on the start version first', null];
+    }
+    $mode = $withAgent && isset($app['agent']) ? $app['agent'] : $app;
+    $expect = $mode['expect'] ?? 'complete';
+    $upgradeArgs = [...($app['args'] ?? []), ...($withAgent ? ($app['agent']['args'] ?? []) : [])];
+
+    @mkdir("{$root}/regression-logs", 0700);
+    $log = "{$root}/regression-logs/{$name}-" . date('Ymd-His') . '.log';
+    $back = $git(['rev-parse', '--abbrev-ref', 'HEAD']);
+    if ($back === BRANCH) {
+        return [false, 'the copy is on the regression branch: switch it back to its own branch first', null];
+    }
+
+    $tool = dirname(__DIR__) . '/bin/laravel-upgrader';
+    $binaries = new PhpBinaries($shell);
+    $startPhp = preg_match('/^--php=(\S+)$/', implode("\n", array_filter($upgradeArgs, static fn ($a) => str_starts_with($a, '--php='))), $m) ? $m[1] : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+    $php = $binaries->for($startPhp);
+    $composer = trim($shell->mustRun(['sh', '-c', 'command -v composer'], $path)->output);
+    $placedLock = false;
+    $createdUser = false;
+
+    try {
+        $git(['checkout', '-q', '-f', $app['start'] ?? 'master']);
+        if ($git(['branch', '--list', BRANCH]) !== '') {
+            $git(['branch', '-q', '-D', BRANCH]);
+        }
+        if (!empty($app['lock']) && $git(['ls-files', 'composer.lock']) === '') {
+            copy("{$root}/{$app['lock']}", "{$path}/composer.lock") ?: throw new RuntimeException("cannot copy {$app['lock']}");
+            $placedLock = true;
+        }
+        $shell->mustRun([$php, $composer, 'install', '-q', '--no-interaction'], $path);
+
+        // The baseline signs in as the tool's test user: create it for this run (same id as when it was recorded).
+        if (TestUser::load($path) === null && ($login = Baseline::load($baselineDir)->login) !== null) {
+            withServer($php, $path, Baseline::load($baselineDir)->baseUrl, static function (string $url) use ($shell, $tool, $path, $php, $login) {
+                $shell->mustRun([PHP_BINARY, $tool, 'test-user:create', $path, "--url={$url}", "--login-url={$login->loginPath}", "--php-binary={$php}", '-n'], dirname($path));
+            });
+            $createdUser = true;
+        }
+
+        $run = new Process([PHP_BINARY, $tool, 'upgrade', $path, '-n', '-v', '--branch=' . BRANCH, ...$upgradeArgs], dirname($path), null, null, null);
+        $run->run();
+        file_put_contents($log, $run->getOutput() . $run->getErrorOutput());
+        $output = $run->getOutput() . $run->getErrorOutput();
+        $verdict = judge($expect, $run->isSuccessful(), $output);
+    } finally {
+        // A stopped run keeps its test user for --resume; the suite does not resume, so it goes.
+        // The run may have stopped on a version the start PHP cannot run: try the newest PHP too.
+        foreach (array_unique([$php, PHP_BINARY]) as $removeWith) {
+            if (TestUser::load($path) !== null && ($createdUser || !$keep)) {
+                $shell->run([PHP_BINARY, $tool, 'test-user:remove', $path, "--php-binary={$removeWith}", '-n'], dirname($path));
+            }
+        }
+        if (TestUser::load($path) !== null && ($createdUser || !$keep)) {
+            fwrite(STDERR, "{$name}: the test user could not be removed: run test-user:remove on {$path}\n");
+        }
+        @unlink("{$path}/.laravel-upgrader/upgrade-state.json");
+        if (!$keep) {
+            if ($placedLock && $git(['ls-files', 'composer.lock']) === '') {
+                @unlink("{$path}/composer.lock");
+            }
+            $git(['checkout', '-q', '-f', $back], false);
+            if ($placedLock) {
+                // The lock placed by the suite is untracked on the start branch: drop it so the branch looks as before.
+                $git(['clean', '-q', '-f', '--', 'composer.lock'], false);
+            }
+            if ($git(['ls-files', 'composer.lock']) !== '') {
+                $shell->run([PHP_BINARY, $composer, 'install', '-q', '--no-interaction'], $path);
+            }
+        }
+    }
+
+    return [...$verdict, $log];
+}
+
+/** @return array{bool, string} */
+function judge(string|array $expect, bool $finished, string $output): array
+{
+    $commits = preg_match_all('/^ \* [0-9a-f]{7,} /m', $output);
+    if ($expect === 'complete') {
+        return $finished && str_contains($output, 'Upgrade applied')
+            ? [true, "finished, {$commits} commits"]
+            : [false, 'expected to finish, stopped: ' . firstLine(after($output, 'Upgrade stopped.'))];
+    }
+    $at = $expect['stops_at'];
+    if ($finished) {
+        return [false, "expected to stop at {$at}, but it finished (better than expected: update the config)"];
+    }
+    $section = lastSectionBefore($output, 'Commits made');
+    return $section === $at
+        ? [true, "stopped at {$at} as expected, {$commits} commits"]
+        : [false, "expected to stop at {$at}, stopped at " . ($section ?? 'the start') . ': ' . firstLine(after($output, 'Upgrade stopped.'))];
+}
+
+/** Section titles are underlined with dashes; the step that stopped is the last one before the summary. */
+function lastSectionBefore(string $output, string $summary): ?string
+{
+    $head = strstr($output, "\n{$summary}\n", true) ?: $output;
+    return preg_match_all('/^(\S.*)\n-{3,}$/m', $head, $m) ? end($m[1]) : null;
+}
+
+function after(string $output, string $marker): string
+{
+    $rest = strstr($output, $marker);
+    return $rest === false ? '(no message)' : trim(preg_replace('/\s+/', ' ', substr($rest, strlen($marker))));
+}
+
+function firstLine(string $text): string
+{
+    return mb_strimwidth($text, 0, 160, '…');
+}
+
+function withServer(string $php, string $path, string $baseUrl, callable $then): void
+{
+    $port = (int) (parse_url($baseUrl, PHP_URL_PORT) ?: 8000);
+    $server = new Process([$php, 'artisan', 'serve', '--host=127.0.0.1', "--port={$port}", '--no-reload'], $path, null, null, null);
+    $server->start();
+    try {
+        $url = "http://127.0.0.1:{$port}";
+        for ($i = 0; $i < 50 && @file_get_contents($url, false, stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 2]])) === false; $i++) {
+            if (!$server->isRunning()) {
+                throw new RuntimeException("artisan serve stopped: port {$port} busy?\n" . $server->getErrorOutput());
+            }
+            usleep(200_000);
+        }
+        $then($url);
+    } finally {
+        $server->stop(3);
+    }
+}

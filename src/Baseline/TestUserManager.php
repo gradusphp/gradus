@@ -32,9 +32,13 @@ final class TestUserManager
         $tried = [];
         foreach ($candidates as $candidate) {
             $password = bin2hex(random_bytes(16));
-            $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password, 'prefer_id' => TestUser::lastId($this->projectPath)]);
+            $preferId = TestUser::lastId($this->projectPath);
+            $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password, 'prefer_id' => $preferId]);
             $user = new TestUser(TestUser::EMAIL, TestUser::USERNAME, $password, (string) $result['id'], (string) $candidate, date(DATE_ATOM));
             $user->save($this->projectPath);
+            if ($progress !== null && $preferId !== null && $preferId !== $user->id) {
+                $progress("User #{$preferId}, the id the baseline was recorded with, is taken: the test user is #{$user->id}, so pages listing users will differ from the baseline");
+            }
             if ($progress !== null) {
                 $progress("Test user created as a copy of user #{$candidate}" . (($result['copied'] ?? []) !== [] ? ' (with its ' . implode(', ', array_keys($result['copied'])) . ')' : ''));
             }

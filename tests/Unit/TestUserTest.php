@@ -32,6 +32,21 @@ final class TestUserTest extends TestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    public function testLaterTestUsersKeepTheIdTheBaselineWasRecordedWith(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-testuser-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $user = static fn (string $id) => new TestUser(TestUser::EMAIL, TestUser::USERNAME, 'x', $id, '1', '2026-11-21T00:00:00+00:00');
+
+        $user('5')->save($dir);
+        $user('10')->save($dir); // id 5 was taken when it was created again
+        self::assertSame('5', TestUser::lastId($dir));
+
+        $user('10')->rememberIdForBaseline($dir); // a new baseline was recorded with it
+        self::assertSame('10', TestUser::lastId($dir));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testUsernameIsUsedWhenTheFormDoesNotAskForAnEmail(): void
     {
         $posted = [];
