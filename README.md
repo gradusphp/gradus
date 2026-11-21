@@ -79,7 +79,7 @@ The baseline is only as good as the data behind it: if many routes already fail 
 5. Agent loop for what rules cannot fix, bounded retries, stop and report when stuck
 6. MCP server so any agent can drive the tool
 7. Fixture apps (Laravel 9–13) run in CI on every change; weekly release-watch routine
-8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations
+8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)
 
 ## License
 
