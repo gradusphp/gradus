@@ -49,4 +49,21 @@ final class ProjectInspectorTest extends TestCase
         self::assertSame(['8.2', '8.3', '8.4', '8.5'], CatalogSynchronizer::expandPhpRange('8.2 - 8.5'));
         self::assertSame(['7.3', '7.4', '8.0', '8.1'], CatalogSynchronizer::expandPhpRange('7.3 - 8.1'));
     }
+    public function testIndirectPackagesKeepTheirPhpConstraintAndWhoRequiresThem(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-indirect-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app", 0777, true);
+        file_put_contents("{$dir}/composer.json", json_encode(['require' => ['php' => '^8.3', 'laravel/framework' => '^13.0', 'maatwebsite/excel' => '^3.1']]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [
+            ['name' => 'laravel/framework', 'version' => 'v13.43.0', 'require' => ['php' => '^8.3']],
+            ['name' => 'maatwebsite/excel', 'version' => '3.1.70', 'require' => ['php' => '^7.0||^8.0', 'phpoffice/phpspreadsheet' => '^1.30.5']],
+            ['name' => 'phpoffice/phpspreadsheet', 'version' => '1.30.8', 'require' => ['php' => '>=7.4.0 <8.5.0']],
+            ['name' => 'psr/log', 'version' => '3.0.2'],
+        ]]));
+
+        $indirect = (new ProjectInspector())->inspect($dir)->indirectPhpConstraints;
+
+        self::assertSame(['phpoffice/phpspreadsheet'], array_keys($indirect), 'direct requirements and packages without a PHP constraint are left out');
+        self::assertSame(['version' => '1.30.8', 'php' => '>=7.4.0 <8.5.0', 'requiredBy' => ['maatwebsite/excel']], $indirect['phpoffice/phpspreadsheet']);
+    }
 }

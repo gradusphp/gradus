@@ -52,10 +52,40 @@ final class ProjectInspector
             realTestCount: self::countRealTests("{$path}/tests"),
             autoloadedFileCount: count($composer['autoload']['files'] ?? []),
             devOnlyPackages: $devOnly,
+            indirectPhpConstraints: self::indirectPhpConstraints($lock, $dependencies),
         );
     }
 
     /** @return array<string, string> package name → normalized version ("10.48.25") */
+    /**
+     * Packages that came in through other packages: the audit does not see them in composer.json,
+     * yet one capped at an old PHP (phpoffice/phpspreadsheet 1.x: "<8.5") blocks the PHP upgrade.
+     *
+     * @param array<string, Dependency> $direct
+     * @return array<string, array{version: string, php: string, requiredBy: list<string>}>
+     */
+    private static function indirectPhpConstraints(array $lock, array $direct): array
+    {
+        $packages = array_merge($lock['packages'] ?? [], $lock['packages-dev'] ?? []);
+        $result = [];
+        foreach ($packages as $package) {
+            $name = (string) ($package['name'] ?? '');
+            $php = $package['require']['php'] ?? null;
+            if ($name === '' || isset($direct[$name]) || !is_string($php)) {
+                continue;
+            }
+            $requiredBy = [];
+            foreach ($packages as $other) {
+                if (isset($other['require'][$name])) {
+                    $requiredBy[] = (string) $other['name'];
+                }
+            }
+            $result[$name] = ['version' => ltrim((string) ($package['version'] ?? ''), 'v'), 'php' => $php, 'requiredBy' => $requiredBy];
+        }
+
+        return $result;
+    }
+
     private static function lockedVersions(array $lock): array
     {
         $versions = [];

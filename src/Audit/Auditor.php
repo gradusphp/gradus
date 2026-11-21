@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LaravelUpgrader\Audit;
 
+use Composer\Semver\VersionParser;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\ProjectInspector;
 
@@ -57,6 +58,20 @@ final class Auditor
         }
         if ($project->autoloadedFileCount > 0) {
             $notes[] = "{$project->autoloadedFileCount} global helper file(s) autoloaded via composer \"files\": check them for functions that now clash with framework helpers.";
+        }
+
+        // A package pulled in by another one can cap PHP below the target (seen: phpspreadsheet 1.x via maatwebsite/excel 3).
+        $parser = new VersionParser();
+        foreach ($project->indirectPhpConstraints as $name => $info) {
+            try {
+                $allows = $parser->parseConstraints($info['php'])->matches($parser->parseConstraints("~{$targetPhp}.0"));
+            } catch (\UnexpectedValueException) {
+                continue;
+            }
+            if (!$allows) {
+                $via = $info['requiredBy'] !== [] ? ' (required by ' . implode(', ', $info['requiredBy']) . ')' : '';
+                $notes[] = "{$name} {$info['version']}{$via} does not allow PHP {$targetPhp} (php {$info['php']}): Composer must move it to a newer release, which may need a new major of the package that requires it.";
+            }
         }
 
         $result = new AuditResult(

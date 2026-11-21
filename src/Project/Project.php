@@ -23,6 +23,8 @@ final class Project
         public readonly int $autoloadedFileCount,
         /** @var list<string> Packages installed only for development (composer.lock "packages-dev"): never deployed. */
         public readonly array $devOnlyPackages = [],
+        /** @var array<string, array{version: string, php: string, requiredBy: list<string>}> locked packages not required directly, with a PHP constraint */
+        public readonly array $indirectPhpConstraints = [],
     ) {
     }
 
