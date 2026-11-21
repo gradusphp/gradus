@@ -32,6 +32,26 @@ final class Baseline
     ) {
     }
 
+    /**
+     * The stored bodies passed through the current normalizer, so that a baseline recorded with an
+     * older version of the tool benefits from noise rules added since. Normalizing is idempotent.
+     */
+    public function renormalized(ResponseNormalizer $normalizer): self
+    {
+        $snapshots = $this->snapshots;
+        $bodies = $this->bodies;
+        foreach ($bodies as $path => $body) {
+            $snapshot = $snapshots[$path] ?? null;
+            if ($snapshot === null) {
+                continue;
+            }
+            $bodies[$path] = $normalizer->normalize($body, $snapshot->contentType, $this->baseUrl);
+            $snapshots[$path] = new Snapshot($snapshot->path, $snapshot->status, $snapshot->location, $snapshot->contentType, sha1($bodies[$path]), $snapshot->error);
+        }
+
+        return new self($this->createdAt, $this->baseUrl, $this->laravelVersion, $this->routes, $snapshots, $bodies, $this->skipped, $this->login);
+    }
+
     public function save(string $dir): void
     {
         if (!is_dir("{$dir}/bodies") && !mkdir("{$dir}/bodies", 0777, true) && !is_dir("{$dir}/bodies")) {

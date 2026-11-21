@@ -26,6 +26,9 @@ final class ResponseNormalizer
         '#(/build/assets/[\w.-]+?)-[A-Za-z0-9_-]{8,}\.(js|css)#' => '$1.$2',
     ];
 
+    /** Illuminate's errors::minimal layout: a short title, normalize.css inlined, and nothing from the app. */
+    private const FRAMEWORK_ERROR_PAGE = '#\A\s*<!DOCTYPE html>.{0,600}?<title>([^<]{1,60})</title>(?=.*normalize\.css v8)(?=.*class="antialiased")#si';
+
     public function normalize(string $body, ?string $contentType, string $baseUrl): string
     {
         if ($contentType !== null && str_contains($contentType, 'json')) {
@@ -39,6 +42,11 @@ final class ResponseNormalizer
         // Checking that the route still answers with the same kind of file is what matters.
         if (self::isBinary($body, $contentType)) {
             return '{binary ' . ($contentType !== null ? strtolower(trim(explode(';', $contentType)[0])) : 'content') . "}\n";
+        }
+
+        // Laravel's own error pages (404, 403, 500 …) are restyled by most majors: same page, new markup.
+        if (preg_match(self::FRAMEWORK_ERROR_PAGE, $body, $m)) {
+            return '{framework error page: ' . trim($m[1]) . "}\n";
         }
 
         // Absolute URLs to the instance itself become relative, so a baseline can be compared across hosts.
@@ -68,7 +76,8 @@ final class ResponseNormalizer
 
     /**
      * Query logs added in debug mode (e.g. DataTables' "queries": [{query, bindings, time}])
-     * carry timings that differ on every request.
+     * carry timings that differ on every request, and each Laravel major adds fields to them
+     * (readWriteType in 11+). Only the SQL and its bindings describe the app's behavior.
      */
     private static function withoutTimings(mixed $data): mixed
     {
@@ -76,7 +85,7 @@ final class ResponseNormalizer
             return $data;
         }
         if (array_key_exists('query', $data) && array_key_exists('time', $data)) {
-            $data['time'] = '{time}';
+            return ['query' => $data['query'], 'bindings' => $data['bindings'] ?? null];
         }
 
         return array_map(self::withoutTimings(...), $data);

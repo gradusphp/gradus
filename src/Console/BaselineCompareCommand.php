@@ -7,6 +7,7 @@ namespace LaravelUpgrader\Console;
 use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\BaselineComparer;
 use LaravelUpgrader\Baseline\Difference;
+use LaravelUpgrader\Baseline\ResponseNormalizer;
 use LaravelUpgrader\Baseline\RouteDiscovery;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -50,7 +51,7 @@ final class BaselineCompareCommand extends BaselineCommand
             [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture(rtrim($url, '/'), $requestPath);
         }
 
-        $differences = (new BaselineComparer())->compare($baseline, $routes, $snapshots, $bodies);
+        $differences = (new BaselineComparer())->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         $counts = array_count_values(array_map(static fn (Difference $d) => $d->severity, $differences)) + [Difference::ERROR => 0, Difference::WARNING => 0, Difference::INFO => 0];
 
         if ($input->getOption('json')) {

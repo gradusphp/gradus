@@ -64,6 +64,35 @@ final class BaselineTest extends TestCase
         );
     }
 
+    public function testDebugQueryLogFieldsAddedByNewerLaravelAreIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $l10 = '{"queries":[{"query":"select 1","bindings":[1],"time":1.2}]}';
+        $l12 = '{"queries":[{"query":"select 1","bindings":[1],"time":3.4,"readWriteType":"write"}]}';
+
+        self::assertSame($normalizer->normalize($l10, 'application/json', self::BASE), $normalizer->normalize($l12, 'application/json', self::BASE));
+        self::assertNotSame(
+            $normalizer->normalize($l10, 'application/json', self::BASE),
+            $normalizer->normalize(str_replace('[1]', '[2]', $l10), 'application/json', self::BASE),
+            'changed bindings are a real change',
+        );
+    }
+
+    public function testFrameworkErrorPagesAreComparedByTitle(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $title, string $markup) => "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<title>{$title}</title>\n"
+            . "<style>/*! normalize.css v8.0.1 | MIT License */html{line-height:1.15}</style>\n</head>\n<body class=\"antialiased\">{$markup}</body></html>";
+
+        $l10 = $normalizer->normalize($page('Not Found', '<div class="text-gray-500">404</div>'), 'text/html', self::BASE);
+        $l12 = $normalizer->normalize($page('Not Found', '<h1 class="text-gray-700">404</h1>'), 'text/html', self::BASE);
+
+        self::assertSame("{framework error page: Not Found}\n", $l10);
+        self::assertSame($l10, $l12);
+        self::assertNotSame($l10, $normalizer->normalize($page('Forbidden', ''), 'text/html', self::BASE));
+        self::assertStringNotContainsString('framework error page', $normalizer->normalize('<!DOCTYPE html><title>Not Found</title><p>Our own page</p>', 'text/html', self::BASE));
+    }
+
     public function testBinaryDownloadsAreComparedByType(): void
     {
         $normalizer = new ResponseNormalizer();
