@@ -40,9 +40,10 @@ final class UpgradePlanner
     /**
      * @param list<int> $insecureMajors majors with no release free of known advisories (Composer blocks them)
      * @param bool $allowInsecureIntermediate keep such majors as their own steps instead of merging them into the next one
+     * @param string|null $targetPhp stop PHP at this version instead of the newest the target supports (see validateTargetPhp())
      * @return list<UpgradeStep>
      */
-    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel, array $insecureMajors = [], bool $allowInsecureIntermediate = false): array
+    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel, array $insecureMajors = [], bool $allowInsecureIntermediate = false, ?string $targetPhp = null): array
     {
         if ($toLaravel < $fromLaravel) {
             throw new \InvalidArgumentException("Target Laravel {$toLaravel} is older than the current {$fromLaravel}.");
@@ -83,7 +84,9 @@ final class UpgradePlanner
                 if ($overlap === []) {
                     throw new \RuntimeException("No PHP version supports both Laravel {$major} and {$next}.");
                 }
-                $target = end($overlap);
+                // With a chosen final PHP, intermediate steps do not overshoot it: the highest version up to it, else the lowest needed.
+                $withinTarget = $targetPhp === null ? $overlap : array_values(array_filter($overlap, static fn (string $v) => version_compare($v, $targetPhp, '<=')));
+                $target = $withinTarget !== [] ? end($withinTarget) : $overlap[0];
                 $steps[] = new UpgradeStep(
                     UpgradeStep::PHP,
                     $php,
@@ -107,12 +110,30 @@ final class UpgradePlanner
         }
 
         $finalPhp = $this->catalog->phpSupportedBy($toLaravel);
-        $best = end($finalPhp);
+        $best = $targetPhp ?? end($finalPhp);
         if (version_compare($php, $best, '<')) {
-            $steps[] = new UpgradeStep(UpgradeStep::PHP, $php, $best, "Highest PHP supported by Laravel {$toLaravel}: longest security support.");
+            $steps[] = new UpgradeStep(UpgradeStep::PHP, $php, $best, $targetPhp === null
+                ? "Highest PHP supported by Laravel {$toLaravel}: longest security support."
+                : "PHP {$best} chosen with --target-php (supported by Laravel {$toLaravel}, still receiving security fixes).");
         }
 
         return $steps;
+    }
+
+    /**
+     * A final PHP chosen by the user must run the target Laravel and still get security fixes:
+     * the point of the upgrade is to end on a supported stack.
+     */
+    public function validateTargetPhp(int $toLaravel, string $targetPhp, \DateTimeImmutable $today): void
+    {
+        $supported = $this->catalog->phpSupportedBy($toLaravel);
+        if (!in_array($targetPhp, $supported, true)) {
+            throw new \InvalidArgumentException("Laravel {$toLaravel} does not support PHP {$targetPhp} (supported: " . implode(', ', $supported) . ').');
+        }
+        $until = $this->catalog->php($targetPhp)['security_until'] ?? null;
+        if (is_string($until) && new \DateTimeImmutable($until) <= $today) {
+            throw new \InvalidArgumentException("PHP {$targetPhp} stopped receiving security fixes on {$until}: choose a supported version (" . implode(', ', $supported) . ').');
+        }
     }
 
     /** Within a supported range, move to the nearest version at or above the current one. */

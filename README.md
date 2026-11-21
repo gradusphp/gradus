@@ -28,6 +28,7 @@ Requires PHP 8.2+ and Composer.
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
 bin/laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
 bin/laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
+bin/laravel-upgrader audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
 bin/laravel-upgrader audit /path/to/app -f markdown -o audit.md
 bin/laravel-upgrader audit /path/to/app -f json               # for CI and agents
 
@@ -55,6 +56,8 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
 
 Intermediate majors that no longer have any release free of known vulnerabilities (checked against Packagist's security advisories) are crossed in the same step as the next major, e.g. `Laravel 10 → 12 (via 11)`: Composer 2.9+ refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. On a large app where you want to verify every major on its own, pass `--allow-insecure-intermediate`: the plan keeps each major as a step and tells you which ones need `composer update --no-security-blocking`. Do that only in a sandbox copy, and never deploy an intermediate state.
+
+By default PHP ends on the newest version the target Laravel supports. `--target-php=8.4` ends on another one instead, as long as the target supports it and it still receives security fixes: useful when hosting only offers some versions, or when a package (e.g. PhpSpreadsheet 1.x) is not ready for the newest PHP yet. PHP steps along the way never go past the chosen version.
 
 Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target `laravel/framework` release (e.g. `symfony/console`). Clashes that only appear when resolving the whole tree are caught later by a Composer dry run.
 

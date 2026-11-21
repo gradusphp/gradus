@@ -35,6 +35,7 @@ final class AuditCommand extends Command
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project', '.')
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version (e.g. 8.4), if not the newest the target supports. Must still receive security fixes')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'console, json, markdown, or a client report: pdf, html', 'console')
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Write the report to this file instead of stdout')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Plan every Laravel major as its own step, even those Composer blocks because all their releases have known vulnerabilities (sandbox only)')
@@ -102,6 +103,7 @@ final class AuditCommand extends Command
                 $php,
                 $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
                 allowInsecureIntermediate: (bool) $input->getOption('allow-insecure-intermediate'),
+                targetPhp: $input->getOption('target-php') !== null ? (string) $input->getOption('target-php') : null,
             );
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());

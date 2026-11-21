@@ -124,4 +124,27 @@ final class UpgradePlannerTest extends TestCase
 
         self::assertSame(['PHP 8.1 → 8.2', 'Laravel 9 → 12 (via 10, 11)', 'PHP 8.2 → 8.5', 'Laravel 12 → 13'], self::labels($steps));
     }
+    public function testChosenFinalPhpCapsEveryPhpStep(): void
+    {
+        $steps = $this->planner->plan(10, '8.1', 13, insecureMajors: [11], targetPhp: '8.4');
+
+        // 10 → 12 needs PHP 8.2+: the overlap with 10 is 8.2–8.3, both ≤ 8.4, so 8.3. Then 8.4, never 8.5.
+        self::assertSame(['PHP 8.1 → 8.3', 'Laravel 10 → 12 (via 11)', 'Laravel 12 → 13', 'PHP 8.3 → 8.4'], self::labels($steps));
+        self::assertStringContainsString('--target-php', end($steps)->reason);
+    }
+
+    public function testTargetPhpMustBeSupportedAndNotEndOfLife(): void
+    {
+        $this->planner->validateTargetPhp(13, '8.4', new \DateTimeImmutable('2026-11-21'));
+
+        try {
+            $this->planner->validateTargetPhp(13, '8.2', new \DateTimeImmutable('2026-11-21'));
+            self::fail('8.2 does not run Laravel 13');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('does not support PHP 8.2', $e->getMessage());
+        }
+
+        $this->expectExceptionMessage('stopped receiving security fixes');
+        $this->planner->validateTargetPhp(13, '8.4', new \DateTimeImmutable('2031-01-01'));
+    }
 }

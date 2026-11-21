@@ -22,7 +22,7 @@ final class Auditor
     ) {
     }
 
-    public function audit(string $path, ?string $currentPhp = null, ?int $targetLaravel = null, ?\DateTimeImmutable $today = null, bool $allowInsecureIntermediate = false): AuditResult
+    public function audit(string $path, ?string $currentPhp = null, ?int $targetLaravel = null, ?\DateTimeImmutable $today = null, bool $allowInsecureIntermediate = false, ?string $targetPhp = null): AuditResult
     {
         $project = $this->inspector->inspect($path);
         $planner = new UpgradePlanner($this->catalog);
@@ -41,16 +41,23 @@ final class Auditor
                 $notes[] = 'Could not check which Laravel majors still have a secure release (' . $e->getMessage() . '): every major is planned as its own step.';
             }
         }
-        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel, $insecureMajors, $allowInsecureIntermediate);
+        if ($targetPhp !== null) {
+            $planner->validateTargetPhp($targetLaravel, $targetPhp, $today ?? new \DateTimeImmutable('today'));
+        }
+        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel, $insecureMajors, $allowInsecureIntermediate, $targetPhp);
         if ($allowInsecureIntermediate && $insecureMajors !== []) {
             $notes[] = 'Intermediate Laravel ' . implode(', ', $insecureMajors) . ' kept as separate steps (--allow-insecure-intermediate): install them with `composer update --no-security-blocking`, only in a sandbox copy, and never deploy them.';
         }
 
         $targetPhpRange = $this->catalog->phpSupportedBy($targetLaravel);
-        $targetPhp = end($targetPhpRange);
+        $targetPhp ??= end($targetPhpRange);
 
         $latestPhp = $this->catalog->latestPhp();
-        if (version_compare($latestPhp, $targetPhp, '>')) {
+        $newestForTarget = end($targetPhpRange);
+        if ($targetPhp !== $newestForTarget) {
+            $until = $this->catalog->php($targetPhp)['security_until'] ?? '?';
+            $notes[] = "PHP {$targetPhp} chosen as final version (security fixes until {$until}); Laravel {$targetLaravel} also runs on PHP {$newestForTarget}, a later step whenever you are ready.";
+        } elseif (version_compare($latestPhp, $targetPhp, '>')) {
             $notes[] = "PHP {$latestPhp} is out but Laravel {$targetLaravel} does not support it yet; the plan stops at PHP {$targetPhp}.";
         }
         if ($project->usesLegacySkeleton && $targetLaravel >= 11) {
