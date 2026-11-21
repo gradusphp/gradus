@@ -23,7 +23,43 @@ final class VersionCatalog
 
     public static function default(): self
     {
-        return self::fromFile(dirname(__DIR__, 2) . '/data/versions.json');
+        return self::fromFile(self::userFile() !== null && is_file(self::userFile()) && self::newer(self::userFile(), self::bundledFile())
+            ? self::userFile() : self::bundledFile());
+    }
+
+    /** Shipped with the tool (refreshed with data:sync in a development checkout). */
+    public static function bundledFile(): string
+    {
+        return dirname(__DIR__, 2) . '/data/versions.json';
+    }
+
+    /**
+     * Where data:sync writes when the tool's own folder is read-only (the .phar, a global Composer install):
+     * ~/.config/laravel-upgrader/versions.json, used while it is newer than the shipped copy.
+     */
+    public static function userFile(): ?string
+    {
+        $base = getenv('XDG_CONFIG_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.config' : null);
+
+        return $base !== null ? "{$base}/laravel-upgrader/versions.json" : null;
+    }
+
+    /** Where data:sync should write. */
+    public static function writableFile(): string
+    {
+        $bundled = self::bundledFile();
+        if (!str_starts_with($bundled, 'phar://') && is_writable($bundled) && is_dir(dirname($bundled, 2) . '/.git')) {
+            return $bundled;
+        }
+
+        return self::userFile() ?? throw new \RuntimeException('No HOME or XDG_CONFIG_HOME: cannot save the refreshed catalog.');
+    }
+
+    private static function newer(string $a, string $b): bool
+    {
+        $at = static fn (string $f) => (string) (json_decode((string) @file_get_contents($f), true)['generated_at'] ?? '');
+
+        return $at($a) > $at($b);
     }
 
     public static function fromFile(string $path): self

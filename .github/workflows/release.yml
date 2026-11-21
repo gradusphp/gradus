@@ -1,0 +1,29 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  phar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: '8.2'
+          coverage: none
+          ini-values: phar.readonly=0
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+      - run: php bin/build-phar "${GITHUB_REF_NAME}"
+      - run: build/laravel-upgrader.phar --version
+      - run: cd build && sha256sum laravel-upgrader.phar > laravel-upgrader.phar.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/laravel-upgrader.phar
+            build/laravel-upgrader.phar.sha256

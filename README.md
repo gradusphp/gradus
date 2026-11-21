@@ -2,54 +2,91 @@
 
 Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
 
-> Status: early development (0.1.0-dev). `audit`, `baseline:*` and a first `upgrade` command work; the rule set is still small (see `docs/learned`).
+> Status: early development (0.1.0). Audit, client report, behavioral baseline, step-by-step upgrade and the agent loop work, and are tested end to end on real Laravel 9 and 10 apps. The rule set is still small: apps that use packages without a rule may stop and need your agent or a manual fix.
 
 ## Why
 
-Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. laravel-upgrader plans that path, checks every package against the target, lists known vulnerabilities, and (coming next) runs each step with a behavioral check before moving on.
+Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. laravel-upgrader plans that path, checks every package against the target, lists known vulnerabilities, and runs each step with a behavioral check before moving on.
 
 - **Runs locally.** Your code never leaves your machine, except what your own AI agent sends to its provider.
 - **Bring your own agent.** AI work runs on your Claude, ChatGPT or Gemini plan or API key. The tool never sees your credentials.
-- **Deterministic first.** Composer, Packagist metadata and Rector do the mechanical work; the agent handles what rules cannot.
+- **Deterministic first.** Composer, Packagist metadata and AST rules do the mechanical work; the agent handles what rules cannot, and its work is verified like any other change.
 
-## Install (development)
+## Install
+
+Requires PHP 8.2+, Composer and git. The app being upgraded can run on an older PHP: the tool finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+
+**Single file (recommended).** Download `laravel-upgrader.phar` from the [latest release](../../releases/latest), check it against its `.sha256`, and put it on your `PATH`:
+
+```bash
+chmod +x laravel-upgrader.phar && sudo mv laravel-upgrader.phar /usr/local/bin/laravel-upgrader
+laravel-upgrader --version
+```
+
+On first run it unpacks itself once into `~/.cache/laravel-upgrader/`.
+
+**From source.**
 
 ```bash
 git clone <repo> laravel-upgrader && cd laravel-upgrader
 composer install
-bin/laravel-upgrader list
+bin/laravel-upgrader list                        # or build the phar: php -d phar.readonly=0 bin/build-phar
 ```
 
-Requires PHP 8.2+ and Composer.
+## Quick start
+
+Work on a **copy** of the app: a fresh clone with its own database copy, never the production server or your only working copy.
+
+```bash
+# 1. A copy with its own database, mail sent nowhere (MAIL_MAILER=log), outgoing integrations off
+git clone <your app> ~/sandbox/myapp && cd ~/sandbox/myapp
+composer install                                    # composer.lock must exist: it is the starting point
+php artisan serve --port=8765 &                     # or Valet/Herd/Sail: any local URL
+
+# 2. What it takes: plan, incompatible packages, vulnerabilities (read-only; -f pdf for the client)
+laravel-upgrader audit . --php=8.1                  # --php = what production runs today
+
+# 3. Record how the app behaves today, signed in as a test user the tool creates
+laravel-upgrader baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user
+
+# 4. Upgrade on a new branch, one commit per change, verified after every step
+laravel-upgrader upgrade . --php=8.1 --dry-run
+laravel-upgrader upgrade . --php=8.1 --agent=claude  # --agent is optional
+
+# 5. Stopped? Fix what it reports (or let the agent try), then
+laravel-upgrader upgrade . --resume
+```
+
+When it finishes, review the branch commit by commit (`.laravel-upgrader/review/` has the page diffs to look at), merge it, deploy the code, and only then switch the server's PHP.
 
 ## Commands
 
 ```bash
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
-bin/laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
-bin/laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
-bin/laravel-upgrader audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
-bin/laravel-upgrader audit /path/to/app -f markdown -o audit.md
-bin/laravel-upgrader audit /path/to/app -f json               # for CI and agents
+laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
+laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
+laravel-upgrader audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
+laravel-upgrader audit /path/to/app -f markdown -o audit.md
+laravel-upgrader audit /path/to/app -f json               # for CI and agents
 
 # Client report (PDF/HTML): plain language, effort estimate, technical appendix
-bin/laravel-upgrader audit /path/to/app -f pdf --lang=it \
+laravel-upgrader audit /path/to/app -f pdf --lang=it \
     --prepared-by="Your Agency" --client="Client Ltd" --logo=logo.png --rate=50
 
 # Behavioral baseline, on a working copy served locally or on staging (never production)
-bin/laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --login-user=test@example.com         # password asked, never saved
-bin/laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --create-test-user                    # the tool creates its own test user
-bin/laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
-bin/laravel-upgrader test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
+laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
+laravel-upgrader test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
 
 # AI agents found on this machine
-bin/laravel-upgrader agents
-bin/laravel-upgrader agents --test=claude
+laravel-upgrader agents
+laravel-upgrader agents --test=claude
 
 # Refresh Laravel/PHP release data from endoflife.date
-bin/laravel-upgrader data:sync
+laravel-upgrader data:sync
 ```
 
 The audit never modifies or executes the project: `composer audit` runs with `--no-plugins --no-scripts`. It contacts Packagist (package names and versions only).
@@ -57,9 +94,9 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 ## Upgrade
 
 ```bash
-bin/laravel-upgrader upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
-bin/laravel-upgrader upgrade /path/to/copy --php=8.3               # apply it on a new branch
-bin/laravel-upgrader upgrade /path/to/copy --php=8.3 --target-php=8.4
+laravel-upgrader upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
+laravel-upgrader upgrade /path/to/copy --php=8.3               # apply it on a new branch
+laravel-upgrader upgrade /path/to/copy --php=8.3 --target-php=8.4
 ```
 
 Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `laravel-upgrader/laravel-<target>` and never pushes, pulls or touches remotes. Every change is its own commit:
@@ -77,7 +114,7 @@ Some package majors need code changes no version bump can make, such as Livewire
 ### With your coding agent
 
 ```bash
-bin/laravel-upgrader upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
+laravel-upgrader upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
 ```
 
 With `--agent`, what rules cannot do goes to your own agent, through its official CLI, on your plan or API key:
@@ -93,7 +130,7 @@ The agent's word is never taken: the step is verified again (tests, baseline, co
 
 ```bash
 # fix what was reported, committed or not, then:
-bin/laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
+laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
 ```
 
 The run's position is kept in `.laravel-upgrader/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
@@ -137,9 +174,10 @@ Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps
 3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
 4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
 5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
-6. MCP server so any agent can drive the tool
+6. MCP server so any agent can drive the tool (read and verify tools; changes still go through the upgrade runner)
 7. ~~Unit tests in CI; local regression suite on real sandbox apps~~; public fixture apps (Laravel 9–13) in CI; weekly release-watch routine
-8. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)
+8. ~~Single-file release (`.phar`) and install guide~~; `doctor` command that checks a copy is ready (database, mail, lock, PHP binaries)
+9. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)
 
 ## License
 

@@ -27,6 +27,9 @@ final class PhpBinaries
         $candidates = array_filter([
             $this->explicit[$minor] ?? null,
             $finder->find("php{$minor}"),
+            // Laravel Herd: php81, php82… in its bin folder, which it adds to PATH
+            $finder->find('php' . str_replace('.', '', $minor)),
+            (getenv('HOME') ?: '') . '/Library/Application Support/Herd/bin/php' . str_replace('.', '', $minor),
             "/opt/homebrew/opt/php@{$minor}/bin/php",
             "/usr/local/opt/php@{$minor}/bin/php",
             "/usr/bin/php{$minor}",

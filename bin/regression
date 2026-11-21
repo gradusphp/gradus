@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Regression suite: runs `upgrade` from scratch on real apps kept as sandbox copies, and checks each one ends
  * the way it is expected to (finished, or stopped at a known step). For the tool's developers, not shipped as a command.
  *
- *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep]
+ *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=build/laravel-upgrader.phar]
  *
  * The config lives next to the copies, outside this repository (the apps are private):
  * {
@@ -42,9 +42,16 @@ const BRANCH = 'laravel-upgrader/regression';
 $args = array_slice($argv, 1);
 $flags = array_values(array_filter($args, static fn (string $a) => str_starts_with($a, '--')));
 $positional = array_values(array_filter($args, static fn (string $a) => !str_starts_with($a, '--')));
-$unknown = array_diff($flags, ['--parallel', '--with-agent', '--keep']);
+$unknown = array_filter(array_diff($flags, ['--parallel', '--with-agent', '--keep']), static fn (string $f) => !str_starts_with($f, '--tool='));
+$toolFlag = array_values(array_filter($flags, static fn (string $f) => str_starts_with($f, '--tool=')))[0] ?? null;
+$tool = $toolFlag !== null ? realpath(substr($toolFlag, 7)) : dirname(__DIR__) . '/bin/laravel-upgrader';
+if ($tool === false) {
+    fwrite(STDERR, "Tool not found: {$toolFlag}\n");
+    exit(2);
+}
+define('TOOL', $tool);
 if ($positional === [] || $unknown !== []) {
-    fwrite(STDERR, "Usage: bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep]\n");
+    fwrite(STDERR, "Usage: bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=<phar>]\n");
     exit(2);
 }
 $configFile = realpath($positional[0]);
@@ -135,7 +142,7 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         return [false, 'the copy is on the regression branch: switch it back to its own branch first', null];
     }
 
-    $tool = dirname(__DIR__) . '/bin/laravel-upgrader';
+    $tool = TOOL;
     $binaries = new PhpBinaries($shell);
     $startPhp = preg_match('/^--php=(\S+)$/', implode("\n", array_filter($upgradeArgs, static fn ($a) => str_starts_with($a, '--php='))), $m) ? $m[1] : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     $php = $binaries->for($startPhp);

@@ -72,11 +72,22 @@ final class TestUserManager
         $file = tempnam(sys_get_temp_dir(), 'lu-user-');
         umask($old);
         file_put_contents($file, json_encode($input));
+        // The app's own PHP runs the helper: inside the .phar it is not a file that PHP can run, so copy it out first.
+        $helper = __DIR__ . '/test-user-helper.php';
+        if (str_starts_with($helper, 'phar://')) {
+            $copy = tempnam(sys_get_temp_dir(), 'lu-helper-') . '.php';
+            copy($helper, $copy);
+            $helper = $copy;
+        }
         try {
-            $process = new Process([$this->phpBinary, __DIR__ . '/test-user-helper.php', $this->projectPath, $file], $this->projectPath, null, null, 120);
+            $process = new Process([$this->phpBinary, $helper, $this->projectPath, $file], $this->projectPath, null, null, 120);
             $process->run();
         } finally {
             @unlink($file);
+            if (isset($copy)) {
+                @unlink($copy);
+                @unlink(substr($copy, 0, -4));
+            }
         }
         $output = $process->getOutput();
         $marker = strrpos($output, '@@LU@@');

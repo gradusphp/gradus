@@ -1,0 +1,88 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Builds build/laravel-upgrader.phar: one file with the tool and its production dependencies.
+ *   php -d phar.readonly=0 bin/build-phar [version]
+ * The version (default: git describe) is shown by `laravel-upgrader --version`.
+ */
+
+if (ini_get('phar.readonly')) {
+    fwrite(STDERR, "Run with: php -d phar.readonly=0 bin/build-phar\n");
+    exit(2);
+}
+
+$root = dirname(__DIR__);
+$version = $argv[1] ?? trim((string) shell_exec('git -C ' . escapeshellarg($root) . ' describe --tags --always --dirty 2>/dev/null')) ?: 'dev';
+$version = ltrim($version, 'v');
+$build = "{$root}/build";
+$stage = "{$build}/stage";
+$phar = "{$build}/laravel-upgrader.phar";
+
+$run = static function (array $command, string $cwd): void {
+    $line = implode(' ', array_map('escapeshellarg', $command));
+    passthru('cd ' . escapeshellarg($cwd) . " && {$line}", $code);
+    if ($code !== 0) {
+        fwrite(STDERR, "Failed: {$line}\n");
+        exit(1);
+    }
+};
+
+$run(['rm', '-rf', $stage, $phar], $root);
+@mkdir($stage, 0755, true);
+foreach (['src', 'data', 'bin/laravel-upgrader', 'composer.json', 'composer.lock', 'LICENSE.md'] as $item) {
+    @mkdir(dirname("{$stage}/{$item}"), 0755, true);
+    $run(['cp', '-R', "{$root}/{$item}", "{$stage}/{$item}"], $root);
+}
+$application = "{$stage}/src/Console/Application.php";
+file_put_contents($application, preg_replace("/VERSION = '[^']*'/", "VERSION = '{$version}'", (string) file_get_contents($application), 1));
+$run(['composer', 'install', '--no-dev', '--no-interaction', '--no-progress', '--quiet', '--classmap-authoritative'], $stage);
+
+$archive = new Phar($phar);
+$archive->startBuffering();
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stage, FilesystemIterator::SKIP_DOTS));
+$skip = '#/(tests?|docs?|\.github|examples?)/|\.(md|dist|neon)$|/composer\.(json|lock)$#i';
+foreach ($files as $file) {
+    $relative = substr($file->getPathname(), strlen($stage) + 1);
+    // Keep the tool's own composer.json and licenses; vendor docs and tests are dead weight.
+    if (str_starts_with($relative, 'vendor/') && preg_match($skip, '/' . $relative) && !preg_match('#LICEN[CS]E#i', $relative)) {
+        continue;
+    }
+    $archive->addFile($file->getPathname(), $relative);
+}
+$bin = (string) file_get_contents("{$stage}/bin/laravel-upgrader");
+$archive->addFromString('bin/laravel-upgrader', preg_replace('/^#!.*\n/', '', $bin));
+// Dependencies such as Dompdf use realpath(), which does not work inside a phar: the stub unpacks the phar once per
+// build into the user's cache (~/.cache/laravel-upgrader/<hash>) and runs from there.
+$archive->setStub(<<<'STUB'
+#!/usr/bin/env php
+<?php
+Phar::mapPhar('laravel-upgrader.phar');
+$base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
+$dir = $base . '/laravel-upgrader/' . substr(hash_file('sha256', __FILE__), 0, 16);
+if (!is_file($dir . '/.complete')) {
+    @mkdir(dirname($dir), 0700, true);
+    $tmp = $dir . '.' . getmypid();
+    (new Phar(__FILE__))->extractTo($tmp, null, true);
+    touch($tmp . '/.complete');
+    if (!@rename($tmp, $dir)) {
+        exec('rm -rf ' . escapeshellarg($tmp));
+    }
+    // Older builds unpacked here are no longer needed.
+    foreach (glob(dirname($dir) . '/*/.complete') ?: [] as $old) {
+        if (dirname($old) !== $dir && filemtime($old) < time() - 86400) {
+            exec('rm -rf ' . escapeshellarg(dirname($old)));
+        }
+    }
+}
+require $dir . '/bin/laravel-upgrader';
+__HALT_COMPILER();
+STUB);
+$archive->compressFiles(Phar::GZ);
+$archive->stopBuffering();
+chmod($phar, 0755);
+$run(['rm', '-rf', $stage], $root);
+
+printf("Built %s (%s, %.1f MB)\n", $phar, $version, filesize($phar) / 1048576);

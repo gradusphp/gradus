@@ -16,6 +16,11 @@ final class PdfRenderer
         $options->setIsRemoteEnabled(false);
         $options->setDefaultFont('DejaVu Sans');
         $options->setChroot([sys_get_temp_dir()]);
+        // Dompdf's own folder is read-only inside the .phar and in global installs: its font cache goes to temp.
+        $cache = sys_get_temp_dir() . '/laravel-upgrader-dompdf';
+        @mkdir($cache, 0700, true);
+        $options->setFontCache($cache);
+        $options->setTempDir($cache);
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html, 'UTF-8');
