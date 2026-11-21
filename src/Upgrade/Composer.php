@@ -46,9 +46,16 @@ final class Composer
         $this->must($php, ['config', 'platform.php', "{$minor}.0"]);
     }
 
-    public function update(string $php, bool $allowInsecure = false): ShellResult
+    /** @param list<string> $packages only these (and what they need), or all when empty */
+    public function update(string $php, bool $allowInsecure = false, array $packages = []): ShellResult
     {
-        return $this->run($php, ['update', '--with-all-dependencies', '--no-interaction', '--no-progress', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+        return $this->run($php, ['update', ...$packages, '--with-all-dependencies', '--no-interaction', '--no-progress', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+    }
+
+    /** Refreshes the lock's content hash after a config change, without touching any package. */
+    public function updateLockHash(string $php): ShellResult
+    {
+        return $this->run($php, ['update', '--lock', '--no-interaction', '--no-progress']);
     }
 
     public function checkPlatformReqs(string $php): ShellResult

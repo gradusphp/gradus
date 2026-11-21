@@ -159,6 +159,16 @@ final class BaselineTest extends TestCase
         );
     }
 
+    public function testOwnUrlsInJsonBecomeRelative(): void
+    {
+        $normalizer = new ResponseNormalizer();
+
+        self::assertSame(
+            $normalizer->normalize('{"image":"http:\/\/app.test\/images\/a.svg"}', 'application/json', self::BASE),
+            $normalizer->normalize('{"image":"http://other.test:8080/images/a.svg"}', 'application/json', 'http://other.test:8080'),
+        );
+    }
+
     public function testJsonIsComparedIndependentlyOfKeyOrder(): void
     {
         $normalizer = new ResponseNormalizer();

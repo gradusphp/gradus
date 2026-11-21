@@ -38,6 +38,11 @@ final class ResponseNormalizer
 
     public function normalize(string $body, ?string $contentType, string $baseUrl): string
     {
+        // Absolute URLs to the instance itself become relative (HTML and JSON alike), so a baseline compares across hosts.
+        if (!self::isBinary($body, $contentType)) {
+            $body = str_replace([rtrim($baseUrl, '/'), str_replace('/', '\/', rtrim($baseUrl, '/'))], '', $body);
+        }
+
         if ($contentType !== null && str_contains($contentType, 'json')) {
             $data = json_decode($body, true);
             if ($data !== null || trim($body) === 'null') {
@@ -55,9 +60,6 @@ final class ResponseNormalizer
         if (preg_match(self::FRAMEWORK_ERROR_PAGE, $body, $m)) {
             return '{framework error page: ' . trim($m[1]) . "}\n";
         }
-
-        // Absolute URLs to the instance itself become relative, so a baseline can be compared across hosts.
-        $body = str_replace([rtrim($baseUrl, '/'), str_replace('/', '\/', rtrim($baseUrl, '/'))], '', $body);
 
         // The session's CSRF token, wherever it appears (inline JS, data attributes, …).
         if (preg_match('/<meta\s+name=["\']csrf-token["\']\s+content=["\']([^"\']{20,})/i', $body, $m)

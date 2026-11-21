@@ -124,8 +124,11 @@ final class PackageCompatibility
                 }
             }
         } else {
+            // The smallest jump that works: the lowest major with a compatible release, its newest release.
+            // (Livewire 2 on Laravel 12: 3.x, not 4.x. Fewer breaking changes to deal with in one step.)
             $status = PackageVerdict::BUMP;
-            $best = $latest;
+            $lowestMajor = min(array_map(static fn (string $v) => self::major($v), $compatible));
+            $best = array_values(array_filter($compatible, static fn (string $v) => self::major($v) === $lowestMajor))[0];
             $suggested = '^' . $this->majorConstraintOf($best);
             $note = "Change constraint to {$suggested}.";
         }

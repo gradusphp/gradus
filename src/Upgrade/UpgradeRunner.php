@@ -36,6 +36,8 @@ final class UpgradeRunner
     private array $commits = [];
     /** @var list<string> */
     private array $toReview = [];
+    /** @var list<string> pages whose body changed by itself before any upgrade step */
+    private array $unstable = [];
 
     private readonly Shell $shell;
     private readonly array $skeleton;
@@ -93,7 +95,7 @@ final class UpgradeRunner
         $this->io->definitionList(
             ['Project' => $path],
             ['From' => "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
-            ['To' => "Laravel {$target} on PHP " . ($steps !== [] && end($steps)->kind === UpgradeStep::PHP ? end($steps)->to : $currentPhp)],
+            ['To' => "Laravel {$target} on PHP " . array_reduce($steps, static fn (string $php, UpgradeStep $s) => $s->kind === UpgradeStep::PHP ? $s->to : $php, $currentPhp)],
         );
         $this->io->listing(array_map(static fn (UpgradeStep $s) => $s->label(), $steps));
         if ($steps === []) {
@@ -150,9 +152,18 @@ final class UpgradeRunner
         }
         if ($verifier->available()) {
             $this->io->section('Baseline on the current version');
-            $changes = $this->assertBaselineClean($verifier->verify($phpBinary), 'before any change: the baseline does not match the app as it is. Re-record it with baseline:record', 'before any change');
-            if ($changes > 0) {
-                throw new UpgradeFailed("Before any change, {$changes} page(s) already differ from the baseline: re-record it with baseline:record, so that changes after each step mean something.");
+            // Nothing changed yet, so any difference is noise (a clock, a random value). Ask twice: only what differs
+            // both times means the baseline is out of date; one-off differences are remembered as unstable pages.
+            $first = self::significant($verifier->verify($phpBinary));
+            $persistent = $first === [] ? [] : array_intersect_key(self::significant($verifier->verify($phpBinary)), $first);
+            if ($persistent !== []) {
+                throw new UpgradeFailed("Before any change, these pages already differ from the baseline (twice in a row):\n- "
+                    . implode("\n- ", array_slice(array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}" . ($d->diff !== [] ? ' e.g. ' . trim((string) current(array_filter($d->diff, static fn (string $l) => $l !== '' && ($l[0] === '-' || $l[0] === '+')))) : ''), $persistent), 0, 10))
+                    . "\nRe-record the baseline with baseline:record (or exclude pages that change on their own), so that differences after each step mean something.");
+            }
+            $this->unstable = array_keys($first);
+            if ($this->unstable !== []) {
+                $this->notes[] = 'Pages that changed on their own before any upgrade (time-dependent content?), not blamed on the upgrade: ' . implode(', ', $this->unstable) . '.';
             }
             $this->io->writeln('The app behaves as recorded.');
         } else {
@@ -213,26 +224,40 @@ final class UpgradeRunner
     private function phpStep(UpgradeStep $step, string $path, ProjectInspector $inspector, Composer $composer, GitWorkspace $git, string $oldBin, string $newBin, int $laravel): void
     {
         $lockedBefore = self::locked($path);
-        // The lock must install on both versions: deploy the code first, then switch PHP.
+        // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
+        // when the current lock already installs on the new PHP, no package moves at all.
         $composer->setPlatformPhp($newBin, $step->from);
+        $hash = $composer->updateLockHash($newBin);
+        if (!$hash->ok()) {
+            throw new UpgradeFailed("composer update --lock failed:\n" . $hash->tail());
+        }
+        $only = [];
         for ($attempt = 0; ; $attempt++) {
-            $result = $composer->update($newBin);
-            if (!$result->ok()) {
-                $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
-                throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
-            }
             $failing = self::platformFailures($composer->checkPlatformReqs($newBin));
             if ($failing === []) {
                 break;
             }
-            $bumps = $attempt === 0 ? $this->bumpsUnblocking($inspector->inspect($path), $failing, $laravel, $step->to) : [];
-            if ($bumps === []) {
-                throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
-                    . ".\nConsider --target-php with an older PHP that is still supported.");
+            if ($attempt === 0) {
+                // First try newer releases of just the blocking packages, within the current constraints.
+                $only = array_values(array_filter($failing, static fn (string $p) => str_contains($p, '/')));
+            } elseif ($attempt === 1) {
+                $bumps = $this->bumpsUnblocking($inspector->inspect($path), $failing, $laravel, $step->to);
+                if ($bumps === []) {
+                    throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
+                        . ".\nConsider --target-php with an older PHP that is still supported.");
+                }
+                $this->io->writeln('Not ready for PHP ' . $step->to . ': ' . implode(', ', $failing) . '. Moving ' . self::describe($bumps) . '.');
+                foreach (self::splitByDev($inspector->inspect($path), $bumps) as $dev => $constraints) {
+                    $composer->require($newBin, $constraints, (bool) $dev);
+                }
+                $only = [...$only, ...array_keys($bumps)];
+            } else {
+                throw new UpgradeFailed('Still not installable on PHP ' . $step->to . ': ' . implode(', ', $failing));
             }
-            $this->io->writeln('Not ready for PHP ' . $step->to . ': ' . implode(', ', $failing) . '. Moving ' . self::describe($bumps) . '.');
-            foreach (self::splitByDev($inspector->inspect($path), $bumps) as $dev => $constraints) {
-                $composer->require($newBin, $constraints, (bool) $dev);
+            $result = $composer->update($newBin, false, $only);
+            if (!$result->ok()) {
+                $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+                throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
             }
         }
         $old = self::platformFailures($composer->checkPlatformReqs($oldBin));
@@ -341,6 +366,22 @@ final class UpgradeRunner
         }
     }
 
+    /**
+     * @param list<Difference> $differences
+     * @return array<string, Difference> errors and warnings by subject
+     */
+    private static function significant(array $differences): array
+    {
+        $out = [];
+        foreach ($differences as $d) {
+            if ($d->severity !== Difference::INFO) {
+                $out[$d->subject] = $d;
+            }
+        }
+
+        return $out;
+    }
+
     private function verify(UpgradeStep $step, ?TestSuite $tests, ?TestRun $before, BaselineVerifier $verifier, string $bin): void
     {
         if ($tests !== null && $before !== null) {
@@ -357,7 +398,8 @@ final class UpgradeRunner
             $this->io->writeln(sprintf('Tests: %d run, no new failures.', $after->count()));
         }
         if ($verifier->available()) {
-            $changes = $this->assertBaselineClean($verifier->verify($bin), "after {$step->label()}", $step->label());
+            $differences = array_values(array_filter($verifier->verify($bin), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
+            $changes = $this->assertBaselineClean($differences, "after {$step->label()}", $step->label());
             $this->io->writeln($changes === 0 ? 'Baseline: same behavior.' : "Baseline: no breakage, <comment>{$changes} change(s) to review</comment>.");
         }
     }

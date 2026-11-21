@@ -198,4 +198,23 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame(PackageVerdict::ABANDONED, $verdict->status);
         self::assertStringContainsString('new/pkg', $verdict->note);
     }
+    public function testRequiredBumpPicksTheSmallestMajorThatWorks(): void
+    {
+        $verdict = $this->compatibility->judge(
+            new Dependency('livewire/livewire', '^2.10', '2.12.6', false),
+            [
+                self::version('4.4.0', ['php' => '^8.2', 'illuminate/support' => '^11.0|^12.0|^13.0']),
+                self::version('3.6.4', ['php' => '^8.1', 'illuminate/support' => '^10.0|^11.0|^12.0']),
+                self::version('3.0.0', ['php' => '^8.1', 'illuminate/support' => '^10.0|^11.0|^12.0']),
+                self::version('2.12.6', ['php' => '^7.2.5|^8.0', 'illuminate/support' => '^7.0|^8.0|^9.0|^10.0']),
+            ],
+            12,
+            '8.2',
+        );
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('3.6.4', $verdict->bestVersion);
+        self::assertSame('^3.6', $verdict->suggestedConstraint);
+        self::assertSame('4.4.0', $verdict->latestCompatible);
+    }
 }
