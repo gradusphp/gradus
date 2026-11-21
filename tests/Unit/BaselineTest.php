@@ -214,4 +214,34 @@ final class BaselineTest extends TestCase
 
         self::assertSame(['  8', '  9', '- 10', '+ ten', '  11', '  12'], LineDiff::diff($old, $new));
     }
+    public function testRouteAnyGainingAMethodIsNotARemovedRoute(): void
+    {
+        $any = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+        $baseline = new Baseline('2026-11-21T00:00:00Z', self::BASE, '12.0.0', [
+            new Route($any, 'admin/login', null, 'App\Http\Controllers\Auth@check', ['web']),
+            new Route(['GET', 'HEAD', 'POST'], 'search', null, 'App\Http\Controllers\Search@index', ['web']),
+        ], [], [], []);
+
+        $differences = (new BaselineComparer())->compare($baseline, [
+            new Route([...$any, 'QUERY'], 'admin/login', null, 'App\Http\Controllers\Auth@check', ['web']),
+            new Route(['GET', 'HEAD'], 'search', null, 'App\Http\Controllers\Search@index', ['web']),
+        ], [], []);
+
+        $summary = array_map(static fn (Difference $d) => "{$d->severity} {$d->kind} {$d->message}", $differences);
+        self::assertSame([
+            'error route_methods Methods no longer accepted: POST.',
+            'info route_methods Methods now also accepted: QUERY.',
+        ], $summary);
+    }
+
+    public function testIdentifierQuotingInDebugQueryLogsIsIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $log = static fn (string $sql) => json_encode(['queries' => [['query' => $sql, 'bindings' => [], 'time' => 1]]]);
+
+        self::assertSame(
+            $normalizer->normalize($log('select count(*) as aggregate from t'), 'application/json', self::BASE),
+            $normalizer->normalize($log('select count(*) as `aggregate` from t'), 'application/json', self::BASE),
+        );
+    }
 }

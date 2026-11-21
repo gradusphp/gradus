@@ -85,7 +85,8 @@ final class ResponseNormalizer
             return $data;
         }
         if (array_key_exists('query', $data) && array_key_exists('time', $data)) {
-            return ['query' => $data['query'], 'bindings' => $data['bindings'] ?? null];
+            // Identifier quoting is the query builder's business (yajra 13 quotes `aggregate`), not the app's.
+            return ['query' => is_string($data['query']) ? str_replace('`', '', $data['query']) : $data['query'], 'bindings' => $data['bindings'] ?? null];
         }
 
         return array_map(self::withoutTimings(...), $data);

@@ -48,8 +48,25 @@ final class BaselineComparer
             $new[$route->key()] = $route;
         }
 
+        // Same URI, different method list: usually the framework changed what Route::any() covers
+        // (Laravel 13 added QUERY). Pair them so that it is reported as a method change, not a removed route.
+        $matched = [];
         foreach ($old as $key => $route) {
-            if (!isset($new[$key])) {
+            if (isset($new[$key])) {
+                $matched[$key] = $key;
+                continue;
+            }
+            foreach ($new as $newKey => $candidate) {
+                if (!isset($old[$newKey]) && !in_array($newKey, $matched, true) && ltrim($candidate->uri, '/') === ltrim($route->uri, '/')
+                    && array_intersect($candidate->methods, $route->methods) !== []) {
+                    $matched[$key] = $newKey;
+                    break;
+                }
+            }
+        }
+
+        foreach ($old as $key => $route) {
+            if (!isset($matched[$key])) {
                 yield $route->isApplicationRoute()
                     ? new Difference(Difference::ERROR, 'route_removed', $key, 'Application route no longer exists.')
                     : new Difference(Difference::INFO, 'route_removed', $key, "Package route removed ({$route->action}).");
@@ -58,7 +75,13 @@ final class BaselineComparer
             if (!$route->isApplicationRoute()) {
                 continue;
             }
-            $current = $new[$key];
+            $current = $new[$matched[$key]];
+            if ($lostMethods = array_values(array_diff($route->methods, $current->methods))) {
+                yield new Difference(Difference::ERROR, 'route_methods', $key, 'Methods no longer accepted: ' . implode(', ', $lostMethods) . '.');
+            }
+            if ($addedMethods = array_values(array_diff($current->methods, $route->methods))) {
+                yield new Difference(Difference::INFO, 'route_methods', $key, 'Methods now also accepted: ' . implode(', ', $addedMethods) . '.');
+            }
             if ($current->action !== $route->action) {
                 yield new Difference(Difference::WARNING, 'route_changed', $key, "Handler changed: {$route->action} → {$current->action}.");
             }
@@ -76,7 +99,7 @@ final class BaselineComparer
         }
 
         foreach ($new as $key => $route) {
-            if (!isset($old[$key])) {
+            if (!isset($old[$key]) && !in_array($key, $matched, true)) {
                 yield new Difference(Difference::INFO, 'route_added', $key, "New route ({$route->action}).");
             }
         }
