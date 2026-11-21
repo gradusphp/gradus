@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LaravelUpgrader\Console;
 
+use LaravelUpgrader\Baseline\FormLogin;
 use LaravelUpgrader\Baseline\RouteDiscovery;
 use LaravelUpgrader\Baseline\Snapshot;
 use LaravelUpgrader\Project\ProjectInspector;
@@ -15,6 +16,51 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'baseline:record', description: 'Record how the app behaves today (routes and GET responses), to compare after each upgrade step.')]
 final class BaselineRecordCommand extends BaselineCommand
 {
+    /**
+     * The GET route that ended the session while recording: for each page recorded before a redirect to the login
+     * page, sign in again, visit it, and check whether the session survived. Run on the same copy, so a page with
+     * side effects is visited one more time.
+     */
+    private function sessionKiller(\LaravelUpgrader\Baseline\Baseline $baseline, \LaravelUpgrader\Baseline\LoginConfig $login, string $url): ?string
+    {
+        $password = getenv(self::PASSWORD_ENV);
+        if (!is_string($password) || $password === '') {
+            return null;
+        }
+        $http = $this->http();
+        $loginPath = '/' . ltrim($login->loginPath, '/');
+        $isLoginRedirect = static fn (\LaravelUpgrader\Baseline\Snapshot $s) => $s->status >= 300 && $s->status < 400
+            && in_array(rtrim((string) parse_url((string) $s->location, PHP_URL_PATH), '/'), ['/login', rtrim($loginPath, '/')], true);
+        $signedIn = static function (string $cookie) use ($http, $url, $loginPath): bool {
+            // A signed-in user asking for the login form is sent away (guest middleware); a guest gets the form.
+            $response = $http->request('GET', rtrim($url, '/') . $loginPath, ['headers' => ['Cookie' => $cookie], 'max_redirects' => 0]);
+
+            return $response->getStatusCode() >= 300 && $response->getStatusCode() < 400;
+        };
+
+        $snapshots = array_values($baseline->snapshots);
+        foreach ($snapshots as $i => $snapshot) {
+            $next = $snapshots[$i + 1] ?? null;
+            if ($next === null || $isLoginRedirect($snapshot) || !$isLoginRedirect($next)) {
+                continue;
+            }
+            try {
+                $cookie = (new FormLogin($http))->login($url, $login, $password);
+                if (!$signedIn($cookie)) {
+                    return null;
+                }
+                $http->request('GET', rtrim($url, '/') . $snapshot->path, ['headers' => ['Cookie' => $cookie], 'max_redirects' => 0])->getStatusCode();
+                if (!$signedIn($cookie)) {
+                    return $snapshot->path;
+                }
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
@@ -74,6 +120,9 @@ final class BaselineRecordCommand extends BaselineCommand
             $io->note($login === null
                 ? 'Most routes redirect (probably to login). To cover pages behind authentication, sign in with a test user: --login-url=/login --login-user=test@example.com'
                 : 'Most routes still redirect after signing in: the test user may lack permissions, or a route logged the session out.');
+            if ($login !== null && ($killer = $this->sessionKiller($baseline, $login, (string) $url)) !== null) {
+                $io->warning("Visiting {$killer} signs the test user out, so every page recorded after it is the login redirect. Record again with --exclude='^" . preg_quote(ltrim($killer, '/'), '#') . "\$'.");
+            }
         }
         $serverErrors = $byStatus['5xx'] ?? 0;
         if ($serverErrors > count($baseline->snapshots) / 3) {

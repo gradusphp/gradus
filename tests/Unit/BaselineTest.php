@@ -65,6 +65,17 @@ final class BaselineTest extends TestCase
         );
     }
 
+    public function testCsrfTokenInJavascriptWithoutMetaTagIsIgnored(): void
+    {
+        $normalizer = new ResponseNormalizer();
+        $page = static fn (string $t) => "<script>\$.post(url, { _token: '{$t}', id: 3 });</script>";
+
+        self::assertSame(
+            $normalizer->normalize($page('C9Dvfje1EKesZsBiWE2Q7hP5wRRJcqZoHLP2yzY5'), 'text/html', self::BASE),
+            $normalizer->normalize($page('VzDR3qhbNL8e7f5NTSRfh7g3BEVYWy2kh1Z488E9'), 'text/html', self::BASE),
+        );
+    }
+
     public function testDebugQueryTimingsAreIgnored(): void
     {
         $normalizer = new ResponseNormalizer();

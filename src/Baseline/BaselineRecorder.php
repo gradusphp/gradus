@@ -20,6 +20,12 @@ final class BaselineRecorder
         // State-changing actions that old apps sometimes expose as GET links.
         '#(^|/)(toggle|activate|deactivate|approve|reject|send|resend|import|sync)(/|$|-)#i',
         '#(^|/|-)mark-?as#i', // mark-as-read, report-markassent
+        // Email confirmation links consume a token, and some sign the user out (seen: confirmEmail → Auth::logout()).
+        '#(^|/)(confirm|verify)-?e?mail#i',
+        '#(^|/)email/verify(/|$)#i',
+        // Sign-up and invitation pages consume invite tokens; some sign the current user out (seen: completeSignup).
+        '#(^|/)(complete-?)?(register|sign-?up)(/|$)#i',
+        '#reset-?password|password-?reset|password/reset#i', // completeResetPassword, password-reset/{token}
 
         '#^_ignition/#',
         '#^(telescope|horizon|_debugbar|pulse)(/|$)#',

@@ -19,6 +19,8 @@ final class ResponseNormalizer
         '/(value=["\'])[^"\']*(["\'][^>]*?name=["\']_token["\'])/i' => '$1{csrf}$2',
         // window.Laravel = {csrfToken: "…"} and similar inline config
         '/(["\']?csrf_?token["\']?\s*[:=]\s*["\'])[^"\']*/i' => '$1{csrf}',
+        // $.ajax({data: {_token: '…'}}) on pages that have no csrf meta tag to learn the token from
+        '/(["\']?_token["\']?\s*[:=]\s*["\'])[A-Za-z0-9]{40}(?=["\'])/' => '$1{csrf}',
         '/(\snonce=["\'])[^"\']*/i' => '$1{nonce}',
         // Cache busting on static files: app.js?id=3f2a… (Mix), style.css?time=1795249260 (filemtime), ?v=2…
         // A static file's query string only ever changes its URL, never its content.
