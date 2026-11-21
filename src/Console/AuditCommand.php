@@ -6,6 +6,7 @@ namespace LaravelUpgrader\Console;
 
 use LaravelUpgrader\Audit\Auditor;
 use LaravelUpgrader\Audit\PackageCompatibility;
+use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Audit\SecurityScanner;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Estimate\EffortEstimator;
@@ -36,6 +37,7 @@ final class AuditCommand extends Command
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'console, json, markdown, or a client report: pdf, html', 'console')
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Write the report to this file instead of stdout')
+            ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Plan every Laravel major as its own step, even those Composer blocks because all their releases have known vulnerabilities (sandbox only)')
             ->addOption('no-security', null, InputOption::VALUE_NONE, 'Skip `composer audit` (fully offline except Packagist package lookups)')
             // Client report (pdf/html): plain language, for the app owner or the end client.
             ->addOption('lang', null, InputOption::VALUE_REQUIRED, 'Client report language: ' . implode(', ', ClientReportOptions::LANGUAGES), 'en')
@@ -91,6 +93,7 @@ final class AuditCommand extends Command
             new ProjectInspector(),
             new PackageCompatibility($http),
             $input->getOption('no-security') ? null : new SecurityScanner(),
+            new SecureReleaseChecker($http),
         );
 
         try {
@@ -98,6 +101,7 @@ final class AuditCommand extends Command
                 (string) $input->getArgument('path'),
                 $php,
                 $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
+                allowInsecureIntermediate: (bool) $input->getOption('allow-insecure-intermediate'),
             );
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());

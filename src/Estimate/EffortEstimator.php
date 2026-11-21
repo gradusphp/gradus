@@ -56,11 +56,13 @@ final class EffortEstimator
             } else {
                 [$baseMin, $baseMax] = $c['laravel_major']['base'];
                 [$sizeMin, $sizeMax] = $c['laravel_major']['per_100_php_files'];
+                // A step that crosses several majors at once still carries the code changes of each of them.
+                $majors = 1 + count($step->via);
                 $phases[] = new EstimatePhase(
                     'laravel_step',
                     ['from' => $step->from, 'to' => $step->to],
-                    $baseMin + $sizeMin * $sizeFactor,
-                    $baseMax + $sizeMax * $sizeFactor,
+                    ($baseMin + $sizeMin * $sizeFactor) * $majors,
+                    ($baseMax + $sizeMax * $sizeFactor) * $majors,
                 );
             }
         }

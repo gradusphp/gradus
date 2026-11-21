@@ -17,10 +17,11 @@ final class Auditor
         private readonly ProjectInspector $inspector,
         private readonly PackageCompatibility $compatibility,
         private readonly ?SecurityScanner $security,
+        private readonly ?SecureReleaseChecker $secureReleases = null,
     ) {
     }
 
-    public function audit(string $path, ?string $currentPhp = null, ?int $targetLaravel = null, ?\DateTimeImmutable $today = null): AuditResult
+    public function audit(string $path, ?string $currentPhp = null, ?int $targetLaravel = null, ?\DateTimeImmutable $today = null, bool $allowInsecureIntermediate = false): AuditResult
     {
         $project = $this->inspector->inspect($path);
         $planner = new UpgradePlanner($this->catalog);
@@ -31,7 +32,18 @@ final class Auditor
             ?? throw new \RuntimeException("Cannot infer the PHP version from '{$project->phpConstraint}'; pass --php.");
 
         $targetLaravel ??= $this->catalog->latestLaravelMajor();
-        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel);
+        $insecureMajors = [];
+        if ($this->secureReleases !== null && $targetLaravel > $project->laravelMajor + 1) {
+            try {
+                $insecureMajors = $this->secureReleases->majorsWithoutSecureRelease(range($project->laravelMajor + 1, $targetLaravel - 1));
+            } catch (\Throwable $e) {
+                $notes[] = 'Could not check which Laravel majors still have a secure release (' . $e->getMessage() . '): every major is planned as its own step.';
+            }
+        }
+        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel, $insecureMajors, $allowInsecureIntermediate);
+        if ($allowInsecureIntermediate && $insecureMajors !== []) {
+            $notes[] = 'Intermediate Laravel ' . implode(', ', $insecureMajors) . ' kept as separate steps (--allow-insecure-intermediate): install them with `composer update --no-security-blocking`, only in a sandbox copy, and never deploy them.';
+        }
 
         $targetPhpRange = $this->catalog->phpSupportedBy($targetLaravel);
         $targetPhp = end($targetPhpRange);

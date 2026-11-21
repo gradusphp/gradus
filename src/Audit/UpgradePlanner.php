@@ -37,8 +37,12 @@ final class UpgradePlanner
         return null;
     }
 
-    /** @return list<UpgradeStep> */
-    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel): array
+    /**
+     * @param list<int> $insecureMajors majors with no release free of known advisories (Composer blocks them)
+     * @param bool $allowInsecureIntermediate keep such majors as their own steps instead of merging them into the next one
+     * @return list<UpgradeStep>
+     */
+    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel, array $insecureMajors = [], bool $allowInsecureIntermediate = false): array
     {
         if ($toLaravel < $fromLaravel) {
             throw new \InvalidArgumentException("Target Laravel {$toLaravel} is older than the current {$fromLaravel}.");
@@ -60,8 +64,17 @@ final class UpgradePlanner
             $php = $target;
         }
 
-        for ($major = $fromLaravel; $major < $toLaravel; $major++) {
+        $major = $fromLaravel;
+        while ($major < $toLaravel) {
             $next = $major + 1;
+            // An intermediate major Composer will not install securely is crossed in the same step as the next one,
+            // provided one PHP version runs both ends of the jump.
+            $via = [];
+            while (!$allowInsecureIntermediate && $next < $toLaravel && in_array($next, $insecureMajors, true)
+                && array_intersect($this->catalog->phpSupportedBy($major), $this->catalog->phpSupportedBy($next + 1)) !== []) {
+                $via[] = $next;
+                $next++;
+            }
             $nextPhp = $this->catalog->phpSupportedBy($next);
 
             // A PHP newer than the official range is left alone: the planner never downgrades.
@@ -80,7 +93,17 @@ final class UpgradePlanner
                 $php = $target;
             }
 
-            $steps[] = new UpgradeStep(UpgradeStep::LARAVEL, (string) $major, (string) $next, "One major at a time, following the official upgrade guide.");
+            if ($via !== []) {
+                $skipped = 'Laravel ' . implode(', ', $via);
+                $reason = "{$skipped} " . (count($via) > 1 ? 'have' : 'has') . " no release without known vulnerabilities, so Composer will not install it: crossed in this step. Code changes are still applied one major at a time, one commit each.";
+            } elseif ($next < $toLaravel && in_array($next, $insecureMajors, true)) {
+                $reason = "Laravel {$next} has no release without known vulnerabilities: installing it needs `composer update --no-security-blocking`. Only in a sandbox, never deployed.";
+            } else {
+                $reason = 'One major at a time, following the official upgrade guide.';
+            }
+            $steps[] = new UpgradeStep(UpgradeStep::LARAVEL, (string) $major, (string) $next, $reason, $via,
+                in_array($next, $insecureMajors, true));
+            $major = $next;
         }
 
         $finalPhp = $this->catalog->phpSupportedBy($toLaravel);

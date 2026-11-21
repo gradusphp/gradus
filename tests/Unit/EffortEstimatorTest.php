@@ -79,4 +79,14 @@ final class EffortEstimatorTest extends TestCase
 
         self::assertGreaterThan($estimate->minHours(), $estimate->maxHours());
     }
+    public function testMergedStepCountsEveryMajorItCrosses(): void
+    {
+        $project = new Project('/app', '^8.1', '^10.0', '10.48.0', 10, [], true, true, 200, 0, 0);
+        $audit = new AuditResult($project, '8.3', false, 12, '8.5', [new UpgradeStep(UpgradeStep::LARAVEL, '10', '12', '', [11])], [], null, []);
+
+        $laravel = (new EffortEstimator(self::CONFIG))->estimate($audit)->phases[2];
+        self::assertSame('laravel_step', $laravel->key);
+        self::assertSame(12.0, $laravel->minHours); // (4 + 1 × 2) × 2 majors
+        self::assertSame(28.0, $laravel->maxHours);
+    }
 }

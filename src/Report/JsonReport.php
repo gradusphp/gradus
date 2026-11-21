@@ -31,7 +31,7 @@ final class JsonReport
                 'urgency' => ['score' => $audit->risk->urgency, 'reasons' => $audit->risk->urgencyReasons],
                 'difficulty' => ['score' => $audit->risk->difficulty, 'reasons' => $audit->risk->difficultyReasons],
             ],
-            'steps' => array_map(static fn ($s) => ['kind' => $s->kind, 'from' => $s->from, 'to' => $s->to, 'reason' => $s->reason], $audit->steps),
+            'steps' => array_map(static fn ($s) => ['kind' => $s->kind, 'from' => $s->from, 'to' => $s->to, 'via' => $s->via, 'insecure_target' => $s->insecureTarget, 'reason' => $s->reason], $audit->steps),
             'packages' => array_values(array_map(static fn ($v) => [
                 'name' => $v->dependency->name,
                 'dev' => $v->dependency->dev,

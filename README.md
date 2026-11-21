@@ -54,6 +54,8 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
 
+Intermediate majors that no longer have any release free of known vulnerabilities (checked against Packagist's security advisories) are crossed in the same step as the next major, e.g. `Laravel 10 → 12 (via 11)`: Composer 2.9+ refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. On a large app where you want to verify every major on its own, pass `--allow-insecure-intermediate`: the plan keeps each major as a step and tells you which ones need `composer update --no-security-blocking`. Do that only in a sandbox copy, and never deploy an intermediate state.
+
 Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target `laravel/framework` release (e.g. `symfony/console`). Clashes that only appear when resolving the whole tree are caught later by a Composer dry run.
 
 ## Client report and estimate

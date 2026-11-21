@@ -94,4 +94,34 @@ final class UpgradePlannerTest extends TestCase
         self::assertSame('8.0', $this->planner->assumedPhp('^8.0.2'));
         self::assertSame('8.2', $this->planner->assumedPhp('>=8.2'));
     }
+    public function testIntermediateMajorWithoutSecureReleaseIsMergedIntoTheNext(): void
+    {
+        $steps = $this->planner->plan(10, '8.3', 13, insecureMajors: [10, 11]);
+
+        self::assertSame(['Laravel 10 → 12 (via 11)', 'Laravel 12 → 13', 'PHP 8.3 → 8.5'], self::labels($steps));
+        self::assertSame([11], $steps[0]->via);
+        self::assertStringContainsString('one commit each', $steps[0]->reason);
+    }
+
+    public function testInsecureIntermediateCanBeKeptOnRequest(): void
+    {
+        $steps = $this->planner->plan(10, '8.3', 13, insecureMajors: [11], allowInsecureIntermediate: true);
+
+        self::assertSame(['Laravel 10 → 11', 'Laravel 11 → 12', 'Laravel 12 → 13', 'PHP 8.3 → 8.5'], self::labels($steps));
+        self::assertTrue($steps[0]->insecureTarget);
+        self::assertStringContainsString('--no-security-blocking', $steps[0]->reason);
+    }
+
+    public function testTheTargetIsNeverSkipped(): void
+    {
+        self::assertSame(['Laravel 10 → 11', 'PHP 8.3 → 8.4'], self::labels($this->planner->plan(10, '8.3', 11, insecureMajors: [11])));
+    }
+
+    public function testMergeNeedsAPhpThatRunsBothEnds(): void
+    {
+        // Laravel 9 (PHP ≤ 8.2) and 11 share 8.2: merge. 9 and 12 share 8.2 too; 9 → 13 shares nothing.
+        $steps = $this->planner->plan(9, '8.1', 13, insecureMajors: [10, 11, 12]);
+
+        self::assertSame(['PHP 8.1 → 8.2', 'Laravel 9 → 12 (via 10, 11)', 'PHP 8.2 → 8.5', 'Laravel 12 → 13'], self::labels($steps));
+    }
 }
