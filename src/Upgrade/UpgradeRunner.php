@@ -471,11 +471,17 @@ final class UpgradeRunner
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         $project = $inspector->inspect($path);
-        [$replacing, $replacementConstraints] = $this->replacementsFor($project, $next, $php, $bin);
-        if ($replacing !== []) {
-            $project = $inspector->inspect($path);
+        try {
+            [$replacing, $replacementConstraints] = $this->replacementsFor($project, $next, $php, $bin);
+            if ($replacing !== []) {
+                $project = $inspector->inspect($path);
+            }
+            [$require, $requireDev] = $this->constraintsFor($project, $next, $php, $bin);
+        } catch (UpgradeFailed $e) {
+            // Replacements already edited composer.json: leave the tree as the last commit, so --resume can start.
+            $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+            throw $e;
         }
-        [$require, $requireDev] = $this->constraintsFor($project, $next, $php, $bin);
         $require += $replacementConstraints['require'];
         $requireDev += $replacementConstraints['dev'];
         $this->io->writeln('Constraints: ' . implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($require + $requireDev), $require + $requireDev)));
