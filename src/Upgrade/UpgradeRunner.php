@@ -495,12 +495,32 @@ final class UpgradeRunner
         // The smallest compatible major of a package can depend on releases Composer blocks for known vulnerabilities
         // (barryvdh/laravel-dompdf 2.x needs dompdf 2.x, all affected): move that package to its newest compatible
         // major, which usually depends on fixed releases, and try again.
-        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 3; $attempt++) {
+        $phpunitHeldBy = null;
+        $skeletonPhpunit = null;
+        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 4; $attempt++) {
             // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = $result->output . "\n" . $result->errorOutput;
-            if (isset($requireDev['phpunit/phpunit']) && preg_match('/requires phpunit\/phpunit [^\n]*?-> found phpunit\/phpunit\[([^\]]+)\] but it conflicts with your root composer\.json require/s', preg_replace('/\s+/', ' ', $output), $pm)) {
-                $found = array_map('trim', explode(',', $pm[1]));
+            $flat = (string) preg_replace('/\s+/', ' ', $output);
+            // Keeping the older PHPUnit does not resolve either (Collision 8, needed from Laravel 11, needs PHPUnit 11):
+            // the dev package that holds PHPUnit back goes, and the tests that used it are fixed like any failing test.
+            if ($phpunitHeldBy !== null && $skeletonPhpunit !== null && str_contains($flat, 'phpunit/phpunit')) {
+                $composer->remove($bin, [$phpunitHeldBy], true);
+                unset($requireDev[$phpunitHeldBy]);
+                $requireDev['phpunit/phpunit'] = $skeletonPhpunit;
+                $composer->require($bin, ['phpunit/phpunit' => $skeletonPhpunit], true);
+                $this->io->writeln("  {$phpunitHeldBy} removed: no release runs the PHPUnit Laravel {$next} needs ({$skeletonPhpunit}).");
+                $this->toReview = array_values(array_filter($this->toReview, static fn (string $r) => !str_starts_with($r, 'phpunit/phpunit kept at ')));
+                $this->toReview[] = "{$phpunitHeldBy} was removed: it has no release for PHPUnit {$skeletonPhpunit}, which Laravel {$next}'s dev tools need. Tests that used it are rewritten (or reported failing).";
+                $phpunitHeldBy = null;
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
+            if (isset($requireDev['phpunit/phpunit']) && $phpunitHeldBy === null && preg_match('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?: v?[^ ]+)? requires phpunit\/phpunit [^\n]*?-> found phpunit\/phpunit\[([^\]]+)\] but it conflicts with your root composer\.json require/', $flat, $pm)
+                && ($project->dependencies[$pm[1]]->dev ?? false)) {
+                $phpunitHeldBy = $pm[1];
+                $skeletonPhpunit = $requireDev['phpunit/phpunit'];
+                $found = array_map('trim', explode(',', $pm[2]));
                 $highest = ltrim((string) end($found), 'v');
                 if (preg_match('/^(\d+)\.(\d+)/', $highest, $v) && "^{$v[1]}.{$v[2]}" !== $requireDev['phpunit/phpunit']) {
                     $requireDev['phpunit/phpunit'] = "^{$v[1]}.{$v[2]}";
@@ -553,7 +573,7 @@ final class UpgradeRunner
         // roave/security-advisories forbids every PHP with known vulnerabilities, PHP 8.1 included: no lock that
         // keeps it can install on the old PHP, so this one is resolved for the new PHP (deploy and switch together).
         $newFloor = false;
-        if (!$hash->ok() && preg_match('/roave\/security-advisories\S* conflicts with php/', preg_replace('/\s+/', ' ', $hash->output . ' ' . $hash->errorOutput))) {
+        if (!$hash->ok() && preg_match('/roave\/security-advisories(?: \S+)? conflicts with php/', preg_replace('/\s+/', ' ', $hash->output . ' ' . $hash->errorOutput))) {
             $composer->setPlatformPhp($newBin, $this->platformVersion($step->to));
             $hash = $composer->updateLockHash($newBin);
             $newFloor = true;
