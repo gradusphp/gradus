@@ -54,9 +54,10 @@ final class Composer
     }
 
     /** Resolve the lock for this PHP (the lowest the step must still run on), whatever binary runs Composer. */
-    public function setPlatformPhp(string $php, string $minor): void
+    /** @param string $version a minor (8.1, written 8.1.0) or a full version (8.1.34) */
+    public function setPlatformPhp(string $php, string $version): void
     {
-        $this->must($php, ['config', 'platform.php', "{$minor}.0"]);
+        $this->must($php, ['config', 'platform.php', substr_count($version, '.') >= 2 ? $version : "{$version}.0"]);
     }
 
     /** @param list<string> $packages only these (and what they need), or all when empty */

@@ -489,7 +489,7 @@ final class UpgradeRunner
             }
         }
         $minPhp = $this->catalog->phpSupportedBy($next)[0];
-        $composer->setPlatformPhp($bin, version_compare($floor, $minPhp, '<') ? $minPhp : $floor);
+        $composer->setPlatformPhp($bin, $this->platformVersion(version_compare($floor, $minPhp, '<') ? $minPhp : $floor));
 
         $result = $composer->update($bin, $allowInsecure);
         // The smallest compatible major of a package can depend on releases Composer blocks for known vulnerabilities
@@ -519,8 +519,8 @@ final class UpgradeRunner
                 $dev = $project->dependencies[$name]->dev ?? false;
                 $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
                 $composer->require($bin, [$name => $constraint], $dev);
-                $this->io->writeln("  {$name} {$constraint}: its smaller major depends only on releases with known vulnerabilities.");
-                $this->toReview[] = "{$name} moved to {$constraint}: the smaller compatible major depends only on releases Composer blocks for vulnerabilities. Read its upgrade notes.";
+                $this->io->writeln("  {$name} {$constraint}: the smaller major does not resolve with Laravel {$next} (a conflict, or only releases blocked for vulnerabilities).");
+                $this->toReview[] = "{$name} moved to {$constraint}: its smaller compatible major did not resolve with Laravel {$next} (conflicting dependencies, or only releases Composer blocks for vulnerabilities). Read its upgrade notes.";
             }
             $result = $composer->update($bin, $allowInsecure);
         }
@@ -548,8 +548,17 @@ final class UpgradeRunner
         $lockedBefore = self::locked($path);
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
-        $composer->setPlatformPhp($newBin, $step->from);
+        $composer->setPlatformPhp($newBin, $this->platformVersion($step->from));
         $hash = $composer->updateLockHash($newBin);
+        // roave/security-advisories forbids every PHP with known vulnerabilities, PHP 8.1 included: no lock that
+        // keeps it can install on the old PHP, so this one is resolved for the new PHP (deploy and switch together).
+        $newFloor = false;
+        if (!$hash->ok() && preg_match('/roave\/security-advisories\S* conflicts with php/', preg_replace('/\s+/', ' ', $hash->output . ' ' . $hash->errorOutput))) {
+            $composer->setPlatformPhp($newBin, $this->platformVersion($step->to));
+            $hash = $composer->updateLockHash($newBin);
+            $newFloor = true;
+            $this->toReview[] = "roave/security-advisories refuses PHP {$step->from} (it has known vulnerabilities): the lock of {$step->label()} only installs on PHP {$step->to}. Switch the servers' PHP with this deploy.";
+        }
         if (!$hash->ok()) {
             throw new UpgradeFailed("composer update --lock failed:\n" . $hash->tail());
         }
@@ -608,13 +617,15 @@ final class UpgradeRunner
                 throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
             }
         }
-        $old = self::platformFailures($composer->checkPlatformReqs($oldBin));
+        $old = $newFloor ? [] : self::platformFailures($composer->checkPlatformReqs($oldBin));
         if ($old !== []) {
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
         $this->commit("{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
         $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_starts_with($n, 'composer.json config.platform.php is ')));
-        $this->notes[] = "composer.json config.platform.php is {$step->from}.0, so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
+        $this->notes[] = $newFloor
+            ? 'composer.json config.platform.php is ' . $this->platformVersion($step->to) . ": the lock installs on PHP {$step->to} only."
+            : 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
         $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
@@ -659,9 +670,13 @@ final class UpgradeRunner
     {
         $candidates = [];
         foreach (preg_split('/^\s*Problem \d+\s*$/m', $output) ?: [] as $problem) {
-            if (str_contains($problem, 'affected by security advisories')
-                && preg_match('/Root composer\.json requires (\S+) ([^\s,]+)/', $problem, $m) && isset($project->dependencies[$m[1]])) {
-                $candidates[$m[1]] = $project->dependencies[$m[1]];
+            // Any direct requirement in a problem: its chosen major does not fit (only releases blocked for
+            // vulnerabilities, or a conflict with the new major's dependencies, like doctrine/dbal 2 under Laravel 12).
+            preg_match_all('/Root composer\.json requires (\S+) ([^\s,]+)/', $problem, $all, PREG_SET_ORDER);
+            foreach ($all as $m) {
+                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-')) {
+                    $candidates[$m[1]] = $project->dependencies[$m[1]];
+                }
             }
         }
         $bumps = [];
@@ -962,6 +977,14 @@ final class UpgradeRunner
         $this->commit('Composer: allow the plugins the lock already uses (' . implode(', ', $plugins) . ')', ['composer.json', 'composer.lock']);
         $this->io->writeln('  Composer plugins allowed (they ran before Composer 2.2 asked): ' . implode(', ', $plugins));
         $this->toReview[] = 'Composer plugins allowed in composer.json: ' . implode(', ', $plugins) . '. They already ran before Composer 2.2; keep only those you trust.';
+    }
+
+    /** The newest patch of a PHP minor (8.1 → 8.1.34): packages such as roave/security-advisories refuse old patches. */
+    private function platformVersion(string $minor): string
+    {
+        $latest = (string) ($this->catalog->php($minor)['latest'] ?? '');
+
+        return preg_match('/^\d+\.\d+\.\d+$/', $latest) ? $latest : $minor;
     }
 
     private function verifierLoginPath(): string
