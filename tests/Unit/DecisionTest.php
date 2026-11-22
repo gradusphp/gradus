@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
+use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
+use PHPUnit\Framework\TestCase;
+
+final class DecisionTest extends TestCase
+{
+    private const MONICA_FAILURE = <<<'TXT'
+          Problem 1
+            - Root composer.json requires asbiin/laravel-adorable ^1.0 -> satisfiable by asbiin/laravel-adorable[1.1.1].
+            - asbiin/laravel-adorable 1.1.1 requires intervention/image ^2.7 -> found intervention/image[2.7.0, 2.7.1, 2.7.2] but it conflicts with your root composer.json require (^4.0).
+          Problem 2
+            - Root composer.json requires laravolt/avatar ^6.5 -> satisfiable by laravolt/avatar[6.5.0, 6.5.1].
+            - laravolt/avatar[6.5.0, 6.5.1] require intervention/image ^4.0 -> found intervention/image[4.0.0, 4.4.1] but it conflicts with your root composer.json require (^2.3).
+        TXT;
+
+    public function testAKnownChoiceIsRecognizedFromComposersFailure(): void
+    {
+        $found = (new DecisionCatalog())->known(self::MONICA_FAILURE,
+            ['intervention/image' => '^2.3', 'laravolt/avatar' => '^6.5', 'asbiin/laravel-adorable' => '^1.0'],
+            ['intervention/image' => '2.7.2']);
+
+        self::assertNotNull($found);
+        [$decision, $dependents] = $found;
+        self::assertSame('intervention-image', $decision->id);
+        self::assertSame(['laravolt/avatar'], $dependents, 'only the packages that need the new major');
+        self::assertSame('upgrade', $decision->recommended);
+        self::assertSame([['require', 'intervention/image', '^4.0']], array_slice($decision->option('upgrade')->actions, 0, 1));
+        self::assertSame([['fork-dependents']], $decision->option('stay')->actions);
+        self::assertStringContainsString('laravolt/avatar', $decision->problem);
+        self::assertStringContainsString('--decide=intervention-image=upgrade', $decision->describe());
+    }
+
+    public function testAKnownChoiceDoesNotApplyOnceTheAppIsOnTheNewMajor(): void
+    {
+        self::assertNull((new DecisionCatalog())->known(self::MONICA_FAILURE, ['intervention/image' => '^4.0'], ['intervention/image' => '4.4.1']));
+        self::assertNull((new DecisionCatalog())->known('nothing about it', ['intervention/image' => '^2.3'], ['intervention/image' => '2.7.2']));
+    }
+
+    public function testAnUnusedBlockedPackageIsBestRemovedAndAUsedOneForked(): void
+    {
+        $catalog = new DecisionCatalog();
+
+        $unused = $catalog->blockedPackage('vendor/old', 'No stable release supports Laravel 12.', 12, true, [], 11);
+        self::assertSame('remove', $unused->recommended);
+        self::assertStringContainsString('--target=11', $unused->problem);
+
+        $used = $catalog->blockedPackage('vendor/old', 'No stable release supports Laravel 12.', 12, true, ['app/Models/User.php'], null);
+        self::assertSame('fork', $used->recommended);
+        self::assertSame([['fork', 'vendor/old']], $used->option('fork')->actions);
+
+        $notInstalled = $catalog->blockedPackage('vendor/old', 'x', 12, false, ['app/Models/User.php'], null);
+        self::assertNull($notInstalled->option('fork'));
+        self::assertSame('remove', $notInstalled->recommended);
+    }
+
+    public function testAPackageHoldingAnotherBackCanBeForkedAndPorted(): void
+    {
+        $d = (new DecisionCatalog())->holdsBack('asbiin/laravel-adorable', 'intervention/image', '^2.7', '^4.0', true, ['app/Models/Contact/Contact.php']);
+
+        self::assertSame('package-asbiin/laravel-adorable', $d->id);
+        self::assertSame('fork', $d->recommended);
+        self::assertSame(['fork', 'asbiin/laravel-adorable', 'intervention/image', '^4.0'], $d->option('fork')->actions[0]);
+        self::assertSame('agent', $d->option('fork')->actions[1][0]);
+    }
+
+    public function testANewerPhpIsRecommendedOnlyWithinTheTarget(): void
+    {
+        $catalog = new DecisionCatalog();
+        $within = $catalog->raisePhp('Laravel 12', '8.2', '8.3', ['plank/laravel-mediable' => '^7.0'], true);
+        self::assertSame('raise', $within->recommended);
+        self::assertSame([['raise-php', '8.3']], $within->option('raise')->actions);
+
+        $beyond = $catalog->raisePhp('Laravel 12', '8.2', '8.4', ['plank/laravel-mediable' => '^7.0'], false);
+        self::assertSame('remove-plank-laravel-mediable', $beyond->recommended);
+    }
+
+    public function testTheStopMessageIsTheDecision(): void
+    {
+        $d = (new DecisionCatalog())->blockedPackage('vendor/old', 'No release.', 12, true, ['app/A.php'], null);
+        $e = new NeedsDecision($d);
+
+        self::assertStringContainsString('Decision needed: vendor/old has no release for Laravel 12', $e->getMessage());
+        self::assertStringContainsString('* fork:', $e->getMessage());
+        self::assertStringContainsString('Recommended: fork', $e->getMessage());
+    }
+}

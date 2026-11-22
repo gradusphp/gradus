@@ -18,6 +18,10 @@ use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\Dependency;
 use LaravelUpgrader\Project\Project;
 use LaravelUpgrader\Project\ProjectInspector;
+use LaravelUpgrader\Upgrade\Decision\Decision;
+use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
+use LaravelUpgrader\Upgrade\Decision\DecisionOption;
+use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
 use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\CodeRule;
 use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
@@ -57,6 +61,15 @@ final class UpgradeRunner
     private UpgradeOptions $options;
     /** @var list<string> local forks made in this step, removed again when the step's dependencies are rolled back */
     private array $forks = [];
+    /** @var array<string, string> the owner's answers: decision id => option id (--decide, the prompt, a previous run) */
+    private array $answers = [];
+    /** @var list<string> what the owner chose, for the commits and the report */
+    private array $decided = [];
+    /** @var list<string> guidance for the coding agent that comes with the owner's choices */
+    private array $agentHints = [];
+    /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
+    private ?string $raisedPhp = null;
+    private DecisionCatalog $decisions;
     private ProjectInspector $inspector;
     private GitWorkspace $git;
     private PhpBinaries $binaries;
@@ -91,9 +104,11 @@ final class UpgradeRunner
         } catch (UpgradeFailed $e) {
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
-                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes];
+                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints];
                 $this->state->save($path);
-                $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
+                if (!$e instanceof NeedsDecision) {
+                    $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
+                }
             }
             if (TestUser::load($path) !== null) {
                 $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: laravel-upgrader test-user:remove';
@@ -115,6 +130,7 @@ final class UpgradeRunner
         $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
         $this->path = $path;
         $this->options = $options;
+        $this->decisions = new DecisionCatalog();
         $this->inspector = new ProjectInspector();
         $project = $this->inspector->inspect($path);
         $planner = new UpgradePlanner($this->catalog);
@@ -203,7 +219,8 @@ final class UpgradeRunner
 
         if ($options->resume) {
             $this->state = $previous;
-            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes] = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => []];
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints]
+                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => []];
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
             if ($this->tests !== null && $this->before === null) {
@@ -290,7 +307,15 @@ final class UpgradeRunner
                 $this->saveState();
                 $this->allowLockedPlugins($this->binaries->for($php));
                 if ($step->kind === UpgradeStep::LARAVEL) {
-                    $this->laravelStep($step, $this->binaries->for($php), $php, $this->options->allowInsecureIntermediate && $step->insecureTarget);
+                    try {
+                        $this->laravelStep($step, $this->binaries->for($php), $php, $this->options->allowInsecureIntermediate && $step->insecureTarget);
+                        $this->raisedPhp = null;
+                    } catch (RaiseStepPhp $raise) {
+                        $this->raiseStepPhp($i, $raise->php);
+                        $php = $raise->php;
+                        $i--;
+                        continue;
+                    }
                 } else {
                     try {
                         $this->phpStep($step, $this->binaries->for($step->from), $this->binaries->for($step->to));
@@ -344,7 +369,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints];
         $this->state->save($this->path);
     }
 
@@ -413,7 +438,7 @@ final class UpgradeRunner
      */
     private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context): array
     {
-        $result = $this->fixer->fix($step->label(), $goal, $problem, $context);
+        $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", $this->agentHints)]);
         $this->io->writeln(sprintf('  %d file(s) changed%s.', count($result['changed']), $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : ''));
         foreach ($result['sensitive'] as $file) {
             $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
@@ -474,6 +499,7 @@ final class UpgradeRunner
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         $project = $inspector->inspect($path);
+        $decidedBefore = count($this->decided);
         try {
             [$replacing, $replacementConstraints] = $this->replacementsFor($project, $next, $php, $bin);
             if ($replacing !== []) {
@@ -499,7 +525,12 @@ final class UpgradeRunner
             }
         }
         $minPhp = $this->catalog->phpSupportedBy($next)[0];
-        $composer->setPlatformPhp($bin, $this->platformVersion(version_compare($floor, $minPhp, '<') ? $minPhp : $floor));
+        $floor = version_compare($floor, $minPhp, '<') ? $minPhp : $floor;
+        // The owner chose to run this step on a newer PHP (a secure dependency needs it): that is its floor.
+        if ($this->raisedPhp !== null && version_compare($floor, $this->raisedPhp, '<')) {
+            $floor = $this->raisedPhp;
+        }
+        $composer->setPlatformPhp($bin, $this->platformVersion($floor));
 
         $result = $composer->update($bin, $allowInsecure);
         // The smallest compatible major of a package can depend on releases Composer blocks for known vulnerabilities
@@ -507,7 +538,9 @@ final class UpgradeRunner
         // major, which usually depends on fixed releases, and try again.
         $phpunitHeldBy = null;
         $skeletonPhpunit = null;
-        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 8; $attempt++) {
+        $decidedHere = [];
+        try {
+        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 12; $attempt++) {
             // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = $result->output . "\n" . $result->errorOutput;
@@ -543,7 +576,17 @@ final class UpgradeRunner
             }
             $bumps = $this->securityBumps($project, $output, $next, $php, $require + $requireDev);
             if ($bumps === []) {
-                break;
+                // Nothing the tool can choose alone: a choice for the owner, or the failure as it is.
+                $decision = $this->decisionAfterFailure($project, $output, $next, $php, $require + $requireDev, $decidedHere);
+                if ($decision === null) {
+                    break;
+                }
+                [$option, $dependents] = $decision;
+                foreach ($option->actions as $action) {
+                    $this->runAction($action, $project, $next, $bin, $require, $requireDev, $dependents);
+                }
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
             }
             foreach ($bumps as $name => $constraint) {
                 $dev = $project->dependencies[$name]->dev ?? false;
@@ -554,6 +597,11 @@ final class UpgradeRunner
             }
             $result = $composer->update($bin, $allowInsecure);
         }
+        } catch (UpgradeFailed | RaiseStepPhp $e) {
+            // A decision to make, or the owner's choice to run the step on another PHP: back to the last commit.
+            $this->restoreComposerFiles();
+            throw $e;
+        }
         if ($allowInsecure) {
             $this->toReview[] = "Laravel {$next} was installed with --no-security-blocking (--allow-insecure-intermediate): never deploy this commit.";
         }
@@ -562,7 +610,9 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
+        $newDecisions = array_slice($this->decided, $decidedBefore);
         $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')'
+            . ($newDecisions !== [] ? "\n\nDecided by the owner:\n" . implode("\n", array_map(static fn (string $d) => "- {$d}", $newDecisions)) : '')
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
@@ -758,14 +808,8 @@ final class UpgradeRunner
                     continue;
                 }
             }
-            if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true) && $this->options->forkUnmaintained
-                && ($fork = $this->forkLocally($project->path, $name, $major, $bin)) !== null) {
-                $this->io->writeln("  {$name}: no release for Laravel {$major}; kept as a local fork in {$fork}, its Laravel constraint widened.");
-                $this->toReview[] = "{$name} has no release for Laravel {$major} ({$verdict->note}): it is now a local fork in {$fork} (composer.json repositories), the installed code with its illuminate/* constraint widened. The tests and the baseline verified it; from now on the app maintains it, or replaces it.";
-                continue;
-            }
             if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
-                // How far the app can go with it: a target the package supports is a decision too (stop there for now).
+                // How far the app can go with it: a target the package supports is part of the choice.
                 $reachable = null;
                 foreach (range($major - 1, max(5, $major - 4)) as $lower) {
                     $atLower = $this->compatibility->check([$name => $verdict->dependency], $lower, $php)[$name] ?? null;
@@ -774,9 +818,12 @@ final class UpgradeRunner
                         break;
                     }
                 }
-                throw new UpgradeFailed("{$name}: {$verdict->note} This needs a decision (replace or remove the package) before upgrading."
-                    . ($reachable !== null ? " It supports Laravel {$reachable}: upgrade --target={$reachable} goes that far with it." : '')
-                    . ' If its code still works and only its Laravel constraint is old, --fork-unmaintained keeps it as a local fork, verified by the tests and the baseline.');
+                $installed = isset(self::locked($project->path)[$name]) && is_dir("{$project->path}/vendor/{$name}");
+                $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable));
+                foreach ($option->actions as $action) {
+                    $this->runAction($action, $project, $major, $bin, $require, $dev);
+                }
+                continue;
             }
             if ($verdict->status === PackageVerdict::UNKNOWN) {
                 $this->notes[] = "{$name}: {$verdict->note}";
@@ -994,6 +1041,10 @@ final class UpgradeRunner
     {
         $this->io->section('Done');
         $this->io->listing($this->commits);
+        if ($this->decided !== []) {
+            $this->io->section('Your decisions');
+            $this->io->listing($this->decided);
+        }
         if ($this->toReview !== []) {
             $this->io->warning("Review before merging:\n- " . implode("\n- ", array_unique($this->toReview)));
         }
@@ -1040,7 +1091,8 @@ final class UpgradeRunner
      * the new major and adds a path repository for it. The installed version stays its version, so the app's own
      * constraint still matches. Returns the fork's folder, or null when the package is not installed.
      */
-    private function forkLocally(string $path, string $name, int $major, string $bin): ?string
+    /** @param array<string, string> $widen other requirements of the fork to accept too (package => constraint) */
+    private function forkLocally(string $path, string $name, int $major, string $bin, array $widen = []): ?string
     {
         $source = "{$path}/vendor/{$name}";
         $json = is_file("{$source}/composer.json") ? json_decode((string) file_get_contents("{$source}/composer.json"), true) : null;
@@ -1059,6 +1111,8 @@ final class UpgradeRunner
             foreach ($json[$section] ?? [] as $package => $constraint) {
                 if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
                     $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
+                } elseif (isset($widen[$package])) {
+                    $json[$section][$package] = "{$constraint} || {$widen[$package]}";
                 }
             }
         }
@@ -1068,6 +1122,256 @@ final class UpgradeRunner
         $this->composer->addPathRepository($bin, $relative);
 
         return $relative;
+    }
+
+    /**
+     * The owner's choice for a decision: given with --decide (or in a previous run), asked in a terminal, or else the
+     * run stops with the options (NeedsDecision). --fork-unmaintained answers "fork" for packages without a release.
+     */
+    private function decide(Decision $decision): DecisionOption
+    {
+        $answer = $this->options->decisions[$decision->id] ?? $this->answers[$decision->id] ?? null;
+        if ($answer === null && $this->options->forkUnmaintained && str_starts_with($decision->id, 'package-') && $decision->option('fork') !== null) {
+            $answer = 'fork';
+        }
+        if ($answer === null && $this->io->isInteractive()) {
+            $this->io->newLine();
+            $this->io->writeln($decision->describe());
+            $choices = [];
+            foreach ($decision->options as $option) {
+                $choices[$option->id] = $option->label;
+            }
+            $answer = (string) $this->io->choice($decision->title, $choices, $decision->recommended);
+        }
+        if ($answer === null) {
+            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
+            @file_put_contents("{$this->path}/.laravel-upgrader/decision.json", json_encode($decision->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+            throw new NeedsDecision($decision);
+        }
+        $option = $decision->option($answer);
+        if ($option === null) {
+            throw new UpgradeFailed("--decide={$decision->id}={$answer}: there is no option \"{$answer}\".\n\n" . $decision->describe());
+        }
+        if (!isset($this->answers[$decision->id])) {
+            $this->answers[$decision->id] = $answer;
+            $line = "{$decision->title}: you chose \"{$option->label}\"" . ($answer === $decision->recommended ? ' (the recommended option)' : " (recommended: {$decision->recommended})");
+            $this->decided[] = $line;
+            $this->toReview[] = "Decision — {$line}. " . implode(' ', array_map(static fn (string $c) => "{$c}.", $option->consequences));
+        }
+        $this->io->writeln("  Decision {$decision->id}: {$answer}.");
+        @unlink("{$this->path}/.laravel-upgrader/decision.json");
+
+        return $option;
+    }
+
+    /**
+     * Runs one action of a chosen option (see DecisionOption).
+     *
+     * @param list<string> $action
+     * @param array<string, string> $require
+     * @param array<string, string> $requireDev
+     * @param list<string> $dependents packages a known decision is about (for fork-dependents)
+     */
+    private function runAction(array $action, Project $project, int $major, string $bin, array &$require, array &$requireDev, array $dependents = []): void
+    {
+        $dev = static fn (string $package) => $project->dependencies[$package]->dev ?? false;
+        $fork = function (string $package, array $widen = []) use ($project, $major, $bin, $dev, &$require, &$requireDev): void {
+            $relative = $this->forkLocally($this->path, $package, $major, $bin, $widen);
+            if ($relative === null) {
+                throw new UpgradeFailed("{$package} cannot be forked: it is not installed in vendor/. Choose another option.");
+            }
+            // The fork is the installed version: the app's own constraint for it still matches.
+            $original = $project->dependencies[$package]->constraint ?? '*';
+            $dev($package) ? $requireDev[$package] = $original : $require[$package] = $original;
+            $this->composer->require($bin, [$package => $original], $dev($package));
+            $this->io->writeln("  {$package}: kept as a local fork in {$relative}" . ($widen !== [] ? ', also accepting ' . implode(', ', array_map(static fn ($p, $c) => "{$p} {$c}", array_keys($widen), $widen)) : '') . '.');
+        };
+        switch ($action[0]) {
+            case 'fork':
+                $fork($action[1], isset($action[2], $action[3]) ? [$action[2] => $action[3]] : []);
+                break;
+            case 'fork-dependents':
+                foreach ($dependents as $package) {
+                    $fork($package);
+                }
+                break;
+            case 'remove':
+                $this->composer->remove($bin, [$action[1]], $dev($action[1]));
+                unset($require[$action[1]], $requireDev[$action[1]]);
+                $this->io->writeln("  {$action[1]} removed.");
+                break;
+            case 'require':
+                $dev($action[1]) ? $requireDev[$action[1]] = $action[2] : $require[$action[1]] = $action[2];
+                $this->composer->require($bin, [$action[1] => $action[2]], $dev($action[1]));
+                $this->io->writeln("  {$action[1]} {$action[2]}.");
+                break;
+            case 'raise-php':
+                throw new RaiseStepPhp($action[1]);
+            case 'agent':
+                $this->agentHints[] = $action[1];
+                break;
+            default:
+                throw new UpgradeFailed("Unknown decision action: {$action[0]}");
+        }
+    }
+
+    /**
+     * After Composer failed and no bump helps: the choice the failure calls for, if the tool recognizes one.
+     *
+     * @param array<string, string> $chosen
+     * @param list<string> $decidedHere decisions already applied in this step (each one is asked once)
+     * @return array{DecisionOption, list<string>}|null
+     */
+    private function decisionAfterFailure(Project $project, string $output, int $next, string $php, array $chosen, array &$decidedHere): ?array
+    {
+        $flat = (string) preg_replace('/\s+/', ' ', $output);
+        $composerJson = json_decode((string) file_get_contents("{$this->path}/composer.json"), true);
+        $direct = ($composerJson['require'] ?? []) + ($composerJson['require-dev'] ?? []);
+        $once = function (Decision $d, array $dependents = []) use (&$decidedHere): ?array {
+            if (in_array($d->id, $decidedHere, true)) {
+                return null;
+            }
+            $decidedHere[] = $d->id;
+
+            return [$this->decide($d), $dependents];
+        };
+
+        // 1. A known choice (data/decisions.json).
+        if (($known = $this->decisions->known($output, $direct, self::locked($this->path))) !== null && ($found = $once($known[0], $known[1])) !== null) {
+            return $found;
+        }
+
+        // 2. A secure release needs a newer PHP than this step runs on.
+        $maxPhp = $this->targetPhp();
+        $raiseTo = null;
+        $needing = [];
+        if (($needed = self::phpNeededBy($output)) !== null && version_compare($needed, $php, '>')) {
+            $raiseTo = $needed;
+            preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? php (\S+) -> your php version/', $flat, $m, PREG_SET_ORDER);
+            foreach ($m as [, $package, $constraint]) {
+                if (isset($direct[$package])) {
+                    $needing[$package] = $constraint;
+                }
+            }
+        } else {
+            foreach ($this->catalog->phpSupportedBy($next) as $minor) {
+                if (version_compare($minor, $php, '<=') || version_compare($minor, $maxPhp, '>')) {
+                    continue;
+                }
+                if (($bumps = $this->securityBumps($project, $output, $next, $minor, $chosen)) !== []) {
+                    $raiseTo = $minor;
+                    $needing = $bumps;
+                    break;
+                }
+            }
+        }
+        if ($raiseTo !== null && $needing !== []) {
+            $label = "Laravel {$next}";
+            if (($found = $once($this->decisions->raisePhp($label, $php, $raiseTo, $needing, version_compare($raiseTo, $maxPhp, '<=')))) !== null) {
+                return $found;
+            }
+        }
+
+        // 3. One of the app's requirements only works with an older major of a package the step moves.
+        if (preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ([a-z0-9_.-]+\/[a-z0-9_.-]+) ([^ ]+) -> found [^ ]+?\[[^\]]*\] but (?:it|these) conflicts? with your root composer\.json require \(([^)]+)\)/', $flat, $m, PREG_SET_ORDER)) {
+            foreach ($m as [, $package, $other, $old, $new]) {
+                if (!isset($project->dependencies[$package]) || in_array($package, ['laravel/framework', $other], true) || $other === 'phpunit/phpunit') {
+                    continue;
+                }
+                $installed = isset(self::locked($this->path)[$package]) && is_dir("{$this->path}/vendor/{$package}");
+                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package)))) !== null) {
+                    return $found;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** The newest PHP the plan reaches. */
+    private function targetPhp(): string
+    {
+        $php = $this->state->currentPhp;
+        foreach ($this->state->steps as $step) {
+            if ($step->kind === UpgradeStep::PHP && version_compare($step->to, $php, '>')) {
+                $php = $step->to;
+            }
+        }
+
+        return $php;
+    }
+
+    /**
+     * The owner chose to run the Laravel step at $i on PHP $to: the next PHP step starts there (or goes, when it
+     * ended there), and the step is prepared again on that PHP.
+     */
+    private function raiseStepPhp(int $i, string $to): void
+    {
+        $steps = $this->state->steps;
+        for ($j = $i + 1; $j < count($steps); $j++) {
+            if ($steps[$j]->kind !== UpgradeStep::PHP) {
+                continue;
+            }
+            if (version_compare($steps[$j]->to, $to, '<=')) {
+                array_splice($steps, $j, 1);
+            } else {
+                $steps[$j] = new UpgradeStep(UpgradeStep::PHP, $to, $steps[$j]->to, $steps[$j]->reason, $steps[$j]->via, $steps[$j]->insecureTarget);
+            }
+            break;
+        }
+        $this->state->steps = array_values($steps);
+        $this->binaries->for($to);
+        $this->raisedPhp = $to;
+        $label = $steps[$i]->label();
+        $this->io->writeln("{$label} runs on PHP {$to}, by your choice.");
+        $note = "{$label} runs on PHP {$to}: switch the servers to PHP {$to} with this deploy.";
+        if (!in_array($note, $this->toReview, true)) {
+            $this->toReview[] = $note;
+        }
+        $this->saveState();
+    }
+
+    /**
+     * App files that use a package: its PSR-4 namespaces and its Laravel facade aliases, in the app's own code.
+     *
+     * @return list<string> relative paths
+     */
+    private function usagesOf(string $package): array
+    {
+        $json = json_decode((string) @file_get_contents("{$this->path}/vendor/{$package}/composer.json"), true);
+        if (!is_array($json)) {
+            return [];
+        }
+        $needles = array_map(static fn (string $ns) => rtrim($ns, '\\'), array_keys(($json['autoload']['psr-4'] ?? []) + ($json['autoload']['psr-0'] ?? [])));
+        foreach (array_keys($json['extra']['laravel']['aliases'] ?? []) as $alias) {
+            $needles[] = "{$alias}::";
+        }
+        $needles = array_values(array_filter($needles, static fn (string $n) => strlen($n) > 3));
+        if ($needles === []) {
+            return [];
+        }
+        $files = [];
+        foreach (['app', 'config', 'routes', 'database', 'resources/views', 'src'] as $dir) {
+            if (!is_dir("{$this->path}/{$dir}")) {
+                continue;
+            }
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$this->path}/{$dir}", \FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
+                    continue;
+                }
+                $code = (string) file_get_contents($file->getPathname());
+                foreach ($needles as $needle) {
+                    if (str_contains($code, $needle)) {
+                        $files[] = substr($file->getPathname(), strlen($this->path) + 1);
+                        break;
+                    }
+                }
+            }
+        }
+        sort($files);
+
+        return $files;
     }
 
     /** Back to the last commit's composer.json and lock, without the local forks this step made. */

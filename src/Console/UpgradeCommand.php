@@ -11,6 +11,7 @@ use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Upgrade\CopyLock;
+use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
 use LaravelUpgrader\Upgrade\UpgradeFailed;
 use LaravelUpgrader\Upgrade\UpgradeOptions;
 use LaravelUpgrader\Upgrade\UpgradeRunner;
@@ -33,6 +34,7 @@ final class UpgradeCommand extends Command
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
+            ->addOption('decide', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Answer a decision the upgrade stops on: --decide=<id>=<option> (the stop message lists both; multiple values allowed)')
             ->addOption('fork-unmaintained', null, InputOption::VALUE_NONE, 'Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
@@ -96,6 +98,17 @@ final class UpgradeCommand extends Command
         $path = (string) $input->getArgument('path');
         $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
 
+        $decisions = [];
+        foreach ((array) $input->getOption('decide') as $pair) {
+            $at = strrpos((string) $pair, '=');
+            if ($at === false || $at === 0 || $at === strlen((string) $pair) - 1) {
+                $io->error("--decide expects <id>=<option>, e.g. --decide=intervention-image=upgrade; got '{$pair}'.");
+
+                return self::INVALID;
+            }
+            $decisions[substr((string) $pair, 0, $at)] = substr((string) $pair, $at + 1);
+        }
+
         $lock = new CopyLock($path);
         try {
             if (is_dir($path)) {
@@ -125,7 +138,16 @@ final class UpgradeCommand extends Command
                 agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
                 resume: (bool) $input->getOption('resume'),
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
+                decisions: $decisions,
             )) === 0 ? self::SUCCESS : self::FAILURE;
+        } catch (NeedsDecision $e) {
+            // Not an error: the owner's choice. Shown as text, not squeezed into an error block.
+            $io->warning('Upgrade paused: a decision is needed (the branch keeps every commit made so far).');
+            $io->writeln($e->decision->describe());
+            $io->newLine();
+            $io->writeln('The same decision, for scripts and agents: .laravel-upgrader/decision.json');
+
+            return self::FAILURE;
         } catch (UpgradeFailed $e) {
             $io->error(['Upgrade stopped.', $e->getMessage()]);
             if ($e->details !== '' && $output->isVerbose()) {

@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade\Decision;
+
+/**
+ * Builds the decisions an upgrade can stop on: the known ones (data/decisions.json, matched on Composer's failure)
+ * and the generic ones every app can meet (a package with no release for the new major, a dependency that holds
+ * another one back, a secure release that needs a newer PHP).
+ */
+final class DecisionCatalog
+{
+    /** @var array<string, array<string, mixed>> */
+    private array $known;
+
+    /** @param array<string, array<string, mixed>>|null $known */
+    public function __construct(?array $known = null)
+    {
+        if ($known === null) {
+            $known = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/data/decisions.json'), true) ?: [];
+            unset($known['_comment']);
+        }
+        $this->known = $known;
+    }
+
+    /**
+     * A known decision that Composer's failure points to.
+     *
+     * @param array<string, string> $direct the app's requirements as they are now (name => constraint)
+     * @param array<string, string> $locked installed versions
+     * @return array{Decision, list<string>}|null the decision and the packages asking for the new major
+     */
+    public function known(string $composerOutput, array $direct, array $locked): ?array
+    {
+        $flat = (string) preg_replace('/\s+/', ' ', $composerOutput);
+        foreach ($this->known as $id => $entry) {
+            $package = (string) $entry['package'];
+            $installed = $locked[$package] ?? null;
+            if (!isset($direct[$package]) || $installed === null || (int) ltrim($installed, 'v') >= (int) $entry['below'] || !str_contains($flat, $package)) {
+                continue;
+            }
+            // "laravolt/avatar[6.5.0, 6.5.1] require intervention/image ^4.0", "x/y v1.2 requires intervention/image ^3"
+            preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ' . preg_quote($package, '/') . ' ([^ ,]+)/', $flat, $m, PREG_SET_ORDER);
+            $needs = null;
+            $dependents = [];
+            foreach ($m as [, $dependent, $constraint]) {
+                if (preg_match('/(\d+)/', $constraint, $major) && (int) $major[1] >= (int) $entry['below'] && isset($direct[$dependent])) {
+                    $dependents[] = $dependent;
+                    $needs ??= $constraint;
+                }
+            }
+            if ($needs === null) {
+                continue;
+            }
+            $dependents = array_values(array_unique($dependents));
+            $fill = static fn (string $text) => strtr($text, ['{needs}' => $needs, '{dependents}' => implode(', ', $dependents)]);
+            $options = [];
+            foreach ($entry['options'] as $o) {
+                $options[] = new DecisionOption(
+                    $o['id'],
+                    $fill($o['label']),
+                    array_map($fill, $o['consequences']),
+                    array_map(static fn (array $action) => array_map($fill, $action), $o['actions']),
+                );
+            }
+
+            return [new Decision($id, $fill($entry['title']), $fill($entry['problem']), $options, $entry['recommended'], $entry['why']), $dependents];
+        }
+
+        return null;
+    }
+
+    /**
+     * A package with no release for the new major (or abandoned without a successor).
+     *
+     * @param list<string> $usages app files that use it
+     */
+    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable): Decision
+    {
+        $used = $usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.';
+        $options = [];
+        if ($installed) {
+            $options[] = new DecisionOption('fork', "Keep it as a local fork in packages/{$package}, its Laravel constraint widened", [
+                'The app keeps working as today if its code runs on Laravel ' . $laravel . ' (the tests and the baseline check it)',
+                'The fork gets no fixes from its authors: the app maintains it from now on',
+            ], [['fork', $package]]);
+        }
+        $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing to adapt: the app does not use it'] : [
+            'The code that uses it is rewritten without it by the coding agent, or reported failing',
+            'What the package did (a feature, a page) may change or go: the baseline shows it',
+        ], [['remove', $package]]);
+        [$recommended, $why] = $usages === []
+            ? ['remove', 'the app does not use it, so removing it changes nothing and leaves less code to maintain.']
+            : ($installed
+                ? ['fork', 'it keeps what users see unchanged, and the tests and baseline verify the fork; replace it later at your pace.']
+                : ['remove', 'it is not installed, so there is no code to fork.']);
+
+        return new Decision("package-{$package}", "{$package} has no release for Laravel {$laravel}",
+            "{$package}: {$note} {$used}" . ($reachable !== null ? " It still supports Laravel {$reachable}: upgrade --target={$reachable} stops there instead." : ''),
+            $options, $recommended, $why);
+    }
+
+    /**
+     * One of the app's requirements only works with an older major of a package the step moves (laravel-adorable
+     * needs intervention/image 2, the step requires 4).
+     *
+     * @param list<string> $usages
+     */
+    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages): Decision
+    {
+        $options = [];
+        if ($installed) {
+            $options[] = new DecisionOption('fork', "Keep it as a local fork, ported by the coding agent to {$other} {$newConstraint}", [
+                'Its features stay; the agent adapts the fork\'s code, the tests and the baseline verify it',
+                'The app maintains the fork from now on',
+            ], [['fork', $package, $other, $newConstraint], ['agent', "packages/{$package} is now a local fork that must work with {$other} {$newConstraint}: adapt its code to that version's API, keeping its behavior."]]);
+        }
+        $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing to adapt: the app does not use it'] : [
+            'Its features go: the code using it (' . implode(', ', array_slice($usages, 0, 4)) . ') is rewritten without it, or reported failing',
+            'What users see may change (the baseline shows it)',
+        ], [['remove', $package]]);
+        [$recommended, $why] = $usages === [] || !$installed
+            ? ['remove', 'nothing in the app depends on it.']
+            : ['fork', 'it keeps the feature users have; a fork ported and verified now can be replaced later.'];
+
+        return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}, the upgrade moves it to {$newConstraint}",
+            "{$package} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. "
+            . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
+            $options, $recommended, $why);
+    }
+
+    /**
+     * The only secure (or compatible) release of a dependency needs a newer PHP than the one this step runs on.
+     *
+     * @param array<string, string> $packages name => constraint that needs it
+     */
+    public function raisePhp(string $stepLabel, string $from, string $to, array $packages, bool $withinTarget): Decision
+    {
+        $list = implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($packages), $packages));
+        $options = [
+            new DecisionOption('raise', "Run {$stepLabel} on PHP {$to}", [
+                "The servers switch to PHP {$to} with this deploy (instead of {$from})",
+                'Nothing else changes: the dependencies stay the secure ones',
+            ], [['raise-php', $to]]),
+        ];
+        foreach (array_keys($packages) as $package) {
+            $options[] = new DecisionOption('remove-' . str_replace('/', '-', $package), "Stay on PHP {$from} and remove {$package}", [
+                "{$package} goes: the code using it is rewritten without it by the coding agent, or reported failing",
+            ], [['remove', $package]]);
+        }
+
+        return new Decision("php-{$to}", "{$stepLabel} needs PHP {$to}",
+            "On PHP {$from}, {$list} has no secure release that installs: the secure one needs PHP {$to}."
+            . ($withinTarget ? '' : " PHP {$to} is newer than the upgrade's target PHP."),
+            $options, $withinTarget ? 'raise' : $options[1]->id,
+            $withinTarget ? "the upgrade reaches PHP {$to} anyway; switching one step earlier keeps every dependency secure." : "PHP {$to} is beyond the target you chose.");
+    }
+}

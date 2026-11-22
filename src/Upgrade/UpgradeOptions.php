@@ -34,6 +34,8 @@ final class UpgradeOptions
         public readonly bool $resume = false,
         /** A package with no release for the new major is kept as a local fork (packages/), its Laravel constraint widened. */
         public readonly bool $forkUnmaintained = false,
+        /** @var array<string, string> the owner's answers to decisions: id => option (--decide=id=option) */
+        public readonly array $decisions = [],
     ) {
     }
 }
