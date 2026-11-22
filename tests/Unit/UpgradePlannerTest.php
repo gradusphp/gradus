@@ -117,12 +117,14 @@ final class UpgradePlannerTest extends TestCase
         self::assertSame(['Laravel 10 → 11', 'PHP 8.3 → 8.4'], self::labels($this->planner->plan(10, '8.3', 11, insecureMajors: [11])));
     }
 
-    public function testMergeNeedsAPhpThatRunsBothEnds(): void
+    public function testInsecureMajorsAreMergedEvenWithoutAPhpForBothEnds(): void
     {
-        // Laravel 9 (PHP ≤ 8.2) and 11 share 8.2: merge. 9 and 12 share 8.2 too; 9 → 13 shares nothing.
+        // Laravel 9 runs PHP ≤ 8.2, 13 needs 8.3: no PHP runs both, yet 10-12 cannot be installed securely. The PHP
+        // step goes with the Laravel step (the runner merges them) and says so.
         $steps = $this->planner->plan(9, '8.1', 13, insecureMajors: [10, 11, 12]);
 
-        self::assertSame(['PHP 8.1 → 8.2', 'Laravel 9 → 12 (via 10, 11)', 'PHP 8.2 → 8.5', 'Laravel 12 → 13'], self::labels($steps));
+        self::assertSame(['PHP 8.1 → 8.3', 'Laravel 9 → 13 (via 10, 11, 12)', 'PHP 8.3 → 8.5'], self::labels($steps));
+        self::assertStringContainsString('deployed together', $steps[0]->reason);
     }
     public function testChosenFinalPhpCapsEveryPhpStep(): void
     {

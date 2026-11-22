@@ -669,7 +669,7 @@ final class UpgradeRunner
 
         foreach ($this->compatibility->check($project->upgradablePackages(), $major, $php) as $name => $verdict) {
             // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json.
-            if ($verdict->status === PackageVerdict::ABANDONED && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
+            if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
                 && !isset($project->dependencies[$m[1]])) {
                 $successor = $m[1];
                 $isDev = $verdict->dependency->dev;

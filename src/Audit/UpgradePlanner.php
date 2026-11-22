@@ -71,8 +71,9 @@ final class UpgradePlanner
             // An intermediate major Composer will not install securely is crossed in the same step as the next one,
             // provided one PHP version runs both ends of the jump.
             $via = [];
-            while (!$allowInsecureIntermediate && $next < $toLaravel && in_array($next, $insecureMajors, true)
-                && array_intersect($this->catalog->phpSupportedBy($major), $this->catalog->phpSupportedBy($next + 1)) !== []) {
+            // Even when no PHP runs both ends (Laravel 8 → 12): the PHP step before it then goes with it (the runner
+            // merges it, since no secure set of dependencies runs the old major on that PHP either).
+            while (!$allowInsecureIntermediate && $next < $toLaravel && in_array($next, $insecureMajors, true)) {
                 $via[] = $next;
                 $next++;
             }
@@ -81,8 +82,13 @@ final class UpgradePlanner
             // A PHP newer than the official range is left alone: the planner never downgrades.
             if (!in_array($php, $nextPhp, true) && version_compare($php, end($nextPhp), '<')) {
                 $overlap = array_values(array_intersect($this->catalog->phpSupportedBy($major), $nextPhp));
-                if ($overlap === []) {
+                if ($overlap === [] && $via === []) {
                     throw new \RuntimeException("No PHP version supports both Laravel {$major} and {$next}.");
+                }
+                $together = $overlap === [];
+                if ($together) {
+                    // Crossing insecure majors: the lowest PHP the target major runs, deployed together with it.
+                    $overlap = [$nextPhp[0]];
                 }
                 // With a chosen final PHP, intermediate steps do not overshoot it: the highest version up to it, else the lowest needed.
                 $withinTarget = $targetPhp === null ? $overlap : array_values(array_filter($overlap, static fn (string $v) => version_compare($v, $targetPhp, '<=')));
@@ -91,7 +97,9 @@ final class UpgradePlanner
                     UpgradeStep::PHP,
                     $php,
                     $target,
-                    "Laravel {$next} requires PHP " . $nextPhp[0] . "+; {$target} runs both Laravel {$major} and {$next}.",
+                    $together
+                        ? "Laravel {$next} requires PHP " . $nextPhp[0] . "+, which Laravel {$major} does not run: PHP {$target} comes with the Laravel {$next} step, deployed together."
+                        : "Laravel {$next} requires PHP " . $nextPhp[0] . "+; {$target} runs both Laravel {$major} and {$next}.",
                 );
                 $php = $target;
             }
