@@ -75,8 +75,9 @@ final class DecisionCatalog
      * A package with no release for the new major (or abandoned without a successor).
      *
      * @param list<string> $usages app files that use it
+     * @param array{string, string}|null $successor the replacement its authors suggest, and its constraint for the new major
      */
-    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable): Decision
+    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable, ?array $successor = null): Decision
     {
         $used = $usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.';
         $options = [];
@@ -85,6 +86,13 @@ final class DecisionCatalog
                 'The app keeps working as today if its code runs on Laravel ' . $laravel . ' (the tests and the baseline check it)',
                 'The fork gets no fixes from its authors: the app maintains it from now on',
             ], [['fork', $package]]);
+        }
+        if ($successor !== null && $usages !== []) {
+            [$name, $constraint] = $successor;
+            $options[] = new DecisionOption('replace', "Replace it with {$name} {$constraint}, the successor its authors suggest, and rewrite the code that uses it", [
+                'The coding agent rewrites the ' . count($usages) . ' file(s) that use it for the new package\'s API (the tests and the baseline verify it)',
+                'A maintained package instead of a fork; the bigger change of the options',
+            ], [['remove', $package], ['require', $name, $constraint], ['agent', "{$package} was replaced by {$name} {$constraint}: rewrite every use of {$package} in the app for {$name}'s API, keeping the rendered output identical."]]);
         }
         $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing to adapt: the app does not use it'] : [
             'The code that uses it is rewritten without it by the coding agent, or reported failing',

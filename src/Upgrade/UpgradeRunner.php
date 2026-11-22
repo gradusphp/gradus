@@ -819,7 +819,15 @@ final class UpgradeRunner
                     }
                 }
                 $installed = isset(self::locked($project->path)[$name]) && is_dir("{$project->path}/vendor/{$name}");
-                $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable));
+                $successor = null;
+                if (preg_match('/suggested replacement: ([a-z0-9_.-]+\/[a-z0-9_.-]+)/', $verdict->note, $sm)) {
+                    $candidate = rtrim($sm[1], '.');
+                    $found = $this->compatibility->check([$candidate => new Dependency($candidate, '*', null, $verdict->dependency->dev)], $major, $php)[$candidate] ?? null;
+                    if ($found !== null && $found->bestVersion !== null) {
+                        $successor = [$candidate, '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0'];
+                    }
+                }
+                $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor));
                 foreach ($option->actions as $action) {
                     $this->runAction($action, $project, $major, $bin, $require, $dev);
                 }
