@@ -705,7 +705,10 @@ final class UpgradeRunner
             // Any direct requirement in a problem: its chosen major does not fit (only releases blocked for
             // vulnerabilities, or a conflict with the new major's dependencies, like doctrine/dbal 2 under Laravel 12).
             preg_match_all('/Root composer\.json requires (\S+) ([^\s,]+)/', $problem, $all, PREG_SET_ORDER);
-            foreach ($all as $m) {
+            // A new dependency needs a newer major of one of the app's own requirements (Cashier 16 needs
+            // moneyphp/money 4, the app requires ^3.1): "found moneyphp/money[…] but it conflicts with your root composer.json require".
+            preg_match_all('/found (\S+?)\[[^\]]*\] but it conflicts with your root composer\.json require/', (string) preg_replace('/\s+/', ' ', $problem), $conflicting, PREG_SET_ORDER);
+            foreach ([...$all, ...$conflicting] as $m) {
                 if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-')) {
                     $candidates[$m[1]] = $project->dependencies[$m[1]];
                 }

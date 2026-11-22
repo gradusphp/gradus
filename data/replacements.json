@@ -9,5 +9,6 @@
     "intervention/imagecache": {"replacement": null, "from": null, "why": "abandoned without a successor and not installable with newer Laravel majors; Image::cache() calls run their intervention/image chain directly", "rule": "intervention-imagecache"},
     "roave/security-advisories": {"replacement": null, "from": null, "why": "it conflicts with every release that has known vulnerabilities, so it refuses the releases an upgrade passes through (and older PHP patches); Composer blocks vulnerable releases itself. Require it again once the upgrade is done"},
     "laravelcollective/html": {"replacement": null, "from": null, "keep": true, "why": "abandoned; its suggested successor spatie/laravel-html has another API (Form:: and Html:: calls must be rewritten), so it is not swapped in: rewrite the forms, or keep it as a local fork with --fork-unmaintained"},
+    "league/flysystem-cached-adapter": {"replacement": null, "from": 9, "why": "Laravel 9 moved to Flysystem 3, which has no cached adapters (Laravel 9 upgrade guide): drop the disks' 'cache' option in config/filesystems.php"},
     "laravel/legacy-factories": {"replacement": null, "from": null, "keep": true, "why": "still installable: kept, but class-based factories are the supported way"}
 }
