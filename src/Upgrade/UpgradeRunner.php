@@ -771,7 +771,8 @@ final class UpgradeRunner
             // moneyphp/money 4, the app requires ^3.1): "found moneyphp/money[…] but it conflicts with your root composer.json require".
             preg_match_all('/found (\S+?)\[[^\]]*\] but it conflicts with your root composer\.json require/', (string) preg_replace('/\s+/', ' ', $problem), $conflicting, PREG_SET_ORDER);
             foreach ([...$all, ...$conflicting] as $m) {
-                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-')) {
+                // Symfony components follow the framework's Symfony major (constraintsFor), not their newest one.
+                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !str_starts_with($m[1], 'symfony/')) {
                     $candidates[$m[1]] = $project->dependencies[$m[1]];
                 }
             }
@@ -866,6 +867,18 @@ final class UpgradeRunner
         }
         if ($undecided !== []) {
             throw new NeedsDecision(...$undecided);
+        }
+        // Symfony components the app requires itself follow the framework's Symfony major (Packagist cannot tell:
+        // they do not depend on Laravel). Laravel 12 runs on Symfony 7, so symfony/translation ^5 becomes ^7.0.
+        if (($symfony = $this->skeleton['_symfony'][(string) $major] ?? null) !== null) {
+            $lowest = '^' . ltrim(explode('||', $symfony)[0], " ^");
+            foreach (['require' => false, 'require-dev' => true] as $section => $isDev) {
+                foreach ($composerJson[$section] ?? [] as $name => $constraint) {
+                    if (str_starts_with($name, 'symfony/') && !str_starts_with($name, 'symfony/polyfill') && !preg_match('/\^' . preg_quote(ltrim(explode('.', $lowest)[0], '^'), '/') . '\b/', (string) $constraint)) {
+                        $isDev ? $dev[$name] = $lowest : $require[$name] = $lowest;
+                    }
+                }
+            }
         }
         // The skeleton's tool versions win: they also agree with each other (collision ↔ phpunit).
         foreach ($this->skeleton[(string) $major] ?? [] as $name => $constraint) {
