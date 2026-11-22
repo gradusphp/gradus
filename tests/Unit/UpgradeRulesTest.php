@@ -233,13 +233,13 @@ final class UpgradeRulesTest extends TestCase
         $definitions = [
             ['uri' => '', 'verb' => 'get'],                       // Route::get('/') in a prefix group
             ['uri' => 'update-status', 'verb' => 'post'],
-            ['uri' => 'acme/update-status', 'verb' => 'post'],
+            ['uri' => 'billing/update-status', 'verb' => 'post'],
             ['uri' => 'pending-tasks-list/{$type}', 'verb' => 'get'],
         ];
         $route = static fn (string $uri, string $method) => ['uri' => $uri, 'methods' => [$method]];
 
         self::assertSame('update-status', $best->invoke(null, $definitions, $route('api/update-status', 'POST'))['uri']);
-        self::assertSame('acme/update-status', $best->invoke(null, $definitions, $route('api/acme/update-status', 'POST'))['uri']);
+        self::assertSame('billing/update-status', $best->invoke(null, $definitions, $route('api/billing/update-status', 'POST'))['uri']);
         self::assertSame('pending-tasks-list/{$type}', $best->invoke(null, $definitions, $route('admin/pending-tasks-list/{$type}', 'GET'))['uri']);
         self::assertNull($best->invoke(null, $definitions, $route('admin', 'GET')), 'an empty URI does not match a prefixed route');
         self::assertSame('', $best->invoke(null, $definitions, $route('/', 'GET'))['uri'], 'it matches the root route');
