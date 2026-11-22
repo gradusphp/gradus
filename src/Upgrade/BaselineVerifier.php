@@ -78,7 +78,18 @@ final class BaselineVerifier
                 if ($this->loginPassword === null || $this->loginPassword === '') {
                     throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LARAVEL_UPGRADER_LOGIN_PASSWORD so the upgrade can sign in too.');
                 }
-                $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                try {
+                    $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                } catch (LoginFailed $e) {
+                    // Say what the page shows instead: a fatal error is printed there, not logged by the app.
+                    $page = '';
+                    try {
+                        $page = $http->request('GET', $url . $baseline->login->loginPath)->getContent(false);
+                    } catch (\Throwable) {
+                    }
+                    $text = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($page))));
+                    throw new LoginFailed($e->getMessage() . ($text !== '' ? ' The page shows: ' . mb_strimwidth($text, 0, 300, '…') : ''));
+                }
             }
 
             $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);

@@ -9,7 +9,9 @@ use LaravelUpgrader\Audit\PackageVerdict;
 use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Audit\UpgradePlanner;
 use LaravelUpgrader\Audit\UpgradeStep;
+use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\Difference;
+use LaravelUpgrader\Baseline\LoginFailed;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Baseline\TestUserManager;
 use LaravelUpgrader\Data\VersionCatalog;
@@ -24,6 +26,7 @@ use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
 use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
+use LaravelUpgrader\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -460,6 +463,23 @@ final class UpgradeRunner
         $composer->setPlatformPhp($bin, version_compare($floor, $minPhp, '<') ? $minPhp : $floor);
 
         $result = $composer->update($bin, $allowInsecure);
+        // The smallest compatible major of a package can depend on releases Composer blocks for known vulnerabilities
+        // (barryvdh/laravel-dompdf 2.x needs dompdf 2.x, all affected): move that package to its newest compatible
+        // major, which usually depends on fixed releases, and try again.
+        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 3; $attempt++) {
+            $bumps = $this->securityBumps($project, $result->output . "\n" . $result->errorOutput, $next, $php, $require + $requireDev);
+            if ($bumps === []) {
+                break;
+            }
+            foreach ($bumps as $name => $constraint) {
+                $dev = $project->dependencies[$name]->dev ?? false;
+                $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
+                $composer->require($bin, [$name => $constraint], $dev);
+                $this->io->writeln("  {$name} {$constraint}: its smaller major depends only on releases with known vulnerabilities.");
+                $this->toReview[] = "{$name} moved to {$constraint}: the smaller compatible major depends only on releases Composer blocks for vulnerabilities. Read its upgrade notes.";
+            }
+            $result = $composer->update($bin, $allowInsecure);
+        }
         if ($allowInsecure) {
             $this->toReview[] = "Laravel {$next} was installed with --no-security-blocking (--allow-insecure-intermediate): never deploy this commit.";
         }
@@ -472,7 +492,7 @@ final class UpgradeRunner
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule()], $context);
+        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new VendorReturnTypesRule()], $context);
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -533,7 +553,7 @@ final class UpgradeRunner
         $this->notes[] = "composer.json config.platform.php is {$step->from}.0, so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
-        $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule()], $context);
+        $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
     }
 
     /**
@@ -561,6 +581,35 @@ final class UpgradeRunner
         }
 
         return [$replacing, $constraints];
+    }
+
+    /**
+     * Direct requirements whose chosen major only pulls in releases blocked for security advisories ("Root
+     * composer.json requires X ^2.2 -> … these were not loaded, because they are affected by security advisories"),
+     * with the newest compatible major to move them to.
+     *
+     * @param array<string, string> $chosen constraints set for this step
+     * @return array<string, string>
+     */
+    private function securityBumps(Project $project, string $output, int $laravel, string $php, array $chosen): array
+    {
+        $candidates = [];
+        foreach (preg_split('/^\s*Problem \d+\s*$/m', $output) ?: [] as $problem) {
+            if (str_contains($problem, 'affected by security advisories')
+                && preg_match('/Root composer\.json requires (\S+) ([^\s,]+)/', $problem, $m) && isset($project->dependencies[$m[1]])) {
+                $candidates[$m[1]] = $project->dependencies[$m[1]];
+            }
+        }
+        $bumps = [];
+        foreach ($candidates === [] ? [] : $this->compatibility->check($candidates, $laravel, $php) as $name => $verdict) {
+            $latest = $verdict->latestCompatible;
+            $current = $chosen[$name] ?? $verdict->dependency->constraint;
+            if ($latest !== null && preg_match('/(\d+)/', $current, $c) && (int) ltrim($latest, 'v') > (int) $c[1]) {
+                $bumps[$name] = '^' . (int) ltrim($latest, 'v') . '.0';
+            }
+        }
+
+        return $bumps;
     }
 
     /** @return array{array<string, string>, array<string, string>} constraints for require and require-dev */
@@ -711,7 +760,13 @@ final class UpgradeRunner
             }
         }
         if ($this->verifier->available()) {
-            $differences = array_values(array_filter($this->verifier->verify($bin), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
+            try {
+                $verified = $this->verifier->verify($bin);
+            } catch (LoginFailed $e) {
+                // The sign-in worked before the step: a login page that no longer shows its form is the app breaking.
+                $verified = [new Difference(Difference::ERROR, 'login_failed', $this->verifierLoginPath(), 'Signing in no longer works: ' . $e->getMessage(), self::pageHint($e->getMessage()))];
+            }
+            $differences = array_values(array_filter($verified, fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
             $errors = array_values(array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR));
             if ($errors !== []) {
                 $problems[] = "Behavior broke after {$step->label()}:\n  - " . implode("\n  - ", array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}", array_slice($errors, 0, 15)));
@@ -786,6 +841,19 @@ final class UpgradeRunner
             $this->io->note(array_values(array_unique($this->notes)));
         }
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
+    }
+
+    private function verifierLoginPath(): string
+    {
+        $dir = $this->options->baselineDir ?? "{$this->path}/.laravel-upgrader/baseline";
+
+        return is_file("{$dir}/baseline.json") ? (Baseline::load($dir)->login?->loginPath ?? '/login') : '/login';
+    }
+
+    /** @return list<string> */
+    private static function pageHint(string $message): array
+    {
+        return ["  {$message}", '  Open the login page on this step to see the error (a fatal error often comes first in the page or in storage/logs).'];
     }
 
     /** @return array<string, string> locked package versions, without the leading v */

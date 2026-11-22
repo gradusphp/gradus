@@ -12,6 +12,7 @@ use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
 use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
+use LaravelUpgrader\Upgrade\Rule\VendorReturnTypesRule;
 use LaravelUpgrader\Upgrade\StepContext;
 use LaravelUpgrader\Upgrade\TestRun;
 use PHPUnit\Framework\TestCase;
@@ -144,6 +145,26 @@ final class UpgradeRulesTest extends TestCase
 
         self::assertSame(['nunomaduro/larastan → larastan/larastan (renamed to larastan/larastan (same code, same configuration))'], $names(PackageReplacement::forStep($installed, 8)));
         self::assertCount(2, PackageReplacement::forStep($installed, 10), 'fideloper/proxy goes from Laravel 9 on; legacy-factories is kept');
+    }
+
+    public function testOverridesGetTheReturnTypeTheLibraryNowDeclares(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app']];\n");
+        $this->file('vendor/lib/src/Request.php', "<?php\nnamespace Lib;\nclass Request implements Contract {\n    public function host(): string { return ''; }\n    public function copy(): self { return \$this; }\n    public function untyped() {}\n}\n");
+        $this->file('vendor/lib/src/Contract.php', "<?php\nnamespace Lib;\ninterface Contract { public function items(): ?array; }\n");
+        $this->file('app/Http/Request.php', "<?php\nnamespace App\\Http;\n\nuse Lib\\Request as Base;\n\nclass Request extends Base\n{\n    public function host()\n    {\n        return 'x';\n    }\n\n    public function copy() { return \$this; }\n\n    public function untyped() {}\n\n    public function items() { return []; }\n\n    public function own() {}\n}\n");
+        $this->file('app/Http/AdminRequest.php', "<?php\nnamespace App\\Http;\n\nclass AdminRequest extends Request\n{\n    public function host() { return 'admin'; }\n}\n");
+
+        $outcome = (new VendorReturnTypesRule())->apply($this->dir, self::laravelStep(8, 10));
+
+        self::assertEqualsCanonicalizing(['app/Http/Request.php', 'app/Http/AdminRequest.php'], $outcome->changedFiles);
+        $code = $this->read('app/Http/Request.php');
+        self::assertStringContainsString("public function host(): string\n    {", $code);
+        self::assertStringContainsString('public function copy(): \\Lib\\Request {', $code, 'self means the library class');
+        self::assertStringContainsString('public function untyped() {}', $code, 'no type in the library, none added');
+        self::assertStringContainsString('public function items(): ?array {', $code, 'from an interface the parent implements');
+        self::assertStringContainsString('public function own() {}', $code);
+        self::assertStringContainsString('public function host(): string {', $this->read('app/Http/AdminRequest.php'), 'through an app class in between');
     }
 
     public function testRewordedFrameworkStringsKeepTheAppsTranslation(): void
