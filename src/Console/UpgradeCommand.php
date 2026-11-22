@@ -45,7 +45,8 @@ final class UpgradeCommand extends Command
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
             ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user after a successful upgrade (default: removed)')
             ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified')
-            ->addOption('agent-attempts', null, InputOption::VALUE_REQUIRED, 'Agent attempts per step before stopping', '3')
+            ->addOption('agent-attempts', null, InputOption::VALUE_REQUIRED, 'Agent attempts per step at most', '10')
+            ->addOption('agent-patience', null, InputOption::VALUE_REQUIRED, 'Agent attempts in a row without progress (fewer problems, none new) before stopping', '2')
             ->addOption('agent-timeout', null, InputOption::VALUE_REQUIRED, 'Seconds per agent attempt', '1800')
             ->addOption('resume', null, InputOption::VALUE_NONE, 'Continue a stopped upgrade on its branch, after fixing what it reported (uncommitted fixes are verified, then committed)')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show the plan without changing anything');
@@ -137,6 +138,7 @@ final class UpgradeCommand extends Command
                 agent: $agent,
                 agentAttempts: $attempts,
                 agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
+                agentPatience: max(1, (int) $input->getOption('agent-patience')),
                 resume: (bool) $input->getOption('resume'),
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
                 decisions: $decisions,

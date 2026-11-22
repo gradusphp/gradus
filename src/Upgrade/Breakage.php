@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade;
+
+/**
+ * What is broken after a step, item by item: new test failures, tests that no longer run, pages that broke, code left
+ * on a removed API, a suite that no longer starts. Two measurements tell whether an agent attempt made progress
+ * (fewer problems, none new), and the items group into causes the agent can fix one at a time.
+ */
+final class Breakage
+{
+    /**
+     * @param array<string, string> $failures test name => first line of its failure
+     * @param list<string> $missing tests that no longer run
+     * @param array<string, string> $pages page => what broke
+     * @param array<string, list<string>> $residue migration title => places still using the removed API
+     */
+    public function __construct(
+        public readonly array $failures = [],
+        public readonly array $missing = [],
+        public readonly array $pages = [],
+        public readonly array $residue = [],
+        public readonly ?string $suiteError = null,
+    ) {
+    }
+
+    /** One key per problem, so two measurements can be compared item by item. @return list<string> */
+    public function keys(): array
+    {
+        $keys = [];
+        if ($this->suiteError !== null) {
+            $keys[] = 'suite';
+        }
+        foreach (array_keys($this->failures) as $test) {
+            $keys[] = "test:{$test}";
+        }
+        foreach ($this->missing as $test) {
+            $keys[] = "missing:{$test}";
+        }
+        foreach (array_keys($this->pages) as $page) {
+            $keys[] = "page:{$page}";
+        }
+        foreach ($this->residue as $title => $places) {
+            foreach ($places as $place) {
+                $keys[] = "residue:{$title}:{$place}";
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * How many problems: a suite that does not start counts as every test it would run, so fixing it is never
+     * "worse" even though the failures it hid then show.
+     */
+    public function size(int $testCount): int
+    {
+        $size = count($this->failures) + count($this->missing) + count($this->pages) + array_sum(array_map('count', $this->residue));
+
+        return $this->suiteError !== null ? max($size, $testCount) + 1 : $size;
+    }
+
+    /** Problems here that $before did not have. @return list<string> */
+    public function newSince(self $before): array
+    {
+        // Tests the broken suite hid are not new: they could not be seen.
+        if ($before->suiteError !== null) {
+            return array_values(array_filter(array_diff($this->keys(), $before->keys()), static fn (string $k) => !str_starts_with($k, 'test:') && !str_starts_with($k, 'missing:')));
+        }
+
+        return array_values(array_diff($this->keys(), $before->keys()));
+    }
+
+    /** Fewer problems and none that $before did not have. */
+    public function isProgressSince(self $before, int $testCount): bool
+    {
+        return $this->size($testCount) < $before->size($testCount) && $this->newSince($before) === [];
+    }
+
+    /**
+     * The problems grouped by cause, the biggest first: failures with the same message (numbers, quoted values and
+     * paths left out), pages with the same error, each removed API.
+     *
+     * @return list<array{cause: string, items: list<string>}>
+     */
+    public function causes(): array
+    {
+        if ($this->suiteError !== null) {
+            return [['cause' => 'The test suite no longer starts: ' . self::firstLine($this->suiteError), 'items' => ['the whole suite']]];
+        }
+        $groups = [];
+        foreach ($this->failures as $test => $message) {
+            $groups[self::normalize($message)][] = $test;
+        }
+        foreach ($this->pages as $page => $message) {
+            $groups[self::normalize($message)][] = "page {$page}";
+        }
+        foreach ($this->residue as $title => $places) {
+            foreach ($places as $place) {
+                $groups["{$title}: code still on the removed API"][] = $place;
+            }
+        }
+        if ($this->missing !== []) {
+            $groups['Tests that no longer run (a class or data provider that no longer loads)'] = $this->missing;
+        }
+        uasort($groups, static fn (array $a, array $b) => count($b) <=> count($a));
+        $causes = [];
+        foreach ($groups as $cause => $items) {
+            $causes[] = ['cause' => (string) $cause, 'items' => $items];
+        }
+
+        return $causes;
+    }
+
+    private static function normalize(string $message): string
+    {
+        $m = self::firstLine($message);
+        $m = (string) preg_replace('#(/[\w.@-]+)+(\.php)?(:\d+)?#', '<path>', $m);
+        $m = (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '"…"', $m);
+        $m = (string) preg_replace('/\b\d+\b/', 'N', $m);
+
+        return mb_strimwidth(trim($m), 0, 240, '…');
+    }
+
+    private static function firstLine(string $text): string
+    {
+        return trim((string) strtok(trim($text), "\n"));
+    }
+}

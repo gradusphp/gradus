@@ -27,8 +27,8 @@ final class UpgradeOptions
         public readonly bool $removeTestUser = true,
         /** The user's own coding agent, for what rules cannot fix (null: stop and report instead). */
         public readonly ?AgentAdapter $agent = null,
-        /** Agent attempts per step before the run stops. */
-        public readonly int $agentAttempts = 3,
+        /** Agent attempts per step at most. */
+        public readonly int $agentAttempts = 10,
         public readonly int $agentTimeout = 1800,
         /** Continue a stopped run from .laravel-upgrader/upgrade-state.json. */
         public readonly bool $resume = false,
@@ -38,6 +38,8 @@ final class UpgradeOptions
         public readonly array $decisions = [],
         /** A person is at the terminal: decisions are asked there instead of stopping the run. */
         public readonly bool $interactive = false,
+        /** Agent attempts in a row without progress (fewer problems, none new) before the run stops. */
+        public readonly int $agentPatience = 2,
     ) {
     }
 }

@@ -71,6 +71,8 @@ final class UpgradeRunner
     /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
     private ?string $raisedPhp = null;
     private DecisionCatalog $decisions;
+    /** @var list<string> files the last agent attempt changed (taken back when it made no progress) */
+    private array $lastAttemptFiles = [];
     private ProjectInspector $inspector;
     private GitWorkspace $git;
     private PhpBinaries $binaries;
@@ -400,26 +402,68 @@ final class UpgradeRunner
             }
         }
 
+        // The agent works one cause at a time. An attempt that leaves fewer problems and no new one is kept (and
+        // committed, so a later attempt cannot spoil it); one that does not is taken back. The run stops after
+        // --agent-patience attempts in a row without progress, or --agent-attempts in all.
+        $best = null;
+        $stalled = 0;
+        $triedWithoutProgress = [];
+        $lastCause = null;
+        $testCount = $this->before?->count() ?? 0;
         while (true) {
             try {
                 $this->verify($step, $bin, $migrations);
                 break;
             } catch (UpgradeFailed $e) {
-                if (!$e->fixable || $this->fixer === null || $attempts >= $this->options->agentAttempts) {
+                $now = $e->breakage;
+                if ($best !== null && $now !== null && $this->fixer !== null) {
+                    if ($now->isProgressSince($best, $testCount)) {
+                        $this->io->writeln(sprintf('  Progress: %d → %d problem(s) left; kept.', $best->size($testCount), $now->size($testCount)));
+                        $this->commitProgress($step, $changed, $best->size($testCount), $now->size($testCount));
+                        $changed = [];
+                        $best = $now;
+                        $stalled = 0;
+                    } else {
+                        $stalled++;
+                        if ($lastCause !== null) {
+                            $triedWithoutProgress[$lastCause] = ($triedWithoutProgress[$lastCause] ?? 0) + 1;
+                        }
+                        $new = $now->newSince($best);
+                        $this->io->writeln(sprintf('  No progress (%d problem(s), %d new): attempt taken back.', $now->size($testCount), count($new)));
+                        $this->discard($this->lastAttemptFiles);
+                        $changed = array_values(array_diff($changed, $this->lastAttemptFiles));
+                        $now = $best;
+                    }
+                } elseif ($now !== null && $this->fixer !== null) {
+                    $best = $now;
+                    if ($changed !== []) {
+                        // What the migration attempts did so far is the starting point the next attempts build on.
+                        $this->commitProgress($step, $changed, null, $now->size($testCount));
+                        $changed = [];
+                    }
+                }
+                $outOfBudget = $attempts >= $this->options->agentAttempts || $stalled >= $this->options->agentPatience;
+                if (!$e->fixable || $this->fixer === null || $outOfBudget) {
                     if ($changed !== [] && $this->fixer !== null) {
                         $this->notes[] = "Changes by {$this->fixer->label()} are left uncommitted in the working tree (" . count(array_unique($changed)) . ' file(s)): review them, fix the rest, then run upgrade --resume.';
                     }
                     if ($e->fixable && $this->fixer !== null) {
-                        throw new UpgradeFailed("{$e->getMessage()}\n\n{$this->fixer->label()} could not fix it in {$attempts} attempt(s): see .laravel-upgrader/agent/ for its tasks and answers.", $e->details, true);
+                        $why = $stalled >= $this->options->agentPatience ? "{$stalled} attempt(s) in a row without progress" : "{$attempts} attempt(s), the limit (--agent-attempts)";
+                        $left = $now !== null ? "\n\nWhat is left, by cause:\n" . implode("\n", array_map(static fn (array $c) => '- ' . $c['cause'] . ' (' . count($c['items']) . ')', array_slice($now->causes(), 0, 10))) : '';
+                        throw new UpgradeFailed("{$e->getMessage()}\n\n{$this->fixer->label()} stopped after {$why}: see .laravel-upgrader/agent/ for its tasks and answers.{$left}\n\nThe progress it made is committed; run upgrade --resume to continue (--agent-attempts, --agent-patience give it more room).", $e->details, true, $now);
                     }
                     throw $e;
                 }
                 $attempts++;
-                foreach (array_slice(explode("\n", $e->getMessage()), 0, 6) as $line) {
+                [$focus, $problem] = $this->focusedProblem($e, $now, $triedWithoutProgress);
+                $lastCause = $focus;
+                foreach (array_slice(explode("\n", $focus ?? $e->getMessage()), 0, 3) as $line) {
                     $this->io->writeln("  {$line}");
                 }
-                $this->io->writeln("<comment>{$step->label()} broke something</comment>: asking {$this->fixer->label()} to fix it (attempt {$attempts}/{$this->options->agentAttempts})…");
-                $changed = [...$changed, ...$this->askAgent($step, 'After this upgrade step the app no longer behaves as before. Find the cause and fix it, so that it behaves exactly as recorded before the upgrade.', "## What broke\n\n{$e->getMessage()}\n\n{$e->details}", $context)];
+                $this->io->writeln("<comment>{$step->label()} broke something</comment>: asking {$this->fixer->label()} to fix " . ($focus !== null ? 'one cause' : 'it') . " (attempt {$attempts}/{$this->options->agentAttempts})…");
+                $files = $this->askAgent($step, 'After this upgrade step the app no longer behaves as before. Find the cause and fix it, so that it behaves exactly as recorded before the upgrade.', $problem, $context);
+                $this->lastAttemptFiles = $files;
+                $changed = [...$changed, ...$files];
             }
         }
 
@@ -430,6 +474,53 @@ final class UpgradeRunner
         }
         if ($this->git->hasChanges()) {
             $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by laravel-upgrader.");
+        }
+    }
+
+    /**
+     * The task for the next attempt: the biggest cause not yet tried in vain, its items, the other causes for
+     * context, then the full report.
+     *
+     * @param array<string, int> $triedWithoutProgress
+     * @return array{?string, string} the cause, and the problem text
+     */
+    private function focusedProblem(UpgradeFailed $e, ?Breakage $now, array $triedWithoutProgress): array
+    {
+        $full = "## Full report\n\n{$e->getMessage()}\n\n" . mb_substr($e->details, 0, 20000);
+        $causes = $now?->causes() ?? [];
+        if (count($causes) < 2) {
+            return [$causes[0]['cause'] ?? null, "## What broke\n\n{$e->getMessage()}\n\n{$e->details}"];
+        }
+        usort($causes, static fn (array $a, array $b) => [($triedWithoutProgress[$a['cause']] ?? 0), -count($a['items'])] <=> [($triedWithoutProgress[$b['cause']] ?? 0), -count($b['items'])]);
+        [$focus, $others] = [$causes[0], array_slice($causes, 1)];
+        $items = array_slice($focus['items'], 0, 40);
+
+        return [$focus['cause'], "## Fix this cause now (" . count($focus['items']) . " problem(s))\n\n{$focus['cause']}\n\nAffected:\n"
+            . implode("\n", array_map(static fn (string $i) => "- {$i}", $items)) . (count($focus['items']) > 40 ? "\n- …" : '')
+            . "\n\nFind the one cause behind them and fix it. The other problems below come later, in separate attempts: change them only if the same fix solves them.\n\n"
+            . "## Other problems still open\n\n" . implode("\n", array_map(static fn (array $c) => '- ' . $c['cause'] . ' (' . count($c['items']) . ')', array_slice($others, 0, 15)))
+            . "\n\n{$full}"];
+    }
+
+    /** @param list<string> $files */
+    private function commitProgress(UpgradeStep $step, array $files, ?int $from, int $to): void
+    {
+        $files = array_values(array_unique(array_filter($files, fn (string $f) => file_exists("{$this->path}/{$f}") || $this->shell->run(['git', 'ls-files', '--error-unmatch', $f], $this->path, 30)->ok())));
+        if ($files === [] || $this->fixer === null) {
+            return;
+        }
+        $this->commit("{$step->label()}: progress by {$this->fixer->label()} (" . ($from !== null ? "{$from} → " : '') . "{$to} problem(s) left)\n\nNot the end of the step: verified only as fewer problems and none new. Files:\n- " . implode("\n- ", $files), $files);
+    }
+
+    /** Takes an attempt's files back to the last commit (new files go). @param list<string> $files */
+    private function discard(array $files): void
+    {
+        foreach (array_unique($files) as $file) {
+            if ($this->shell->run(['git', 'cat-file', '-e', "HEAD:{$file}"], $this->path, 30)->ok()) {
+                $this->shell->run(['git', 'checkout', 'HEAD', '--', $file], $this->path, 30);
+            } elseif (is_file("{$this->path}/{$file}")) {
+                @unlink("{$this->path}/{$file}");
+            }
         }
     }
 
@@ -996,10 +1087,12 @@ final class UpgradeRunner
         $problems = [];
         $details = [];
         $this->log->mark();
+        [$failures, $missingTests, $pages, $residue, $suiteError] = [[], [], [], [], null];
 
         foreach (Migration::installed(self::locked($this->path)) as $migration) {
             $left = $migration->residueIn($this->path);
             if ($left !== []) {
+                $residue[$migration->title] = $left;
                 $problems[] = "{$migration->title}: " . count($left) . " place(s) still use what the new major removed (guide: {$migration->guide})";
                 $details[] = "### {$migration->title}: code still using the removed API\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $left))
                     . "\n\nHow to migrate:\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $migration->instructions));
@@ -1012,6 +1105,7 @@ final class UpgradeRunner
             } catch (UpgradeFailed $e) {
                 // It ran before the step: a suite that no longer starts (a TestCase signature the new major changed)
                 // is breakage like any other, for the agent to fix.
+                $suiteError = trim($e->getMessage());
                 $problems[] = "The test suite no longer runs after {$step->label()}:\n  " . str_replace("\n", "\n  ", trim($e->getMessage()));
                 $details[] = "### Tests\n\nThe suite does not start. Run it with: {$bin} vendor/bin/phpunit\n\n```\n" . trim($e->getMessage()) . "\n```";
                 $after = null;
@@ -1020,6 +1114,7 @@ final class UpgradeRunner
         if ($this->tests !== null && $this->before !== null && $after !== null) {
             $new = $after->newFailuresSince($this->before);
             $missing = $after->missingSince($this->before);
+            [$failures, $missingTests] = [$new, $missing];
             if ($new !== [] || $missing !== []) {
                 $lines = array_map(static fn ($n, $m) => "{$n}: {$m}", array_keys($new), $new);
                 if ($missing !== []) {
@@ -1040,6 +1135,9 @@ final class UpgradeRunner
             }
             $differences = array_values(array_filter($verified, fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
             $errors = array_values(array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR));
+            foreach ($errors as $d) {
+                $pages[$d->subject] = $d->message . ($d->diff !== [] ? ' ' . trim((string) current($d->diff)) : '');
+            }
             if ($errors !== []) {
                 $problems[] = "Behavior broke after {$step->label()}:\n  - " . implode("\n  - ", array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}", array_slice($errors, 0, 15)));
                 $details[] = "### Pages that changed (baseline recorded before the upgrade)\n\n" . implode("\n\n", array_map(
@@ -1057,7 +1155,7 @@ final class UpgradeRunner
             if ($logged !== []) {
                 $details[] = "### Errors the app logged meanwhile (storage/logs)\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $logged));
             }
-            throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true);
+            throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true, new Breakage($failures, $missingTests, $pages, $residue, $suiteError));
         }
     }
 
