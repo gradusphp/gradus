@@ -60,6 +60,8 @@ final class UpgradeRunner
     private ?TestSuite $tests = null;
     private ?TestRun $before = null;
     private BaselineVerifier $verifier;
+    /** A PHP step merged into the Laravel step that follows (MergePhpStep): the PHP the app ran on before it. */
+    private ?string $mergedFromPhp = null;
     private AppLog $log;
     private ?AgentFixer $fixer = null;
     private ?UpgradeState $state = null;
@@ -271,19 +273,36 @@ final class UpgradeRunner
     {
         $state = $this->state;
         $php = $state->phpAfterDone();
+        // Only the step the run stopped in is already applied; the ones after it are prepared as usual
+        // ($state->done moves on while the loop runs, so it cannot tell which step that was).
+        $resumedAt = $state->done;
         for ($i = $state->done; $i < count($state->steps); $i++) {
             $step = $state->steps[$i];
             $this->io->section($step->label());
-            $applied = $verifyFirst && $i === $state->done;
+            $applied = $verifyFirst && $i === $resumedAt;
             if (!$applied) {
                 $state->stoppedIn = UpgradeState::PREPARE;
                 $state->stepLockBefore = self::locked($this->path);
                 $this->saveState();
+                $this->allowLockedPlugins($this->binaries->for($php));
                 if ($step->kind === UpgradeStep::LARAVEL) {
                     $this->laravelStep($step, $this->binaries->for($php), $php, $this->options->allowInsecureIntermediate && $step->insecureTarget);
                 } else {
                     try {
                         $this->phpStep($step, $this->binaries->for($step->from), $this->binaries->for($step->to));
+                    } catch (MergePhpStep $merge) {
+                        $next = $state->steps[$i + 1] ?? null;
+                        if ($next === null || $next->kind !== UpgradeStep::LARAVEL) {
+                            throw new UpgradeFailed($merge->getMessage());
+                        }
+                        $this->io->writeln("{$step->label()} on its own would need releases Composer blocks for known vulnerabilities: it goes together with {$next->label()}.");
+                        $this->toReview[] = "{$step->label()} and {$next->label()} are one step (no secure set of dependencies runs the current major on PHP {$step->to}): deploy them together, switching the servers to PHP {$step->to} with that deploy.";
+                        $this->mergedFromPhp = $step->from;
+                        $php = $step->to;
+                        $state->done = $i + 1;
+                        $state->stoppedIn = null;
+                        $this->saveState();
+                        continue;
                     } catch (SplitPhpStep $split) {
                         $this->io->writeln("No lock installs on both PHP {$step->from} and {$step->to}: going through PHP {$split->via} first.");
                         array_splice($state->steps, $i, 1, [
@@ -435,9 +454,11 @@ final class UpgradeRunner
         $next = (int) $step->to;
         $reached = [...$step->via, $next];
         $lockedBefore = self::locked($path);
-        $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $bin);
-
-        // Rules that must read the app while it still runs on the old version.
+        // Rules that must read the app while it still runs on the old version (and its PHP, when this step also
+        // brings a new PHP: an old major may not even boot on it).
+        $oldBin = $this->mergedFromPhp !== null ? $this->binaries->for($this->mergedFromPhp) : $bin;
+        $this->mergedFromPhp = null;
+        $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $oldBin);
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         $project = $inspector->inspect($path);
@@ -509,7 +530,19 @@ final class UpgradeRunner
         if (!$hash->ok()) {
             throw new UpgradeFailed("composer update --lock failed:\n" . $hash->tail());
         }
+        // A major gains support for newer PHP versions in its later releases (Laravel 8.25 turns PHP 8.1's deprecations
+        // into exceptions; later 8.x releases do not): first the newest release of the framework's current major.
+        $frameworkBefore = $lockedBefore['laravel/framework'] ?? null;
         $only = [];
+        if ($frameworkBefore !== null) {
+            $latest = $composer->update($newBin, false, ['laravel/framework']);
+            $frameworkNow = self::locked($path)['laravel/framework'] ?? null;
+            // A failed update writes nothing: the step goes on with the lock as it is.
+            if ($latest->ok() && $frameworkNow !== $frameworkBefore) {
+                $this->io->writeln("  laravel/framework {$frameworkBefore} → {$frameworkNow}: the newest release of its major, for PHP {$step->to} support.");
+                $only[] = 'laravel/framework';
+            }
+        }
         for ($attempt = 0; ; $attempt++) {
             $failing = self::platformFailures($composer->checkPlatformReqs($newBin));
             if ($failing === []) {
@@ -537,6 +570,9 @@ final class UpgradeRunner
                 $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
                 // A release that works on the new PHP may need more than the old one (Laravel Excel 4 needs 8.3,
                 // PhpSpreadsheet 1.x refuses 8.5): no lock installs on both ends, so the step goes through that PHP.
+                if (str_contains($result->output . $result->errorOutput, 'affected by security advisories')) {
+                    throw new MergePhpStep("No secure set of dependencies runs Laravel on PHP {$step->to} before the next Laravel major:\n" . $result->tail(20));
+                }
                 $needed = self::phpNeededBy($result->output . $result->errorOutput);
                 if ($needed !== null && version_compare($needed, $step->from, '>') && version_compare($needed, $step->to, '<')) {
                     throw new SplitPhpStep($needed);
@@ -745,7 +781,17 @@ final class UpgradeRunner
         }
 
         if ($this->tests !== null && $this->before !== null) {
-            $after = $this->tests->run($bin);
+            try {
+                $after = $this->tests->run($bin);
+            } catch (UpgradeFailed $e) {
+                // It ran before the step: a suite that no longer starts (a TestCase signature the new major changed)
+                // is breakage like any other, for the agent to fix.
+                $problems[] = "The test suite no longer runs after {$step->label()}:\n  " . str_replace("\n", "\n  ", trim($e->getMessage()));
+                $details[] = "### Tests\n\nThe suite does not start. Run it with: {$bin} vendor/bin/phpunit\n\n```\n" . trim($e->getMessage()) . "\n```";
+                $after = null;
+            }
+        }
+        if ($this->tests !== null && $this->before !== null && $after !== null) {
             $new = $after->newFailuresSince($this->before);
             $missing = $after->missingSince($this->before);
             if ($new !== [] || $missing !== []) {
@@ -841,6 +887,38 @@ final class UpgradeRunner
             $this->io->note(array_values(array_unique($this->notes)));
         }
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
+    }
+
+    /**
+     * Composer 2.2+ refuses to run plugins that composer.json does not list in config.allow-plugins, and apps from
+     * before 2022 list none ("dealerdirect/phpcodesniffer-composer-installer contains a Composer plugin which is
+     * blocked"). The plugins the lock already installs ran with every Composer before: they are allowed, as their own
+     * commit, and listed for review (a plugin runs code during installs).
+     */
+    private function allowLockedPlugins(string $bin): void
+    {
+        $composerJson = json_decode((string) file_get_contents("{$this->path}/composer.json"), true) ?: [];
+        $allowed = $composerJson['config']['allow-plugins'] ?? [];
+        if ($allowed === true) {
+            return;
+        }
+        $lock = json_decode((string) @file_get_contents("{$this->path}/composer.lock"), true) ?: [];
+        $plugins = [];
+        foreach (array_merge($lock['packages'] ?? [], $lock['packages-dev'] ?? []) as $package) {
+            if (($package['type'] ?? '') === 'composer-plugin' && !array_key_exists($package['name'], (array) $allowed)) {
+                $plugins[] = (string) $package['name'];
+            }
+        }
+        if ($plugins === []) {
+            return;
+        }
+        foreach ($plugins as $plugin) {
+            $this->composer->allowPlugin($bin, $plugin);
+        }
+        $this->composer->updateLockHash($bin);
+        $this->commit('Composer: allow the plugins the lock already uses (' . implode(', ', $plugins) . ')', ['composer.json', 'composer.lock']);
+        $this->io->writeln('  Composer plugins allowed (they ran before Composer 2.2 asked): ' . implode(', ', $plugins));
+        $this->toReview[] = 'Composer plugins allowed in composer.json: ' . implode(', ', $plugins) . '. They already ran before Composer 2.2; keep only those you trust.';
     }
 
     private function verifierLoginPath(): string

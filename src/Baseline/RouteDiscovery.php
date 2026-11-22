@@ -20,10 +20,16 @@ final class RouteDiscovery
     /** @return list<Route> */
     public function discover(string $projectPath): array
     {
-        $process = new Process([$this->phpBinary, 'artisan', 'route:list', '--json', '--no-interaction'], $projectPath, timeout: 120);
+        // PHP's own warnings (an old package's deprecations on a newer PHP) go to stderr, not into the JSON.
+        $process = new Process([$this->phpBinary, '-d', 'display_errors=stderr', 'artisan', 'route:list', '--json', '--no-interaction'], $projectPath, timeout: 120);
         $process->run();
 
-        $routes = json_decode($process->getOutput(), true);
+        $output = $process->getOutput();
+        $routes = json_decode($output, true);
+        // Whatever the app itself printed before the list (a stray echo in a service provider).
+        if (!is_array($routes) && ($start = strpos($output, '[{')) !== false) {
+            $routes = json_decode(substr($output, $start), true);
+        }
         if (!is_array($routes)) {
             throw new \RuntimeException("Could not list routes with {$this->phpBinary} artisan route:list:\n" . trim($process->getErrorOutput() ?: $process->getOutput()));
         }

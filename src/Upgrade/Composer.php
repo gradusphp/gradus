@@ -48,6 +48,11 @@ final class Composer
         }
     }
 
+    public function allowPlugin(string $php, string $plugin): void
+    {
+        $this->must($php, ['config', '--no-plugins', "allow-plugins.{$plugin}", 'true']);
+    }
+
     /** Resolve the lock for this PHP (the lowest the step must still run on), whatever binary runs Composer. */
     public function setPlatformPhp(string $php, string $minor): void
     {
@@ -57,7 +62,17 @@ final class Composer
     /** @param list<string> $packages only these (and what they need), or all when empty */
     public function update(string $php, bool $allowInsecure = false, array $packages = []): ShellResult
     {
-        return $this->run($php, ['update', ...$packages, '--with-all-dependencies', '--no-interaction', '--no-progress', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+        // As with install: the scripts run in a fresh process, after the new vendor/ is in place (an old framework's
+        // ComposerScripts loaded by Composer itself break on the new one's classes).
+        $update = $this->run($php, ['update', ...$packages, '--with-all-dependencies', '--no-interaction', '--no-progress', '--no-scripts', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+        if (!$update->ok()) {
+            return $update;
+        }
+        // The autoloader is written before the scripts run: a script failing here (package:discover on an app the
+        // new major breaks) is the app's breakage, which the step's verification reports, not a resolution failure.
+        $this->run($php, ['dump-autoload', '--no-interaction']);
+
+        return $update;
     }
 
     /** Installs exactly what composer.lock says (switching to another branch's lock). */
@@ -77,7 +92,7 @@ final class Composer
     /** Refreshes the lock's content hash after a config change, without touching any package. */
     public function updateLockHash(string $php): ShellResult
     {
-        return $this->run($php, ['update', '--lock', '--no-interaction', '--no-progress']);
+        return $this->run($php, ['update', '--lock', '--no-interaction', '--no-progress', '--no-scripts']);
     }
 
     public function checkPlatformReqs(string $php): ShellResult

@@ -22,6 +22,8 @@ final class ResponseNormalizer
         '/(<meta\s+name=["\']csrf-token["\']\s+content=["\'])[^"\']*/i' => '$1{csrf}',
         // <input type="hidden" name="_token" value="…"> in either attribute order
         '/(name=["\']_token["\'][^>]*?value=["\'])[^"\']*/i' => '$1{csrf}',
+        // The same form inside JSON (modals rendered server-side): quotes are escaped, name=\"_token\" value=\"…\"
+        '/(name=\\\\["\']_token\\\\["\'][^>]*?value=\\\\["\'])[^"\'\\\\]*/i' => '$1{csrf}',
         '/(value=["\'])[^"\']*(["\'][^>]*?name=["\']_token["\'])/i' => '$1{csrf}$2',
         // window.Laravel = {csrfToken: "…"} and similar inline config
         '/(["\']?csrf_?token["\']?\s*[:=]\s*["\'])[^"\']*/i' => '$1{csrf}',
@@ -52,7 +54,10 @@ final class ResponseNormalizer
         if ($contentType !== null && str_contains($contentType, 'json')) {
             $data = json_decode($body, true);
             if ($data !== null || trim($body) === 'null') {
-                return json_encode(self::sortKeys(self::withoutTimings($data)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+                $json = json_encode(self::sortKeys(self::withoutTimings($data)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+
+                // HTML inside JSON (modals rendered on the server) carries the same tokens and noise as a page.
+                return preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $json) ?? $json;
             }
         }
 
