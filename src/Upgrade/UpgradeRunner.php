@@ -71,6 +71,8 @@ final class UpgradeRunner
     private array $agentHints = [];
     /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
     private ?string $raisedPhp = null;
+    /** @var array<int, string> step index => the PHP the owner chose for it (kept in the state, for --resume) */
+    private array $raisedSteps = [];
     private DecisionCatalog $decisions;
     /** The packages' own upgrade notes for the majors the current step crossed, for the agent. */
     private string $upgradeNotes = '';
@@ -110,7 +112,7 @@ final class UpgradeRunner
         } catch (UpgradeFailed $e) {
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
-                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints];
+                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps];
                 $this->state->save($path);
                 if (!$e instanceof NeedsDecision) {
                     $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
@@ -225,8 +227,8 @@ final class UpgradeRunner
 
         if ($options->resume) {
             $this->state = $previous;
-            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints]
-                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => []];
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps]
+                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => []];
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
             if ($this->tests !== null && $this->before === null) {
@@ -305,6 +307,11 @@ final class UpgradeRunner
         $resumedAt = $state->done;
         for ($i = $state->done; $i < count($state->steps); $i++) {
             $step = $state->steps[$i];
+            // A step the owner chose to run on a newer PHP runs (and is verified) there, also after --resume.
+            if (isset($this->raisedSteps[$i])) {
+                $php = $this->raisedSteps[$i];
+                $this->raisedPhp = $php;
+            }
             $this->io->section($step->label());
             $applied = $verifyFirst && $i === $resumedAt;
             if (!$applied) {
@@ -375,7 +382,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps];
         $this->state->save($this->path);
     }
 
@@ -1535,6 +1542,7 @@ final class UpgradeRunner
         $this->state->steps = array_values($steps);
         $this->binaries->for($to);
         $this->raisedPhp = $to;
+        $this->raisedSteps[$i] = $to;
         $label = $steps[$i]->label();
         $this->io->writeln("{$label} runs on PHP {$to}, by your choice.");
         $note = "{$label} runs on PHP {$to}: switch the servers to PHP {$to} with this deploy.";
