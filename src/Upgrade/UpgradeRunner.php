@@ -584,7 +584,8 @@ final class UpgradeRunner
             $roave = self::requiredIn($path, 'roave/security-advisories');
             if ($roave !== null) {
                 $composer->remove($newBin, ['roave/security-advisories'], $roave['dev']);
-                $hash = $composer->updateLockHash($newBin);
+                // A partial update of the removed package takes it out of the lock; --lock alone keeps it as locked.
+                $hash = $composer->update($newBin, false, ['roave/security-advisories']);
                 $this->toReview[] = "roave/security-advisories was removed: it refuses PHP {$step->from} (known vulnerabilities), so no lock with it installs on both versions. Composer blocks vulnerable releases itself; once servers run a patched PHP {$step->to}, require it again: composer require --dev roave/security-advisories:{$roave['constraint']}.";
             }
         }
@@ -750,7 +751,17 @@ final class UpgradeRunner
                 }
             }
             if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
-                throw new UpgradeFailed("{$name}: {$verdict->note} This needs a decision (replace or remove the package) before upgrading.");
+                // How far the app can go with it: a target the package supports is a decision too (stop there for now).
+                $reachable = null;
+                foreach (range($major - 1, max(5, $major - 4)) as $lower) {
+                    $atLower = $this->compatibility->check([$name => $verdict->dependency], $lower, $php)[$name] ?? null;
+                    if ($atLower !== null && !in_array($atLower->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+                        $reachable = $lower;
+                        break;
+                    }
+                }
+                throw new UpgradeFailed("{$name}: {$verdict->note} This needs a decision (replace or remove the package) before upgrading."
+                    . ($reachable !== null ? " It supports Laravel {$reachable}: upgrade --target={$reachable} goes that far with it." : ''));
             }
             if ($verdict->status === PackageVerdict::UNKNOWN) {
                 $this->notes[] = "{$name}: {$verdict->note}";
