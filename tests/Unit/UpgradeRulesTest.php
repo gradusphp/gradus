@@ -10,6 +10,7 @@ use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
 use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
@@ -448,5 +449,31 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("DB::connection('mysql')->statement('SET x = 1');", $code);
         self::assertStringContainsString("->select(DB::raw('count(*) as n'))", $code, 'the query builder still takes expressions');
         self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
+    }
+
+    public function testPassportTwelveMigrationsBelongToTheApp(): void
+    {
+        $this->file('app/Providers/AppServiceProvider.php', "<?php\nnamespace App\\Providers;\n\nuse Laravel\\Passport\\Passport;\n\nclass AppServiceProvider\n{\n    public function register()\n    {\n        Passport::ignoreMigrations();\n        Cashier::ignoreMigrations();\n    }\n}\n");
+        $rule = new PassportMigrationsRule();
+        $step = self::laravelStep(10, 11, ['laravel/passport' => '10.4.1'], ['laravel/passport' => '12.4.2']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $outcome->changedFiles);
+        $code = $this->read('app/Providers/AppServiceProvider.php');
+        self::assertStringNotContainsString('Passport::ignoreMigrations', $code);
+        self::assertStringContainsString('Cashier::ignoreMigrations();', $code, 'only Passport\'s call');
+    }
+
+    public function testPassportMigrationsAreCopiedWhenTheAppRanThemFromVendor(): void
+    {
+        $this->file('vendor/laravel/passport/database/migrations/2016_06_01_000001_create_oauth_auth_codes_table.php', '<?php // migration');
+        $this->file('database/migrations/2014_10_12_000000_create_users_table.php', '<?php // users');
+
+        $outcome = (new PassportMigrationsRule())->apply($this->dir, self::laravelStep(10, 11, ['laravel/passport' => '11.0.0'], ['laravel/passport' => '12.0.0']));
+
+        self::assertSame(['database/migrations/2016_06_01_000001_create_oauth_auth_codes_table.php'], $outcome->changedFiles);
+        self::assertFileExists("{$this->dir}/database/migrations/2016_06_01_000001_create_oauth_auth_codes_table.php");
     }
 }

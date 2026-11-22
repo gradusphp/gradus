@@ -29,6 +29,7 @@ use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
 use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
@@ -71,6 +72,8 @@ final class UpgradeRunner
     /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
     private ?string $raisedPhp = null;
     private DecisionCatalog $decisions;
+    /** The packages' own upgrade notes for the majors the current step crossed, for the agent. */
+    private string $upgradeNotes = '';
     /** @var list<string> files the last agent attempt changed (taken back when it made no progress) */
     private array $lastAttemptFiles = [];
     private ProjectInspector $inspector;
@@ -384,6 +387,7 @@ final class UpgradeRunner
     {
         $migrations = Migration::active($this->state->stepLockBefore, self::locked($this->path));
         $context = $this->agentContext($step, $migrations);
+        $this->upgradeNotes = UpgradeNotes::between($this->path, $this->state->stepLockBefore, self::locked($this->path));
         $changed = [];
         $attempts = 0;
 
@@ -530,6 +534,9 @@ final class UpgradeRunner
      */
     private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context): array
     {
+        if ($this->upgradeNotes !== '') {
+            $problem .= "\n\n{$this->upgradeNotes}";
+        }
         $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", $this->agentHints)]);
         $this->io->writeln(sprintf('  %d file(s) changed%s.', count($result['changed']), $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : ''));
         foreach ($result['sensitive'] as $file) {
@@ -719,7 +726,7 @@ final class UpgradeRunner
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new VendorReturnTypesRule()], $context);
+        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new VendorReturnTypesRule()], $context);
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
