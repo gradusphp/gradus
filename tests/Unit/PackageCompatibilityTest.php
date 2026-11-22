@@ -219,4 +219,30 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame('^3.6', $verdict->suggestedConstraint);
         self::assertSame('4.4.0', $verdict->latestCompatible);
     }
+
+    public function testAPinnedMinorMovesWithinItsMajorAndZeroMajorsMove(): void
+    {
+        $debugbar = $this->compatibility->judge(
+            new Dependency('barryvdh/laravel-debugbar', '3.5.*', '3.5.2', true),
+            [
+                self::version('v3.16.5', ['php' => '^8.0', 'illuminate/support' => '^9|^10|^11|^12']),
+                self::version('v3.5.2', ['php' => '^7.2|^8.0', 'illuminate/support' => '^6|^7|^8']),
+            ],
+            10,
+            '8.1',
+        );
+        self::assertSame(PackageVerdict::BUMP, $debugbar->status);
+        self::assertSame('3.16.5', $debugbar->bestVersion);
+
+        $zero = $this->compatibility->judge(
+            new Dependency('dms/phpunit-arraysubset-asserts', '^0.2.1', '0.2.1', true),
+            [
+                self::version('v0.5.0', ['php' => '^7.3|^8.0', 'phpunit/phpunit' => '^9.0|^10.0']),
+                self::version('v0.2.1', ['php' => '^7.3', 'phpunit/phpunit' => '^9.0']),
+            ],
+            10,
+            '8.1',
+        );
+        self::assertSame('0.5.0', $zero->bestVersion);
+    }
 }
