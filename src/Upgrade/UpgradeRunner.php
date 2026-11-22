@@ -488,7 +488,22 @@ final class UpgradeRunner
         // (barryvdh/laravel-dompdf 2.x needs dompdf 2.x, all affected): move that package to its newest compatible
         // major, which usually depends on fixed releases, and try again.
         for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 3; $attempt++) {
-            $bumps = $this->securityBumps($project, $result->output . "\n" . $result->errorOutput, $next, $php, $require + $requireDev);
+            // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
+            // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
+            $output = $result->output . "\n" . $result->errorOutput;
+            if (isset($requireDev['phpunit/phpunit']) && preg_match('/requires phpunit\/phpunit [^\n]*?-> found phpunit\/phpunit\[([^\]]+)\] but it conflicts with your root composer\.json require/s', preg_replace('/\s+/', ' ', $output), $pm)) {
+                $found = array_map('trim', explode(',', $pm[1]));
+                $highest = ltrim((string) end($found), 'v');
+                if (preg_match('/^(\d+)\.(\d+)/', $highest, $v) && "^{$v[1]}.{$v[2]}" !== $requireDev['phpunit/phpunit']) {
+                    $requireDev['phpunit/phpunit'] = "^{$v[1]}.{$v[2]}";
+                    $composer->require($bin, ['phpunit/phpunit' => $requireDev['phpunit/phpunit']], true);
+                    $this->io->writeln("  phpunit/phpunit {$requireDev['phpunit/phpunit']}: a dev package does not run the skeleton's PHPUnit yet.");
+                    $this->toReview[] = "phpunit/phpunit kept at {$requireDev['phpunit/phpunit']} instead of the Laravel {$next} skeleton's version: a dev package needs it. Replace that package to move on.";
+                    $result = $composer->update($bin, $allowInsecure);
+                    continue;
+                }
+            }
+            $bumps = $this->securityBumps($project, $output, $next, $php, $require + $requireDev);
             if ($bumps === []) {
                 break;
             }
