@@ -43,17 +43,20 @@ git clone <your app> ~/sandbox/myapp && cd ~/sandbox/myapp
 composer install                                    # composer.lock must exist: it is the starting point
 php artisan serve --port=8765 &                     # or Valet/Herd/Sail: any local URL
 
-# 2. What it takes: plan, incompatible packages, vulnerabilities (read-only; -f pdf for the client)
+# 2. Is the copy ready? git, lock, PHP binaries, mail, database host, live service keys, migrations, baseline
+laravel-upgrader doctor . --php=8.1
+
+# 3. What it takes: plan, incompatible packages, vulnerabilities (read-only; -f pdf for the client)
 laravel-upgrader audit . --php=8.1                  # --php = what production runs today
 
-# 3. Record how the app behaves today, signed in as a test user the tool creates
+# 4. Record how the app behaves today, signed in as a test user the tool creates
 laravel-upgrader baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user
 
-# 4. Upgrade on a new branch, one commit per change, verified after every step
+# 5. Upgrade on a new branch, one commit per change, verified after every step
 laravel-upgrader upgrade . --php=8.1 --dry-run
 laravel-upgrader upgrade . --php=8.1 --agent=claude  # --agent is optional
 
-# 5. Stopped? Fix what it reports (or let the agent try), then
+# 6. Stopped? Fix what it reports (or let the agent try), then
 laravel-upgrader upgrade . --resume
 ```
 
@@ -80,6 +83,9 @@ laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --create-test-user                    # the tool creates its own test user
 laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
 laravel-upgrader test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
+
+# Is the copy ready to upgrade? Exit code 1 when something must be fixed first (--json for agents)
+laravel-upgrader doctor /path/to/copy --php=8.3 --agent=claude
 
 # AI agents found on this machine
 laravel-upgrader agents
@@ -161,6 +167,10 @@ The baseline is only as good as the data behind it: if many routes already fail 
 
 Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet, so an export that returns different data after a step is reported; other files (PDFs, images) are only checked for their type, because they embed their creation time.
 
+Pages that print today's date (headings, date pickers, `min` dates) or day counters ("since 402 days") do not make an older baseline fail: the recording day and today are treated as the same day, and counters followed by a word for days may grow by the days elapsed. Any other difference still counts.
+
+`upgrade` creates the tool's test user again when the baseline signs in with it and it was removed after the last run.
+
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
 ## Regression suite (developers)
@@ -176,8 +186,8 @@ Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps
 5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
 6. MCP server so any agent can drive the tool (read and verify tools; changes still go through the upgrade runner)
 7. ~~Unit tests in CI; local regression suite on real sandbox apps~~; public fixture apps (Laravel 9–13) in CI; weekly release-watch routine
-8. ~~Single-file release (`.phar`) and install guide~~; `doctor` command that checks a copy is ready (database, mail, lock, PHP binaries)
-9. Audit: dead routes (pointing to controller methods that no longer exist), pending migrations, `composer.lock` not committed, working copy behind its git remote (upgrading a stale copy wastes the work)
+8. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
+9. Audit: dead routes (pointing to controller methods that no longer exist), `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)
 
 ## License
 

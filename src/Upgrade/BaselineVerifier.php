@@ -9,8 +9,11 @@ use LaravelUpgrader\Baseline\BaselineComparer;
 use LaravelUpgrader\Baseline\BaselineRecorder;
 use LaravelUpgrader\Baseline\Difference;
 use LaravelUpgrader\Baseline\FormLogin;
+use LaravelUpgrader\Baseline\LoginFailed;
 use LaravelUpgrader\Baseline\ResponseNormalizer;
 use LaravelUpgrader\Baseline\RouteDiscovery;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Baseline\TestUserManager;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -24,13 +27,46 @@ final class BaselineVerifier
     public function __construct(
         private readonly string $path,
         private readonly string $baselineDir,
-        private readonly ?string $loginPassword,
+        private ?string $loginPassword,
     ) {
     }
 
     public function available(): bool
     {
         return is_file("{$this->baselineDir}/baseline.json");
+    }
+
+    /**
+     * The baseline signs in as the tool's test user, removed after the last upgrade: create it again (it takes the id
+     * the baseline was recorded with), so that the upgrade can sign in. Returns the new user's email, or null.
+     */
+    public function ensureTestUser(string $php): ?string
+    {
+        if (!$this->available() || TestUser::load($this->path) !== null) {
+            return null;
+        }
+        $baseline = Baseline::load($this->baselineDir);
+        if ($baseline->login === null || $baseline->login->username !== TestUser::EMAIL) {
+            return null;
+        }
+        $port = self::portFor($baseline->baseUrl);
+        $url = "http://127.0.0.1:{$port}";
+        $server = new Process([$php, 'artisan', 'serve', '--host=127.0.0.1', "--port={$port}", '--no-reload'], $this->path, null, null, null);
+        $server->start();
+        try {
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            self::waitUntilUp($http, $url, $server);
+            try {
+                $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
+            } catch (LoginFailed $e) {
+                throw new UpgradeFailed('The baseline signs in as the tool\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
+            }
+            $this->loginPassword = $user->password;
+
+            return $user->email;
+        } finally {
+            $server->stop(3);
+        }
     }
 
     /** @return list<Difference> most severe first */

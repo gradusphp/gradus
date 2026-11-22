@@ -183,6 +183,9 @@ final class UpgradeRunner
         }
         $this->tests = $runTests ? $tests : null;
         $this->verifier = new BaselineVerifier($path, $options->baselineDir ?? "{$path}/.laravel-upgrader/baseline", $options->loginPassword);
+        if (!$options->dryRun && ($email = $this->verifier->ensureTestUser($this->binaries->for($options->resume ? $previous->phpAfterDone() : $currentPhp))) !== null) {
+            $this->io->writeln("Test user {$email} created again, so the baseline can sign in (it is removed when the upgrade completes).");
+        }
         $this->log = new AppLog($path);
         $this->fixer = $options->agent !== null ? new AgentFixer($options->agent, $path, $this->shell, $options->agentTimeout) : null;
 

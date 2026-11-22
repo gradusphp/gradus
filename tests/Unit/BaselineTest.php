@@ -337,4 +337,18 @@ final class BaselineTest extends TestCase
 
         self::assertSame([['info', 'route_removed']], array_map(static fn (Difference $d) => [$d->severity, $d->kind], $differences));
     }
+
+    public function testTodaysDateAndDayCountersDoNotAgeTheBaseline(): void
+    {
+        $then = new \DateTimeImmutable('2026-11-21T12:42:57Z');
+        $now = new \DateTimeImmutable('2026-11-22T08:00:00Z');
+        $old = "<h2>Lista ritiri - Sab 21 Nov 2026</h2>\n<input type=\"date\" value=\"2026-11-21\" min=\"2026-11-22\">\n<td>21/11/2026</td>\n<small> da 402 giorni</small>\n<p>Invoice 2025-03-04, total 120</p>";
+        $new = "<h2>Lista ritiri - Dom 22 Nov 2026</h2>\n<input type=\"date\" value=\"2026-11-22\" min=\"2026-11-23\">\n<td>22/11/2026</td>\n<small> da 403 giorni</small>\n<p>Invoice 2025-03-04, total 120</p>";
+
+        self::assertTrue(\LaravelUpgrader\Baseline\DateShift::equivalent($old, $new, $then, $now));
+        self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, str_replace('total 120', 'total 121', $new), $then, $now), 'other numbers still count');
+        self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, str_replace('403 giorni', '404 giorni', $new), $then, $now), 'a counter must move by the days elapsed');
+        self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
+        self::assertSame('{day} and {day-1}', \LaravelUpgrader\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
+    }
 }

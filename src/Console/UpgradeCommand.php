@@ -152,6 +152,9 @@ final class UpgradeCommand extends Command
         if ($testUser !== null && $testUser->email === $login->username) {
             return $testUser->password;
         }
+        if ($login->username === TestUser::EMAIL) {
+            return null; // removed after the last upgrade: the runner creates it again
+        }
         if (!$input->isInteractive()) {
             throw new UpgradeFailed('The baseline signs in as ' . $login->username . ': set $' . BaselineCommand::PASSWORD_ENV . ' when running non-interactively.');
         }

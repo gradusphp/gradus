@@ -6,6 +6,13 @@ namespace LaravelUpgrader\Baseline;
 
 final class BaselineComparer
 {
+    private ?\DateTimeImmutable $recordedAt = null;
+
+    /** @param \DateTimeImmutable|null $now today, for pages that print the date (see DateShift) */
+    public function __construct(private readonly ?\DateTimeImmutable $now = null)
+    {
+    }
+
     /**
      * @param list<Route> $currentRoutes
      * @param array<string, Snapshot> $currentSnapshots keyed by path, for the same paths as the baseline
@@ -14,6 +21,11 @@ final class BaselineComparer
      */
     public function compare(Baseline $baseline, array $currentRoutes, array $currentSnapshots, array $currentBodies): array
     {
+        try {
+            $this->recordedAt = new \DateTimeImmutable($baseline->createdAt);
+        } catch (\Exception) {
+            $this->recordedAt = null;
+        }
         $differences = [...$this->compareRoutes($baseline->routes, $currentRoutes)];
 
         // Pages of package routes that the new package major no longer registers (Livewire 2's livewire.js.map):
@@ -174,6 +186,10 @@ final class BaselineComparer
             yield new Difference(Difference::INFO, 'body_not_recorded', $path, 'File contents are compared since a newer version of the tool: re-record the baseline to check them.');
 
             return;
+        }
+        if ($after->bodyHash !== $before->bodyHash && $this->recordedAt !== null
+            && DateShift::equivalent($oldBody, $newBody, $this->recordedAt, $this->now ?? new \DateTimeImmutable())) {
+            return; // only today's date and day counters moved since the baseline was recorded
         }
         if ($after->bodyHash !== $before->bodyHash) {
             yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody));

@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Console;
+
+use LaravelUpgrader\Agent\AgentRegistry;
+use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Doctor\Check;
+use LaravelUpgrader\Doctor\Doctor;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+#[AsCommand(name: 'doctor', description: 'Check that a copy is ready to upgrade: git, lock, PHP binaries, .env (mail, database, live keys), database, tests, baseline')]
+final class DoctorCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('path', InputArgument::OPTIONAL, 'Path to the copy of the Laravel project', '.')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
+            ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
+            ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Also check this coding agent (claude, codex, gemini, opencode)')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('no-app', null, InputOption::VALUE_NONE, 'Do not boot the app (skips the database and migration checks)')
+            ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $path = realpath((string) $input->getArgument('path'));
+        if ($path === false || !is_file("{$path}/composer.json")) {
+            $io->error("{$input->getArgument('path')} is not a PHP project (no composer.json).");
+
+            return self::INVALID;
+        }
+        $binaries = [];
+        foreach ((array) $input->getOption('php-binary') as $pair) {
+            if (!preg_match('/^(\d+\.\d+)=(.+)$/', (string) $pair, $m)) {
+                $io->error("--php-binary expects version=path, e.g. 8.5=/usr/bin/php8.5; got '{$pair}'.");
+
+                return self::INVALID;
+            }
+            $binaries[$m[1]] = $m[2];
+        }
+        foreach (['php', 'target-php'] as $option) {
+            $value = $input->getOption($option);
+            if ($value !== null && !preg_match('/^\d+\.\d+$/', (string) $value)) {
+                $io->error("--{$option} expects a minor version such as 8.4, got '{$value}'.");
+
+                return self::INVALID;
+            }
+        }
+
+        try {
+            $agent = $input->getOption('agent') !== null ? AgentRegistry::default()->get((string) $input->getOption('agent')) : null;
+            $checks = (new Doctor(VersionCatalog::default(), phpBinaries: $binaries))->check(
+                $path,
+                $input->getOption('php'),
+                $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
+                $input->getOption('target-php'),
+                !$input->getOption('no-app'),
+                $agent,
+                $input->getOption('baseline-dir'),
+            );
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            $io->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+        $failed = count(array_filter($checks, static fn (Check $c) => $c->status === Check::FAIL));
+        $warned = count(array_filter($checks, static fn (Check $c) => $c->status === Check::WARN));
+
+        if ($input->getOption('json')) {
+            $output->writeln(json_encode(['path' => $path, 'ready' => $failed === 0, 'checks' => array_map(static fn (Check $c) => $c->toArray(), $checks)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+            return $failed === 0 ? self::SUCCESS : self::FAILURE;
+        }
+
+        $io->title('Laravel Upgrader — doctor');
+        $io->writeln(" {$path}");
+        $group = null;
+        foreach ($checks as $check) {
+            if ($check->group !== $group) {
+                $io->section($group = $check->group);
+            }
+            $mark = match ($check->status) {
+                Check::OK => '<fg=green>✓</>',
+                Check::WARN => '<fg=yellow>!</>',
+                default => '<fg=red>✗</>',
+            };
+            $io->writeln(" {$mark} {$check->title}");
+            if ($check->detail !== '' && $check->status !== Check::OK) {
+                $io->writeln('   <fg=gray>' . \Symfony\Component\Console\Formatter\OutputFormatter::escape($check->detail) . '</>');
+            }
+        }
+        $io->newLine();
+        if ($failed > 0) {
+            $io->error("Not ready: {$failed} problem(s) to fix" . ($warned > 0 ? ", {$warned} warning(s)" : '') . '.');
+
+            return self::FAILURE;
+        }
+        $warned > 0
+            ? $io->warning("Ready, with {$warned} warning(s) worth a look.")
+            : $io->success('Ready to upgrade.');
+
+        return self::SUCCESS;
+    }
+}

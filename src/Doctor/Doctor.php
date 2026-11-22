@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Doctor;
+
+use LaravelUpgrader\Agent\AgentAdapter;
+use LaravelUpgrader\Audit\UpgradePlanner;
+use LaravelUpgrader\Audit\UpgradeStep;
+use LaravelUpgrader\Baseline\Baseline;
+use LaravelUpgrader\Baseline\TestUser;
+use LaravelUpgrader\Console\BaselineCommand;
+use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Project\ProjectInspector;
+use LaravelUpgrader\Upgrade\PhpBinaries;
+use LaravelUpgrader\Upgrade\Shell;
+use LaravelUpgrader\Upgrade\TestSuite;
+use LaravelUpgrader\Upgrade\UpgradeFailed;
+
+/**
+ * Is this copy ready for an upgrade? Checks the things that, in practice, make a run fail late or reach real people:
+ * git state, the lock, PHP binaries, the copy's .env (mail, database host, live service keys), the database itself,
+ * the test suite and the baseline. Values from .env are never printed, only variable names.
+ */
+final class Doctor
+{
+    public const GIT = 'Working copy';
+    public const COMPOSER = 'Dependencies';
+    public const PHP = 'PHP';
+    public const ENV = 'Environment (.env)';
+    public const DATABASE = 'Database';
+    public const TESTS = 'Tests';
+    public const BASELINE = 'Baseline';
+    public const AGENT = 'Agent';
+
+    /** Hosts that point at this machine or a local container: a database there is presumably a copy. */
+    private const LOCAL_HOSTS = '/^(localhost|127\.\d+\.\d+\.\d+|::1|0\.0\.0\.0|host\.docker\.internal|mysql|mariadb|db|database|pgsql|postgres|postgresql|sqlsrv)$|\.(test|local|localhost|invalid)$/i';
+
+    /** Variables that look like credentials for an outside service (a copy with them set can charge, message or notify for real). */
+    private const SERVICE_KEY = '/(SECRET|TOKEN|API_?KEY|ACCESS_KEY|WEBHOOK|_DSN$|_SID$)/i';
+    private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|LARAVEL_UPGRADER_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
+
+    /** @param array<string, string> $phpBinaries explicit binaries, by minor version */
+    public function __construct(
+        private readonly VersionCatalog $catalog,
+        private readonly Shell $shell = new Shell(),
+        private readonly array $phpBinaries = [],
+    ) {
+    }
+
+    /** @return list<Check> */
+    public function check(string $path, ?string $currentPhp = null, ?int $target = null, ?string $targetPhp = null, bool $runApp = true, ?AgentAdapter $agent = null, ?string $baselineDir = null): array
+    {
+        $checks = [...$this->git($path)];
+        $project = (new ProjectInspector())->inspect($path);
+        $checks = [...$checks, ...$this->composer($path)];
+
+        $planner = new UpgradePlanner($this->catalog);
+        $currentPhp ??= $planner->assumedPhp($project->phpConstraint);
+        $binary = null;
+        if ($currentPhp === null) {
+            $checks[] = Check::fail(self::PHP, "Cannot tell which PHP the app runs on from '{$project->phpConstraint}'", 'Pass --php=8.x.');
+        } else {
+            $target ??= $this->catalog->latestLaravelMajor();
+            $steps = $planner->plan($project->laravelMajor, $currentPhp, max($target, $project->laravelMajor), targetPhp: $targetPhp);
+            [$phpChecks, $binary] = $this->php($currentPhp, $steps);
+            $checks = [...$checks, ...$phpChecks];
+        }
+
+        $env = self::readEnv("{$path}/.env");
+        $checks = [...$checks, ...$this->environment($env)];
+        $production = strtolower($env['APP_ENV'] ?? '') === 'production';
+
+        if (!$runApp) {
+            $checks[] = Check::warn(self::DATABASE, 'Not checked (--no-app)', 'The app was not booted, so the database connection and pending migrations are unknown.');
+        } elseif ($production) {
+            $checks[] = Check::warn(self::DATABASE, 'Not checked: APP_ENV is production', 'The app is never booted with a production environment.');
+        } elseif ($binary !== null && $env !== null && is_file("{$path}/vendor/autoload.php")) {
+            $checks = [...$checks, ...$this->database($path, $binary)];
+        } else {
+            $checks[] = Check::warn(self::DATABASE, 'Not checked', 'Needs .env, vendor/ and the app\'s PHP binary first.');
+        }
+
+        $checks = [...$checks, ...$this->tests($path)];
+        $checks = [...$checks, ...$this->baseline($path, $baselineDir ?? "{$path}/.laravel-upgrader/baseline")];
+        if ($agent !== null) {
+            $checks[] = $agent->isInstalled()
+                ? Check::ok(self::AGENT, "{$agent->label()} " . ($agent->version() ?? '') . ' found')
+                : Check::fail(self::AGENT, "{$agent->label()} is not installed", $agent->authHint());
+        }
+
+        return $checks;
+    }
+
+    /** @return list<Check> */
+    private function git(string $path): array
+    {
+        $git = fn (array $args) => $this->shell->run(['git', ...$args], $path, 30);
+        if (!$git(['rev-parse', '--is-inside-work-tree'])->ok()) {
+            return [Check::fail(self::GIT, 'Not a git repository', 'Every upgrade step becomes a commit: run `git init` and commit the project first.')];
+        }
+        $checks = [];
+        $dirty = trim($git(['status', '--porcelain', '--untracked-files=no'])->output);
+        $checks[] = $dirty === ''
+            ? Check::ok(self::GIT, 'No uncommitted changes')
+            : Check::fail(self::GIT, 'Uncommitted changes', count(preg_split('/\R/', $dirty) ?: []) . ' file(s): commit or stash them; the upgrade starts from a clean tree.');
+
+        // Names only: remote URLs can embed access tokens.
+        $remotes = array_values(array_filter(preg_split('/\R/', trim($git(['remote'])->output)) ?: []));
+        $checks[] = $remotes === []
+            ? Check::ok(self::GIT, 'No git remote (a sandbox copy)')
+            : Check::warn(self::GIT, 'Has remote ' . implode(', ', $remotes), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out.');
+
+        $behind = $git(['rev-list', '--count', 'HEAD..@{upstream}']);
+        if ($behind->ok() && (int) trim($behind->output) > 0) {
+            $checks[] = Check::warn(self::GIT, trim($behind->output) . ' commit(s) behind its upstream', 'As of the last fetch. Upgrading an old copy wastes the work: pull first.');
+        }
+
+        return $checks;
+    }
+
+    /** @return list<Check> */
+    private function composer(string $path): array
+    {
+        $checks = [];
+        if (!is_file("{$path}/composer.lock")) {
+            $checks[] = Check::fail(self::COMPOSER, 'No composer.lock', 'Run `composer install` on the current version: the lock is the reproducible starting point.');
+        } else {
+            $tracked = $this->shell->run(['git', 'ls-files', '--error-unmatch', 'composer.lock'], $path, 30)->ok();
+            $checks[] = $tracked
+                ? Check::ok(self::COMPOSER, 'composer.lock is committed')
+                : Check::warn(self::COMPOSER, 'composer.lock is not committed', 'Every clone resolves different versions than the ones you run. The upgrade commits it first.');
+        }
+        $checks[] = is_file("{$path}/vendor/autoload.php")
+            ? Check::ok(self::COMPOSER, 'vendor/ is installed')
+            : Check::fail(self::COMPOSER, 'vendor/ is missing', 'Run `composer install` with the PHP the app runs on today.');
+
+        $version = $this->shell->run(['composer', '--version', '--no-ansi'], $path, 30);
+        if (!$version->ok()) {
+            $checks[] = Check::fail(self::COMPOSER, 'Composer not found', 'Install Composer 2 and put it on PATH.');
+        } elseif (preg_match('/Composer (?:version )?(\d+)\.(\d+)/', $version->output, $m)) {
+            $checks[] = (int) $m[1] >= 2
+                ? Check::ok(self::COMPOSER, "Composer {$m[1]}.{$m[2]}")
+                : Check::fail(self::COMPOSER, "Composer {$m[1]}.{$m[2]} is too old", 'Composer 2 is required.');
+        }
+
+        return $checks;
+    }
+
+    /**
+     * @param list<UpgradeStep> $steps
+     * @return array{list<Check>, ?string} checks, and the binary for the current PHP
+     */
+    private function php(string $currentPhp, array $steps): array
+    {
+        $binaries = new PhpBinaries($this->shell, $this->phpBinaries);
+        $versions = [$currentPhp];
+        foreach ($steps as $step) {
+            if ($step->kind === UpgradeStep::PHP) {
+                $versions[] = $step->to;
+            }
+        }
+        $checks = [];
+        $current = null;
+        $missing = [];
+        foreach (array_unique($versions) as $minor) {
+            try {
+                $binary = $binaries->for($minor);
+                $checks[] = Check::ok(self::PHP, "PHP {$minor}: {$binary}");
+                $current ??= $minor === $currentPhp ? $binary : null;
+            } catch (UpgradeFailed) {
+                $missing[] = $minor;
+                $checks[] = Check::fail(self::PHP, "PHP {$minor} not found", $minor === $currentPhp
+                    ? 'The app runs on it today: tests and the baseline run with it first.'
+                    : 'The plan moves the app to it.');
+            }
+        }
+        if ($missing !== []) {
+            $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'e.g. `brew install shivammathur/php/php@' . $missing[0] . '` or `apt install php' . $missing[0] . '-cli`, or pass --php-binary=' . $missing[0] . '=/path/to/php.');
+        }
+
+        return [$checks, $current];
+    }
+
+    /**
+     * @param array<string, string>|null $env
+     * @return list<Check>
+     */
+    private function environment(?array $env): array
+    {
+        if ($env === null) {
+            return [Check::fail(self::ENV, 'No .env', 'Create one for the copy (never copy production\'s): its own database, mail sent nowhere.')];
+        }
+        $checks = [];
+        $appEnv = $env['APP_ENV'] ?? '';
+        $checks[] = strtolower($appEnv) === 'production'
+            ? Check::fail(self::ENV, 'APP_ENV is production', 'Never upgrade or crawl a production environment: use a copy with APP_ENV=local.')
+            : Check::ok(self::ENV, 'APP_ENV is ' . ($appEnv !== '' ? $appEnv : '(not set)'));
+
+        $mailer = strtolower($env['MAIL_MAILER'] ?? $env['MAIL_DRIVER'] ?? '');
+        $mailHost = strtolower($env['MAIL_HOST'] ?? '');
+        $safeHost = $mailHost === '' || preg_match(self::LOCAL_HOSTS, $mailHost) || preg_match('/mailpit|mailhog|mailtrap|sandbox/', $mailHost);
+        if (in_array($mailer, ['log', 'array'], true) && $safeHost) {
+            $checks[] = Check::ok(self::ENV, "Mail goes nowhere (MAIL_MAILER={$mailer})");
+        } elseif (in_array($mailer, ['log', 'array'], true)) {
+            $checks[] = Check::warn(self::ENV, "MAIL_MAILER={$mailer}, but MAIL_HOST is a real server", 'Apps that use PHPMailer or SMTP directly ignore MAIL_MAILER: set MAIL_HOST=sandbox.invalid too.');
+        } elseif ($safeHost && $mailHost !== '') {
+            $checks[] = Check::ok(self::ENV, 'Mail goes to a local catcher (' . $mailHost . ')');
+        } else {
+            $checks[] = Check::warn(self::ENV, 'Mail can reach real people (MAIL_MAILER=' . ($mailer !== '' ? $mailer : 'not set') . ')',
+                'Recording the baseline visits every safe page, and old apps send mail from GET routes: set MAIL_MAILER=log and MAIL_HOST=sandbox.invalid.');
+        }
+
+        $connection = strtolower($env['DB_CONNECTION'] ?? '');
+        $dbHost = $env['DB_HOST'] ?? '';
+        if ($connection === 'sqlite') {
+            $checks[] = Check::ok(self::ENV, 'Database is SQLite (a file of this copy)');
+        } elseif ($dbHost !== '' && !preg_match(self::LOCAL_HOSTS, $dbHost)) {
+            $checks[] = Check::warn(self::ENV, 'DB_HOST is not local', 'Make sure it is a copy of the data: tests and the test user write to it.');
+        } else {
+            $checks[] = Check::ok(self::ENV, 'Database on this machine' . (($env['DB_DATABASE'] ?? '') !== '' ? ' (' . $env['DB_DATABASE'] . ')' : ''));
+        }
+
+        $live = [];
+        foreach ($env as $name => $value) {
+            if ($value !== '' && preg_match(self::SERVICE_KEY, $name) && !preg_match(self::NOT_A_SERVICE, $name)) {
+                $live[] = $name;
+            }
+        }
+        $checks[] = $live === []
+            ? Check::ok(self::ENV, 'No outside service keys set')
+            : Check::warn(self::ENV, 'Keys set that may belong to outside services: ' . implode(', ', array_slice($live, 0, 8)) . (count($live) > 8 ? '…' : ''),
+                'For any that calls a service (payments, SMS, push, webhooks, error tracking), blank it or use the service\'s test key: a copy with live keys can charge, message or notify for real while pages are crawled.');
+
+        return $checks;
+    }
+
+    /** @return list<Check> */
+    private function database(string $path, string $php): array
+    {
+        $status = $this->shell->run([$php, 'artisan', 'migrate:status', '--no-interaction', '--no-ansi'], $path, 120);
+        $output = $status->output;
+        if (!$status->ok()) {
+            if (stripos($output, 'migration table not found') !== false || stripos($output, 'Migration table not found') !== false) {
+                return [Check::warn(self::DATABASE, 'The database has no migrations table', 'Is it the app\'s database? Run `php artisan migrate` on the copy if it is a new, empty one.')];
+            }
+            $reason = '';
+            foreach (preg_split('/\R/', $output) ?: [] as $line) {
+                if (preg_match('/SQLSTATE|could not|refused|denied|unknown database|no such file/i', $line)) {
+                    $reason = trim(preg_replace('/\(Connection:.*$/', '', $line) ?? $line);
+                    break;
+                }
+            }
+
+            return [Check::fail(self::DATABASE, 'The app cannot use its database', mb_strimwidth($reason !== '' ? $reason : trim(substr($output, 0, 300)), 0, 240, '…'))];
+        }
+        $pending = preg_match_all('/\bPending\b/', $output) ?: preg_match_all('/^\|\s*No\s*\|/m', $output);
+        $ran = preg_match_all('/\bRan\b/', $output) ?: preg_match_all('/^\|\s*Yes\s*\|/m', $output);
+        $checks = [Check::ok(self::DATABASE, "The app reaches its database ({$ran} migration(s) ran)")];
+        if ($pending > 0) {
+            $checks[] = Check::warn(self::DATABASE, "{$pending} pending migration(s)", 'Pages that need the new tables fail in the baseline: run `php artisan migrate` on the copy before recording.');
+        }
+
+        return $checks;
+    }
+
+    /** @return list<Check> */
+    private function tests(string $path): array
+    {
+        $suite = new TestSuite($path, $this->shell);
+        if (!$suite->exists()) {
+            return [Check::warn(self::TESTS, 'No test suite', 'The baseline is the only safety net: record it with every page that matters (--param for routes with parameters).')];
+        }
+        $checks = [Check::ok(self::TESTS, 'PHPUnit is installed')];
+        if (($reason = $suite->unsafeReason(false)) !== null) {
+            $checks[] = Check::warn(self::TESTS, 'Tests wipe the database in .env', $reason);
+        }
+
+        return $checks;
+    }
+
+    /** @return list<Check> */
+    private function baseline(string $path, string $dir): array
+    {
+        if (!is_file("{$dir}/baseline.json")) {
+            return [Check::warn(self::BASELINE, 'No baseline recorded', 'Serve the copy, then: laravel-upgrader baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user')];
+        }
+        $baseline = Baseline::load($dir);
+        $ok = count(array_filter($baseline->snapshots, static fn ($s) => !$s->failed() && $s->status < 400));
+        $checks = [Check::ok(self::BASELINE, sprintf('Recorded %s: %d response(s), %d answering 2xx/3xx%s', substr($baseline->createdAt, 0, 10), count($baseline->snapshots), $ok,
+            $baseline->laravelVersion !== null ? ", Laravel {$baseline->laravelVersion}" : ''))];
+        if ($baseline->login !== null) {
+            if (TestUser::load($path) !== null) {
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as the tool\'s test user, which exists');
+            } elseif ($baseline->login->username === TestUser::EMAIL) {
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as the tool\'s test user: upgrade creates it again (it was removed after the last run)');
+            } elseif ((string) getenv(BaselineCommand::PASSWORD_ENV) === '') {
+                $checks[] = Check::warn(self::BASELINE, "Signs in as {$baseline->login->username}", 'Set $' . BaselineCommand::PASSWORD_ENV . ' before upgrading.');
+            }
+        }
+
+        return $checks;
+    }
+
+    /** KEY=value lines of a .env file, without running anything. Null when there is no file. @return array<string, string>|null */
+    public static function readEnv(string $file): ?array
+    {
+        if (!is_file($file)) {
+            return null;
+        }
+        $env = [];
+        foreach (file($file, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            if (preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/', $line, $m)) {
+                $value = trim($m[2]);
+                if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $q) || preg_match("/^'([^']*)'/", $value, $q)) {
+                    $value = $q[1];
+                } else {
+                    $value = trim((string) preg_replace('/\s+#.*$/', '', $value));
+                }
+                $env[$m[1]] = $value;
+            }
+        }
+
+        return $env;
+    }
+}

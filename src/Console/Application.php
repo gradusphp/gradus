@@ -19,6 +19,7 @@ final class Application extends SymfonyApplication
             new BaselineRecordCommand(),
             new BaselineCompareCommand(),
             new UpgradeCommand(),
+            new DoctorCommand(),
             new TestUserCreateCommand(),
             new TestUserRemoveCommand(),
             new AgentsCommand(),

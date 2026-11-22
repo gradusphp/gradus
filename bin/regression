@@ -26,10 +26,9 @@ declare(strict_types=1);
  * Every copy must be a git working copy with no remote (a sandbox, never a real project) and no uncommitted change.
  * The upgrade runs on branch laravel-upgrader/regression, recreated each time; the copy goes back to its branch afterwards
  * (--keep leaves it on the regression branch). The baseline in <copy>/.laravel-upgrader/baseline is reused;
- * the test user is created for the run and removed after it. Logs: <config folder>/regression-logs/.
+ * upgrade creates the test user again for the run, and the suite removes it after a stop. Logs: <config folder>/regression-logs/.
  */
 
-use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Upgrade\PhpBinaries;
 use LaravelUpgrader\Upgrade\Shell;
@@ -148,7 +147,6 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
     $php = $binaries->for($startPhp);
     $composer = trim($shell->mustRun(['sh', '-c', 'command -v composer'], $path)->output);
     $placedLock = false;
-    $createdUser = false;
 
     try {
         $git(['checkout', '-q', '-f', $app['start'] ?? 'master']);
@@ -161,14 +159,6 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         }
         $shell->mustRun([$php, $composer, 'install', '-q', '--no-interaction'], $path);
 
-        // The baseline signs in as the tool's test user: create it for this run (same id as when it was recorded).
-        if (TestUser::load($path) === null && ($login = Baseline::load($baselineDir)->login) !== null) {
-            withServer($php, $path, Baseline::load($baselineDir)->baseUrl, static function (string $url) use ($shell, $tool, $path, $php, $login) {
-                $shell->mustRun([PHP_BINARY, $tool, 'test-user:create', $path, "--url={$url}", "--login-url={$login->loginPath}", "--php-binary={$php}", '-n'], dirname($path));
-            });
-            $createdUser = true;
-        }
-
         $run = new Process([PHP_BINARY, $tool, 'upgrade', $path, '-n', '-v', '--branch=' . BRANCH, ...$upgradeArgs], dirname($path), null, null, null);
         $run->run();
         file_put_contents($log, $run->getOutput() . $run->getErrorOutput());
@@ -178,11 +168,11 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         // A stopped run keeps its test user for --resume; the suite does not resume, so it goes.
         // The run may have stopped on a version the start PHP cannot run: try the newest PHP too.
         foreach (array_unique([$php, PHP_BINARY]) as $removeWith) {
-            if (TestUser::load($path) !== null && ($createdUser || !$keep)) {
+            if (TestUser::load($path) !== null && !$keep) {
                 $shell->run([PHP_BINARY, $tool, 'test-user:remove', $path, "--php-binary={$removeWith}", '-n'], dirname($path));
             }
         }
-        if (TestUser::load($path) !== null && ($createdUser || !$keep)) {
+        if (TestUser::load($path) !== null && !$keep) {
             fwrite(STDERR, "{$name}: the test user could not be removed: run test-user:remove on {$path}\n");
         }
         @unlink("{$path}/.laravel-upgrader/upgrade-state.json");
@@ -239,23 +229,4 @@ function after(string $output, string $marker): string
 function firstLine(string $text): string
 {
     return mb_strimwidth($text, 0, 160, '…');
-}
-
-function withServer(string $php, string $path, string $baseUrl, callable $then): void
-{
-    $port = (int) (parse_url($baseUrl, PHP_URL_PORT) ?: 8000);
-    $server = new Process([$php, 'artisan', 'serve', '--host=127.0.0.1', "--port={$port}", '--no-reload'], $path, null, null, null);
-    $server->start();
-    try {
-        $url = "http://127.0.0.1:{$port}";
-        for ($i = 0; $i < 50 && @file_get_contents($url, false, stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 2]])) === false; $i++) {
-            if (!$server->isRunning()) {
-                throw new RuntimeException("artisan serve stopped: port {$port} busy?\n" . $server->getErrorOutput());
-            }
-            usleep(200_000);
-        }
-        $then($url);
-    } finally {
-        $server->stop(3);
-    }
 }
