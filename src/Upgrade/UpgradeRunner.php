@@ -456,6 +456,14 @@ final class UpgradeRunner
         $lockedBefore = self::locked($path);
         // Rules that must read the app while it still runs on the old version (and its PHP, when this step also
         // brings a new PHP: an old major may not even boot on it).
+        // Known from the plan too, so a resumed run knows it: the old major does not run the step's PHP.
+        if ($this->mergedFromPhp === null && !in_array($php, $this->catalog->phpSupportedBy((int) $step->from), true)) {
+            foreach (array_slice($this->state->steps, 0, $this->state->done) as $done) {
+                if ($done->kind === UpgradeStep::PHP && $done->to === $php) {
+                    $this->mergedFromPhp = $done->from;
+                }
+            }
+        }
         $oldBin = $this->mergedFromPhp !== null ? $this->binaries->for($this->mergedFromPhp) : $bin;
         $this->mergedFromPhp = null;
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $oldBin);
