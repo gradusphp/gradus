@@ -487,9 +487,20 @@ final class UpgradeRunner
         // brings a new PHP: an old major may not even boot on it).
         // Known from the plan too, so a resumed run knows it: the old major does not run the step's PHP.
         if ($this->mergedFromPhp === null && !in_array($php, $this->catalog->phpSupportedBy((int) $step->from), true)) {
+            // The newest PHP the old major runs on, among those the app has been on during this upgrade (a step run
+            // on a newer PHP by the owner's choice included).
+            $supported = $this->catalog->phpSupportedBy((int) $step->from);
+            $candidates = [$this->state->currentPhp];
             foreach (array_slice($this->state->steps, 0, $this->state->done) as $done) {
-                if ($done->kind === UpgradeStep::PHP && $done->to === $php) {
-                    $this->mergedFromPhp = $done->from;
+                if ($done->kind === UpgradeStep::PHP) {
+                    array_push($candidates, $done->from, $done->to);
+                }
+            }
+            usort($candidates, 'version_compare');
+            foreach (array_reverse($candidates) as $candidate) {
+                if (in_array($candidate, $supported, true)) {
+                    $this->mergedFromPhp = $candidate;
+                    break;
                 }
             }
         }
@@ -811,7 +822,12 @@ final class UpgradeRunner
             if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
                 // How far the app can go with it: a target the package supports is part of the choice.
                 $reachable = null;
+                // Majors the plan skips have no secure release: stopping there is no way out.
+                $insecure = array_map('intval', $this->state?->steps[$this->state->done]->via ?? []);
                 foreach (range($major - 1, max(5, $major - 4)) as $lower) {
+                    if (in_array($lower, $insecure, true)) {
+                        continue;
+                    }
                     $atLower = $this->compatibility->check([$name => $verdict->dependency], $lower, $php)[$name] ?? null;
                     if ($atLower !== null && !in_array($atLower->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
                         $reachable = $lower;
