@@ -157,7 +157,9 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
             copy("{$root}/{$app['lock']}", "{$path}/composer.lock") ?: throw new RuntimeException("cannot copy {$app['lock']}");
             $placedLock = true;
         }
-        $shell->mustRun([$php, $composer, 'install', '-q', '--no-interaction'], $path);
+        // Without scripts, then a fresh process: switching from another major's vendor/ breaks Composer's scripts.
+        $shell->mustRun([$php, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path);
+        $shell->mustRun([$php, $composer, 'dump-autoload', '-q', '--no-interaction'], $path);
 
         $run = new Process([PHP_BINARY, $tool, 'upgrade', $path, '-n', '-v', '--branch=' . BRANCH, ...$upgradeArgs], dirname($path), null, null, null);
         $run->run();
@@ -186,7 +188,8 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
                 $git(['clean', '-q', '-f', '--', 'composer.lock'], false);
             }
             if ($git(['ls-files', 'composer.lock']) !== '') {
-                $shell->run([PHP_BINARY, $composer, 'install', '-q', '--no-interaction'], $path);
+                $shell->run([PHP_BINARY, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path);
+                $shell->run([PHP_BINARY, $composer, 'dump-autoload', '-q', '--no-interaction'], $path);
             }
         }
     }
