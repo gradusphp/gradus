@@ -50,6 +50,7 @@ final class JsonReport
                 'hours' => ['min' => $estimate->minHours(), 'max' => $estimate->maxHours()],
                 'phases' => array_map(static fn ($p) => ['key' => $p->key, 'params' => $p->params, 'min' => $p->minHours, 'max' => $p->maxHours], $estimate->phases),
             ],
+            'decisions' => array_map(static fn ($d) => $d->toArray(), $audit->decisions),
             'notes' => $audit->notes,
         ];
 

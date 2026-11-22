@@ -79,6 +79,23 @@ final class MarkdownReport
             }
         }
 
+        if ($audit->decisions !== []) {
+            $md[] = '## Decisions the upgrade will ask you';
+            $md[] = '';
+            foreach ($audit->decisions as $decision) {
+                $md[] = "### {$decision->title}";
+                $md[] = '';
+                $md[] = $decision->problem;
+                $md[] = '';
+                foreach ($decision->options as $option) {
+                    $md[] = '- ' . ($option->id === $decision->recommended ? '**' . $option->id . '** (recommended)' : "`{$option->id}`") . ": {$option->label}";
+                }
+                $md[] = '';
+                $md[] = "Recommended because {$decision->why}";
+                $md[] = '';
+            }
+        }
+
         if ($audit->notes !== []) {
             $md[] = '';
             $md[] = '## Notes';

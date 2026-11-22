@@ -89,6 +89,20 @@ final class ConsoleReport
             }
         }
 
+        if ($audit->decisions !== []) {
+            $io->section('Decisions the upgrade will ask you');
+            foreach ($audit->decisions as $decision) {
+                $io->writeln(" <options=bold>{$decision->title}</>");
+                $io->writeln("   {$decision->problem}");
+                foreach ($decision->options as $option) {
+                    $io->writeln(sprintf('   %s %s: %s', $option->id === $decision->recommended ? '<info>*</info>' : '-', $option->id, $option->label));
+                }
+                $io->writeln("   Recommended: {$decision->recommended} — {$decision->why}");
+                $io->newLine();
+            }
+            $io->writeln(' Answer them up front: laravel-upgrader upgrade ' . implode(' ', array_map(static fn ($d) => "--decide={$d->id}={$d->recommended}", $audit->decisions)));
+        }
+
         if ($audit->notes !== []) {
             $io->section('Notes');
             $io->listing($audit->notes);

@@ -17,6 +17,7 @@ use LaravelUpgrader\Baseline\TestUserManager;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\Dependency;
 use LaravelUpgrader\Project\Project;
+use LaravelUpgrader\Project\PackageUsages;
 use LaravelUpgrader\Project\ProjectInspector;
 use LaravelUpgrader\Upgrade\Decision\Decision;
 use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
@@ -1145,6 +1146,9 @@ final class UpgradeRunner
             foreach ($json[$section] ?? [] as $package => $constraint) {
                 if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
                     $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
+                } elseif (str_starts_with($package, 'symfony/') && isset($this->skeleton['_symfony'][(string) $major]) && !str_starts_with($package, 'symfony/polyfill')) {
+                    // The new major brings newer Symfony components: a fork capped at older ones would not install.
+                    $json[$section][$package] = "{$constraint} || {$this->skeleton['_symfony'][(string) $major]}";
                 } elseif (isset($widen[$package])) {
                     $json[$section][$package] = "{$constraint} || {$widen[$package]}";
                 }
@@ -1362,47 +1366,10 @@ final class UpgradeRunner
         $this->saveState();
     }
 
-    /**
-     * App files that use a package: its PSR-4 namespaces and its Laravel facade aliases, in the app's own code.
-     *
-     * @return list<string> relative paths
-     */
+    /** @return list<string> app files that use the package */
     private function usagesOf(string $package): array
     {
-        $json = json_decode((string) @file_get_contents("{$this->path}/vendor/{$package}/composer.json"), true);
-        if (!is_array($json)) {
-            return [];
-        }
-        $needles = array_map(static fn (string $ns) => rtrim($ns, '\\'), array_keys(($json['autoload']['psr-4'] ?? []) + ($json['autoload']['psr-0'] ?? [])));
-        foreach (array_keys($json['extra']['laravel']['aliases'] ?? []) as $alias) {
-            $needles[] = "{$alias}::";
-        }
-        $needles = array_values(array_filter($needles, static fn (string $n) => strlen($n) > 3));
-        if ($needles === []) {
-            return [];
-        }
-        $files = [];
-        foreach (['app', 'config', 'routes', 'database', 'resources/views', 'src'] as $dir) {
-            if (!is_dir("{$this->path}/{$dir}")) {
-                continue;
-            }
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$this->path}/{$dir}", \FilesystemIterator::SKIP_DOTS));
-            foreach ($iterator as $file) {
-                if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
-                    continue;
-                }
-                $code = (string) file_get_contents($file->getPathname());
-                foreach ($needles as $needle) {
-                    if (str_contains($code, $needle)) {
-                        $files[] = substr($file->getPathname(), strlen($this->path) + 1);
-                        break;
-                    }
-                }
-            }
-        }
-        sort($files);
-
-        return $files;
+        return PackageUsages::find($this->path, $package);
     }
 
     /** Back to the last commit's composer.json and lock, without the local forks this step made. */

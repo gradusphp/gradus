@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace LaravelUpgrader\Audit;
 
+use LaravelUpgrader\Project\PackageUsages;
+use LaravelUpgrader\Upgrade\Decision\Decision;
+use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
+use LaravelUpgrader\Upgrade\PackageReplacement;
+
 use Composer\Semver\VersionParser;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\ProjectInspector;
@@ -93,7 +98,36 @@ final class Auditor
             notes: $notes,
         );
         $result->risk = RiskAssessment::assess($result, $this->catalog, $today ?? new \DateTimeImmutable('today'));
+        $result->decisions = self::decisionsAhead($result);
 
         return $result;
+    }
+
+    /**
+     * Packages the upgrade cannot move on its own (no release for the target, abandoned without a successor it can
+     * take): the owner can answer them before the run with --decide, instead of being stopped half way.
+     *
+     * @return list<Decision>
+     */
+    private static function decisionsAhead(AuditResult $audit): array
+    {
+        $replacements = PackageReplacement::all();
+        $catalog = new DecisionCatalog();
+        $locked = $audit->project->dependencies;
+        $decisions = [];
+        foreach ($audit->packages as $name => $verdict) {
+            if (!in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+                continue;
+            }
+            $known = $replacements[$name] ?? null;
+            $autoSuccessor = str_contains($verdict->note, 'suggested replacement:') && !($known?->keep ?? false);
+            if (($known !== null && !$known->keep) || $autoSuccessor) {
+                continue; // replaced by the tool itself
+            }
+            $installed = ($locked[$name]->installed ?? null) !== null && is_dir("{$audit->project->path}/vendor/{$name}");
+            $decisions[] = $catalog->blockedPackage($name, $verdict->note, $audit->targetLaravel, $installed, PackageUsages::find($audit->project->path, $name), null);
+        }
+
+        return $decisions;
     }
 }

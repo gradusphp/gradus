@@ -9,6 +9,8 @@ use LaravelUpgrader\Project\Project;
 final class AuditResult
 {
     public ?RiskAssessment $risk = null;
+    /** @var list<\LaravelUpgrader\Upgrade\Decision\Decision> choices the upgrade will ask the owner for, known before it starts */
+    public array $decisions = [];
 
     /**
      * @param list<UpgradeStep> $steps
