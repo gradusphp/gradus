@@ -46,13 +46,20 @@ final class BaselineRecorder
      * @param array<string, string> $parameters Values for required route parameters, by name (e.g. id=1).
      * @param array<string, string> $headers Extra headers, e.g. a session Cookie to reach pages behind login.
      */
+    /** @var callable(int): void */
+    private $sleep;
+
     public function __construct(
         private readonly HttpClientInterface $http,
         private readonly ResponseNormalizer $normalizer,
         private readonly array $excludes = self::DEFAULT_EXCLUDES,
         private readonly array $parameters = [],
         private readonly array $headers = [],
+        ?callable $sleep = null,
     ) {
+        $this->sleep = $sleep ?? static function (int $seconds): void {
+            sleep($seconds);
+        };
     }
 
     /** @param list<Route> $routes */
@@ -110,13 +117,22 @@ final class BaselineRecorder
     public function capture(string $baseUrl, string $path): array
     {
         try {
-            $response = $this->http->request('GET', $baseUrl . $path, [
-                'max_redirects' => 0,
-                'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $this->headers,
-            ]);
-            $status = $response->getStatusCode();
-            $responseHeaders = $response->getHeaders(false);
-            $body = $response->getContent(false);
+            // Rate-limited routes (an API's throttle:60) answer 429 once the walk through every page goes faster than
+            // the limit: wait as told and ask again, so the page is recorded rather than "Too Many Requests".
+            for ($attempt = 0; ; $attempt++) {
+                $response = $this->http->request('GET', $baseUrl . $path, [
+                    'max_redirects' => 0,
+                    'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $this->headers,
+                ]);
+                $status = $response->getStatusCode();
+                $responseHeaders = $response->getHeaders(false);
+                $body = $response->getContent(false);
+                if ($status !== 429 || $attempt >= 3) {
+                    break;
+                }
+                $wait = (int) ($responseHeaders['retry-after'][0] ?? 0);
+                ($this->sleep)(max(1, min($wait > 0 ? $wait : 10, 70)));
+            }
         } catch (\Throwable $e) {
             return [new Snapshot($path, 0, null, null, '', $e->getMessage()), ''];
         }

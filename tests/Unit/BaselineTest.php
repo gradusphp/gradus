@@ -377,4 +377,32 @@ final class BaselineTest extends TestCase
         self::assertStringContainsString('creates a record on every visit', implode("\n", $baseline->skipped));
         self::assertSame("<p>Created {time} ago</p>\n", $baseline->bodies["/books"]);
     }
+
+    public function testARateLimitedPageIsAskedAgainAfterTheWaitItGives(): void
+    {
+        $calls = 0;
+        $http = new MockHttpClient(function () use (&$calls) {
+            return ++$calls === 1
+                ? new MockResponse('Too Many Requests', ['http_code' => 429, 'response_headers' => ['Retry-After' => '7']])
+                : new MockResponse('{"data":[]}', ['response_headers' => ['Content-Type' => 'application/json']]);
+        });
+        $slept = [];
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], [], static function (int $s) use (&$slept): void {
+            $slept[] = $s;
+        });
+
+        [$snapshot] = $recorder->capture('http://app.test', '/api/contacts');
+
+        self::assertSame(200, $snapshot->status);
+        self::assertSame([7], $slept);
+    }
+
+    public function testDebugbarDataIsNotPartOfThePage(): void
+    {
+        $page = "<script>\nphpdebugbar.addDataSet({\"__meta\":{\"id\":\"X1\",\"utime\":1795364905.2}}, \"X1\");\n</script>";
+        $other = "<script>\nphpdebugbar.addDataSet({\"__meta\":{\"id\":\"X2\",\"utime\":1795364999.9}}, \"X2\");\n</script>";
+        $n = new ResponseNormalizer();
+
+        self::assertSame($n->normalize($page, 'text/html', 'http://app.test'), $n->normalize($other, 'text/html', 'http://app.test'));
+    }
 }

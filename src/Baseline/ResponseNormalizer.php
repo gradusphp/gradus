@@ -37,6 +37,9 @@ final class ResponseNormalizer
         '/(wire:id=["\'])[A-Za-z0-9]{20}(?=["\'])/' => '$1{wire-id}',
         '/((?:&quot;|")(?:checksum|htmlHash)(?:&quot;|")\s*:\s*(?:&quot;|"))[^&"]+/' => '$1{hash}',
         '/((?:&quot;|")id(?:&quot;|")\s*:\s*(?:&quot;|"))[A-Za-z0-9]{20}(?=&quot;|")/' => '$1{wire-id}',
+        // barryvdh/laravel-debugbar, left on in local .env files: each page carries its request's id, time, memory and
+        // queries on one line. That is the debug tool's view of the request, not the app's output.
+        '/^([ \t]*phpdebugbar\.addDataSet\().*$/m' => '$1{debugbar});',
         // Vite build hashes: /build/assets/app-BxY12abc.js
         '#(/build/assets/[\w.-]+?)-[A-Za-z0-9_-]{8,}\.(js|css)#' => '$1.$2',
     ];
