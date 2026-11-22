@@ -8,6 +8,7 @@ use LaravelUpgrader\Audit\UpgradeStep;
 use LaravelUpgrader\Upgrade\PackageReplacement;
 use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
+use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
@@ -364,5 +365,51 @@ final class UpgradeRulesTest extends TestCase
         self::assertNull($best->invoke(null, $definitions, $route('admin', 'GET')), 'an empty URI does not match a prefixed route');
         self::assertSame('', $best->invoke(null, $definitions, $route('/', 'GET'))['uri'], 'it matches the root route');
         self::assertNull($best->invoke(null, $definitions, $route('api/update-status', 'GET')), 'verb must match');
+    }
+
+    public function testImageCacheCallbacksRunTheirChainDirectly(): void
+    {
+        $this->file('app/Http/ViewComposers/Logo.php', <<<'PHP'
+            <?php
+            namespace App\Http\ViewComposers;
+
+            use Image;
+
+            class Logo
+            {
+                public function compose($path)
+                {
+                    $image = Image::cache(function($image) use ($path) {
+                        $width = 64;
+
+                        $image->make($path)->resize($width, $width)->encode();
+                    });
+                    $object = Image::cache(function ($img) { $img->make('a.png')->encode(); }, 10, true);
+                    $other = Image::cache(function ($img) { return 1; });
+
+                    return [$image, $object, $other];
+                }
+            }
+            PHP);
+        $rule = new InterventionImageCacheRule();
+        $step = self::laravelStep(8, 12, ['intervention/imagecache' => '2.5.1'], []);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(self::laravelStep(8, 12, ['intervention/imagecache' => '2.5.1'], ['intervention/imagecache' => '2.5.1'])));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['app/Http/ViewComposers/Logo.php'], $outcome->changedFiles);
+        $code = $this->read('app/Http/ViewComposers/Logo.php');
+        self::assertStringContainsString(<<<'PHP'
+                    $image = (function() use ($path) {
+                        $image = app('image');
+                        $width = 64;
+
+                        return (string) $image->make($path)->resize($width, $width)->encode();
+                    })();
+            PHP, $code);
+        self::assertStringContainsString("\$object = (function () { \$img = app('image'); return \$img->make('a.png')->encode(); })();", $code);
+        self::assertStringContainsString('Image::cache(function ($img) { return 1; })', $code, 'another shape is left as it is');
+        self::assertStringContainsString('Logo.php:16: Image::cache()', implode("\n", $outcome->notes));
     }
 }

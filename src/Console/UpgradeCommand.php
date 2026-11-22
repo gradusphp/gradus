@@ -10,6 +10,7 @@ use LaravelUpgrader\Audit\SecureReleaseChecker;
 use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Upgrade\CopyLock;
 use LaravelUpgrader\Upgrade\UpgradeFailed;
 use LaravelUpgrader\Upgrade\UpgradeOptions;
 use LaravelUpgrader\Upgrade\UpgradeRunner;
@@ -94,7 +95,11 @@ final class UpgradeCommand extends Command
         $path = (string) $input->getArgument('path');
         $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
 
+        $lock = new CopyLock($path);
         try {
+            if (is_dir($path)) {
+                $lock->acquire();
+            }
             $password = $this->loginPassword($baselineDir, $input, $io);
             $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
             $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);

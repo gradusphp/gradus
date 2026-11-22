@@ -6,5 +6,6 @@
     "facade/flare-client-php": {"replacement": null, "from": 9, "why": "part of the old Ignition, replaced by spatie/laravel-ignition"},
     "fideloper/proxy": {"replacement": null, "from": 9, "why": "trusted proxies are built into Laravel 9 (Illuminate\\Http\\Middleware\\TrustProxies)", "rule": "laravel9-builtin-middleware"},
     "fruitcake/laravel-cors": {"replacement": null, "from": 9, "why": "CORS is built into Laravel 9 (Illuminate\\Http\\Middleware\\HandleCors), with the same config/cors.php", "rule": "laravel9-builtin-middleware"},
+    "intervention/imagecache": {"replacement": null, "from": null, "why": "abandoned without a successor and not installable with newer Laravel majors; Image::cache() calls run their intervention/image chain directly", "rule": "intervention-imagecache"},
     "laravel/legacy-factories": {"replacement": null, "from": null, "keep": true, "why": "still installable: kept, but class-based factories are the supported way"}
 }

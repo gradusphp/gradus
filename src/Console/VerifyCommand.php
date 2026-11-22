@@ -9,6 +9,7 @@ use LaravelUpgrader\Baseline\Baseline;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\ProjectInspector;
+use LaravelUpgrader\Upgrade\CopyLock;
 use LaravelUpgrader\Upgrade\Shell;
 use LaravelUpgrader\Upgrade\UpgradeFailed;
 use LaravelUpgrader\Verify\ChangeVerifier;
@@ -66,7 +67,11 @@ final class VerifyCommand extends Command
         }
         $baselineDir = $input->getOption('baseline-dir') ?? "{$path}/.laravel-upgrader/baseline";
 
+        $lock = new CopyLock($path);
         try {
+            if (is_dir($path)) {
+                $lock->acquire();
+            }
             $shell = new Shell();
             $head = $input->getOption('head');
             $phpBefore = $input->getOption('php') ?? $this->assumedPhp($path, $shell, (string) $base);
