@@ -56,10 +56,24 @@ final class TestSuite
             . 'they would run against the database in .env. Configure a test database, or pass --test-db-is-disposable if that database is a copy you can lose.';
     }
 
-    public function run(string $php): TestRun
+    /**
+     * Only the given tests ("Class::method", data sets included): a quick look after a fix, before the whole suite.
+     *
+     * @param list<string> $names
+     */
+    public function runOnly(string $php, array $names): TestRun
+    {
+        $methods = array_values(array_unique(array_map(static fn (string $n) => (string) preg_replace('/ with data set .*$/', '', $n), $names)));
+        $filter = '/^(' . implode('|', array_map(static fn (string $m) => preg_quote($m, '/'), $methods)) . ')( with data set .*)?$/';
+
+        return $this->run($php, ['--filter', $filter]);
+    }
+
+    /** @param list<string> $extra */
+    public function run(string $php, array $extra = []): TestRun
     {
         $junit = tempnam(sys_get_temp_dir(), 'lu-junit-') . '.xml';
-        $result = $this->shell->run([$php, 'vendor/bin/phpunit', '--log-junit', $junit, '--do-not-cache-result'], $this->path, 3600);
+        $result = $this->shell->run([$php, 'vendor/bin/phpunit', '--log-junit', $junit, '--do-not-cache-result', ...$extra], $this->path, 3600);
         try {
             if (!is_file($junit) || filesize($junit) === 0) {
                 throw new UpgradeFailed("The test suite did not run:\n" . $result->tail());

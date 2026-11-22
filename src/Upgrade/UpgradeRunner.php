@@ -414,11 +414,22 @@ final class UpgradeRunner
         $triedWithoutProgress = [];
         $lastCause = null;
         $testCount = $this->before?->count() ?? 0;
+        $lastFailure = null;
         while (true) {
             try {
+                // After an attempt, a quick look first: when none of the tests that failed passes now, the attempt
+                // made no progress, and the whole suite and baseline need not run to know it.
+                if ($lastFailure !== null && $best !== null && $this->tests !== null && $this->quickCheckApplies($best)) {
+                    $quick = $this->tests->runOnly($bin, array_keys($best->failures));
+                    if (array_diff_key($best->failures, $quick->failed) === [] && $quick->count() > 0) {
+                        $this->io->writeln('  Quick check: none of the ' . count($best->failures) . ' failing test(s) passes yet.');
+                        throw new UpgradeFailed($lastFailure->getMessage(), $lastFailure->details, true, $best);
+                    }
+                }
                 $this->verify($step, $bin, $migrations);
                 break;
             } catch (UpgradeFailed $e) {
+                $lastFailure = $e;
                 $now = $e->breakage;
                 if ($best !== null && $now !== null && $this->fixer !== null) {
                     if ($now->isProgressSince($best, $testCount)) {
@@ -504,6 +515,12 @@ final class UpgradeRunner
             . "\n\nFind the one cause behind them and fix it. The other problems below come later, in separate attempts: change them only if the same fix solves them.\n\n"
             . "## Other problems still open\n\n" . implode("\n", array_map(static fn (array $c) => '- ' . $c['cause'] . ' (' . count($c['items']) . ')', array_slice($others, 0, 15)))
             . "\n\n{$full}"];
+    }
+
+    /** The quick check covers it all: only test failures, not too many to filter on. */
+    private function quickCheckApplies(Breakage $b): bool
+    {
+        return $b->failures !== [] && count($b->failures) <= 300 && $b->pages === [] && $b->residue === [] && $b->missing === [] && $b->suiteError === null;
     }
 
     /** @param list<string> $files */

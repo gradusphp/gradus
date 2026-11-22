@@ -18,10 +18,81 @@
                 "public/vendor/livewire holds Livewire 2 assets published by hand: Livewire 3 serves its own. Do not edit those files; mention them in your summary if a layout references them directly."
             ],
             "residue": [
-                {"paths": ["app"], "extensions": ["php"], "pattern": "->(emit|emitTo|emitSelf|emitUp|dispatchBrowserEvent)\\s*\\(", "message": "removed in Livewire 3 (use dispatch())"},
-                {"paths": ["resources/views", "resources/js", "app"], "extensions": ["php", "js", "ts", "vue"], "pattern": "(Livewire\\.emit(To|Self|Up)?\\s*\\(|\\$wire\\.emit\\s*\\(|@this\\.emit\\s*\\(|\\$emit(To|Self|Up)?\\s*\\()", "message": "removed in Livewire 3 (use dispatch)"},
-                {"paths": ["resources/views", "app"], "extensions": ["php"], "pattern": "wire:model\\.(defer|lazy)\\b", "message": "modifier removed in Livewire 3 (.defer is the default, .lazy is .blur)"},
-                {"paths": ["resources/views", "app"], "extensions": ["php"], "pattern": "wire:click\\.prefetch\\b", "message": "removed in Livewire 3"}
+                {
+                    "paths": [
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "->(emit|emitTo|emitSelf|emitUp|dispatchBrowserEvent)\\s*\\(",
+                    "message": "removed in Livewire 3 (use dispatch())"
+                },
+                {
+                    "paths": [
+                        "resources/views",
+                        "resources/js",
+                        "app"
+                    ],
+                    "extensions": [
+                        "php",
+                        "js",
+                        "ts",
+                        "vue"
+                    ],
+                    "pattern": "(Livewire\\.emit(To|Self|Up)?\\s*\\(|\\$wire\\.emit\\s*\\(|@this\\.emit\\s*\\(|\\$emit(To|Self|Up)?\\s*\\()",
+                    "message": "removed in Livewire 3 (use dispatch)"
+                },
+                {
+                    "paths": [
+                        "resources/views",
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "wire:model\\.(defer|lazy)\\b",
+                    "message": "modifier removed in Livewire 3 (.defer is the default, .lazy is .blur)"
+                },
+                {
+                    "paths": [
+                        "resources/views",
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "wire:click\\.prefetch\\b",
+                    "message": "removed in Livewire 3"
+                }
+            ]
+        }
+    },
+    "laravel/framework": {
+        "11": {
+            "title": "Laravel 11: Doctrine DBAL removed",
+            "guide": "https://laravel.com/docs/11.x/upgrade#doctrine-dbal-removal",
+            "instructions": [
+                "getDoctrineSchemaManager(), getDoctrineConnection() and getDoctrineColumn() no longer exist: read the schema with the Schema facade: Schema::getTables(), Schema::getColumns($table), Schema::getIndexes($table), Schema::getForeignKeys($table). They return arrays (name, type_name, type, nullable, default, …), not Doctrine objects: adapt the code that reads them.",
+                "Schema::getAllTables(), getAllViews() and getAllTypes() became Schema::getTables(), getViews() and getTypes().",
+                "registerDoctrineType() and the 'dbal' types in config/database.php are gone: remove them; column types are native now.",
+                "->change() in migrations keeps only the modifiers it lists: when a migration changes a column, list every attribute the column must keep (nullable, default, comment, unsigned…). Do not edit migrations that already ran unless a test runs them.",
+                "doctrine/dbal is no longer needed by the framework: keep it only if the app uses it directly."
+            ],
+            "residue": [
+                {
+                    "paths": [
+                        "app",
+                        "database",
+                        "tests",
+                        "config"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "getDoctrine(SchemaManager|Connection|Column|Driver)\\s*\\(|registerDoctrineType\\s*\\(|Schema::getAll(Tables|Views|Types)\\s*\\(",
+                    "message": "removed in Laravel 11 with Doctrine DBAL (use the Schema facade's getTables/getColumns/getIndexes)"
+                }
             ]
         }
     }
