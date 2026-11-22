@@ -1281,7 +1281,7 @@ final class UpgradeRunner
             preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? php (\S+) -> your php version/', $flat, $m, PREG_SET_ORDER);
             foreach ($m as [, $package, $constraint]) {
                 if (isset($direct[$package])) {
-                    $needing[$package] = $constraint;
+                    $needing[$package] = "(its releases for this step need PHP {$constraint})";
                 }
             }
         } else {
@@ -1291,7 +1291,7 @@ final class UpgradeRunner
                 }
                 if (($bumps = $this->securityBumps($project, $output, $next, $minor, $chosen)) !== []) {
                     $raiseTo = $minor;
-                    $needing = $bumps;
+                    $needing = array_map(static fn (string $c) => "(only {$c} is secure, and it needs PHP {$minor})", $bumps);
                     break;
                 }
             }

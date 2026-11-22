@@ -141,7 +141,7 @@ final class DecisionCatalog
     /**
      * The only secure (or compatible) release of a dependency needs a newer PHP than the one this step runs on.
      *
-     * @param array<string, string> $packages name => constraint that needs it
+     * @param array<string, string> $packages name => why it needs the newer PHP
      */
     public function raisePhp(string $stepLabel, string $from, string $to, array $packages, bool $withinTarget): Decision
     {
@@ -159,7 +159,7 @@ final class DecisionCatalog
         }
 
         return new Decision("php-{$to}", "{$stepLabel} needs PHP {$to}",
-            "On PHP {$from}, {$list} has no secure release that installs: the secure one needs PHP {$to}."
+            "On PHP {$from}, no secure release of these installs: {$list}."
             . ($withinTarget ? '' : " PHP {$to} is newer than the upgrade's target PHP."),
             $options, $withinTarget ? 'raise' : $options[1]->id,
             $withinTarget ? "the upgrade reaches PHP {$to} anyway; switching one step earlier keeps every dependency secure." : "PHP {$to} is beyond the target you chose.");
