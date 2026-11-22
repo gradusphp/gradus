@@ -139,6 +139,7 @@ final class UpgradeCommand extends Command
                 resume: (bool) $input->getOption('resume'),
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
                 decisions: $decisions,
+                interactive: $input->isInteractive(),
             )) === 0 ? self::SUCCESS : self::FAILURE;
         } catch (NeedsDecision $e) {
             // Not an error: the owner's choice. Shown as text, not squeezed into an error block.

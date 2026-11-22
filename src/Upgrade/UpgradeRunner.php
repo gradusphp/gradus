@@ -1134,7 +1134,7 @@ final class UpgradeRunner
         if ($answer === null && $this->options->forkUnmaintained && str_starts_with($decision->id, 'package-') && $decision->option('fork') !== null) {
             $answer = 'fork';
         }
-        if ($answer === null && $this->io->isInteractive()) {
+        if ($answer === null && $this->options->interactive) {
             $this->io->newLine();
             $this->io->writeln($decision->describe());
             $choices = [];

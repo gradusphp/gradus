@@ -36,6 +36,8 @@ final class UpgradeOptions
         public readonly bool $forkUnmaintained = false,
         /** @var array<string, string> the owner's answers to decisions: id => option (--decide=id=option) */
         public readonly array $decisions = [],
+        /** A person is at the terminal: decisions are asked there instead of stopping the run. */
+        public readonly bool $interactive = false,
     ) {
     }
 }
