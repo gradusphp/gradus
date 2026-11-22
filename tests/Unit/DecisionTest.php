@@ -69,6 +69,15 @@ final class DecisionTest extends TestCase
         self::assertSame('agent', $d->option('fork')->actions[1][0]);
     }
 
+    public function testAConflictThroughAnIndirectDependencyIsDecidedOnTheAppsPackage(): void
+    {
+        $d = (new DecisionCatalog())->holdsBack('pragmarx/countries-laravel', 'symfony/translation', '^3.4 || ^4.0 || ^5.0 || ^6.0', '^7.0', true, ['app/Helpers/CountriesHelper.php'], 'nesbot/carbon');
+
+        self::assertStringContainsString('(through nesbot/carbon)', $d->title);
+        self::assertNull($d->option('fork'), 'a fork of the app\'s package would still pull in the old dependency');
+        self::assertSame('remove', $d->recommended);
+    }
+
     public function testANewerPhpIsRecommendedOnlyWithinTheTarget(): void
     {
         $catalog = new DecisionCatalog();

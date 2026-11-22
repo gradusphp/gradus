@@ -115,8 +115,9 @@ final class DecisionCatalog
      *
      * @param list<string> $usages
      */
-    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages): Decision
+    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null): Decision
     {
+        $via = $through !== null ? " (through {$through})" : '';
         $options = [];
         if ($installed) {
             $options[] = new DecisionOption('fork', "Keep it as a local fork, ported by the coding agent to {$other} {$newConstraint}", [
@@ -132,8 +133,14 @@ final class DecisionCatalog
             ? ['remove', 'nothing in the app depends on it.']
             : ['fork', 'it keeps the feature users have; a fork ported and verified now can be replaced later.'];
 
-        return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}, the upgrade moves it to {$newConstraint}",
-            "{$package} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. "
+        if ($through !== null) {
+            // An indirect dependency: forking the app's package does not change what it pulls in.
+            $options = array_values(array_filter($options, static fn (DecisionOption $o) => $o->id !== 'fork'));
+            [$recommended, $why] = ['remove', "the conflict comes from {$through}, which {$package} pulls in: only removing or replacing {$package} solves it."];
+        }
+
+        return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}{$via}, the upgrade moves it to {$newConstraint}",
+            "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. "
             . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
             $options, $recommended, $why);
     }

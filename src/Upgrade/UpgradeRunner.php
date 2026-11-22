@@ -1320,14 +1320,38 @@ final class UpgradeRunner
             }
         }
 
-        // 3. One of the app's requirements only works with an older major of a package the step moves.
-        if (preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ([a-z0-9_.-]+\/[a-z0-9_.-]+) ([^ ]+) -> found [^ ]+?\[[^\]]*\] but (?:it|these) conflicts? with your root composer\.json require \(([^)]+)\)/', $flat, $m, PREG_SET_ORDER)) {
+        // 3. One of the app's requirements only works with an older major of a package the step moves — itself, or
+        // through its own dependencies (pragmarx/countries-laravel → ia-collection → carbon 2 → symfony/translation ≤6).
+        $locked = self::locked($this->path);
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            if (!preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ([a-z0-9_.-]+\/[a-z0-9_.-]+) ([^ ]+) -> found [^ ]+?\[[^\]]*\] but (?:it|these) conflicts? with your root composer\.json require \(([^)]+)\)/', $problem, $m, PREG_SET_ORDER)) {
+                continue;
+            }
+            preg_match_all('/Root composer\.json requires ([a-z0-9_.-]+\/[a-z0-9_.-]+)/', $problem, $roots);
             foreach ($m as [, $package, $other, $old, $new]) {
-                if (!isset($project->dependencies[$package]) || in_array($package, ['laravel/framework', $other], true) || $other === 'phpunit/phpunit') {
+                if ($other === 'phpunit/phpunit') {
                     continue;
                 }
-                $installed = isset(self::locked($this->path)[$package]) && is_dir("{$this->path}/vendor/{$package}");
-                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package)))) !== null) {
+                $through = null;
+                if (!isset($project->dependencies[$package]) || $package === 'laravel/framework') {
+                    // An indirect package: the app's requirement this problem starts from is the one to decide on.
+                    $owner = null;
+                    foreach ($roots[1] as $root) {
+                        if (!in_array($root, ['laravel/framework', $other], true) && isset($project->dependencies[$root])) {
+                            $owner = $root;
+                            break;
+                        }
+                    }
+                    if ($owner === null) {
+                        continue;
+                    }
+                    [$through, $package] = [$package, $owner];
+                }
+                if ($package === $other) {
+                    continue;
+                }
+                $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");
+                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through))) !== null) {
                     return $found;
                 }
             }
