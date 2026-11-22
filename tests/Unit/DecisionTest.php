@@ -88,5 +88,10 @@ final class DecisionTest extends TestCase
         self::assertStringContainsString('Decision needed: vendor/old has no release for Laravel 12', $e->getMessage());
         self::assertStringContainsString('* fork:', $e->getMessage());
         self::assertStringContainsString('Recommended: fork', $e->getMessage());
+
+        $other = (new DecisionCatalog())->blockedPackage('vendor/unused', 'No release.', 12, true, [], null);
+        $both = new NeedsDecision($d, $other);
+        self::assertCount(2, $both->decisions);
+        self::assertStringContainsString('--decide=package-vendor/old=fork --decide=package-vendor/unused=remove', $both->getMessage());
     }
 }

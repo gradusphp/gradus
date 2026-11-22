@@ -110,6 +110,7 @@ final class UpgradeCommand extends Command
         }
 
         $lock = new CopyLock($path);
+        @unlink(rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/decision.json');
         try {
             if (is_dir($path)) {
                 $lock->acquire();
@@ -144,7 +145,10 @@ final class UpgradeCommand extends Command
         } catch (NeedsDecision $e) {
             // Not an error: the owner's choice. Shown as text, not squeezed into an error block.
             $io->warning('Upgrade paused: a decision is needed (the branch keeps every commit made so far).');
-            $io->writeln($e->decision->describe());
+            $io->writeln($e->getMessage());
+            $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader';
+            @mkdir($dir, 0700, true);
+            @file_put_contents("{$dir}/decision.json", json_encode(array_map(static fn ($d) => $d->toArray(), $e->decisions), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
             $io->newLine();
             $io->writeln('The same decision, for scripts and agents: .laravel-upgrader/decision.json');
 

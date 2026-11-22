@@ -802,6 +802,7 @@ final class UpgradeRunner
         }
 
         $known = PackageReplacement::all();
+        $undecided = [];
         foreach ($this->compatibility->check($project->upgradablePackages(), $major, $php) as $name => $verdict) {
             // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json —
             // unless the data says that successor is not a drop-in (laravelcollective/html → spatie/laravel-html).
@@ -824,8 +825,8 @@ final class UpgradeRunner
                 $reachable = null;
                 // Majors the plan skips have no secure release: stopping there is no way out.
                 $insecure = array_map('intval', $this->state?->steps[$this->state->done]->via ?? []);
-                foreach (range($major - 1, max(5, $major - 4)) as $lower) {
-                    if (in_array($lower, $insecure, true)) {
+                foreach (range($major - 1, max(5, $project->laravelMajor + 1)) as $lower) {
+                    if ($lower <= $project->laravelMajor || in_array($lower, $insecure, true)) {
                         continue;
                     }
                     $atLower = $this->compatibility->check([$name => $verdict->dependency], $lower, $php)[$name] ?? null;
@@ -843,7 +844,13 @@ final class UpgradeRunner
                         $successor = [$candidate, '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0'];
                     }
                 }
-                $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor));
+                // Every package decision of the step is shown at once, not one per run.
+                try {
+                    $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor));
+                } catch (NeedsDecision $pending) {
+                    $undecided = [...$undecided, ...$pending->decisions];
+                    continue;
+                }
                 foreach ($option->actions as $action) {
                     $this->runAction($action, $project, $major, $bin, $require, $dev);
                 }
@@ -855,6 +862,9 @@ final class UpgradeRunner
             if ($verdict->suggestedConstraint !== null) {
                 $verdict->dependency->dev ? $dev[$name] = $verdict->suggestedConstraint : $require[$name] = $verdict->suggestedConstraint;
             }
+        }
+        if ($undecided !== []) {
+            throw new NeedsDecision(...$undecided);
         }
         // The skeleton's tool versions win: they also agree with each other (collision ↔ phpunit).
         foreach ($this->skeleton[(string) $major] ?? [] as $name => $constraint) {
@@ -1169,7 +1179,6 @@ final class UpgradeRunner
         }
         if ($answer === null) {
             @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
-            @file_put_contents("{$this->path}/.laravel-upgrader/decision.json", json_encode($decision->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
             throw new NeedsDecision($decision);
         }
         $option = $decision->option($answer);
@@ -1183,8 +1192,6 @@ final class UpgradeRunner
             $this->toReview[] = "Decision — {$line}. " . implode(' ', array_map(static fn (string $c) => "{$c}.", $option->consequences));
         }
         $this->io->writeln("  Decision {$decision->id}: {$answer}.");
-        @unlink("{$this->path}/.laravel-upgrader/decision.json");
-
         return $option;
     }
 
