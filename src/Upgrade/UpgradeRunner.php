@@ -466,7 +466,7 @@ final class UpgradeRunner
         if ($replacing !== []) {
             $project = $inspector->inspect($path);
         }
-        [$require, $requireDev] = $this->constraintsFor($project, $next, $php);
+        [$require, $requireDev] = $this->constraintsFor($project, $next, $php, $bin);
         $require += $replacementConstraints['require'];
         $requireDev += $replacementConstraints['dev'];
         $this->io->writeln('Constraints: ' . implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($require + $requireDev), $require + $requireDev)));
@@ -537,6 +537,11 @@ final class UpgradeRunner
         if ($frameworkBefore !== null) {
             $latest = $composer->update($newBin, false, ['laravel/framework']);
             $frameworkNow = self::locked($path)['laravel/framework'] ?? null;
+            // Only releases Composer blocks for vulnerabilities would run on the new PHP: the step joins the next major.
+            if (!$latest->ok() && str_contains($latest->output . $latest->errorOutput, 'affected by security advisories')) {
+                $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+                throw new MergePhpStep("The newest Laravel {$frameworkBefore} release for PHP {$step->to} needs dependencies blocked for vulnerabilities:\n" . $latest->tail(15));
+            }
             // A failed update writes nothing: the step goes on with the lock as it is.
             if ($latest->ok() && $frameworkNow !== $frameworkBefore) {
                 $this->io->writeln("  laravel/framework {$frameworkBefore} → {$frameworkNow}: the newest release of its major, for PHP {$step->to} support.");
@@ -649,7 +654,7 @@ final class UpgradeRunner
     }
 
     /** @return array{array<string, string>, array<string, string>} constraints for require and require-dev */
-    private function constraintsFor(Project $project, int $major, string $php): array
+    private function constraintsFor(Project $project, int $major, string $php, string $bin): array
     {
         $composerJson = json_decode((string) file_get_contents("{$project->path}/composer.json"), true);
         $require = ['laravel/framework' => "^{$major}.0"];
@@ -663,6 +668,21 @@ final class UpgradeRunner
         }
 
         foreach ($this->compatibility->check($project->upgradablePackages(), $major, $php) as $name => $verdict) {
+            // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json.
+            if ($verdict->status === PackageVerdict::ABANDONED && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
+                && !isset($project->dependencies[$m[1]])) {
+                $successor = $m[1];
+                $isDev = $verdict->dependency->dev;
+                $found = $this->compatibility->check([$successor => new Dependency($successor, '*', null, $isDev)], $major, $php)[$successor] ?? null;
+                if ($found !== null && $found->bestVersion !== null) {
+                    $this->composer->remove($bin, [$name], $isDev);
+                    $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+                    $isDev ? $dev[$successor] = $constraint : $require[$successor] = $constraint;
+                    $this->io->writeln("  {$name} → {$successor} {$constraint} (abandoned; its authors name it as the successor)");
+                    $this->toReview[] = "{$name} was abandoned and replaced by {$successor} {$constraint}, the successor named on Packagist: check what the app uses from it (namespaces, configuration).";
+                    continue;
+                }
+            }
             if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
                 throw new UpgradeFailed("{$name}: {$verdict->note} This needs a decision (replace or remove the package) before upgrading.");
             }

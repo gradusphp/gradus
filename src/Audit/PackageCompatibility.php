@@ -131,7 +131,10 @@ final class PackageCompatibility
             $status = PackageVerdict::BUMP;
             $installed = $dependency->installed;
             $floor = $installed !== null && ctype_digit(explode('.', ltrim($installed, 'v'))[0]) ? self::major($installed) : null;
-            $forward = $floor === null ? $compatible : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor));
+            // Newer than what is installed: a later major, or a later release of the same major when the constraint
+            // pins a minor ("3.5.*" while 3.16 supports the target).
+            $forward = $floor === null ? $compatible : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor
+                || (self::major($v) === $floor && version_compare(ltrim($v, 'v'), ltrim((string) $installed, 'v'), '>'))));
             if ($forward === []) {
                 return new PackageVerdict($dependency, PackageVerdict::BLOCKED, null, "No release newer than {$installed} supports Laravel {$targetLaravel} with PHP {$targetPhp}.");
             }

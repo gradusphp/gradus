@@ -285,8 +285,10 @@ if ($id === null) {
 // Permissions usually live next to the user: copy the template's rows in link tables (roles, permissions, teams…).
 $copied = [];
 foreach ($references() as $other => [$column, $morph, $cols]) {
-    $structural = array_filter($cols, static function (string $c) { return !preg_match('/^(id|.*_id|model_type|created_at|updated_at|team_id|.*_type)$/', $c); });
-    if (count($cols) > 5 || $structural !== []) {
+    // Link tables: ids, morph types, timestamps, and the request details some apps keep with an acceptance
+    // (Monica's term_user: the terms the template accepted, from which IP), so the copy is not sent to accept them.
+    $structural = array_filter($cols, static function (string $c) { return !preg_match('/^(id|.*_id|model_type|.*_type|.*_at|ip_address|ip|user_agent)$/', $c); });
+    if (count($cols) > 7 || $structural !== []) {
         continue; // content, not a link table
     }
     $query = $db->table($other)->where($column, $template[$pk]);
