@@ -13,14 +13,17 @@ use LaravelUpgrader\Baseline\Difference;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Baseline\TestUserManager;
 use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Project\Dependency;
 use LaravelUpgrader\Project\Project;
 use LaravelUpgrader\Project\ProjectInspector;
 use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\CodeRule;
 use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
+use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
+use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -221,7 +224,15 @@ final class UpgradeRunner
             // Nothing changed yet, so any difference is noise (a clock, a random value). Ask twice: only what differs
             // both times means the baseline is out of date; one-off differences are remembered as unstable pages.
             $first = self::significant($this->verifier->verify($phpBinary));
-            $persistent = $first === [] ? [] : array_intersect_key(self::significant($this->verifier->verify($phpBinary)), $first);
+            $second = $first === [] ? [] : self::significant($this->verifier->verify($phpBinary));
+            $persistent = array_intersect_key($second, $first);
+            // A page whose two new answers differ from each other changes on every request (a random reference code,
+            // a render time): it says nothing about the baseline's age. Only identical differences mean it is stale.
+            foreach ($persistent as $subject => $d) {
+                if ($d->kind === 'body_changed' && $first[$subject]->kind === 'body_changed' && $d->diff !== $first[$subject]->diff) {
+                    unset($persistent[$subject]);
+                }
+            }
             if ($persistent !== []) {
                 throw new UpgradeFailed("Before any change, these pages already differ from the baseline (twice in a row):\n- "
                     . implode("\n- ", array_slice(array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}" . ($d->diff !== [] ? ' e.g. ' . trim((string) current(array_filter($d->diff, static fn (string $l) => $l !== '' && ($l[0] === '-' || $l[0] === '+')))) : ''), $persistent), 0, 10))
@@ -229,7 +240,8 @@ final class UpgradeRunner
             }
             $this->unstable = array_keys($first);
             if ($this->unstable !== []) {
-                $this->notes[] = 'Pages that changed on their own before any upgrade (time-dependent content?), not blamed on the upgrade: ' . implode(', ', $this->unstable) . '.';
+                $this->notes[] = 'Pages that change on their own (a clock, a random code), so their content is not compared: ' . implode(', ', $this->unstable) . '. Their status code and redirects still are.';
+                $this->io->writeln(count($this->unstable) . ' page(s) change on every request: their content is not compared, their status still is.');
             }
             $this->io->writeln('The app behaves as recorded.');
         } else {
@@ -426,7 +438,13 @@ final class UpgradeRunner
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         $project = $inspector->inspect($path);
+        [$replacing, $replacementConstraints] = $this->replacementsFor($project, $next, $php, $bin);
+        if ($replacing !== []) {
+            $project = $inspector->inspect($path);
+        }
         [$require, $requireDev] = $this->constraintsFor($project, $next, $php);
+        $require += $replacementConstraints['require'];
+        $requireDev += $replacementConstraints['dev'];
         $this->io->writeln('Constraints: ' . implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($require + $requireDev), $require + $requireDev)));
         $composer->require($bin, $require, false);
         $composer->require($bin, $requireDev, true);
@@ -450,10 +468,11 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
-        $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')');
+        $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')'
+            . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule()], $context);
+        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule()], $context);
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -515,6 +534,33 @@ final class UpgradeRunner
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
         $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule()], $context);
+    }
+
+    /**
+     * Renamed, abandoned or merged-into-the-framework packages (data/replacements.json): removed from composer.json,
+     * their successor required at its newest major compatible with the target.
+     *
+     * @return array{list<PackageReplacement>, array{require: array<string, string>, dev: array<string, string>}}
+     */
+    private function replacementsFor(Project $project, int $major, string $php, string $bin): array
+    {
+        $replacing = PackageReplacement::forStep(array_keys($project->dependencies), $major);
+        $constraints = ['require' => [], 'dev' => []];
+        foreach ($replacing as $r) {
+            $dev = $project->dependencies[$r->package]->dev;
+            $this->composer->remove($bin, [$r->package], $dev);
+            $this->io->writeln('  ' . $r->describe());
+            if ($r->replacement === null || isset($project->dependencies[$r->replacement])) {
+                continue;
+            }
+            $verdict = $this->compatibility->check([$r->replacement => new Dependency($r->replacement, '*', null, $dev)], $major, $php)[$r->replacement] ?? null;
+            if ($verdict === null || $verdict->bestVersion === null) {
+                throw new UpgradeFailed("{$r->package} must be replaced by {$r->replacement}, which has no release for Laravel {$major} on PHP {$php}: {$verdict?->note}");
+            }
+            $constraints[$dev ? 'dev' : 'require'][$r->replacement] = '^' . explode('.', ltrim($verdict->bestVersion, 'v'))[0] . '.0';
+        }
+
+        return [$replacing, $constraints];
     }
 
     /** @return array{array<string, string>, array<string, string>} constraints for require and require-dev */

@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade\Rule;
+
+use LaravelUpgrader\Upgrade\StepContext;
+
+/**
+ * Laravel 9 ships trusted proxies and CORS itself; fideloper/proxy and fruitcake/laravel-cors are removed
+ * (data/replacements.json). The app's middleware must point to the framework's classes, as in the Laravel 9 skeleton:
+ * - TrustProxies extends Illuminate\Http\Middleware\TrustProxies, and Request::HEADER_X_FORWARDED_ALL (gone with
+ *   Symfony 6) becomes the skeleton's list of the same headers;
+ * - \Fruitcake\Cors\HandleCors in the HTTP kernel becomes \Illuminate\Http\Middleware\HandleCors (same config/cors.php).
+ */
+final class LaravelNineBuiltinMiddlewareRule implements CodeRule
+{
+    /** What HEADER_X_FORWARDED_ALL meant, written as the Laravel 9 skeleton writes it. */
+    private const ALL_FORWARDED = "Request::HEADER_X_FORWARDED_FOR |\n        Request::HEADER_X_FORWARDED_HOST |\n        Request::HEADER_X_FORWARDED_PORT |\n        Request::HEADER_X_FORWARDED_PROTO |\n        Request::HEADER_X_FORWARDED_AWS_ELB";
+
+    public function id(): string
+    {
+        return 'laravel9-builtin-middleware';
+    }
+
+    public function title(): string
+    {
+        return 'Laravel 9: trusted proxies and CORS middleware from the framework (fideloper/proxy, fruitcake/laravel-cors removed)';
+    }
+
+    public function appliesTo(StepContext $step): bool
+    {
+        return $step->reachesLaravel(9);
+    }
+
+    public function apply(string $projectPath, StepContext $step): RuleOutcome
+    {
+        $changed = [];
+        $notes = [];
+
+        $proxies = "{$projectPath}/app/Http/Middleware/TrustProxies.php";
+        if (is_file($proxies)) {
+            $code = (string) file_get_contents($proxies);
+            $new = str_replace('use Fideloper\Proxy\TrustProxies as Middleware;', 'use Illuminate\Http\Middleware\TrustProxies as Middleware;', $code);
+            $new = preg_replace('/(protected\s+\$headers\s*=\s*)Request::HEADER_X_FORWARDED_ALL\s*;/', '$1' . self::ALL_FORWARDED . ';', $new) ?? $new;
+            if ($new !== $code) {
+                file_put_contents($proxies, $new);
+                $changed[] = 'app/Http/Middleware/TrustProxies.php';
+            }
+            if (str_contains($new, 'Fideloper\\')) {
+                $notes[] = 'app/Http/Middleware/TrustProxies.php still refers to Fideloper\\Proxy: point it to Illuminate\\Http\\Middleware\\TrustProxies by hand.';
+            }
+        }
+
+        $kernel = "{$projectPath}/app/Http/Kernel.php";
+        if (is_file($kernel)) {
+            $code = (string) file_get_contents($kernel);
+            $new = str_replace(['\Fruitcake\Cors\HandleCors::class', 'Fruitcake\Cors\HandleCors::class'], ['\Illuminate\Http\Middleware\HandleCors::class', 'Illuminate\Http\Middleware\HandleCors::class'], $code);
+            if ($new !== $code) {
+                file_put_contents($kernel, $new);
+                $changed[] = 'app/Http/Kernel.php';
+            }
+        }
+
+        foreach (PhpFiles::in($projectPath, ['app', 'config', 'routes', 'bootstrap']) as $relative => $absolute) {
+            if (in_array($relative, $changed, true)) {
+                continue;
+            }
+            $code = (string) file_get_contents($absolute);
+            if (preg_match('/Fideloper\\\\Proxy|Fruitcake\\\\Cors/', $code)) {
+                $notes[] = "{$relative} uses fideloper/proxy or fruitcake/laravel-cors, removed for Laravel 9: switch it to the framework's TrustProxies / HandleCors.";
+            }
+        }
+
+        return new RuleOutcome($changed, $notes);
+    }
+}

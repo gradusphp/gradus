@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace LaravelUpgrader\Tests\Unit;
 
 use LaravelUpgrader\Audit\UpgradeStep;
+use LaravelUpgrader\Upgrade\PackageReplacement;
 use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
+use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
+use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
 use LaravelUpgrader\Upgrade\StepContext;
 use LaravelUpgrader\Upgrade\TestRun;
 use PHPUnit\Framework\TestCase;
@@ -101,6 +104,102 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('{{ (int) abs($a->diffInDays($b)) }} giorni', $blade);
         self::assertStringContainsString('@if((int) abs($a->diffInDays($b)) > 30)', $blade);
         self::assertStringContainsString('<p>{{ $name }}</p>', $blade);
+    }
+
+    public function testLaravelNineMiddlewareComesFromTheFramework(): void
+    {
+        $this->file('app/Http/Middleware/TrustProxies.php', <<<'PHP'
+            <?php
+            namespace App\Http\Middleware;
+
+            use Fideloper\Proxy\TrustProxies as Middleware;
+            use Illuminate\Http\Request;
+
+            class TrustProxies extends Middleware
+            {
+                protected $proxies;
+
+                protected $headers = Request::HEADER_X_FORWARDED_ALL;
+            }
+            PHP);
+        $this->file('app/Http/Kernel.php', "<?php\nclass Kernel {\n    protected \$middleware = [\n        \\App\\Http\\Middleware\\TrustProxies::class,\n        \\Fruitcake\\Cors\\HandleCors::class,\n    ];\n}\n");
+
+        $rule = new LaravelNineBuiltinMiddlewareRule();
+        self::assertFalse($rule->appliesTo(self::laravelStep(9, 10)));
+        $outcome = $rule->apply($this->dir, self::laravelStep(8, 10));
+
+        self::assertEqualsCanonicalizing(['app/Http/Middleware/TrustProxies.php', 'app/Http/Kernel.php'], $outcome->changedFiles);
+        $proxies = $this->read('app/Http/Middleware/TrustProxies.php');
+        self::assertStringContainsString('use Illuminate\\Http\\Middleware\\TrustProxies as Middleware;', $proxies);
+        self::assertStringContainsString("protected \$headers = Request::HEADER_X_FORWARDED_FOR |\n        Request::HEADER_X_FORWARDED_HOST |", $proxies);
+        self::assertStringNotContainsString('HEADER_X_FORWARDED_ALL', $proxies);
+        self::assertStringContainsString('\\Illuminate\\Http\\Middleware\\HandleCors::class', $this->read('app/Http/Kernel.php'));
+        self::assertSame([], $outcome->notes);
+    }
+
+    public function testPackagesAreReplacedFromTheirMajor(): void
+    {
+        $names = static fn (array $rs) => array_map(static fn (PackageReplacement $r) => $r->describe(), $rs);
+        $installed = ['laravel/framework', 'fideloper/proxy', 'nunomaduro/larastan', 'laravel/legacy-factories'];
+
+        self::assertSame(['nunomaduro/larastan → larastan/larastan (renamed to larastan/larastan (same code, same configuration))'], $names(PackageReplacement::forStep($installed, 8)));
+        self::assertCount(2, PackageReplacement::forStep($installed, 10), 'fideloper/proxy goes from Laravel 9 on; legacy-factories is kept');
+    }
+
+    public function testRewordedFrameworkStringsKeepTheAppsTranslation(): void
+    {
+        $this->file('lang/it.json', "{\n    \"Reset Password\": \"Reimposta password\",\n    \"Reset Password Notification\": \"Imposta nuova password\",\n    \"Verify Email Address\": \"Verifica l'indirizzo email\"\n}\n");
+        $this->file('lang/de.json', "{\"Reset your password\": \"Schon da\", \"Reset Password Notification\": \"Alt\"}\n");
+
+        $rule = new TranslationKeysRule();
+        self::assertFalse($rule->appliesTo(self::laravelStep(9, 10)));
+        $outcome = $rule->apply($this->dir, self::laravelStep(12, 13));
+
+        self::assertSame(['lang/it.json'], $outcome->changedFiles, 'a translation the app already has for the new key is kept');
+        self::assertSame("{\n    \"Reset Password\": \"Reimposta password\",\n    \"Reset Password Notification\": \"Imposta nuova password\",\n    \"Reset your password\": \"Imposta nuova password\",\n"
+            . "    \"Verify Email Address\": \"Verifica l'indirizzo email\",\n    \"Verify your email address\": \"Verifica l'indirizzo email\"\n}\n", $this->read('lang/it.json'));
+    }
+
+    public function testPhpUnitAttributesAlreadyPresentAreNotAddedTwice(): void
+    {
+        $this->file('tests/Feature/HalfMigratedTest.php', <<<'PHP'
+            <?php
+            namespace Tests\Feature;
+
+            use PHPUnit\Framework\Attributes\DataProvider;
+
+            class HalfMigratedTest extends \Tests\TestCase
+            {
+                /**
+                 * Explains the cases.
+                 *
+                 * @dataProvider states
+                 */
+                #[DataProvider('states')]
+                public function test_described(string $s): void {}
+
+                /**
+                 * @dataProvider states
+                 * @group slow
+                 */
+                #[DataProvider('states')]
+                public function test_only_tags(string $s): void {}
+
+                /** @dataProvider states */
+                #[\PHPUnit\Framework\Attributes\DataProvider('states')]
+                public function test_one_line(string $s): void {}
+            }
+            PHP);
+
+        $step = self::laravelStep(12, 13, ['phpunit/phpunit' => '11.5.58'], ['phpunit/phpunit' => '12.5.45']);
+        (new PhpUnitAttributesRule())->apply($this->dir, $step);
+        $code = $this->read('tests/Feature/HalfMigratedTest.php');
+
+        self::assertSame(3, substr_count($code, "DataProvider('states')"), 'one attribute per method, as before');
+        self::assertStringNotContainsString('@dataProvider', $code);
+        self::assertStringContainsString("     * Explains the cases.\n     *\n     */\n    #[DataProvider('states')]\n    public function test_described", $code);
+        self::assertStringContainsString("#[\\PHPUnit\\Framework\\Attributes\\Group('slow')]\n    #[DataProvider('states')]\n    public function test_only_tags", $code);
+        self::assertStringContainsString("void {}\n\n    #[\\PHPUnit\\Framework\\Attributes\\DataProvider('states')]\n    public function test_one_line", $code);
     }
 
     public function testPhpUnitAnnotationsBecomeAttributes(): void

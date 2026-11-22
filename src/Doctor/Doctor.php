@@ -12,6 +12,7 @@ use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Console\BaselineCommand;
 use LaravelUpgrader\Data\VersionCatalog;
 use LaravelUpgrader\Project\ProjectInspector;
+use LaravelUpgrader\Upgrade\AppServer;
 use LaravelUpgrader\Upgrade\PhpBinaries;
 use LaravelUpgrader\Upgrade\Shell;
 use LaravelUpgrader\Upgrade\TestSuite;
@@ -289,6 +290,10 @@ final class Doctor
         $ok = count(array_filter($baseline->snapshots, static fn ($s) => !$s->failed() && $s->status < 400));
         $checks = [Check::ok(self::BASELINE, sprintf('Recorded %s: %d response(s), %d answering 2xx/3xx%s', substr($baseline->createdAt, 0, 10), count($baseline->snapshots), $ok,
             $baseline->laravelVersion !== null ? ", Laravel {$baseline->laravelVersion}" : ''))];
+        $port = (int) (parse_url($baseline->baseUrl, PHP_URL_PORT) ?: 0);
+        if ($port > 0 && !AppServer::isFree($port)) {
+            $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): the tool serves the app on that port, so that pages printing APP_URL match the baseline.');
+        }
         if ($baseline->login !== null) {
             if (TestUser::load($path) !== null) {
                 $checks[] = Check::ok(self::BASELINE, 'Signs in as the tool\'s test user, which exists');

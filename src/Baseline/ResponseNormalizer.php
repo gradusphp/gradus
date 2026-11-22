@@ -12,6 +12,12 @@ namespace LaravelUpgrader\Baseline;
 final class ResponseNormalizer
 {
     private const PATTERNS = [
+        // Relative times (Carbon's diffForHumans) move with the clock: "10 minutes ago", "3 giorni fa", "in 2 hours".
+        '/\b(\d+|an?|one|un[ao]?)\s+(seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+(ago|from now)\b/i' => '{time} $3',
+        '/\b(?:\d+|un[ao]?)\s+(second[oi]|minut[oi]|or[ae]|giorn[oi]|settiman[ae]|mes[ei]|ann[oi])\s+fa\b/i' => '{time} fa',
+        '/\bin\s+(?:\d+|an?)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b/i' => 'in {time}',
+        // Laravel 11+ health route (/up): "Response rendered in 10ms."
+        '/(Response rendered in )\d+(ms)/' => '$1{n}$2',
         // <meta name="csrf-token" content="…">
         '/(<meta\s+name=["\']csrf-token["\']\s+content=["\'])[^"\']*/i' => '$1{csrf}',
         // <input type="hidden" name="_token" value="…"> in either attribute order
@@ -90,6 +96,15 @@ final class ResponseNormalizer
         }
 
         $body = preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $body) ?? $body;
+
+        // Laravel 13 encodes JSON in pages (@js, Js::from) without escaping Unicode: "—" instead of "\u2014". Same value
+        // for JavaScript; decode the escapes of non-ASCII characters on both sides so only real changes remain.
+        // Inside JSON.parse('…') the escapes are doubled (\\u00e0): decoded too, the parsed value is the same.
+        $body = preg_replace_callback('/(?<!\\\\)(?:\\\\){1,2}u([0-9a-fA-F]{4})/', static function (array $m): string {
+            $code = hexdec($m[1]);
+
+            return $code < 0x80 || ($code >= 0xD800 && $code <= 0xDFFF) ? $m[0] : mb_chr($code, 'UTF-8');
+        }, $body) ?? $body;
         $body = self::withoutUniqids($body);
 
         // Indentation is the template engine's (Livewire 3's block markers shift it), not the page's content.

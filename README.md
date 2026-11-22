@@ -153,6 +153,24 @@ laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
 
 The run's position is kept in `.laravel-upgrader/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
 
+## What it knows how to upgrade
+
+Rules make deterministic, behavior-preserving edits, each one its own commit; known migrations go to your agent with instructions and a check of what is left. Every rule was found on a real app.
+
+| When | What the tool does |
+|---|---|
+| Laravel 9 | `fideloper/proxy` and `fruitcake/laravel-cors` removed: `TrustProxies` and the HTTP kernel point to the framework's middleware, `HEADER_X_FORWARDED_ALL` becomes the skeleton's header list |
+| Laravel 9 | `facade/ignition` → `spatie/laravel-ignition` |
+| Any step | Renamed or abandoned packages replaced by their successor: `nunomaduro/larastan` → `larastan/larastan`, `fzaninotto/faker` → `fakerphp/faker` (`data/replacements.json`) |
+| Laravel 11 | Duplicate route names: the name keeps pointing to the route it resolves to today (Laravel 11 resolves them the other way round) |
+| Laravel 11 (Carbon 3) | `diffIn*()` returns signed floats: wrapped to keep Carbon 2 results |
+| Laravel 11–13 | Framework strings reworded by a major ("Reset Password Notification" → "Reset your password" in 13) keep the app's translation; new strings to translate are listed (`data/translation-keys.json`) |
+| PHPUnit 12 | Doc-comment annotations (`@test`, `@dataProvider`, `@depends`, `@group`) → attributes, without duplicating the ones already there |
+| Laravel Excel 4 | Return types of the export concerns |
+| PHP 8.5 | `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too |
+| Livewire 2 → 3 | With `--agent`: migration instructions to your agent, and a check that no removed API is left (`emit`, `dispatchBrowserEvent`, `wire:model.defer`…) (`data/migrations.json`) |
+| Every step | Packages moved to the smallest compatible major, dev tools aligned with the target skeleton, PHP raised only when needed, locks valid on both PHP versions of a step |
+
 ## How the plan is built
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.

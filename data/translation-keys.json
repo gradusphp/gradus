@@ -1,0 +1,22 @@
+{
+    "_comment": "Strings the framework passes to __() / Lang::get(), as they change between Laravel majors. Found by diffing the translatable strings of laravel/framework's src/ between the last release of each major. renamed: the old string is the translation key apps have; the tool copies its translation to the new key (and keeps the old one, which may still be used elsewhere). added: new strings an app with its own translations should translate.",
+    "11": {
+        "renamed": {},
+        "added": {
+            "All rights reserved.": "footer of the default mail layout (Illuminate/Mail/resources/views/html/message.blade.php)"
+        }
+    },
+    "12": {
+        "renamed": {},
+        "added": {
+            "Pagination Navigation": "aria-label of the simple-tailwind and simple-bootstrap-5 pagination views"
+        }
+    },
+    "13": {
+        "renamed": {
+            "Reset Password Notification": "Reset your password",
+            "Verify Email Address": "Verify your email address"
+        },
+        "added": {}
+    }
+}

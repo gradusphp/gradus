@@ -15,8 +15,6 @@ use LaravelUpgrader\Baseline\RouteDiscovery;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Baseline\TestUserManager;
 use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Component\Process\Process;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Serves the working copy with the step's PHP binary (`artisan serve`, local only) and compares
@@ -49,13 +47,10 @@ final class BaselineVerifier
         if ($baseline->login === null || $baseline->login->username !== TestUser::EMAIL) {
             return null;
         }
-        $port = self::portFor($baseline->baseUrl);
-        $url = "http://127.0.0.1:{$port}";
-        $server = new Process([$php, 'artisan', 'serve', '--host=127.0.0.1', "--port={$port}", '--no-reload'], $this->path, null, null, null);
-        $server->start();
+        $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
             $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
-            self::waitUntilUp($http, $url, $server);
+            $url = $server->start($http);
             try {
                 $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
             } catch (LoginFailed $e) {
@@ -65,7 +60,7 @@ final class BaselineVerifier
 
             return $user->email;
         } finally {
-            $server->stop(3);
+            $server->stop();
         }
     }
 
@@ -73,14 +68,10 @@ final class BaselineVerifier
     public function verify(string $php): array
     {
         $baseline = Baseline::load($this->baselineDir);
-        $port = self::portFor($baseline->baseUrl);
-        $url = "http://127.0.0.1:{$port}";
-
-        $server = new Process([$php, 'artisan', 'serve', '--host=127.0.0.1', "--port={$port}", '--no-reload'], $this->path, null, null, null);
-        $server->start();
+        $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
             $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
-            self::waitUntilUp($http, $url, $server);
+            $url = $server->start($http);
 
             $session = [];
             if ($baseline->login !== null) {
@@ -100,56 +91,7 @@ final class BaselineVerifier
 
             return (new BaselineComparer())->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         } finally {
-            $server->stop(3);
+            $server->stop();
         }
-    }
-
-    /**
-     * The port the baseline was recorded on when it is free: pages that print APP_URL then match.
-     * Otherwise any free port.
-     */
-    private static function portFor(string $baseUrl): int
-    {
-        $port = (int) (parse_url($baseUrl, PHP_URL_PORT) ?: 0);
-        if ($port > 0 && self::isFree($port)) {
-            return $port;
-        }
-        $socket = stream_socket_server('tcp://127.0.0.1:0');
-        if ($socket === false) {
-            throw new UpgradeFailed('No free local port to serve the app on.');
-        }
-        $name = (string) stream_socket_get_name($socket, false);
-        fclose($socket);
-
-        return (int) substr($name, strrpos($name, ':') + 1);
-    }
-
-    private static function isFree(int $port): bool
-    {
-        $socket = @stream_socket_server("tcp://127.0.0.1:{$port}");
-        if ($socket === false) {
-            return false;
-        }
-        fclose($socket);
-
-        return true;
-    }
-
-    private static function waitUntilUp(HttpClientInterface $http, string $url, Process $server): void
-    {
-        $deadline = microtime(true) + 30;
-        while (microtime(true) < $deadline) {
-            if (!$server->isRunning()) {
-                throw new UpgradeFailed("artisan serve stopped:\n" . trim($server->getErrorOutput() . $server->getOutput()));
-            }
-            try {
-                $http->request('GET', $url . '/', ['max_redirects' => 0, 'timeout' => 5])->getStatusCode();
-
-                return;
-            } catch (\Throwable) {
-                usleep(300_000);
-            }
-        }
-        throw new UpgradeFailed("The app did not answer on {$url} within 30 seconds.");
     }
 }

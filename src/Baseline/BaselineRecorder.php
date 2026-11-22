@@ -20,6 +20,8 @@ final class BaselineRecorder
         // State-changing actions that old apps sometimes expose as GET links.
         '#(^|/)(toggle|activate|deactivate|approve|reject|send|resend|import|sync)(/|$|-)#i',
         '#(^|/|-)mark-?as#i', // mark-as-read, report-markassent
+        // Copies a record on every visit (seen: modelli/{modello}/duplicate as a GET link).
+        '#(^|/)(duplicate|clone|replicate|copy|archive|unarchive|restore|publish|unpublish|cancel|close|reopen)(/|$|-)#i',
         // Email confirmation links consume a token, and some sign the user out (seen: confirmEmail → Auth::logout()).
         '#(^|/)(confirm|verify)-?e?mail#i',
         '#(^|/)email/verify(/|$)#i',
@@ -70,8 +72,28 @@ final class BaselineRecorder
         $bodies = [];
         foreach (array_keys($paths) as $path) {
             [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
+            // A GET that redirects somewhere new on every visit creates something each time (seen: create-page making
+            // a draft and redirecting to /draft/{id}). Visiting it again during each step would change the data the
+            // other pages show: it is left out, like a delete link.
+            $location = $snapshots[$path]->location;
+            if ($location !== null && $snapshots[$path]->status >= 300 && $snapshots[$path]->status < 400) {
+                [$again] = $this->capture($baseUrl, $path);
+                if ($again->location !== null && $again->location !== $location) {
+                    unset($snapshots[$path], $bodies[$path]);
+                    $skipped[] = "{$path}: creates a record on every visit (redirects to {$location}, then to {$again->location}); exclude it or remove what it created";
+                    continue;
+                }
+            }
             if ($progress !== null) {
                 $progress($snapshots[$path]);
+            }
+        }
+
+        // What those routes created shows up in the pages recorded after them, not in the ones before: with them left
+        // out, the data no longer moves, so every page is recorded again from the same data.
+        if (count($snapshots) < count($paths)) {
+            foreach (array_keys($snapshots) as $path) {
+                [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
             }
         }
 

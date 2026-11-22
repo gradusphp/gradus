@@ -40,6 +40,14 @@ final class Composer
         $this->must($php, $args);
     }
 
+    /** @param list<string> $packages removed from composer.json only; the next update drops them from the lock */
+    public function remove(string $php, array $packages, bool $dev): void
+    {
+        if ($packages !== []) {
+            $this->must($php, ['remove', ...$packages, '--no-update', '--no-interaction', '--no-scripts', ...($dev ? ['--dev'] : [])]);
+        }
+    }
+
     /** Resolve the lock for this PHP (the lowest the step must still run on), whatever binary runs Composer. */
     public function setPlatformPhp(string $php, string $minor): void
     {
@@ -55,7 +63,15 @@ final class Composer
     /** Installs exactly what composer.lock says (switching to another branch's lock). */
     public function install(string $php): ShellResult
     {
-        return $this->run($php, ['install', '--no-interaction', '--no-progress']);
+        // Switching between locks of different majors: Composer's own process has already loaded the old framework's
+        // ComposerScripts (and its helper functions), so running the scripts there fails ("undefined function
+        // join_paths"). Install without scripts, then let a fresh process dump the autoloader and run them.
+        $install = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
+        if (!$install->ok()) {
+            return $install;
+        }
+
+        return $this->run($php, ['dump-autoload', '--no-interaction']);
     }
 
     /** Refreshes the lock's content hash after a config change, without touching any package. */

@@ -351,4 +351,30 @@ final class BaselineTest extends TestCase
         self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
         self::assertSame('{day} and {day-1}', \LaravelUpgrader\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
     }
+
+    public function testAGetThatCreatesARecordOnEveryVisitIsLeftOut(): void
+    {
+        $drafts = 24;
+        $http = new MockHttpClient(function (string $method, string $url) use (&$drafts) {
+            if (str_ends_with($url, '/books/x/create-page')) {
+                return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://app.test/books/x/draft/' . ++$drafts]]);
+            }
+            if (str_ends_with($url, '/login')) {
+                return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://app.test/']]);
+            }
+
+            return new MockResponse('<p>Created 10 minutes ago</p>', ['response_headers' => ['Content-Type' => 'text/html']]);
+        });
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), BaselineRecorder::DEFAULT_EXCLUDES);
+
+        $baseline = $recorder->record([
+            new Route(['GET', 'HEAD'], 'books/x/create-page', null, 'PageController@create', ['web']),
+            new Route(['GET', 'HEAD'], 'login', null, 'LoginController@show', ['web']),
+            new Route(['GET', 'HEAD'], 'books', null, 'BookController@index', ['web']),
+        ], 'http://app.test', '8.76.1');
+
+        self::assertSame(['/login', '/books'], array_keys($baseline->snapshots), 'a redirect that always goes to the same place is kept');
+        self::assertStringContainsString('creates a record on every visit', implode("\n", $baseline->skipped));
+        self::assertSame("<p>Created {time} ago</p>\n", $baseline->bodies["/books"]);
+    }
 }

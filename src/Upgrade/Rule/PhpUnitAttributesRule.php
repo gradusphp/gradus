@@ -63,8 +63,21 @@ final class PhpUnitAttributesRule implements CodeRule
                 if ($attributes === []) {
                     continue;
                 }
+                // Apps half-way through the migration have both the annotation and the attribute. A second identical
+                // attribute makes PHPUnit 12 run the data sets under clashing names, and some of them vanish.
+                $existing = self::existingAttributes($node);
+                $attributes = array_values(array_filter($attributes, static fn (string $a) => !in_array(self::key($a), $existing, true)));
                 $indent = self::indentBefore($code, $doc->getStartFilePos());
-                $replacement = $keptLines === null ? '' : $keptLines . "\n" . $indent;
+                if ($attributes === [] && $keptLines === null) {
+                    // Only annotations the attributes already state: drop the doc comment and its line.
+                    $lineStart = strrpos(substr($code, 0, $doc->getStartFilePos()), "\n");
+                    $lineStart = $lineStart === false ? 0 : $lineStart + 1;
+                    $start = trim(substr($code, $lineStart, $doc->getStartFilePos() - $lineStart)) === '' ? $lineStart : $doc->getStartFilePos();
+                    $end = $doc->getEndFilePos() + 1;
+                    $edits->replace($start, $end + (($code[$end] ?? '') === "\n" ? 1 : 0), '');
+                    continue;
+                }
+                $replacement = $keptLines === null ? '' : $keptLines . ($attributes === [] ? '' : "\n" . $indent);
                 $replacement .= implode("\n" . $indent, $attributes);
                 $edits->replace($doc->getStartFilePos(), $doc->getEndFilePos() + 1, $replacement);
             }
@@ -106,9 +119,44 @@ final class PhpUnitAttributesRule implements CodeRule
         }
 
         $text = implode("\n", $kept);
-        $empty = trim((string) preg_replace('#^/\*\*|\*/$|^\s*\*#m', '', $text)) === '';
+        $inner = preg_replace(['#^\s*/\*\*#', '#\*/\s*$#'], '', $text) ?? $text;
+        $empty = trim((string) preg_replace('#^\s*\*#m', '', $inner)) === '';
 
         return [$attributes, $empty ? null : $text, $unsupported];
+    }
+
+    /** @return list<string> "Class(value)" of the PHPUnit attributes the method already has, by short class name */
+    private static function existingAttributes(Stmt\ClassMethod $method): array
+    {
+        $keys = [];
+        foreach ($method->attrGroups as $group) {
+            foreach ($group->attrs as $attr) {
+                $name = $attr->name->getLast();
+                $args = array_map(static function ($arg): string {
+                    $v = $arg->value;
+                    if ($v instanceof \PhpParser\Node\Scalar\String_) {
+                        return $v->value;
+                    }
+                    if ($v instanceof \PhpParser\Node\Expr\ClassConstFetch && $v->class instanceof \PhpParser\Node\Name) {
+                        return ltrim($v->class->toString(), '\\');
+                    }
+
+                    return '?';
+                }, $attr->args);
+                $keys[] = $name . '(' . implode(',', $args) . ')';
+            }
+        }
+
+        return $keys;
+    }
+
+    /** The same key for an attribute this rule writes: "#[\PHPUnit\Framework\Attributes\DataProvider('x')]" → "DataProvider(x)". */
+    private static function key(string $attribute): string
+    {
+        preg_match('/Attributes\\\\(\w+)(?:\((.*)\))?\]$/', $attribute, $m);
+        $args = isset($m[2]) && $m[2] !== '' ? array_map(static fn (string $a) => trim(str_replace('::class', '', trim($a)), " '\\"), explode(',', $m[2])) : [];
+
+        return ($m[1] ?? '') . '(' . implode(',', $args) . ')';
     }
 
     private static function attribute(string $class, string $value): string

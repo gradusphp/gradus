@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LaravelUpgrader\Verify;
 
 use LaravelUpgrader\Baseline\Difference;
+use LaravelUpgrader\Baseline\LoginFailed;
 use LaravelUpgrader\Baseline\TestUser;
 use LaravelUpgrader\Baseline\TestUserManager;
 use LaravelUpgrader\Upgrade\AppLog;
@@ -126,11 +127,16 @@ final class ChangeVerifier
             }
             if ($verifier->available()) {
                 ($this->progress)('Comparing the change with the baseline…');
-                foreach ($verifier->verify($after) as $d) {
-                    if (isset($unstable[$d->subject]) && $d->severity !== Difference::INFO) {
-                        continue;
+                try {
+                    foreach ($verifier->verify($after) as $d) {
+                        if (isset($unstable[$d->subject]) && $d->severity !== Difference::INFO) {
+                            continue;
+                        }
+                        $result->differences[] = $d;
                     }
-                    $result->differences[] = $d;
+                } catch (UpgradeFailed | LoginFailed $e) {
+                    // It worked on the base: on the change, failing to serve or sign in is a finding, not a tool error.
+                    $result->problems[] = "The pages could not be compared on {$head} with PHP {$phpAfter}: " . $e->getMessage();
                 }
             }
             foreach (Migration::installed($lockAfter) as $migration) {
