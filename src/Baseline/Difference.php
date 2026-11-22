@@ -13,13 +13,14 @@ final class Difference
     /** Worth knowing, not a regression. */
     public const INFO = 'info';
 
-    /** @param list<string> $diff */
+    /** @param list<string> $diff @param string|null $newBodyHash the (normalized) body that differs, to tell two differences apart when the diff is too large to show */
     public function __construct(
         public readonly string $severity,
         public readonly string $kind,
         public readonly string $subject,
         public readonly string $message,
         public readonly array $diff = [],
+        public readonly ?string $newBodyHash = null,
     ) {
     }
 }

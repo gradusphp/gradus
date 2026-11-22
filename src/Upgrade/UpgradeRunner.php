@@ -235,7 +235,7 @@ final class UpgradeRunner
             // A page whose two new answers differ from each other changes on every request (a random reference code,
             // a render time): it says nothing about the baseline's age. Only identical differences mean it is stale.
             foreach ($persistent as $subject => $d) {
-                if ($d->kind === 'body_changed' && $first[$subject]->kind === 'body_changed' && $d->diff !== $first[$subject]->diff) {
+                if ($d->kind === 'body_changed' && $first[$subject]->kind === 'body_changed' && ($d->diff !== $first[$subject]->diff || $d->newBodyHash !== $first[$subject]->newBodyHash)) {
                     unset($persistent[$subject]);
                 }
             }

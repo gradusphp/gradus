@@ -192,7 +192,7 @@ final class BaselineComparer
             return; // only today's date and day counters moved since the baseline was recorded
         }
         if ($after->bodyHash !== $before->bodyHash) {
-            yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody));
+            yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody), sha1($newBody));
         }
     }
 
