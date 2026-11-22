@@ -24,6 +24,7 @@ use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
 use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
@@ -565,7 +566,7 @@ final class UpgradeRunner
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new InterventionImageCacheRule(), new VendorReturnTypesRule()], $context);
+        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new VendorReturnTypesRule()], $context);
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void

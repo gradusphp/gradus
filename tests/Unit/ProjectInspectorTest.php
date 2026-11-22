@@ -66,4 +66,25 @@ final class ProjectInspectorTest extends TestCase
         self::assertSame(['phpoffice/phpspreadsheet'], array_keys($indirect), 'direct requirements and packages without a PHP constraint are left out');
         self::assertSame(['version' => '1.30.8', 'php' => '>=7.4.0 <8.5.0', 'requiredBy' => ['maatwebsite/excel']], $indirect['phpoffice/phpspreadsheet']);
     }
+
+    public function testPackagesFromTheAppsOwnRepositoriesAreNotJudgedOnPackagist(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-local-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/packages/vendor/forked", 0777, true);
+        file_put_contents("{$dir}/packages/vendor/forked/composer.json", json_encode(['name' => 'vendor/forked']));
+        file_put_contents("{$dir}/composer.json", json_encode([
+            'require' => ['laravel/framework' => '^10.0', 'vendor/forked' => '^1.0', 'vendor/inline' => '1.0', 'vendor/public' => '^2.0'],
+            'repositories' => [
+                ['type' => 'path', 'url' => 'packages/*/*'],
+                ['type' => 'package', 'package' => ['name' => 'vendor/inline', 'version' => '1.0']],
+                ['type' => 'vcs', 'url' => 'https://example.invalid/fork.git'],
+            ],
+        ]));
+
+        $project = (new ProjectInspector())->inspect($dir);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        self::assertSame(['vendor/forked', 'vendor/inline'], $project->localPackages);
+        self::assertSame(['vendor/public'], array_keys($project->upgradablePackages()));
+    }
 }

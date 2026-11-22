@@ -10,6 +10,7 @@ use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
 use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
 use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
@@ -411,5 +412,41 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("\$object = (function () { \$img = app('image'); return \$img->make('a.png')->encode(); })();", $code);
         self::assertStringContainsString('Image::cache(function ($img) { return 1; })', $code, 'another shape is left as it is');
         self::assertStringContainsString('Logo.php:16: Image::cache()', implode("\n", $outcome->notes));
+    }
+
+    public function testRawSqlGoesToTheConnectionAsAString(): void
+    {
+        $this->file('app/Providers/AppServiceProvider.php', <<<'PHP'
+            <?php
+            namespace App\Providers;
+
+            use Illuminate\Support\Facades\DB;
+
+            class AppServiceProvider
+            {
+                public function boot($db)
+                {
+                    $db->statement($db->raw('PRAGMA foreign_keys = ON'));
+                    DB::select(DB::raw("select 1"));
+                    DB::connection('mysql')->statement(DB::raw('SET x = 1'));
+                    DB::table('users')->select(DB::raw('count(*) as n'))->get();
+                    $other->statement($db->raw('kept'));
+                }
+            }
+            PHP);
+        $rule = new RawExpressionQueriesRule();
+        self::assertFalse($rule->appliesTo(self::laravelStep(8, 9)));
+        $step = self::laravelStep(9, 10);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $outcome->changedFiles);
+        $code = $this->read('app/Providers/AppServiceProvider.php');
+        self::assertStringContainsString("\$db->statement('PRAGMA foreign_keys = ON');", $code);
+        self::assertStringContainsString('DB::select("select 1");', $code);
+        self::assertStringContainsString("DB::connection('mysql')->statement('SET x = 1');", $code);
+        self::assertStringContainsString("->select(DB::raw('count(*) as n'))", $code, 'the query builder still takes expressions');
+        self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
     }
 }
