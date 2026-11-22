@@ -133,7 +133,13 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 
 The agent only edits files. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
 
-The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate), and only a verified fix is committed, as a commit of its own. After `--agent-attempts` (default 3) the run stops and leaves the agent's changes uncommitted. Tasks and answers are kept in `.laravel-upgrader/agent/`.
+The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate) after every attempt.
+
+- **One cause at a time.** Hundreds of broken tests usually come from a handful of causes. The tool groups the problems by cause (same error, numbers and paths left out) and gives the agent the biggest one first, with the others listed for context.
+- **The packages' own upgrade notes.** For every package the step moved across a major, the sections of its `UPGRADE.md` between the old and the new major go with the task, so the agent follows the authors' list of breaking changes instead of guessing.
+- **Progress, not a fixed number of tries.** An attempt that leaves fewer problems and no new one is kept and committed ("progress: 140 → 60 problems left"), so a later attempt cannot spoil it. An attempt that does not is taken back, and the next one works on another cause. The run stops after `--agent-patience` attempts in a row without progress (default 2), or `--agent-attempts` in all (default 10). `--resume` picks up from the last progress.
+- **Quick checks.** After an attempt, the tests that failed run first; when none of them passes yet, the whole suite and the baseline are not run again for nothing.
+- Only the final, fully verified state ends the step, as a commit of its own. Tasks and answers are kept in `.laravel-upgrader/agent/`.
 
 ### Verify a change made elsewhere
 
@@ -188,6 +194,8 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 9 | `fideloper/proxy` and `fruitcake/laravel-cors` removed: `TrustProxies` and the HTTP kernel point to the framework's middleware, `HEADER_X_FORWARDED_ALL` becomes the skeleton's header list |
 | Any step | `intervention/imagecache` (abandoned) removed: `Image::cache(function ($image) { … })` becomes a direct `intervention/image` call returning the same image data |
 | Any step | A dev package that holds PHPUnit below what the new major's dev tools need (`dms/phpunit-arraysubset-asserts` vs Collision 8) is removed; the tests that used it are fixed like any failing test |
+| Laravel 11 | Doctrine DBAL removed: code still on `getDoctrineSchemaManager()` and friends is found and migrated to the `Schema` facade (by the agent, with the instructions) |
+| Laravel 11 (Passport 12) | `Passport::ignoreMigrations()` removed; an app that ran Passport's migrations from `vendor/` gets them copied under the same names |
 | Laravel 10 | `DB::statement(DB::raw(…))`, `$db->select($db->raw(…))` and other connection calls get the SQL string (expressions no longer cast to strings); the query builder's `select(DB::raw(…))` is left alone |
 | Any step | `--fork-unmaintained`: a package with no release for the new major (only its Laravel constraint is old) becomes a local `path` fork in `packages/`, its `illuminate/*` constraint widened, verified by tests and baseline. Packages from the app's own `path`/`package` repositories are not judged on Packagist |
 | Baseline | Rate-limited pages (429) are asked again after `Retry-After`; `laravel-debugbar` data is ignored |
