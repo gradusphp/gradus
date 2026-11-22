@@ -497,7 +497,7 @@ final class UpgradeRunner
         // major, which usually depends on fixed releases, and try again.
         $phpunitHeldBy = null;
         $skeletonPhpunit = null;
-        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 4; $attempt++) {
+        for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 8; $attempt++) {
             // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = $result->output . "\n" . $result->errorOutput;
@@ -580,7 +580,8 @@ final class UpgradeRunner
             $this->toReview[] = "roave/security-advisories refuses PHP {$step->from} (it has known vulnerabilities): the lock of {$step->label()} only installs on PHP {$step->to}. Switch the servers' PHP with this deploy.";
         }
         if (!$hash->ok()) {
-            throw new UpgradeFailed("composer update --lock failed:\n" . $hash->tail());
+            $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+            throw new UpgradeFailed("composer update --lock failed (composer.json restored):\n" . $hash->tail());
         }
         // A major gains support for newer PHP versions in its later releases (Laravel 8.25 turns PHP 8.1's deprecations
         // into exceptions; later 8.x releases do not): first the newest release of the framework's current major.
