@@ -153,6 +153,32 @@ laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
 
 The run's position is kept in `.laravel-upgrader/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
 
+### Decisions: the tool never guesses on your product's choices
+
+Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. The tool does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why:
+
+```
+Decision needed: intervention/image 2 (no release since May 2022) or its current major
+
+The packages for the new Laravel (laravolt/avatar) need intervention/image ^4.0; the app is on 2.x …
+
+Options:
+  * upgrade: Move to intervention/image ^4.0 and adapt the code that uses it
+      · The app's Image:: calls are rewritten for the new API (by the coding agent, verified by tests and baseline)
+      · Generated images (resized photos, avatars) can differ in bytes: the baseline will show those pages
+  - stay: Stay on intervention/image 2: the packages that need a newer one are kept as local forks
+      · intervention/image 2 gets no more fixes, and it decodes the images users upload
+
+Recommended: upgrade — security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
+Choose with: laravel-upgrader upgrade --resume --decide=intervention-image=upgrade (or another option).
+```
+
+- In a terminal the question is asked right there, the recommended option as default. With `-n`, in CI or from an agent, the run pauses and writes the same decision to `.laravel-upgrader/decision.json`; answer with `--decide=<id>=<option>` (several at once when a step has several).
+- `audit` lists the decisions it can foresee, so you can answer them before the run starts.
+- Every answer is kept for `--resume`, written in the step's commit ("Decided by the owner") and in the final report, next to what was recommended.
+- Recommendations follow one order: security first (no unmaintained code that handles user input), then packages maintained by their authors over forks, then fewer changes users can see, then less code to change.
+- What the options can do: keep a package as a local fork (`packages/`, its Laravel and Symfony constraints widened), remove it, replace it with its successor, require a new major, run the step on a newer PHP (the servers switch with that deploy), and hand guidance to the coding agent for the code. Known cases live in `data/decisions.json`; `--fork-unmaintained` answers "fork" for every package without a release.
+
 ## What it knows how to upgrade
 
 Rules make deterministic, behavior-preserving edits, each one its own commit; known migrations go to your agent with instructions and a check of what is left. Every rule was found on a real app.
