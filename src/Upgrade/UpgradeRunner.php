@@ -1186,6 +1186,11 @@ final class UpgradeRunner
             if ($logged !== []) {
                 $details[] = "### Errors the app logged meanwhile (storage/logs)\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $logged));
             }
+            // The environment, not the code: no agent can fix the PHP the app is served or tested with.
+            $all = implode("\n", $problems) . "\n" . implode("\n", $details);
+            if (preg_match('/Composer detected issues in your platform: ([^\n]*?)(?: in \/|\n|$)/', $all, $env)) {
+                throw new UpgradeFailed("The app does not run on PHP {$bin}: {$env[1]}\nThis is the environment, not the code: run the step with the PHP its lock needs (--php-binary), then upgrade --resume.", $all, false);
+            }
             throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true, new Breakage($failures, $missingTests, $pages, $residue, $suiteError));
         }
     }
