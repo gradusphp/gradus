@@ -88,7 +88,11 @@ final class Composer
     /** @param list<string> $args */
     private function run(string $php, array $args): ShellResult
     {
-        return $this->shell->run([$php, $this->composer, ...$args], $this->path, 1800, ['COMPOSER_NO_INTERACTION' => '1']);
+        // Scripts that call a bare `php artisan …` (not `@php`) run whatever `php` is first on PATH: put the step's
+        // PHP there, so the app is never booted by another version (seen: Akaunting's post-update-cmd on PHP 8.5).
+        $path = dirname($php) . PATH_SEPARATOR . (string) getenv('PATH');
+
+        return $this->shell->run([$php, $this->composer, ...$args], $this->path, 1800, ['COMPOSER_NO_INTERACTION' => '1', 'PATH' => $path]);
     }
 
     /** @param list<string> $args */

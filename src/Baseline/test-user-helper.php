@@ -2,7 +2,7 @@
 
 /*
  * laravel-upgrader test user helper. Runs INSIDE the app (its PHP binary, config and database), so it works with
- * whatever driver, hasher and user model the app has, from Laravel 9 to 13.
+ * whatever driver, hasher and user model the app has, from Laravel 8 to 13. Plain PHP 7.3 syntax: it runs on the app's PHP.
  *
  *   php test-user-helper.php <app path> <input.json>
  *   input: {"action": "candidates"|"create"|"remove", "email", "username", "password", "template"}
@@ -39,19 +39,23 @@ $pk = $model->getKeyName();
 $db = $model->getConnection();
 $schema = $db->getSchemaBuilder();
 $columns = $schema->getColumnListing($table);
-$has = static fn (string $c) => in_array($c, $columns, true);
+$has = static function (string $c) use ($columns) { return in_array($c, $columns, true); };
 $morphTypes = array_values(array_unique([$modelClass, $model->getMorphClass()]));
 $passwordColumn = method_exists($model, 'getAuthPasswordName') ? $model->getAuthPasswordName() : 'password';
 
-$allTables = static function () use ($schema): array {
+$allTables = static function () use ($schema, $db): array {
+    $names = [];
     if (method_exists($schema, 'getTables')) {            // Laravel 11+
-        return array_map(static fn ($t) => is_array($t) ? $t['name'] : $t->name, $schema->getTables());
+        $names = array_map(static function ($t) { return is_array($t) ? $t['name'] : $t->name; }, $schema->getTables());
+    } elseif (method_exists($schema, 'getAllTables')) {    // Laravel 8-10 (MySQL, SQLite, Postgres)
+        $names = array_map(static function ($t) { return (string) array_values((array) $t)[0]; }, $schema->getAllTables());
     }
-    if (method_exists($schema, 'getAllTables')) {          // Laravel 9-10 (MySQL, SQLite, Postgres)
-        return array_map(static fn ($t) => (string) array_values((array) $t)[0], $schema->getAllTables());
-    }
+    // The database lists prefixed names (ak_user_roles); the query builder adds the prefix itself.
+    $prefix = $db->getTablePrefix();
 
-    return [];
+    return array_map(static function (string $n) use ($prefix) {
+        return $prefix !== '' && strpos($n, $prefix) === 0 ? substr($n, strlen($prefix)) : $n;
+    }, $names);
 };
 
 /** Tables that point to a user: [table => [column, morph?]] */
@@ -97,7 +101,7 @@ $remove = static function () use ($db, $table, $pk, $identity, $references, $mor
     foreach (['password_resets', 'password_reset_tokens'] as $resets) {
         try {
             $db->table($resets)->where('email', $email)->delete();
-        } catch (Throwable) {
+        } catch (Throwable $ignored) {
         }
     }
     $deleted[$table] = $db->table($table)->whereIn($pk, $ids)->delete();
@@ -134,7 +138,7 @@ if ($action === 'remove') {
 
 if ($action === 'candidates') {
     // Most privileged active users first: Spatie role permissions, then admin flags and levels.
-    $rows = $db->table($table)->get()->map(static fn ($r) => (array) $r)->filter($isActive)->filter(static fn ($r) => ($r['email'] ?? null) !== $email);
+    $rows = $db->table($table)->get()->map(static function ($r) { return (array) $r; })->filter($isActive)->filter(static function ($r) use ($email) { return ($r['email'] ?? null) !== $email; });
     $score = [];
     foreach ($rows as $row) {
         $s = 0;
@@ -177,7 +181,7 @@ $template = (array) $template;
 $row = $template;
 unset($row[$pk]);
 $changed = [];
-$set = static function (string $column, mixed $value) use (&$row, &$changed, $has): void {
+$set = static function (string $column, $value) use (&$row, &$changed, $has): void {
     if ($has($column) || array_key_exists($column, $row)) {
         $row[$column] = $value;
         $changed[$column] = true;
@@ -224,6 +228,8 @@ if (isset($input['prefer_id']) && $input['prefer_id'] !== '' && !$db->table($tab
     $row[$pk] = is_numeric($input['prefer_id']) ? (int) $input['prefer_id'] : (string) $input['prefer_id'];
 }
 $id = null;
+$before = $row;
+$collisions = [];
 for ($attempt = 0; $attempt < 15; $attempt++) {
     try {
         if (array_key_exists($pk, $row)) {
@@ -257,13 +263,16 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
         // Duplicate: MySQL names the value, SQLite the columns ("UNIQUE constraint failed: users.alias"), Postgres the key.
         $colliding = [];
         if (preg_match("/Duplicate entry '([^']*)'/", $message, $m)) {
-            $colliding = array_keys(array_filter($row, static fn ($v, $c) => is_string($v) && $v !== '' && str_contains($m[1], $v), ARRAY_FILTER_USE_BOTH));
+            $colliding = array_keys(array_filter($row, static function ($v, $c) use ($m) { return is_string($v) && $v !== '' && str_contains($m[1], $v); }, ARRAY_FILTER_USE_BOTH));
         } elseif (preg_match('/UNIQUE constraint failed: ([\w., ]+)/', $message, $m) || preg_match('/Key \(([\w, ]+)\)=/', $message, $m)) {
-            $colliding = array_map(static fn (string $c) => trim(str_contains($c, '.') ? substr($c, strrpos($c, '.') + 1) : $c), explode(',', $m[1]));
+            $colliding = array_map(static function (string $c) { return trim(str_contains($c, '.') ? substr($c, strrpos($c, '.') + 1) : $c); }, explode(',', $m[1]));
         }
-        $colliding = array_values(array_filter($colliding, static fn ($c) => $c !== $pk && $c !== $passwordColumn && is_string($row[$c] ?? null) && $row[$c] !== ''));
+        $colliding = array_values(array_filter($colliding, static function ($c) use ($pk, $passwordColumn, $row) { return $c !== $pk && $c !== $passwordColumn && is_string($row[$c] ?? null) && $row[$c] !== ''; }));
         if ($colliding !== []) {
-            $row[$colliding[0]] = substr((string) $row[$colliding[0]], 0, 40) . '-lu' . bin2hex(random_bytes(3));
+            // Not random: a test user created again (after the last upgrade removed it) gets the same values, so
+            // pages that show them (a profile slug in the menu) match the baseline.
+            $collisions[$colliding[0]] = ($collisions[$colliding[0]] ?? 0) + 1;
+            $row[$colliding[0]] = substr((string) $before[$colliding[0]], 0, 40) . '-lu' . substr(md5($colliding[0] . '#' . $collisions[$colliding[0]]), 0, 6);
             continue;
         }
         $out(['error' => 'Could not insert the test user: ' . substr($message, 0, 300)]);
@@ -276,7 +285,7 @@ if ($id === null) {
 // Permissions usually live next to the user: copy the template's rows in link tables (roles, permissions, teams…).
 $copied = [];
 foreach ($references() as $other => [$column, $morph, $cols]) {
-    $structural = array_filter($cols, static fn (string $c) => !preg_match('/^(id|.*_id|model_type|created_at|updated_at|team_id|.*_type)$/', $c));
+    $structural = array_filter($cols, static function (string $c) { return !preg_match('/^(id|.*_id|model_type|created_at|updated_at|team_id|.*_type)$/', $c); });
     if (count($cols) > 5 || $structural !== []) {
         continue; // content, not a link table
     }
@@ -291,7 +300,7 @@ foreach ($references() as $other => [$column, $morph, $cols]) {
         try {
             $db->table($other)->insert($link);
             $copied[$other] = ($copied[$other] ?? 0) + 1;
-        } catch (Throwable) {
+        } catch (Throwable $ignored) {
         }
     }
 }

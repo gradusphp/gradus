@@ -22,6 +22,12 @@ final class BaselineRecorder
         '#(^|/|-)mark-?as#i', // mark-as-read, report-markassent
         // Copies a record on every visit (seen: modelli/{modello}/duplicate as a GET link).
         '#(^|/)(duplicate|clone|replicate|copy|archive|unarchive|restore|publish|unpublish|cancel|close|reopen)(/|$|-)#i',
+        // Install, update or switch modules and apps from a GET link (seen: Akaunting's apps/{alias}/uninstall and
+        // install/updates/run/{alias}/{version}, which stopped the server).
+        '#(^|/)(enable|disable|install|uninstall|upgrade|run|execute|deploy|migrate|seed)(/|$|-)#i',
+        '#(^|/)updates?/(run|install|download|unzip|copy|finish|post)#i',
+        // Status changes as GET links that redirect back to the same page (seen: Akaunting's bills/{id}/paid, /cancelled).
+        '#(^|/)(paid|unpaid|cancelled|canceled|received|voided|refunded|mark-?paid|mark-?sent)(/|$)#i',
         // Email confirmation links consume a token, and some sign the user out (seen: confirmEmail → Auth::logout()).
         '#(^|/)(confirm|verify)-?e?mail#i',
         '#(^|/)email/verify(/|$)#i',
