@@ -33,6 +33,7 @@ final class UpgradeCommand extends Command
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
+            ->addOption('fork-unmaintained', null, InputOption::VALUE_NONE, 'Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
@@ -123,6 +124,7 @@ final class UpgradeCommand extends Command
                 agentAttempts: $attempts,
                 agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
                 resume: (bool) $input->getOption('resume'),
+                forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
             )) === 0 ? self::SUCCESS : self::FAILURE;
         } catch (UpgradeFailed $e) {
             $io->error(['Upgrade stopped.', $e->getMessage()]);

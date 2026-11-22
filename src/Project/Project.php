@@ -25,6 +25,8 @@ final class Project
         public readonly array $devOnlyPackages = [],
         /** @var array<string, array{version: string, php: string, requiredBy: list<string>}> locked packages not required directly, with a PHP constraint */
         public readonly array $indirectPhpConstraints = [],
+        /** @var list<string> Packages composer.json takes from its own repositories (a "path" fork, a "package" entry), not from Packagist. */
+        public readonly array $localPackages = [],
     ) {
     }
 
@@ -33,7 +35,9 @@ final class Project
     {
         return array_filter(
             $this->dependencies,
-            static fn (Dependency $d) => $d->name !== 'laravel/framework' && str_contains($d->name, '/'),
+            // A package from the app's own repositories (a fork kept in packages/) is the app's code: Packagist does
+            // not decide which Laravel it supports, its composer.json does.
+            fn (Dependency $d) => $d->name !== 'laravel/framework' && str_contains($d->name, '/') && !in_array($d->name, $this->localPackages, true),
         );
     }
 }

@@ -32,6 +32,8 @@ final class UpgradeOptions
         public readonly int $agentTimeout = 1800,
         /** Continue a stopped run from .laravel-upgrader/upgrade-state.json. */
         public readonly bool $resume = false,
+        /** A package with no release for the new major is kept as a local fork (packages/), its Laravel constraint widened. */
+        public readonly bool $forkUnmaintained = false,
     ) {
     }
 }

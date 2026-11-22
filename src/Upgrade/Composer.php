@@ -48,6 +48,13 @@ final class Composer
         }
     }
 
+    /** Adds a "path" repository (a local fork) ahead of Packagist, so it provides its package. */
+    public function addPathRepository(string $php, string $relative): void
+    {
+        $name = 'local-' . preg_replace('/[^a-z0-9]+/', '-', strtolower($relative));
+        $this->must($php, ['config', '--no-plugins', "repositories.{$name}", json_encode(['type' => 'path', 'url' => $relative, 'options' => ['symlink' => false]])]);
+    }
+
     public function allowPlugin(string $php, string $plugin): void
     {
         $this->must($php, ['config', '--no-plugins', "allow-plugins.{$plugin}", 'true']);

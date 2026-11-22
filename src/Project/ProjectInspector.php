@@ -53,7 +53,41 @@ final class ProjectInspector
             autoloadedFileCount: count($composer['autoload']['files'] ?? []),
             devOnlyPackages: $devOnly,
             indirectPhpConstraints: self::indirectPhpConstraints($lock, $dependencies),
+            localPackages: self::localPackages($path, $composer),
         );
+    }
+
+    /**
+     * Names of the packages composer.json's repositories provide: "path" repositories (their composer.json, globs
+     * allowed) and inline "package" definitions. VCS repositories are left out: their name needs a clone.
+     *
+     * @return list<string>
+     */
+    private static function localPackages(string $path, array $composer): array
+    {
+        $names = [];
+        foreach ((array) ($composer['repositories'] ?? []) as $repository) {
+            if (!is_array($repository)) {
+                continue;
+            }
+            if (($repository['type'] ?? null) === 'path' && is_string($repository['url'] ?? null)) {
+                $url = str_starts_with($repository['url'], '/') ? $repository['url'] : "{$path}/{$repository['url']}";
+                foreach (glob(rtrim($url, '/') . '/composer.json') ?: [] as $file) {
+                    $name = self::readJson($file)['name'] ?? null;
+                    if (is_string($name)) {
+                        $names[] = $name;
+                    }
+                }
+            } elseif (($repository['type'] ?? null) === 'package') {
+                foreach (isset($repository['package']['name']) ? [$repository['package']] : (array) ($repository['package'] ?? []) as $package) {
+                    if (is_string($package['name'] ?? null)) {
+                        $names[] = $package['name'];
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /** @return array<string, string> package name → normalized version ("10.48.25") */

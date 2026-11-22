@@ -55,7 +55,8 @@ final class DuplicateRouteNamesRule implements CodeRule
 
         $byName = [];
         foreach ($routes as $route) {
-            if ($route['name'] !== null) {
+            // "api." is a group's name prefix on routes that have no name of their own: nothing calls route('api.').
+            if ($route['name'] !== null && !str_ends_with($route['name'], '.')) {
                 $byName[$route['name']][] = $route;
             }
         }

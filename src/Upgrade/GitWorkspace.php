@@ -54,6 +54,14 @@ final class GitWorkspace
         return trim($this->git(['status', '--porcelain', '--untracked-files=no'])->output) !== '';
     }
 
+    /** New files to include in the next commit (a local fork of a package). @param list<string> $paths */
+    public function add(array $paths): void
+    {
+        if ($paths !== []) {
+            $this->mustGit(['add', '--', ...$paths]);
+        }
+    }
+
     /** @param list<string> $paths files to add (forced, so a gitignored composer.lock can be tracked), or [] for tracked changes */
     public function commit(string $message, array $paths = []): ?string
     {

@@ -54,6 +54,8 @@ final class UpgradeRunner
     // The run's working set, set up by execute().
     private string $path = '';
     private UpgradeOptions $options;
+    /** @var list<string> local forks made in this step, removed again when the step's dependencies are rolled back */
+    private array $forks = [];
     private ProjectInspector $inspector;
     private GitWorkspace $git;
     private PhpBinaries $binaries;
@@ -479,7 +481,7 @@ final class UpgradeRunner
             [$require, $requireDev] = $this->constraintsFor($project, $next, $php, $bin);
         } catch (UpgradeFailed $e) {
             // Replacements already edited composer.json: leave the tree as the last commit, so --resume can start.
-            $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+            $this->restoreComposerFiles();
             throw $e;
         }
         $require += $replacementConstraints['require'];
@@ -555,7 +557,7 @@ final class UpgradeRunner
             $this->toReview[] = "Laravel {$next} was installed with --no-security-blocking (--allow-insecure-intermediate): never deploy this commit.";
         }
         if (!$result->ok()) {
-            $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+            $this->restoreComposerFiles();
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
@@ -590,7 +592,7 @@ final class UpgradeRunner
             }
         }
         if (!$hash->ok()) {
-            $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+            $this->restoreComposerFiles();
             throw new UpgradeFailed("composer update --lock failed (composer.json restored):\n" . $hash->tail());
         }
         // A major gains support for newer PHP versions in its later releases (Laravel 8.25 turns PHP 8.1's deprecations
@@ -602,7 +604,7 @@ final class UpgradeRunner
             $frameworkNow = self::locked($path)['laravel/framework'] ?? null;
             // Only releases Composer blocks for vulnerabilities would run on the new PHP: the step joins the next major.
             if (!$latest->ok() && str_contains($latest->output . $latest->errorOutput, 'affected by security advisories')) {
-                $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+                $this->restoreComposerFiles();
                 throw new MergePhpStep("The newest Laravel {$frameworkBefore} release for PHP {$step->to} needs dependencies blocked for vulnerabilities:\n" . $latest->tail(15));
             }
             // A failed update writes nothing: the step goes on with the lock as it is.
@@ -635,7 +637,7 @@ final class UpgradeRunner
             }
             $result = $composer->update($newBin, false, $only);
             if (!$result->ok()) {
-                $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
+                $this->restoreComposerFiles();
                 // A release that works on the new PHP may need more than the old one (Laravel Excel 4 needs 8.3,
                 // PhpSpreadsheet 1.x refuses 8.5): no lock installs on both ends, so the step goes through that PHP.
                 if (str_contains($result->output . $result->errorOutput, 'affected by security advisories')) {
@@ -750,6 +752,12 @@ final class UpgradeRunner
                     continue;
                 }
             }
+            if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true) && $this->options->forkUnmaintained
+                && ($fork = $this->forkLocally($project->path, $name, $major, $bin)) !== null) {
+                $this->io->writeln("  {$name}: no release for Laravel {$major}; kept as a local fork in {$fork}, its Laravel constraint widened.");
+                $this->toReview[] = "{$name} has no release for Laravel {$major} ({$verdict->note}): it is now a local fork in {$fork} (composer.json repositories), the installed code with its illuminate/* constraint widened. The tests and the baseline verified it; from now on the app maintains it, or replaces it.";
+                continue;
+            }
             if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
                 // How far the app can go with it: a target the package supports is a decision too (stop there for now).
                 $reachable = null;
@@ -761,7 +769,8 @@ final class UpgradeRunner
                     }
                 }
                 throw new UpgradeFailed("{$name}: {$verdict->note} This needs a decision (replace or remove the package) before upgrading."
-                    . ($reachable !== null ? " It supports Laravel {$reachable}: upgrade --target={$reachable} goes that far with it." : ''));
+                    . ($reachable !== null ? " It supports Laravel {$reachable}: upgrade --target={$reachable} goes that far with it." : '')
+                    . ' If its code still works and only its Laravel constraint is old, --fork-unmaintained keeps it as a local fork, verified by the tests and the baseline.');
             }
             if ($verdict->status === PackageVerdict::UNKNOWN) {
                 $this->notes[] = "{$name}: {$verdict->note}";
@@ -965,7 +974,9 @@ final class UpgradeRunner
     /** @param list<string> $paths */
     private function commit(string $message, array $paths = []): ?string
     {
+        $this->git->add($this->forks);
         $sha = $this->git->commit($message, $paths);
+        $this->forks = [];
         if ($sha !== null) {
             $this->commits[] = "{$sha} " . strtok($message, "\n");
         }
@@ -1016,6 +1027,51 @@ final class UpgradeRunner
         $this->commit('Composer: allow the plugins the lock already uses (' . implode(', ', $plugins) . ')', ['composer.json', 'composer.lock']);
         $this->io->writeln('  Composer plugins allowed (they ran before Composer 2.2 asked): ' . implode(', ', $plugins));
         $this->toReview[] = 'Composer plugins allowed in composer.json: ' . implode(', ', $plugins) . '. They already ran before Composer 2.2; keep only those you trust.';
+    }
+
+    /**
+     * Copies the installed package into packages/<name>, widens its illuminate/* and laravel/framework constraints to
+     * the new major and adds a path repository for it. The installed version stays its version, so the app's own
+     * constraint still matches. Returns the fork's folder, or null when the package is not installed.
+     */
+    private function forkLocally(string $path, string $name, int $major, string $bin): ?string
+    {
+        $source = "{$path}/vendor/{$name}";
+        $json = is_file("{$source}/composer.json") ? json_decode((string) file_get_contents("{$source}/composer.json"), true) : null;
+        $version = self::locked($path)[$name] ?? null;
+        if (!is_array($json) || $version === null) {
+            return null;
+        }
+        $relative = "packages/{$name}";
+        $target = "{$path}/{$relative}";
+        if (!is_dir($target)) {
+            $this->shell->mustRun(['mkdir', '-p', dirname($target)], $path, 30);
+            $this->shell->mustRun(['cp', '-R', $source, $target], $path, 120);
+            $this->shell->run(['rm', '-rf', "{$target}/.git"], $path, 30);
+        }
+        foreach (['require', 'require-dev'] as $section) {
+            foreach ($json[$section] ?? [] as $package => $constraint) {
+                if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
+                    $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
+                }
+            }
+        }
+        $json['version'] = ltrim($version, 'v');
+        file_put_contents("{$target}/composer.json", json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        $this->forks[] = $target;
+        $this->composer->addPathRepository($bin, $relative);
+
+        return $relative;
+    }
+
+    /** Back to the last commit's composer.json and lock, without the local forks this step made. */
+    private function restoreComposerFiles(): void
+    {
+        $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $this->path, 60);
+        foreach ($this->forks as $fork) {
+            $this->shell->run(['rm', '-rf', $fork], $this->path, 60);
+        }
+        $this->forks = [];
     }
 
     /** @return array{dev: bool, constraint: string}|null how composer.json requires a package */
