@@ -20,6 +20,7 @@ final class Application extends SymfonyApplication
             new BaselineCompareCommand(),
             new UpgradeCommand(),
             new DoctorCommand(),
+            new VerifyCommand(),
             new TestUserCreateCommand(),
             new TestUserRemoveCommand(),
             new AgentsCommand(),

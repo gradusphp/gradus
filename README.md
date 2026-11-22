@@ -87,6 +87,9 @@ laravel-upgrader test-user:remove /path/to/copy           # remove it (done auto
 # Is the copy ready to upgrade? Exit code 1 when something must be fixed first (--json for agents)
 laravel-upgrader doctor /path/to/copy --php=8.3 --agent=claude
 
+# Verify a change made elsewhere (a Laravel Shift PR, a colleague's branch) against its base
+laravel-upgrader verify /path/to/copy --base=main -o verify.md
+
 # AI agents found on this machine
 laravel-upgrader agents
 laravel-upgrader agents --test=claude
@@ -131,6 +134,15 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 The agent only edits files. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
 
 The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate), and only a verified fix is committed, as a commit of its own. After `--agent-attempts` (default 3) the run stops and leaves the agent's changes uncommitted. Tasks and answers are kept in `.laravel-upgrader/agent/`.
+
+### Verify a change made elsewhere
+
+```bash
+git checkout shift-12345            # a Laravel Shift pull request, a colleague's upgrade branch, a manual composer update
+laravel-upgrader verify . --base=main -o verify.md
+```
+
+`verify` checks a change the tool did not make, with the same checks as `upgrade`: it installs the base's lock and runs the tests there, then installs the change's lock and compares the tests by name (new failures, tests that stopped running), the baseline (recorded on the base; pages that already differ on the base are not blamed on the change), code still using an API the change's packages removed, and errors the app logged. It also catches a lock that does not install on the PHP the change claims to support. Nothing is committed; the copy ends on the branch it was on. `-o` writes the report as Markdown, ready to paste into the pull request.
 
 ### Resume after a stop
 

@@ -52,6 +52,12 @@ final class Composer
         return $this->run($php, ['update', ...$packages, '--with-all-dependencies', '--no-interaction', '--no-progress', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
     }
 
+    /** Installs exactly what composer.lock says (switching to another branch's lock). */
+    public function install(string $php): ShellResult
+    {
+        return $this->run($php, ['install', '--no-interaction', '--no-progress']);
+    }
+
     /** Refreshes the lock's content hash after a config change, without touching any package. */
     public function updateLockHash(string $php): ShellResult
     {

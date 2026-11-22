@@ -742,8 +742,8 @@ final class UpgradeRunner
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
     }
 
-    /** @return array<string, string> */
-    private static function locked(string $path): array
+    /** @return array<string, string> locked package versions, without the leading v */
+    public static function locked(string $path): array
     {
         $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
         $versions = [];
