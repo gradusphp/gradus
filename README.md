@@ -163,7 +163,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 9 | `facade/ignition` → `spatie/laravel-ignition` |
 | Any step | Overrides of library methods get the native return type the library now declares (Symfony 6 under Laravel 9, Laravel 10's contracts): without it the class no longer loads |
 | Any step | A direct requirement whose smaller compatible major does not resolve (a conflict with the new major, or only releases blocked for vulnerabilities) moves to its newest compatible major (`barryvdh/laravel-dompdf` 2 → 3, `doctrine/dbal` 2 → 4) |
-| PHP steps | `config.platform.php` is the newest patch of the minor; when `roave/security-advisories` refuses the old PHP altogether, the lock is resolved for the new one and the deploy must switch PHP |
+| PHP steps | `config.platform.php` is the newest patch of the minor; `roave/security-advisories`, which refuses every PHP patch with known vulnerabilities, is removed for the upgrade (Composer blocks vulnerable releases itself) and listed to require again |
 | Any step | Renamed or abandoned packages replaced by their successor: `nunomaduro/larastan` → `larastan/larastan`, `fzaninotto/faker` → `fakerphp/faker` (`data/replacements.json`) |
 | Laravel 11 | Duplicate route names: the name keeps pointing to the route it resolves to today (Laravel 11 resolves them the other way round) |
 | Laravel 11 (Carbon 3) | `diffIn*()` returns signed floats: wrapped to keep Carbon 2 results |

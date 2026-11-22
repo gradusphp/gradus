@@ -570,14 +570,16 @@ final class UpgradeRunner
         // when the current lock already installs on the new PHP, no package moves at all.
         $composer->setPlatformPhp($newBin, $this->platformVersion($step->from));
         $hash = $composer->updateLockHash($newBin);
-        // roave/security-advisories forbids every PHP with known vulnerabilities, PHP 8.1 included: no lock that
-        // keeps it can install on the old PHP, so this one is resolved for the new PHP (deploy and switch together).
-        $newFloor = false;
+        // roave/security-advisories conflicts with every PHP patch that has known vulnerabilities, the old PHP included:
+        // no lock that keeps it installs on both ends (or on a catalog patch older than its list). Composer itself
+        // blocks vulnerable packages, so it leaves for the upgrade and is required again at the end.
         if (!$hash->ok() && preg_match('/roave\/security-advisories(?: \S+)? conflicts with php/', preg_replace('/\s+/', ' ', $hash->output . ' ' . $hash->errorOutput))) {
-            $composer->setPlatformPhp($newBin, $this->platformVersion($step->to));
-            $hash = $composer->updateLockHash($newBin);
-            $newFloor = true;
-            $this->toReview[] = "roave/security-advisories refuses PHP {$step->from} (it has known vulnerabilities): the lock of {$step->label()} only installs on PHP {$step->to}. Switch the servers' PHP with this deploy.";
+            $roave = self::requiredIn($path, 'roave/security-advisories');
+            if ($roave !== null) {
+                $composer->remove($newBin, ['roave/security-advisories'], $roave['dev']);
+                $hash = $composer->updateLockHash($newBin);
+                $this->toReview[] = "roave/security-advisories was removed: it refuses PHP {$step->from} (known vulnerabilities), so no lock with it installs on both versions. Composer blocks vulnerable releases itself; once servers run a patched PHP {$step->to}, require it again: composer require --dev roave/security-advisories:{$roave['constraint']}.";
+            }
         }
         if (!$hash->ok()) {
             $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $path, 60);
@@ -638,15 +640,13 @@ final class UpgradeRunner
                 throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
             }
         }
-        $old = $newFloor ? [] : self::platformFailures($composer->checkPlatformReqs($oldBin));
+        $old = self::platformFailures($composer->checkPlatformReqs($oldBin));
         if ($old !== []) {
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
         $this->commit("{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
         $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_starts_with($n, 'composer.json config.platform.php is ')));
-        $this->notes[] = $newFloor
-            ? 'composer.json config.platform.php is ' . $this->platformVersion($step->to) . ": the lock installs on PHP {$step->to} only."
-            : 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
+        $this->notes[] = 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
         $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
@@ -998,6 +998,19 @@ final class UpgradeRunner
         $this->commit('Composer: allow the plugins the lock already uses (' . implode(', ', $plugins) . ')', ['composer.json', 'composer.lock']);
         $this->io->writeln('  Composer plugins allowed (they ran before Composer 2.2 asked): ' . implode(', ', $plugins));
         $this->toReview[] = 'Composer plugins allowed in composer.json: ' . implode(', ', $plugins) . '. They already ran before Composer 2.2; keep only those you trust.';
+    }
+
+    /** @return array{dev: bool, constraint: string}|null how composer.json requires a package */
+    private static function requiredIn(string $path, string $package): ?array
+    {
+        $json = json_decode((string) file_get_contents("{$path}/composer.json"), true);
+        foreach (['require' => false, 'require-dev' => true] as $key => $dev) {
+            if (isset($json[$key][$package])) {
+                return ['dev' => $dev, 'constraint' => (string) $json[$key][$package]];
+            }
+        }
+
+        return null;
     }
 
     /** The newest patch of a PHP minor (8.1 → 8.1.34): packages such as roave/security-advisories refuse old patches. */
