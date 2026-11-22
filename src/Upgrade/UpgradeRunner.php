@@ -1324,7 +1324,7 @@ final class UpgradeRunner
         // through its own dependencies (pragmarx/countries-laravel → ia-collection → carbon 2 → symfony/translation ≤6).
         $locked = self::locked($this->path);
         foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
-            if (!preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ([a-z0-9_.-]+\/[a-z0-9_.-]+) ([^ ]+) -> found [^ ]+?\[[^\]]*\] but (?:it|these) conflicts? with your root composer\.json require \(([^)]+)\)/', $problem, $m, PREG_SET_ORDER)) {
+            if (!preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ([a-z0-9_.-]+\/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but (?:it|these) conflicts? with your root composer\.json require \(([^)]+)\)/', $problem, $m, PREG_SET_ORDER)) {
                 continue;
             }
             preg_match_all('/Root composer\.json requires ([a-z0-9_.-]+\/[a-z0-9_.-]+)/', $problem, $roots);
