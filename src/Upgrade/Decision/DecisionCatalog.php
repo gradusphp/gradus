@@ -54,21 +54,46 @@ final class DecisionCatalog
                 continue;
             }
             $dependents = array_values(array_unique($dependents));
-            $fill = static fn (string $text) => strtr($text, ['{needs}' => $needs, '{dependents}' => implode(', ', $dependents)]);
-            $options = [];
-            foreach ($entry['options'] as $o) {
-                $options[] = new DecisionOption(
-                    $o['id'],
-                    $fill($o['label']),
-                    array_map($fill, $o['consequences']),
-                    array_map(static fn (array $action) => array_map($fill, $action), $o['actions']),
-                );
-            }
 
-            return [new Decision($id, $fill($entry['title']), $fill($entry['problem']), $options, $entry['recommended'], $entry['why']), $dependents];
+            return [self::fromEntry($id, $entry, $needs, $dependents), $dependents];
         }
 
         return null;
+    }
+
+    /**
+     * A known decision before Composer runs: the upgrade is about to move the package across that major on its own
+     * (the new constraint is the newest compatible release, nothing forces it).
+     */
+    public function forBump(string $package, string $installed, string $newConstraint): ?Decision
+    {
+        foreach ($this->known as $id => $entry) {
+            if ($entry['package'] !== $package || (int) ltrim($installed, 'v') >= (int) $entry['below']
+                || !preg_match('/(\d+)/', $newConstraint, $m) || (int) $m[1] < (int) $entry['below']) {
+                continue;
+            }
+
+            return self::fromEntry($id, $entry, $newConstraint, []);
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $entry @param list<string> $dependents */
+    private static function fromEntry(string $id, array $entry, string $needs, array $dependents): Decision
+    {
+        $fill = static fn (string $text) => strtr($text, ['{needs}' => $needs, '{dependents}' => $dependents === [] ? 'none so far' : implode(', ', $dependents)]);
+        $options = [];
+        foreach ($entry['options'] as $o) {
+            $options[] = new DecisionOption(
+                $o['id'],
+                $fill($o['label']),
+                array_map($fill, $o['consequences']),
+                array_map(static fn (array $action) => array_map($fill, $action), $o['actions']),
+            );
+        }
+
+        return new Decision($id, $fill($entry['title']), $fill($entry['problem']), $options, $entry['recommended'], $entry['why']);
     }
 
     /**

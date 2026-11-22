@@ -36,6 +36,15 @@ final class DecisionTest extends TestCase
         self::assertStringContainsString('--decide=intervention-image=upgrade', $decision->describe());
     }
 
+    public function testAKnownChoiceIsAskedBeforeTheToolMovesThePackageAcrossThatMajor(): void
+    {
+        $catalog = new DecisionCatalog();
+        $d = $catalog->forBump('intervention/image', '2.5.1', '^4.0');
+        self::assertSame('intervention-image', $d?->id);
+        self::assertNull($catalog->forBump('intervention/image', '2.5.1', '^2.7'), 'staying on the major needs no decision');
+        self::assertNull($catalog->forBump('intervention/image', '3.1.0', '^4.0'), 'only from below the major the entry is about');
+    }
+
     public function testAKnownChoiceDoesNotApplyOnceTheAppIsOnTheNewMajor(): void
     {
         self::assertNull((new DecisionCatalog())->known(self::MONICA_FAILURE, ['intervention/image' => '^4.0'], ['intervention/image' => '4.4.1']));

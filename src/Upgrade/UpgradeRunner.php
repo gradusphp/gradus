@@ -862,6 +862,25 @@ final class UpgradeRunner
                 $this->notes[] = "{$name}: {$verdict->note}";
             }
             if ($verdict->suggestedConstraint !== null) {
+                // A known choice (data/decisions.json) the bump would make on the owner's behalf: ask it.
+                if ($verdict->dependency->installed !== null && ($known = $this->decisions->forBump($name, $verdict->dependency->installed, $verdict->suggestedConstraint)) !== null) {
+                    try {
+                        $option = $this->decide($known);
+                    } catch (NeedsDecision $pending) {
+                        $undecided = [...$undecided, ...$pending->decisions];
+                        continue;
+                    }
+                    $hasRequire = false;
+                    foreach ($option->actions as $action) {
+                        if ($action[0] === 'agent') {
+                            $this->agentHints[] = $action[1];
+                        }
+                        $hasRequire = $hasRequire || $action[0] === 'require';
+                    }
+                    if (!$hasRequire) {
+                        continue; // staying on the installed major: its constraint is left as it is
+                    }
+                }
                 $verdict->dependency->dev ? $dev[$name] = $verdict->suggestedConstraint : $require[$name] = $verdict->suggestedConstraint;
             }
         }
