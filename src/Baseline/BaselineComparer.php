@@ -192,6 +192,19 @@ final class BaselineComparer
             return; // only today's date and day counters moved since the baseline was recorded
         }
         if ($after->bodyHash !== $before->bodyHash) {
+            // The same lines in another order: a list the query does not sort (the database picks the order), not
+            // content that changed. Worth a look, never breakage.
+            $sorted = static function (string $body): array {
+                $lines = explode("\n", trim($body));
+                sort($lines);
+
+                return $lines;
+            };
+            if ($sorted($oldBody) === $sorted($newBody)) {
+                yield new Difference(Difference::WARNING, 'body_reordered', $path, 'Same content in another order (a list without a fixed sort?).', LineDiff::diff($oldBody, $newBody, 2, 12), sha1($newBody));
+
+                return;
+            }
             yield new Difference(Difference::WARNING, 'body_changed', $path, 'Response body changed.', LineDiff::diff($oldBody, $newBody), sha1($newBody));
         }
     }

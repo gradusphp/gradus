@@ -75,6 +75,8 @@ final class DateShift
         $derived = [
             '{week-mon}' => $day->modify('monday this week'),
             '{week-sun}' => $day->modify('sunday last week'),
+            '{week-end}' => $day->modify('sunday this week'),
+            '{week-sat}' => $day->modify('saturday this week'),
             '{month-first}' => $day->modify('first day of this month'),
             '{month-last}' => $day->modify('last day of this month'),
         ];

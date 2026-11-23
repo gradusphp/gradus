@@ -356,6 +356,8 @@ final class BaselineTest extends TestCase
         $weekNow = new \DateTimeImmutable('2026-11-23T10:00:00Z');
         self::assertTrue(\LaravelUpgrader\Baseline\DateShift::equivalent('<input id="defaultWeekStart" value="2026-11-16" /> from 2026-11-01', '<input id="defaultWeekStart" value="2026-11-23" /> from 2026-11-01', $weekThen, $weekNow));
 
+        self::assertTrue(\LaravelUpgrader\Baseline\DateShift::equivalent("Dal 16/11/2026\nal 22/11/2026", "Dal 23/11/2026\nal 29/11/2026", $weekThen, $weekNow), 'this week, Monday to Sunday');
+
         // Dates computed from today move with it; fixed dates stay.
         $o = "dataDal: '2026-08-21', dataAl: '2026-12-21', fattura 2025-03-04, scade 20/12/2026";
         $n = "dataDal: '2026-08-22', dataAl: '2026-12-22', fattura 2025-03-04, scade 21/12/2026";

@@ -268,6 +268,8 @@ final class UpgradeRunner
             $first = self::significant($this->inScope($this->verifier->verify($phpBinary)));
             $second = $first === [] ? [] : self::significant($this->inScope($this->verifier->verify($phpBinary)));
             $persistent = array_intersect_key($second, $first);
+            // A list in another order says nothing about the baseline's age: such a page is unstable, not stale.
+            $persistent = array_filter($persistent, static fn (Difference $d) => $d->kind !== 'body_reordered');
             // A page whose two new answers differ from each other changes on every request (a random reference code,
             // a render time): it says nothing about the baseline's age. Only identical differences mean it is stale.
             foreach ($persistent as $subject => $d) {
@@ -1359,7 +1361,7 @@ final class UpgradeRunner
     private function inScope(array $differences): array
     {
         return $this->options->baselineScope === 'status'
-            ? array_values(array_filter($differences, static fn (Difference $d) => $d->kind !== 'body_changed'))
+            ? array_values(array_filter($differences, static fn (Difference $d) => !in_array($d->kind, ['body_changed', 'body_reordered'], true)))
             : $differences;
     }
 
@@ -1432,7 +1434,7 @@ final class UpgradeRunner
                 // The sign-in worked before the step: a login page that no longer shows its form is the app breaking.
                 $verified = [new Difference(Difference::ERROR, 'login_failed', $this->verifierLoginPath(), 'Signing in no longer works: ' . $e->getMessage(), self::pageHint($e->getMessage()))];
             }
-            $differences = array_values(array_filter($this->inScope($verified), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
+            $differences = array_values(array_filter($this->inScope($verified), fn (Difference $d) => !(in_array($d->kind, ['body_changed', 'body_reordered'], true) && in_array($d->subject, $this->unstable, true))));
             $errors = array_values(array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR));
             foreach ($errors as $d) {
                 $pages[$d->subject] = $d->message . ($d->diff !== [] ? ' ' . trim((string) current($d->diff)) : '');
