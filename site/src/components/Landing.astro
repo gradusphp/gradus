@@ -111,6 +111,11 @@ const github = 'https://github.com/lockstep-php/lockstep';
       </dl>
     </section>
 
+    <section class="trust wrap" aria-labelledby="trust-title">
+      <h2 id="trust-title">{t.trust.title}</h2>
+      <ul>{t.trust.items.map((i) => <li>{i}</li>)}</ul>
+    </section>
+
     <section class="proof wrap" aria-labelledby="proof-title">
       <h2 id="proof-title">{t.proof.title}</h2>
       <p class="section-lead">{t.proof.lead}</p>
@@ -131,11 +136,6 @@ const github = 'https://github.com/lockstep-php/lockstep';
         ))}
       </div>
       <p class="fine">{t.proof.note}</p>
-    </section>
-
-    <section class="trust wrap" aria-labelledby="trust-title">
-      <h2 id="trust-title">{t.trust.title}</h2>
-      <ul>{t.trust.items.map((i) => <li>{i}</li>)}</ul>
     </section>
 
     <section class="shift wrap" aria-labelledby="shift-title">
