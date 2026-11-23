@@ -68,4 +68,23 @@ final class RectorTest extends TestCase
         self::assertCount(2, $rector->laravelRulesFor(8, 12, false), 'Request::get() → input() is only proposed');
         self::assertSame([], $rector->laravelRulesFor(13, 13, true));
     }
+
+    public function testVendorFilesThatWarnWhenLoadedAreFound(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-vdep-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/vendor/acme/safe/lib", 0777, true);
+        mkdir("{$dir}/vendor/composer", 0777, true);
+        file_put_contents("{$dir}/vendor/acme/safe/lib/functions.php", "<?php\nfunction safe_x(string \$a = null) {}\n");
+        file_put_contents("{$dir}/vendor/composer/autoload_files.php", "<?php\nreturn ['x' => " . var_export("{$dir}/vendor/acme/safe/lib/functions.php", true) . "];\n");
+
+        $found = (new DeprecationScan())->vendorAtLoad($dir, PHP_BINARY);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        if (PHP_VERSION_ID < 80400) {
+            self::assertSame([], $found);
+
+            return;
+        }
+        self::assertSame(['acme/safe'], array_keys($found));
+    }
 }

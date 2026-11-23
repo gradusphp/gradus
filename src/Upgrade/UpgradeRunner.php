@@ -904,6 +904,49 @@ final class UpgradeRunner
         }
     }
 
+    /**
+     * Packages that print deprecation warnings on the new PHP as soon as Composer loads them (thecodingmachine/safe
+     * 1.x on PHP 8.4): the app's own requirements move to their newest compatible major when that resolves; the
+     * others, and those held back by another package, are listed.
+     */
+    private function vendorDeprecations(UpgradeStep $step, string $bin): void
+    {
+        $found = (new DeprecationScan($this->shell))->vendorAtLoad($this->path, $bin);
+        if ($found === []) {
+            return;
+        }
+        $project = $this->inspector->inspect($this->path);
+        $moved = [];
+        foreach ($found as $package => $warning) {
+            $dependency = $project->dependencies[$package] ?? null;
+            $verdict = $dependency !== null ? ($this->compatibility->check([$package => $dependency], $this->laravelMajorNow(), $step->to)[$package] ?? null) : null;
+            $latest = $verdict?->latestCompatible;
+            if ($dependency !== null && $latest !== null && preg_match('/(\d+)/', $dependency->constraint, $c) && (int) ltrim($latest, 'v') > (int) $c[1]) {
+                $constraint = '^' . (int) ltrim($latest, 'v') . '.0';
+                $this->composer->require($bin, [$package => $constraint], $dependency->dev);
+                $result = $this->composer->update($bin, false, [$package]);
+                if ($result->ok()) {
+                    $moved[] = "{$package} {$constraint}";
+                    continue;
+                }
+                $this->restoreComposerFiles();
+                $holder = preg_match('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? ' . preg_quote($package, '/') . ' /', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $h) ? $h[1] : null;
+                $this->toReview[] = "{$package} prints deprecation warnings on PHP {$step->to} as soon as it loads ({$warning}); its {$constraint} does not install" . ($holder !== null ? " because {$holder} requires the old one" : '') . '. Where errors are displayed, they break the response headers: replace or update ' . ($holder ?? $package) . '.';
+                continue;
+            }
+            $this->toReview[] = "{$package} prints deprecation warnings on PHP {$step->to} as soon as it loads ({$warning}), and no newer major fixes it here. Where errors are displayed (APP_DEBUG), they break the response headers.";
+        }
+        if ($moved !== []) {
+            $this->io->writeln('  Moved for PHP ' . $step->to . ' (deprecation warnings when loaded): ' . implode(', ', $moved) . '.');
+            $this->commit("{$step->label()}: " . implode(', ', $moved) . " (they printed deprecation warnings when loaded on PHP {$step->to})", ['composer.json', 'composer.lock']);
+        }
+    }
+
+    private function laravelMajorNow(): int
+    {
+        return (int) explode('.', ltrim(self::locked($this->path)['laravel/framework'] ?? '0', 'v'))[0];
+    }
+
     /** rector-laravel's removals and renames for the majors the step crosses (data/rector.json, "laravel"). */
     private function applyRectorLaravel(UpgradeStep $step, string $bin, string $php): void
     {
@@ -1035,6 +1078,7 @@ final class UpgradeRunner
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
         $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
         $this->applyRector($step, $newBin);
+        $this->vendorDeprecations($step, $newBin);
     }
 
     /**
