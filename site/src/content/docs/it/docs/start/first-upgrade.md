@@ -1,0 +1,79 @@
+---
+title: Il tuo primo upgrade
+description: Da zero a un branch da rivedere, in quattro comandi.
+sidebar:
+  order: 3
+---
+
+Per un'app tipica conta un'ora o due; per la maggior parte del tempo il tool lavora da solo.
+
+## 1. Crea la copia di lavoro
+
+```bash
+lockstep init ~/code/myapp --copy-database --php=8.1
+```
+
+`--php` è il PHP su cui girano oggi i tuoi server di produzione. `init` **legge soltanto** `~/code/myapp`, e fa questo:
+
+| Passo | Cosa succede |
+|---|---|
+| Copia | `git clone` in `~/code/myapp-upgrade` (`--into` per scegliere), sul branch su cui è il progetto. Il push dalla copia è disattivato. `.env`, `sftp-config.json` e i file non tracciati **non** vengono copiati; `composer.lock` e gli asset front-end compilati (`public/build`, `public/mix-manifest.json`) sì. |
+| `.env` | Scritto per la copia: il suo database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, i database Redis 14/15 con un prefisso proprio, `APP_URL` su una porta locale. Chiavi, segreti e token dei servizi esterni (Stripe, AWS, Pusher, Sentry…) sono **vuoti**, così la copia non può addebitare, inviare o sincronizzare niente. `APP_KEY` resta: i dati cifrati devono restare leggibili. I valori non vengono mai stampati. |
+| Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
+| Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. |
+| Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`lockstep@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.lockstep/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
+| Controlli | Parte `doctor`. Sistema ciò che segna con ✗ prima dell'upgrade. |
+
+Se un passo fallisce, `init` dice perché e tiene ciò che ha fatto; sistema la causa e rilancialo su una cartella nuova.
+
+## 2. Guarda il piano
+
+```bash
+lockstep audit ~/code/myapp-upgrade --php=8.1
+```
+
+Sola lettura. Mostra i passi, i pacchetti che bloccano, le vulnerabilità note e le **decisioni** che vede già. Puoi rispondere subito: l'audit stampa le opzioni `--decide`.
+
+## 3. Aggiorna
+
+```bash
+lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
+```
+
+Su un nuovo branch `lockstep/laravel-13`, un commit per ogni modifica. Per ogni passo:
+
+1. **Dipendenze.** I pacchetti passano alla major che supporta l'arrivo, quelli abbandonati vengono sostituiti dal loro successore.
+2. **Regole.** Modifiche al codice deterministiche, ognuna con il suo commit.
+3. **Verifica.** I test, confrontati per nome con l'esecuzione prima dell'upgrade, e la baseline, pagina per pagina.
+4. **L'agente**, solo quando qualcosa si è rotto: una causa alla volta, con le note di upgrade dei pacchetti stessi. Un tentativo che lascia meno problemi viene committato; uno che non lo fa viene annullato.
+
+Senza `--agent`, l'esecuzione si ferma dove il codice va cambiato e dice cosa; lo sistemi tu e fai `--resume`.
+
+### Quando si ferma per una decisione
+
+Alcune scelte spettano a te. Il tool spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
+
+```bash
+lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
+```
+
+Vedi [Decisioni](/it/docs/guides/decisions/).
+
+### Quando si ferma
+
+Dice perché, e ogni commit fatto fin lì resta sul branch. Vedi [Stop e ripresa](/it/docs/guides/resume/).
+
+## 4. Rivedi e rilascia
+
+Alla fine il riepilogo elenca cosa rivedere: le decisioni prese, i pacchetti in fork, i commit dell'agente, le differenze delle pagine (`.lockstep/review/`) e le deprecazioni rimaste per il prossimo PHP.
+
+```bash
+cd ~/code/myapp-upgrade
+git log --oneline main..lockstep/laravel-13
+```
+
+Leggi il branch commit per commit, come la pull request di un collega. Poi portalo nel tuo progetto (`git fetch ~/code/myapp-upgrade lockstep/laravel-13` dal progetto), fai il deploy del codice e cambia il PHP dei server con quel deploy, come indica il riepilogo.
+
+## Aprire la copia nel browser
+
+La copia è una normale app Laravel: servila con Valet (`valet link myapp-upgrade && valet isolate php@8.5`), Herd o `php artisan serve`, e imposta `APP_URL` nel suo `.env` a quell'indirizzo. Mail e code restano spente. Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.

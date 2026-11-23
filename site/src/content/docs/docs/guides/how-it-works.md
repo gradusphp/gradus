@@ -1,0 +1,48 @@
+---
+title: How an upgrade works
+description: How the plan is built, what happens in every step, and the rules the tool applies on its own.
+sidebar:
+  order: 1
+---
+
+## The plan
+
+One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports, or to `--target-php` if you choose one (it must still receive security fixes). Release dates come from [Supported versions](/docs/reference/versions/).
+
+Intermediate majors that have no release free of known vulnerabilities are crossed in the same step as the next one, for example `Laravel 8 → 12 (via 9, 10, 11)`: Composer 2.9+ refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. To verify every major on its own, in a sandbox, pass `--allow-insecure-intermediate`.
+
+Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target framework release. Clashes that only appear when the whole tree resolves are caught by a Composer dry run.
+
+## Every step
+
+1. **Rules that need the old version**, before anything moves (duplicate route names keep pointing to the route they resolve to today).
+2. **Dependencies.** `laravel/framework`, the packages found incompatible, and the skeleton's tool versions, then one `composer update -W`. Composer never runs with `--no-security-blocking`.
+3. **Code rules** for each major crossed. They edit the exact spots found through the PHP syntax tree, so diffs stay minimal; what they find but cannot change safely is listed for review.
+4. **PHP steps** resolve the lock for the lowest PHP of the step and check that it installs on both versions, so the code can be deployed before the servers switch PHP.
+5. **Verification**: tests by name, baseline page by page, code still on a removed API, errors the app logged.
+6. **Your agent**, if something broke and `--agent` is set. See [Your coding agent](/docs/guides/agent/).
+
+The run stops at the first regression it cannot fix and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
+
+## What the tool changes on its own
+
+Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app.
+
+- **PHP deprecations with [Rector](https://getrector.com)**, compatibility rules only: implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backticks (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior are only proposed, as a diff.
+- **Removed Laravel APIs with [rector-laravel](https://github.com/driftingly/rector-laravel)**, curated: Swift → Symfony mail (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), spatial columns (11)… Its `dispatch_now()` → `dispatch_sync()` is left out on purpose: `dispatch_sync()` serializes queued jobs, the tool's own rule keeps them in the process.
+- **Carbon 3**: `diffIn*()` now returns signed floats; calls are wrapped to keep Carbon 2's results.
+- **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
+- **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
+- **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`.
+- **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string.
+- **Laravel 11**: duplicate route names, Passport's migrations, Doctrine DBAL usage found for the agent.
+- **Framework strings** reworded by a major keep the app's translation.
+- **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads.
+- **Packages** renamed or abandoned are replaced by their successor; Composer plugins the lock uses are allowed.
+- **Livewire 2 → 3**: instructions to your agent, and a check that no removed API is left.
+
+The full, generated list is in [Rules and data](/docs/reference/rules/).
+
+## At the end
+
+Deprecated code left for the final PHP is found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP. The test user is removed. The summary lists everything to review.

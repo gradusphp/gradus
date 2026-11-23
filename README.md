@@ -2,7 +2,7 @@
 
 Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
 
-> Status: early development (0.1.0). Audit, client report, behavioral baseline, step-by-step upgrade and the agent loop work, and are tested end to end on real Laravel 9 and 10 apps. The rule set is still small: apps that use packages without a rule may stop and need your agent or a manual fix.
+> Status: early development (0.1.0). Tested end to end on real Laravel 8, 9, 10 and 12 apps, including four open-source ones (BookStack, Koel, Monica, Akaunting) taken from Laravel 8 to 13 and PHP 8.5. Apps that use packages without a rule may stop and need your agent or a manual fix.
 
 ## Why
 

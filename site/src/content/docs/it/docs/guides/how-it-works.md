@@ -1,0 +1,48 @@
+---
+title: Come funziona un upgrade
+description: Come si costruisce il piano, cosa succede in ogni passo, e le regole che il tool applica da solo.
+sidebar:
+  order: 1
+---
+
+## Il piano
+
+Una major di Laravel alla volta. PHP viene alzato solo quando la major successiva lo richiede, alla versione più alta supportata da entrambe le major, così ogni stato intermedio è una combinazione supportata. Alla fine PHP arriva alla versione più recente supportata dal Laravel di arrivo, oppure a `--target-php` se ne scegli una (deve ricevere ancora patch di sicurezza). Le date di rilascio sono in [Versioni supportate](/it/docs/reference/versions/).
+
+Le major intermedie che non hanno nessuna release priva di vulnerabilità note vengono attraversate nello stesso passo della successiva, per esempio `Laravel 8 → 12 (via 9, 10, 11)`: Composer 2.9+ si rifiuta di installarle, e tanto non andrebbero mai in produzione. Le modifiche al codice vengono comunque applicate una major alla volta, un commit ciascuna, così una regressione si può far risalire alla sua major. Per verificare ogni major da sola, in una sandbox, passa `--allow-insecure-intermediate`.
+
+I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vincoli su `illuminate/*` e PHP, i conflitti, e le dipendenze che condivide con la release del framework di arrivo. I conflitti che emergono solo risolvendo l'intero albero vengono presi da una prova a vuoto di Composer.
+
+## Ogni passo
+
+1. **Le regole che hanno bisogno della versione vecchia**, prima che si muova qualcosa (i nomi di rotta duplicati continuano a puntare alla rotta a cui puntano oggi).
+2. **Dipendenze.** `laravel/framework`, i pacchetti trovati incompatibili e le versioni degli strumenti dello skeleton, poi un solo `composer update -W`. Composer non gira mai con `--no-security-blocking`.
+3. **Regole di codice** per ogni major attraversata. Modificano i punti esatti trovati attraverso l'albero sintattico di PHP, così i diff restano minimi; ciò che trovano ma non possono cambiare con sicurezza viene elencato da rivedere.
+4. **I passi PHP** risolvono il lock per il PHP più basso del passo e controllano che si installi su entrambe le versioni, così il codice può andare in produzione prima che i server cambino PHP.
+5. **Verifica**: test per nome, baseline pagina per pagina, codice rimasto su API rimosse, errori registrati dall'app.
+6. **Il tuo agente**, se qualcosa si è rotto e c'è `--agent`. Vedi [Il tuo agente](/it/docs/guides/agent/).
+
+L'esecuzione si ferma alla prima regressione che non riesce a correggere e lascia il branch con tutti i commit fatti fin lì. I test che svuotano il database (`RefreshDatabase`) girano solo su un database in memoria oppure con `--test-db-is-disposable`.
+
+## Cosa cambia il tool da solo
+
+Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale.
+
+- **Deprecazioni di PHP con [Rector](https://getrector.com)**, solo regole di compatibilità: parametri implicitamente nullable (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backtick (8.5)… Ogni correzione vale anche sul PHP che i server lasciano. Le regole che possono cambiare il comportamento vengono solo proposte, come diff.
+- **API di Laravel rimosse con [rector-laravel](https://github.com/driftingly/rector-laravel)**, selezionate: mail da Swift a Symfony (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), colonne spaziali (11)… La sua conversione `dispatch_now()` → `dispatch_sync()` è esclusa apposta: `dispatch_sync()` serializza i job in coda, la regola del tool li tiene nel processo.
+- **Carbon 3**: `diffIn*()` ora restituisce float con segno; le chiamate vengono avvolte per tenere i risultati di Carbon 2.
+- **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
+- **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
+- **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`.
+- **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL.
+- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, uso di Doctrine DBAL trovato per l'agente.
+- **Le stringhe del framework** riformulate da una major mantengono la traduzione dell'app.
+- **I tipi di ritorno** che le librerie ora dichiarano vengono aggiunti agli override dell'app, altrimenti la classe non si carica più.
+- **I pacchetti** rinominati o abbandonati vengono sostituiti dal loro successore; i plugin di Composer che il lock usa vengono autorizzati.
+- **Livewire 2 → 3**: istruzioni al tuo agente, e un controllo che non resti nessuna API rimossa.
+
+L'elenco completo, generato, è in [Regole e dati](/it/docs/reference/rules/).
+
+## Alla fine
+
+Il codice deprecato rimasto per il PHP finale viene cercato con `php -l` (non viene eseguito niente dell'app): funziona oggi e si rompe alla prossima major di PHP. L'utente di test viene rimosso. Il riepilogo elenca tutto ciò che va rivisto.

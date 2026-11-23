@@ -1,0 +1,335 @@
+---
+import '@fontsource/overpass/400.css';
+import '@fontsource/overpass/600.css';
+import '@fontsource/overpass/800.css';
+import '@fontsource/overpass-mono/400.css';
+import { copy, apps, steps, type Lang } from '../i18n/landing';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = copy[lang];
+const base = lang === 'en' ? '' : `/${lang}`;
+const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
+const github = 'https://github.com/lockstep-php/lockstep';
+---
+<!doctype html>
+<html lang={t.htmlLang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{t.title}</title>
+  <meta name="description" content={t.description} />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate" hreflang="en" href="/" />
+  <link rel="alternate" hreflang="it" href="/it/" />
+  <meta property="og:title" content={t.title} />
+  <meta property="og:description" content={t.description} />
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href={`${base}/`} aria-label="Lockstep">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10h26" class="r-l"/><path d="M3 22h26" class="r-p"/><path d="M10 7v18M22 7v18" class="r-bar"/></svg>
+      <span>Lockstep</span>
+    </a>
+    <nav>
+      <a href={`${base}/docs/start/introduction/`}>{t.nav.docs}</a>
+      <a href={github}>{t.nav.github}</a>
+      <a href={t.nav.otherHref} hreflang={lang === 'en' ? 'it' : 'en'} lang={lang === 'en' ? 'it' : 'en'}>{t.nav.other}</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <h1>{t.hero.title}</h1>
+      <p class="lead">{t.hero.lead}</p>
+      <div class="actions">
+        <a class="btn primary" href={t.hero.primaryHref}>{t.hero.primary}</a>
+        <a class="btn" href={t.hero.secondaryHref}>{t.hero.secondary}</a>
+      </div>
+
+      <figure class="track-figure">
+        <ol class="track" aria-label={t.hero.diagramCaption}>
+          <li class="stop">
+            <span class="lv"><b>8</b></span>
+            <span class="pv"><b>8.1</b></span>
+          </li>
+          {steps.map((s, i) => {
+            const lvMoves = s.laravel[0] !== s.laravel[1];
+            const pvMoves = s.php[0] !== s.php[1];
+            return (
+              <li class="step" style={`--i:${i}`}>
+                <span class:list={['lv', { still: !lvMoves }]}>
+                  {lvMoves && <b>{s.laravel[1]}</b>}
+                  {s.via && <small>{t.hero.via} {s.via}</small>}
+                </span>
+                <span class="bar" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+                <span class:list={['pv', { still: !pvMoves }]}>{pvMoves && <b>{s.php[1]}</b>}</span>
+                <span class="sr">Laravel {s.laravel.join(' → ')}, PHP {s.php.join(' → ')}: {t.hero.checked}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <div class="rail-names" aria-hidden="true"><span class="n-l">{t.hero.rails.laravel}</span><span class="n-p">{t.hero.rails.php}</span></div>
+        <figcaption><strong>{t.hero.done}</strong> {t.hero.diagramCaption}</figcaption>
+      </figure>
+    </section>
+
+    <section class="proof wrap" aria-labelledby="proof-title">
+      <h2 id="proof-title">{t.proof.title}</h2>
+      <p class="section-lead">{t.proof.lead}</p>
+      <div class="board" role="table" aria-label={t.proof.title}>
+        <div class="row head" role="row">
+          <span role="columnheader">{t.proof.cols.app}</span>
+          <span role="columnheader">{t.proof.cols.from}</span>
+          <span role="columnheader" class="num">{t.proof.cols.tests}</span>
+          <span role="columnheader" class="num">{t.proof.cols.commits}</span>
+        </div>
+        {apps.map((a) => (
+          <div class="row" role="row">
+            <span role="cell" class="app"><a href={a.url}>{a.name}</a></span>
+            <span role="cell" class="from"><code>{a.release}</code> Laravel {a.laravel}, PHP {a.php}<span class="arrow"> → {t.proof.to}</span></span>
+            <span role="cell" class="num tests">{fmt.format(a.tests)}</span>
+            <span role="cell" class="num">{a.commits} <small>({a.agent} {t.proof.cols.agent})</small></span>
+          </div>
+        ))}
+      </div>
+      <p class="fine">{t.proof.note}</p>
+    </section>
+
+    <section class="run wrap" aria-labelledby="run-title">
+      <h2 id="run-title">{t.run.title}</h2>
+      <ol class="run-steps">
+        {t.run.steps.map((s) => (
+          <li>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+            <div class="cmd"><code>{s.cmd}</code><button type="button" class="copy" data-copy={s.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="checks wrap" aria-labelledby="checks-title">
+      <h2 id="checks-title">{t.checks.title}</h2>
+      <dl>
+        {t.checks.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
+      </dl>
+    </section>
+
+    <section class="trust wrap" aria-labelledby="trust-title">
+      <h2 id="trust-title">{t.trust.title}</h2>
+      <ul>{t.trust.items.map((i) => <li>{i}</li>)}</ul>
+    </section>
+
+    <section class="shift wrap" aria-labelledby="shift-title">
+      <h2 id="shift-title">{t.shift.title}</h2>
+      <p>{t.shift.text}</p>
+      <div class="cmd"><code>{t.shift.cmd}</code><button type="button" class="copy" data-copy={t.shift.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <nav>
+      <a href={`${base}/docs/start/introduction/`}>{t.footer.docs}</a>
+      <a href={`${base}/docs/reference/commands/`}>{t.footer.commands}</a>
+      <a href={`${base}/docs/guides/security/`}>{t.footer.security}</a>
+      <a href={github}>GitHub</a>
+    </nav>
+    <p>{t.footer.license}</p>
+    <p>{t.footer.trademark}</p>
+  </footer>
+
+  <script>
+    for (const b of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
+      b.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copy ?? '');
+          const label = b.textContent;
+          b.textContent = b.dataset.done ?? label;
+          setTimeout(() => (b.textContent = label), 1500);
+        } catch {}
+      });
+    }
+  </script>
+</body>
+</html>
+
+<style is:global>
+  :root {
+    --paper: #eef1f3;
+    --paper-2: #e3e8ec;
+    --ink: #17202b;
+    --muted: #56616e;
+    --line: #c6ced6;
+    --laravel: #d8362b;
+    --php: #4c57b0;
+    --ok: #2e7d4f;
+    --code-bg: #17202b;
+    --code-ink: #e6eaee;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --paper: #111820; --paper-2: #18212b; --ink: #e6eaee; --muted: #9aa5b1; --line: #2c3744;
+      --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --code-bg: #0b1016; --code-ink: #e6eaee;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --paper: #111820; --paper-2: #18212b; --ink: #e6eaee; --muted: #9aa5b1; --line: #2c3744;
+    --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --code-bg: #0b1016; --code-ink: #e6eaee;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 1.0625rem/1.6 'Overpass', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-color: var(--laravel); }
+  :focus-visible { outline: 3px solid var(--php); outline-offset: 3px; border-radius: 2px; }
+  code { font-family: 'Overpass Mono', ui-monospace, monospace; font-size: 0.92em; }
+  h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: clamp(1.6rem, 3.2vw, 2.25rem); font-weight: 800; max-width: 22ch; }
+  h3 { font-size: 1.15rem; font-weight: 600; }
+  .wrap { width: min(72rem, 100% - 2rem); margin-inline: auto; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+
+<style>
+  /* Header */
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding-block: 1.25rem; }
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.2rem; text-decoration: none; }
+  .brand svg { width: 1.9rem; height: 1.9rem; fill: none; stroke-width: 3; stroke-linecap: round; }
+  .r-l { stroke: var(--laravel); } .r-p { stroke: var(--php); } .r-bar { stroke: var(--ink); }
+  .top nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.98rem; }
+  .top nav a { text-decoration: none; }
+  .top nav a:hover { text-decoration: underline; }
+
+  /* Hero */
+  .hero { padding-block: clamp(2.5rem, 7vw, 5.5rem) 3rem; }
+  h1 { font-size: clamp(2.6rem, 7.4vw, 5.6rem); font-weight: 800; max-width: 13ch; letter-spacing: -0.025em; line-height: 0.98; }
+  .lead { font-size: clamp(1.08rem, 1.6vw, 1.25rem); max-width: 60ch; margin: 1.5rem 0 2rem; color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .btn { display: inline-block; padding: 0.8rem 1.2rem 0.7rem; border: 2px solid var(--ink); border-radius: 3px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { border-color: var(--laravel); }
+
+  /* The track: two rails (Laravel above, PHP below) and a lock bar at the end of every verified step. */
+  .track-figure { margin: clamp(3rem, 7vw, 5rem) 0 0; position: relative; }
+  .track { list-style: none; margin: 0; padding: 0 1rem 0 4.5rem; display: grid; grid-template-columns: 3rem repeat(4, 1fr); }
+  .track li { position: relative; height: 11rem; }
+  .track li::before, .track li::after {
+    content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px;
+    transform-origin: left; animation: rail 0.5s ease-out both; animation-delay: calc(var(--i, -1) * 0.45s + 0.45s);
+  }
+  .track li::before { top: 3.25rem; background: var(--laravel); }
+  .track li::after { top: 7.5rem; background: var(--php); }
+  .track .stop::before, .track .stop::after { animation-delay: 0s; }
+  .lv, .pv { position: absolute; right: -0.9rem; display: flex; flex-direction: column; align-items: center; min-width: 1.8rem; }
+  .stop .lv, .stop .pv { right: auto; left: -0.9rem; }
+  .lv { top: 0; height: 3rem; justify-content: flex-end; }
+  .pv { top: 8.1rem; }
+  .lv b, .pv b { font-weight: 800; font-size: 1.35rem; line-height: 1; }
+  .lv b { color: var(--laravel); } .pv b { color: var(--php); }
+  .lv small { order: -1; font-size: 0.8rem; color: var(--muted); }
+  .bar {
+    position: absolute; right: -0.55rem; top: 2.9rem; width: 1.1rem; height: 5.05rem;
+    background: var(--ink); border-radius: 3px; display: grid; place-items: center;
+    transform-origin: top; animation: lock 0.35s cubic-bezier(.3,1.6,.6,1) both; animation-delay: calc(var(--i) * 0.45s + 0.85s);
+  }
+  .bar svg { width: 0.9rem; height: 0.9rem; fill: none; stroke: var(--paper); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .rail-names { position: absolute; left: 0; top: 0; height: 11rem; width: 4rem; font-size: 0.85rem; font-weight: 600; }
+  .rail-names span { position: absolute; left: 0; }
+  .n-l { top: 2.55rem; color: var(--laravel); } .n-p { top: 6.8rem; color: var(--php); }
+  figcaption { margin-top: 1rem; color: var(--muted); max-width: 60ch; font-size: 0.98rem; }
+  figcaption strong { color: var(--ok); font-weight: 600; }
+  @keyframes rail { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes lock { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .track li::before, .track li::after, .bar { animation: none; } }
+
+  /* On narrow screens the track runs downwards: Laravel on the left rail, PHP on the right. */
+  @media (max-width: 40rem) {
+    .track { grid-template-columns: 1fr; padding: 2rem 0 0; width: 15rem; margin-inline: auto; }
+    .track li { height: 5.5rem; }
+    .track .stop { height: 1.5rem; }
+    .track li::before, .track li::after { top: 0; bottom: 0; height: auto; width: 4px; right: auto; transform-origin: top; animation-name: rail-v; }
+    .track li::before { left: 4.5rem; } .track li::after { left: 10.5rem; }
+    .lv, .pv { top: auto; bottom: -0.75rem; height: auto; right: auto; flex-direction: row; gap: 0.4rem; justify-content: flex-end; }
+    .lv { left: 0; width: 4rem; } .pv { left: 11.2rem; }
+    .stop .lv, .stop .pv { bottom: auto; top: -0.6rem; }
+    .stop .lv { left: 0; } .stop .pv { left: 11.2rem; }
+    .lv small { order: 0; }
+    .bar { top: auto; bottom: -0.55rem; left: 4.5rem; right: auto; width: 6.25rem; height: 1.1rem; transform-origin: left; animation-name: lock-h; }
+    .rail-names { position: static; height: auto; width: 15rem; margin: 0 auto; display: flex; }
+    .rail-names span { position: static; }
+    .rail-names .n-l { margin-left: 3.4rem; } .rail-names .n-p { margin-left: auto; margin-right: 2.6rem; }
+    .rail-names { order: -1; }
+    .track-figure { display: flex; flex-direction: column; }
+    figcaption { margin-top: 2rem; }
+  }
+  @keyframes rail-v { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes lock-h { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+
+  /* Sections */
+  section + section { border-top: 1px solid var(--line); }
+  .proof, .run, .checks, .trust, .shift { padding-block: clamp(3rem, 7vw, 5rem); }
+  .section-lead { max-width: 62ch; margin: 1rem 0 2rem; }
+
+  /* The proof, set like a departures board */
+  .board { border-top: 3px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 9rem 1fr 9rem 9rem; gap: 1rem; align-items: baseline; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .row.head { font-size: 0.85rem; color: var(--muted); font-weight: 600; padding-block: 0.6rem; }
+  .app { font-weight: 800; font-size: 1.2rem; }
+  .app a { text-decoration: none; } .app a:hover { text-decoration: underline; }
+  .from code { background: var(--paper-2); padding: 0.1em 0.35em; border-radius: 3px; }
+  .arrow { color: var(--ok); font-weight: 600; }
+  .num { text-align: right; }
+  .tests { font-weight: 800; font-size: 1.35rem; }
+  .num small { color: var(--muted); font-size: 0.85rem; }
+  .fine { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 1.25rem; }
+  @media (max-width: 48rem) {
+    .row { grid-template-columns: 1fr auto; row-gap: 0.25rem; }
+    .row.head { display: none; }
+    .from { grid-column: 1 / -1; grid-row: 2; }
+    .tests { grid-column: 2; grid-row: 1; }
+    .tests::after { content: ' tests'; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+    :lang(it) .tests::after { content: ' test'; }
+    .row > .num:last-child { grid-column: 1 / -1; text-align: left; }
+  }
+
+  /* The run: a real sequence, so numbered */
+  .run-steps { list-style: none; counter-reset: step; padding: 0; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 3rem; }
+  .run-steps li { counter-increment: step; position: relative; padding-left: 3rem; min-width: 0; }
+  .run-steps li::before { content: counter(step); position: absolute; left: 0; top: -0.1rem; font-weight: 800; font-size: 1.6rem; color: var(--php); }
+  .run-steps p { margin: 0.5rem 0 1rem; max-width: 52ch; }
+  @media (max-width: 48rem) { .run-steps { grid-template-columns: 1fr; } }
+  .cmd { display: flex; align-items: center; gap: 0.5rem; background: var(--code-bg); color: var(--code-ink); border-radius: 4px; padding: 0.7rem 0.6rem 0.6rem 0.9rem; min-width: 0; }
+  .cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.88rem; }
+  .copy { flex: none; font: inherit; font-size: 0.8rem; color: var(--code-ink); background: transparent; border: 1px solid #4a5563; border-radius: 3px; padding: 0.3rem 0.6rem 0.2rem; cursor: pointer; }
+  .copy:hover { border-color: var(--code-ink); }
+
+  /* Checks */
+  .checks dl { margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; }
+  .checks dl > div { border-top: 4px solid var(--ok); padding-top: 1rem; }
+  .checks dt { font-weight: 800; font-size: 1.1rem; }
+  .checks dd { margin: 0.5rem 0 0; color: var(--ink); }
+  @media (max-width: 60rem) { .checks dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 36rem) { .checks dl { grid-template-columns: 1fr; } }
+
+  /* Trust */
+  .trust ul { margin: 2rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.9rem; max-width: 62ch; }
+  .trust li { padding-left: 1.6rem; position: relative; }
+  .trust li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.8rem; height: 4px; background: var(--php); border-radius: 2px; }
+
+  /* Shift */
+  .shift p { max-width: 60ch; margin: 1rem 0 1.25rem; }
+  .shift .cmd { max-width: 34rem; }
+
+  /* Footer */
+  .foot { border-top: 3px solid var(--ink); padding-block: 2rem 3rem; color: var(--muted); font-size: 0.92rem; }
+  .foot nav { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1rem; color: var(--ink); font-weight: 600; }
+  .foot p { max-width: 75ch; margin: 0.5rem 0; }
+</style>

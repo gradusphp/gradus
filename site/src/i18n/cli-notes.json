@@ -1,0 +1,98 @@
+{
+  "init": {
+    "en": "Start here on a new project. It only reads the project: everything happens in the copy.",
+    "it": "Si parte da qui su un progetto nuovo. Il progetto viene solo letto: tutto avviene nella copia."
+  },
+  "init --copy-database": {
+    "en": "Use it unless you already have a copy of the database. The project's own database is never written, and an existing database is never overwritten.",
+    "it": "Usala, a meno che tu non abbia già una copia del database. Il database del progetto non viene mai scritto e un database esistente non viene mai sovrascritto."
+  },
+  "init --php": {
+    "en": "The PHP your production servers run today, not the one on your laptop: the first steps are verified on it.",
+    "it": "Il PHP dei server di produzione di oggi, non quello del tuo portatile: i primi passi vengono verificati su quello."
+  },
+  "init --no-login": {
+    "en": "For apps whose login has a captcha or two-factor authentication: only the public pages go in the baseline.",
+    "it": "Per le app con captcha o autenticazione a due fattori sul login: nella baseline vanno solo le pagine pubbliche."
+  },
+  "audit": {
+    "en": "Run it before quoting or planning the work. Read-only, safe on any copy.",
+    "it": "Lancialo prima di fare un preventivo o pianificare il lavoro. Sola lettura, sicuro su qualsiasi copia."
+  },
+  "audit --format": {
+    "en": "pdf or html for a client who does not read code; json for CI and agents (a stable format).",
+    "it": "pdf o html per un cliente che non legge codice; json per la CI e gli agenti (formato stabile)."
+  },
+  "audit --target-php": {
+    "en": "When the hosting only offers some PHP versions, or a package is not ready for the newest PHP.",
+    "it": "Quando l'hosting offre solo alcune versioni di PHP, o un pacchetto non è pronto per il PHP più recente."
+  },
+  "audit --rate": {
+    "en": "Turns the hours into amounts for a quote. The coefficients are in data/estimate.json: tune them with --estimate-config.",
+    "it": "Trasforma le ore in importi per un preventivo. I coefficienti sono in data/estimate.json: si regolano con --estimate-config."
+  },
+  "upgrade --agent": {
+    "en": "Use it on most real apps: rules handle the mechanical part, the agent what is specific to your code. Without it the run stops where code must change, and you fix it by hand.",
+    "it": "Usala sulla maggior parte delle app reali: le regole fanno la parte meccanica, l'agente quella specifica del tuo codice. Senza, l'esecuzione si ferma dove il codice va cambiato e lo correggi a mano."
+  },
+  "upgrade --resume": {
+    "en": "After any stop: a decision, an agent that ran out of attempts, a fix you made by hand.",
+    "it": "Dopo qualsiasi stop: una decisione, un agente che ha finito i tentativi, una correzione fatta a mano."
+  },
+  "upgrade --decide": {
+    "en": "Answer in advance the decisions audit already shows, so an unattended run does not pause on them.",
+    "it": "Risponde in anticipo alle decisioni che audit mostra già, così un'esecuzione non sorvegliata non si ferma su quelle."
+  },
+  "upgrade --baseline": {
+    "en": "Keep full. Use status only when an app's pages change on their own so much that no comparison is stable (feeds, dashboards of live data).",
+    "it": "Lascia full. Usa status solo quando le pagine di un'app cambiano da sole al punto che nessun confronto è stabile (feed, cruscotti con dati in tempo reale)."
+  },
+  "upgrade --recorded-baseline": {
+    "en": "Rarely: when the app on the current version cannot be served any more on this machine.",
+    "it": "Di rado: quando l'app sulla versione attuale non si può più servire su questo computer."
+  },
+  "upgrade --fork-unmaintained": {
+    "en": "For unattended runs on apps with many old packages: every package without a release is forked instead of asked about. Review the forks afterwards.",
+    "it": "Per esecuzioni non sorvegliate su app con molti pacchetti vecchi: ogni pacchetto senza release viene messo in fork invece di chiedere. Poi i fork vanno rivisti."
+  },
+  "upgrade --allow-insecure-intermediate": {
+    "en": "On a large app where you want to verify every major on its own. Sandbox only: never deploy an intermediate state.",
+    "it": "Su un'app grande, se vuoi verificare ogni major da sola. Solo in sandbox: uno stato intermedio non va mai in produzione."
+  },
+  "upgrade --agent-patience": {
+    "en": "Raise it for an app with many unrelated breakages; lower it to save your plan's usage.",
+    "it": "Alzala per un'app con molte rotture indipendenti; abbassala per risparmiare l'uso del tuo piano."
+  },
+  "upgrade --test-db-is-disposable": {
+    "en": "Only when the .env points to a database you can lose: tests with RefreshDatabase empty it.",
+    "it": "Solo quando il .env punta a un database che puoi perdere: i test con RefreshDatabase lo svuotano."
+  },
+  "upgrade --dry-run": {
+    "en": "To see the steps before committing to a run.",
+    "it": "Per vedere i passi prima di avviare un'esecuzione."
+  },
+  "verify": {
+    "en": "When the upgrade was made by someone or something else (Laravel Shift, a colleague, a manual composer update) and you want the same checks before merging.",
+    "it": "Quando l'upgrade l'ha fatto qualcun altro (Laravel Shift, un collega, un composer update a mano) e vuoi gli stessi controlli prima del merge."
+  },
+  "doctor": {
+    "en": "Before an upgrade, and whenever something fails for reasons that look environmental: a PHP binary, an extension, the database.",
+    "it": "Prima di un upgrade, e ogni volta che qualcosa fallisce per motivi che sembrano di ambiente: un binario PHP, un'estensione, il database."
+  },
+  "page": {
+    "en": "To look at a page that differs after a step, as the test user, without its password.",
+    "it": "Per guardare una pagina che cambia dopo un passo, come la vede l'utente di test, senza conoscerne la password."
+  },
+  "baseline:record": {
+    "en": "init records the baseline for you; run it yourself only to record it again (after fixing data, or on staging).",
+    "it": "La baseline la registra già init; lancialo tu solo per registrarla di nuovo (dopo aver sistemato i dati, o su staging)."
+  },
+  "baseline:compare": {
+    "en": "To check a copy by hand at any point, for example after your own changes.",
+    "it": "Per controllare una copia a mano in qualsiasi momento, per esempio dopo modifiche tue."
+  },
+  "data:sync": {
+    "en": "When a new Laravel or PHP release is out and the tool's data is older.",
+    "it": "Quando esce una nuova release di Laravel o PHP e i dati del tool sono più vecchi."
+  }
+}
