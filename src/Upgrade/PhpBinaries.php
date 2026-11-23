@@ -33,6 +33,8 @@ final class PhpBinaries
             "/opt/homebrew/opt/php@{$minor}/bin/php",
             "/usr/local/opt/php@{$minor}/bin/php",
             "/usr/bin/php{$minor}",
+            // Fedora/RHEL with the Remi repository: php81, php83… installed side by side
+            '/opt/remi/php' . str_replace('.', '', $minor) . '/root/usr/bin/php',
             $finder->find('php'),
         ]);
         foreach ($candidates as $candidate) {

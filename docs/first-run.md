@@ -18,7 +18,7 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 
 **Not needed: Valet, Herd, Docker or a web server.** To record the baseline and check it after every step, Lockstep serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. You only need Valet or similar to open the copy in a browser yourself.
 
-On macOS with Homebrew: `brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer` (Lockstep finds Homebrew, Herd and Valet binaries; elsewhere pass `--php-binary=8.3=/path/to/php`). Extensions per PHP: `pecl install redis` run with that PHP's `pecl`.
+Install Lockstep with `curl -fsSL https://lockstep.tech/install.sh | sh` (Windows: `irm https://lockstep.tech/install.ps1 | iex`). The commands for the PHP versions on macOS, Ubuntu, Debian, Fedora/RHEL and Windows are in the documentation's Requirements page. Lockstep finds Homebrew, Herd, Valet, Debian/Ubuntu and Remi binaries; elsewhere pass `--php-binary=8.3=/path/to/php`.
 
 **Checking it all.** `init` checks git, Composer and the database tools before it starts. At the end it runs `doctor`, which checks, for **every PHP in the plan**: that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. Run it again any time:
 

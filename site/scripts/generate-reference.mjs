@@ -6,7 +6,7 @@
 // Run before every build (npm run build does). A CLI string without a translation is listed as a warning and
 // shown in English, so a new option never breaks the build.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -182,6 +182,9 @@ for (const lang of ['en', 'it']) {
   writeFileSync(join(dir, 'versions.mdx'), page(lang, l.versionsTitle, l.versionsDesc, 2, versions(lang)));
   writeFileSync(join(dir, 'rules.mdx'), page(lang, l.rulesTitle, l.rulesDesc, 3, rules(lang)));
 }
+// The installers are served by the site (lockstep.tech/install.sh, /install.ps1); their source is install/ in the repo.
+for (const f of ['install.sh', 'install.ps1']) copyFileSync(join(tool, 'install', f), join(site, 'public', f));
+
 if (missing.size) {
   console.warn(`generate-reference: ${missing.size} CLI string(s) without an Italian translation (shown in English). Add them to src/i18n/cli.it.json:`);
   for (const m of missing) console.warn(`  ${JSON.stringify(m)}`);

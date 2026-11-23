@@ -27,3 +27,5 @@ jobs:
           files: |
             build/lockstep.phar
             build/lockstep.phar.sha256
+            install/install.sh
+            install/install.ps1

@@ -16,14 +16,14 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**Single file (recommended).** Download `lockstep.phar` from the [latest release](../../releases/latest), check it against its `.sha256`, and put it on your `PATH`:
+**One command (recommended).** It checks PHP 8.3+, git and Composer (offering to install what is missing), downloads `lockstep.phar` from the latest release, verifies its SHA-256 and puts `lockstep` on your PATH, without sudo:
 
 ```bash
-chmod +x lockstep.phar && sudo mv lockstep.phar /usr/local/bin/lockstep
-lockstep --version
+curl -fsSL https://lockstep.tech/install.sh | sh        # macOS, Linux
+irm https://lockstep.tech/install.ps1 | iex             # Windows PowerShell (new; WSL 2 is the tested way)
 ```
 
-On first run it unpacks itself once into `~/.cache/lockstep/`.
+The scripts are in [`install/`](install/). By hand: download `lockstep.phar` and `lockstep.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `lockstep`. On first run it unpacks itself once into `~/.cache/lockstep/`.
 
 **From source.**
 

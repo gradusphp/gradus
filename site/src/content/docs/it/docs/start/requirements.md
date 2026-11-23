@@ -21,26 +21,58 @@ sidebar:
 
 Per registrare la baseline e controllarla dopo ogni passo, Lockstep serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
 
-## Installare le versioni di PHP
-
-Su macOS con Homebrew:
-
-```bash
-brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer
-```
-
-Lockstep trova da solo i binari di Homebrew, Herd e Valet, e i pacchetti `php8.x` di Debian/Ubuntu. Altrove, indicagli il binario: `--php-binary=8.3=/percorso/di/php`. Le estensioni sono per ogni PHP: lancia `pecl install redis` con il `pecl` di quel PHP.
-
 ## Installare Lockstep
 
-Scarica `lockstep.phar` dall'ultima release, controllalo con il suo `.sha256` e mettilo nel `PATH`:
+Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `lockstep.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `lockstep` nel PATH. Non servono permessi di amministratore.
+
+**macOS e Linux**
 
 ```bash
-chmod +x lockstep.phar && sudo mv lockstep.phar /usr/local/bin/lockstep
-lockstep --version
+curl -fsSL https://lockstep.tech/install.sh | sh
 ```
 
-Al primo avvio si estrae una volta sola in `~/.cache/lockstep/`.
+**Windows** (PowerShell)
+
+```powershell
+irm https://lockstep.tech/install.ps1 | iex
+```
+
+Il supporto per Windows è nuovo: per ora la strada provata è [WSL 2](https://learn.microsoft.com/it-it/windows/wsl/install) con il comando per Linux.
+
+Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://lockstep.tech/install.sh), [install.ps1](https://lockstep.tech/install.ps1). Per installare a mano, scarica `lockstep.phar` e il suo `.sha256` dall'ultima release, controlla il checksum e metti il file nel PATH come `lockstep`. Al primo avvio si estrae una volta sola in `~/.cache/lockstep/`.
+
+## Installare le versioni di PHP che servono all'app
+
+`audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer. Lockstep le trova da solo nei posti abituali; altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
+
+**macOS** (Homebrew):
+
+```bash
+brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5
+```
+
+**Ubuntu** ([PPA di Ondřej Surý](https://launchpad.net/~ondrej/+archive/ubuntu/php), tutte le versioni affiancate):
+
+```bash
+sudo add-apt-repository ppa:ondrej/php && sudo apt update
+sudo apt install php8.1-cli php8.1-mysql php8.1-mbstring php8.1-xml php8.1-curl php8.1-zip php8.1-gd php8.1-intl
+```
+
+**Debian**: gli stessi pacchetti da [packages.sury.org](https://packages.sury.org/php/).
+
+**Fedora, RHEL, Rocky, Alma** ([repository di Remi](https://rpms.remirepo.net/), affiancate in `/opt/remi`):
+
+```bash
+sudo dnf install php81-php-cli php81-php-mysqlnd php81-php-mbstring php81-php-xml php81-php-gd php81-php-intl
+```
+
+**Windows** (winget; solo PHP 8.x):
+
+```powershell
+winget install PHP.PHP.8.1
+```
+
+Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redis, imagick…): su macOS con il `pecl install redis` di quel PHP, su Linux con il pacchetto `php8.1-redis` o equivalente. Chi usa Valet o Herd ha già le sue versioni di PHP: Lockstep le trova.
 
 ## Controllare tutto
 
