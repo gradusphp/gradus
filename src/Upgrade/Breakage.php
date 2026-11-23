@@ -73,6 +73,26 @@ final class Breakage
         return array_values(array_diff($this->keys(), $before->keys()));
     }
 
+    /**
+     * Problems still there whose error changed: the fix got past the first error and the next one shows (a page that
+     * now fails further on). Not fewer problems, but not nothing either.
+     *
+     * @return array<string, array{string, string}> key => [before, now]
+     */
+    public function movedSince(self $before): array
+    {
+        $moved = [];
+        foreach ([['test:', $this->failures, $before->failures], ['page:', $this->pages, $before->pages]] as [$prefix, $now, $was]) {
+            foreach ($now as $key => $message) {
+                if (isset($was[$key]) && self::normalize($was[$key]) !== self::normalize($message)) {
+                    $moved[$prefix . $key] = [$was[$key], $message];
+                }
+            }
+        }
+
+        return $moved;
+    }
+
     /** Fewer problems and none that $before did not have. */
     public function isProgressSince(self $before, int $testCount): bool
     {

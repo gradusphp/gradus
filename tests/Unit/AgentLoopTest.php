@@ -44,7 +44,7 @@ final class AgentLoopTest extends TestCase
     public function testResidueFindsTheRemovedLivewireApi(): void
     {
         file_put_contents("{$this->dir}/app/Form.php", "<?php\nclass Form {\n    function save() {\n        \$this->emit('saved');\n        \$this->dispatch('ok');\n        \$this->dispatchBrowserEvent('toast');\n    }\n}\n");
-        file_put_contents("{$this->dir}/resources/views/form.blade.php", "<input wire:model.defer=\"name\">\n<input wire:model.live=\"q\">\n<button wire:click=\"\$emit('x')\">\n<input wire:model.blur=\"a\">\n");
+        file_put_contents("{$this->dir}/resources/views/form.blade.php", "<input wire:model.defer=\"name\">\n<input wire:model.live=\"q\">\n<button wire:click=\"\$emit('x')\">\n<input wire:model.blur=\"a\">\n<el-date-picker :picker-options=\"{ onClick(picker) { picker.\$emit('pick', [a, b]) } }\">\n<script>this.\$emit('change')</script>\n");
         $livewire = Migration::installed(['livewire/livewire' => '3.6.4'])[0];
 
         $left = $livewire->residueIn($this->dir);

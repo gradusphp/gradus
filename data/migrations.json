@@ -40,8 +40,8 @@
                         "ts",
                         "vue"
                     ],
-                    "pattern": "(Livewire\\.emit(To|Self|Up)?\\s*\\(|\\$wire\\.emit\\s*\\(|@this\\.emit\\s*\\(|\\$emit(To|Self|Up)?\\s*\\()",
-                    "message": "removed in Livewire 3 (use dispatch)"
+                    "pattern": "(Livewire\\.emit(To|Self|Up)?\\s*\\(|\\$wire\\.emit\\s*\\(|@this\\.emit\\s*\\(|(?<![\\w.$])\\$emit(To|Self|Up)?\\s*\\()",
+                    "message": "removed in Livewire 3 (use dispatch); a Vue or Element UI component's own $emit (this.$emit, picker.$emit) is not Livewire"
                 },
                 {
                     "paths": [

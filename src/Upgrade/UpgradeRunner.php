@@ -468,12 +468,26 @@ final class UpgradeRunner
                         $changed = [];
                         $best = $now;
                         $stalled = 0;
+                    } elseif ($now->newSince($best) === [] && $now->size($testCount) === $best->size($testCount) && ($moved = $now->movedSince($best)) !== []) {
+                        // Past the first error, onto the next: kept (the next attempt starts from there), but it is
+                        // not fewer problems, so it counts toward the patience.
+                        $stalled++;
+                        foreach (array_slice($moved, 0, 3, true) as $key => [$was, $is]) {
+                            $this->io->writeln('  ' . substr($key, (int) strpos($key, ':') + 1) . ': now ' . mb_strimwidth(trim((string) strtok($is, "\n")), 0, 150, '…'));
+                        }
+                        $this->io->writeln(sprintf('  The error moved on for %d problem(s): kept, %d left.', count($moved), $now->size($testCount)));
+                        $this->commitProgress($step, $changed, $best->size($testCount), $now->size($testCount));
+                        $changed = [];
+                        $best = $now;
                     } else {
                         $stalled++;
                         if ($lastCause !== null) {
                             $triedWithoutProgress[$lastCause] = ($triedWithoutProgress[$lastCause] ?? 0) + 1;
                         }
                         $new = $now->newSince($best);
+                        foreach (array_slice($new, 0, 3) as $key) {
+                            $this->io->writeln("  New: {$key}");
+                        }
                         $this->io->writeln(sprintf('  No progress (%d problem(s), %d new): attempt taken back.', $now->size($testCount), count($new)));
                         $this->discard($this->lastAttemptFiles);
                         $changed = array_values(array_diff($changed, $this->lastAttemptFiles));

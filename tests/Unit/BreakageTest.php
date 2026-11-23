@@ -53,4 +53,15 @@ final class BreakageTest extends TestCase
         $classes = (new Breakage(['X::a' => 'Error: Class "PragmaRX\\Countries\\Facade" not found', 'X::b' => 'Error: Class "Foo\\Bar" not found']))->causes();
         self::assertCount(2, $classes, 'a missing class is its own cause');
     }
+
+    public function testAnErrorThatMovedOnIsNotTheSameProblem(): void
+    {
+        $before = new Breakage([], [], ['/bills/1' => 'HTTP 200 → 500: Target class [image] does not exist.']);
+        $after = new Breakage([], [], ['/bills/1' => 'HTTP 200 → 500: Call to undefined method ImageManager::make()']);
+
+        self::assertFalse($after->isProgressSince($before, 10));
+        self::assertSame([], $after->newSince($before));
+        self::assertArrayHasKey('page:/bills/1', $after->movedSince($before));
+        self::assertSame([], $before->movedSince($before));
+    }
 }
