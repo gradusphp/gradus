@@ -752,6 +752,7 @@ final class UpgradeRunner
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $oldBin);
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
+        $this->widenLocalForks($next);
         $project = $inspector->inspect($path);
         $decidedBefore = count($this->decided);
         try {
@@ -1774,10 +1775,44 @@ final class UpgradeRunner
         return PackageUsages::find($this->path, $package);
     }
 
+    /**
+     * The local forks of earlier steps (packages/, made with --fork-unmaintained or a decision) accept this major too:
+     * their Laravel and Symfony constraints were widened for the major they were made for only.
+     */
+    private function widenLocalForks(int $major): void
+    {
+        $symfony = $this->skeleton['_symfony'][(string) $major] ?? null;
+        foreach (glob("{$this->path}/packages/*/*/composer.json") ?: [] as $file) {
+            $json = json_decode((string) file_get_contents($file), true);
+            if (!is_array($json) || !isset($json['version'])) {
+                continue; // not a fork the tool made (those carry the version they were copied at)
+            }
+            $changed = false;
+            foreach (['require', 'require-dev'] as $section) {
+                foreach ($json[$section] ?? [] as $package => $constraint) {
+                    $wanted = ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) ? "^{$major}.0"
+                        : (str_starts_with($package, 'symfony/') && !str_starts_with($package, 'symfony/polyfill') ? $symfony : null);
+                    if ($wanted === null || $section === 'require-dev' || str_contains((string) $constraint, explode(' ', $wanted)[0])) {
+                        continue;
+                    }
+                    $json[$section][$package] = "{$constraint} || {$wanted}";
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+                $this->io->writeln('  ' . ($json['name'] ?? basename(dirname($file))) . ": local fork now accepts Laravel {$major}.");
+            }
+        }
+    }
+
     /** Back to the last commit's composer.json and lock, without the local forks this step made. */
     private function restoreComposerFiles(): void
     {
         $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $this->path, 60);
+        if (is_dir("{$this->path}/packages")) {
+            $this->shell->run(['git', 'checkout', '--', 'packages'], $this->path, 60);
+        }
         foreach ($this->forks as $fork) {
             $this->shell->run(['rm', '-rf', $fork], $this->path, 60);
         }
