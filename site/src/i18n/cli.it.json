@@ -97,5 +97,14 @@
  "Id of the user to copy (default: the most privileged active users, tried in order)": "Id dell'utente da copiare (predefinito: gli utenti attivi con più privilegi, provati in ordine)",
  "PHP binary that runs the app": "Binario PHP che esegue l'app",
  "Path to the Laravel project (a working copy, never production)": "Percorso del progetto Laravel (una copia di lavoro, mai la produzione)",
- "Remove Lockstep's test user (lockstep@sandbox.invalid) and the rows that point to it": "Rimuove l'utente di test di Lockstep (lockstep@sandbox.invalid) e le righe che puntano a lui"
+ "Remove Lockstep's test user (lockstep@sandbox.invalid) and the rows that point to it": "Rimuove l'utente di test di Lockstep (lockstep@sandbox.invalid) e le righe che puntano a lui",
+ "Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)": "Installa le versioni di PHP e le estensioni mancanti senza chiedere (altrimenti doctor chiede, in un terminale)",
+ "Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first": "Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo gestore di pacchetti (Homebrew, apt, dnf, winget). Mostra i comandi e chiede prima",
+ "Extensions to install on those versions: --ext=redis --ext=imagick": "Estensioni da installare su quelle versioni: --ext=redis --ext=imagick",
+ "A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)": "Una copia di lavoro: installa ciò che serve al suo piano di upgrade (le versioni di PHP mancanti e le estensioni che usa l'app)",
+ "With --for: the PHP the app runs on today. Default: the lowest composer.json allows": "Con --for: il PHP su cui gira oggi l'app. Predefinito: il più basso ammesso da composer.json",
+ "With --for: the final PHP, if not the newest the target supports": "Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo",
+ "Run the commands without asking": "Esegue i comandi senza chiedere",
+ "Only show the commands": "Mostra soltanto i comandi",
+ "PHP versions to install, e.g. 8.1 8.5": "Versioni di PHP da installare, es. 8.1 8.5"
 }

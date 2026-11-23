@@ -61,6 +61,30 @@ lockstep doctor [path] [options]
 | `--baseline-dir=…` | Baseline to check. Default: &lt;path&gt;/.lockstep/baseline |
 | `--no-app` | Do not boot the app (skips the database and migration checks) |
 | `--json` | Machine-readable output |
+| `--install-php` | Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal) |
+
+### `php:install`
+
+Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first
+
+> **When to use it:** When doctor or init finds a PHP version or extension missing (they offer it themselves in a terminal). --for installs everything a copy's plan needs in one go.
+
+```bash
+lockstep php:install [versions] [options]
+```
+
+**Arguments**
+
+- `versions`: PHP versions to install, e.g. 8.1 8.5
+
+| Option | What it does |
+|---|---|
+| `--ext=…` | Extensions to install on those versions: --ext=redis --ext=imagick (can be repeated) |
+| `--for=…` | A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses) |
+| `--php=…` | With --for: the PHP the app runs on today. Default: the lowest composer.json allows |
+| `--target-php=…` | With --for: the final PHP, if not the newest the target supports |
+| `-y, --yes` | Run the commands without asking<br/>**When to use it:** For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it. |
+| `--dry-run` | Only show the commands |
 
 ## Plan
 

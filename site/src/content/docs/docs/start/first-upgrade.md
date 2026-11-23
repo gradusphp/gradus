@@ -20,9 +20,9 @@ lockstep init ~/code/myapp --copy-database --php=8.1
 | Copy | `git clone` into `~/code/myapp-upgrade` (`--into` to choose), on the branch the project is on. Pushing from the copy is disabled. `.env`, `sftp-config.json` and untracked files are **not** copied; `composer.lock` and the built front-end assets (`public/build`, `public/mix-manifest.json`) are. |
 | `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `APP_KEY` is kept: encrypted data must still read. Values are never printed. |
 | Database | With `--copy-database`, the project's database is dumped and loaded into `<database>_upgrade` (`--db-database` to name it). The project's database is only read; an existing database is never overwritten. Without the option, pass `--db-database=<an existing copy>`. |
-| Dependencies | `composer install` from the project's lock, with the PHP you gave. |
+| Dependencies | `composer install` from the project's lock, with the PHP you gave. If that PHP is not installed, `init` offers to install it first (see [Requirements](/docs/start/requirements/#let-lockstep-install-them)). |
 | Baseline | The pages the app answers today. `init` finds the login page (`/login`, or `--login-url`), creates a **test user** (`lockstep@sandbox.invalid`) as a copy of a privileged user of the copied database, with a random password kept in `.lockstep/test-user.json`, and signs in with it. Route parameters (`/contacts/{contact}`) take the first row of their table. |
-| Checks | `doctor` runs. Fix what it marks ✗ before upgrading. |
+| Checks | `doctor` runs, and offers to install the PHP versions and extensions the plan still needs. Fix what it marks ✗ before upgrading. |
 
 If a step fails, `init` says why and keeps what it did; fix the cause and run it again into a new folder.
 

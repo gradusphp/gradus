@@ -12,7 +12,7 @@ Un'esecuzione si ferma quando non può andare avanti con sicurezza. Dice sempre 
 | Serve una [decisione](/it/docs/guides/decisions/) | `--resume --decide=<id>=<opzione>` |
 | L'agente ha finito i tentativi, o l'uso del tuo piano | I progressi sono committati. `--resume` quando il piano è di nuovo disponibile |
 | Qualcosa che Lockstep non sa correggere | Correggilo a mano nella copia, committato o no, poi `--resume`: le tue modifiche vengono verificate come correzione |
-| Manca un binario PHP o un'estensione | Installala (`doctor` dice quale), poi `--resume` |
+| Manca un binario PHP o un'estensione | `lockstep php:install --for=<copia>`, poi `--resume` |
 | Senza `--agent`, il codice va cambiato | Cambialo, oppure aggiungi `--agent=…` alla ripresa |
 
 ```bash

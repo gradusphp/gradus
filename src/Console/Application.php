@@ -23,6 +23,7 @@ final class Application extends SymfonyApplication
             new VerifyCommand(),
             new PageCommand(),
             new InitCommand(),
+            new PhpInstallCommand(),
             new TestUserCreateCommand(),
             new TestUserRemoveCommand(),
             new AgentsCommand(),

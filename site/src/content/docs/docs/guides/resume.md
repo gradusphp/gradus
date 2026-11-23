@@ -12,7 +12,7 @@ A run stops when it cannot go on safely. It always says why, and every commit ma
 | A [decision](/docs/guides/decisions/) is needed | `--resume --decide=<id>=<option>` |
 | The agent ran out of attempts, or your plan's usage | Progress is committed. `--resume` when it is available again |
 | Something Lockstep cannot fix | Fix it by hand in the copy, committed or not, then `--resume`: your changes are verified as the fix |
-| A PHP binary or extension is missing | Install it (`doctor` says which), then `--resume` |
+| A PHP binary or extension is missing | `lockstep php:install --for=<copy>`, then `--resume` |
 | Without `--agent`, code needs changes | Make them, or add `--agent=…` to the resume |
 
 ```bash

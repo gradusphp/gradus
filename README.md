@@ -14,7 +14,7 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 ## Install
 
-Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: `lockstep php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
 **One command (recommended).** It checks PHP 8.3+, git and Composer (offering to install what is missing), downloads `lockstep.phar` from the latest release, verifies its SHA-256 and puts `lockstep` on your PATH, without sudo:
 
@@ -87,6 +87,9 @@ lockstep verify /path/to/copy --base=main -o verify.md
 
 # One page of the copy as the test user: status now and before the upgrade, the errors it logged
 lockstep page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
+
+# Install the PHP versions and extensions a copy's plan needs (shows the commands for this system, asks first)
+lockstep php:install --for=/path/to/copy
 
 # AI agents found on this machine
 lockstep agents

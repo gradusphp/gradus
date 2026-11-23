@@ -41,6 +41,12 @@ final class Doctor
     private const SERVICE_KEY = '/(SECRET|TOKEN|API_?KEY|ACCESS_KEY|WEBHOOK|_DSN$|_SID$)/i';
     private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|LOCKSTEP_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
 
+    /** @var list<string> PHP versions of the plan not found on this machine, after check() (for php:install) */
+    public array $missingPhp = [];
+
+    /** @var array<string, list<string>> minor => extensions the app needs that this PHP lacks, after check() */
+    public array $missingExtensions = [];
+
     /** @param array<string, string> $phpBinaries explicit binaries, by minor version */
     public function __construct(
         private readonly VersionCatalog $catalog,
@@ -52,6 +58,8 @@ final class Doctor
     /** @return list<Check> */
     public function check(string $path, ?string $currentPhp = null, ?int $target = null, ?string $targetPhp = null, bool $runApp = true, ?AgentAdapter $agent = null, ?string $baselineDir = null): array
     {
+        $this->missingPhp = [];
+        $this->missingExtensions = [];
         $checks = [...$this->git($path)];
         $project = (new ProjectInspector())->inspect($path);
         $checks = [...$checks, ...$this->composer($path)];
@@ -184,8 +192,9 @@ final class Doctor
                     : 'The plan moves the app to it.');
             }
         }
+        $this->missingPhp = $missing;
         if ($missing !== []) {
-            $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'e.g. `brew install shivammathur/php/php@' . $missing[0] . '` or `apt install php' . $missing[0] . '-cli`, or pass --php-binary=' . $missing[0] . '=/path/to/php.');
+            $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'Run `lockstep php:install ' . implode(' ', $missing) . '` (it shows the commands for this system and asks first), or pass --php-binary=' . $missing[0] . '=/path/to/php.');
         }
 
         return [$checks, $current, $found];
@@ -231,11 +240,14 @@ final class Doctor
             $loaded = array_map('strtolower', array_filter(array_map('trim', explode("\n", $this->shell->run([$binary, '-m'], $path, 30)->output)), static fn ($l) => $l !== '' && $l[0] !== '['));
             $loaded = [...$loaded, ...(in_array('zend opcache', $loaded, true) ? ['opcache'] : [])];
             $missing = array_diff_key($needed, array_flip($loaded));
+            if ($missing !== []) {
+                $this->missingExtensions[$minor] = array_keys($missing);
+            }
             $checks[] = $missing === []
                 ? Check::ok(self::PHP, "PHP {$minor} has the extensions the app needs (" . count($needed) . ')')
                 : Check::fail(self::PHP, "PHP {$minor} lacks " . implode(', ', array_keys($missing)),
                     'Needed by ' . implode('; ', array_map(static fn ($e, $by) => "{$e}: {$by}", array_keys($missing), $missing))
-                    . '. Install them for this PHP (e.g. `pecl install` with its phpize, or your package manager), or the steps on it cannot boot the app.');
+                    . '. Without them the steps on this PHP cannot boot the app. `lockstep php:install --for=<copy>` installs them (it shows the commands and asks first).');
         }
 
         return $checks;

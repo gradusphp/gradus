@@ -43,7 +43,22 @@ Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://lockst
 
 ## Installare le versioni di PHP che servono all'app
 
-`audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer. Lockstep le trova da solo nei posti abituali; altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
+`audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer, con le estensioni che servono all'app su ognuna.
+
+### Lasciale installare a Lockstep
+
+```bash
+lockstep php:install --for=~/code/myapp-upgrade      # ciò che serve al piano della copia: versioni di PHP ed estensioni
+lockstep php:install 8.1 8.5 --ext=redis              # oppure indicale tu
+```
+
+Lockstep prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Su Linux usano `sudo`, che chiede la password da solo: Lockstep non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
+
+Di rado serve lanciarlo a mano: quando `init` o `doctor` trovano mancante una versione di PHP o un'estensione, propongono la stessa cosa lì per lì. Ciò che non ha un pacchetto (PHP 7.4 su Windows, un'estensione che nessun repository distribuisce) viene elencato da fare a mano.
+
+Lockstep trova da solo le versioni installate (Homebrew, Herd, Valet, `php8.x` su Debian/Ubuntu, `/opt/remi` di Remi); altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
+
+### Oppure installale tu
 
 **macOS** (Homebrew):
 
@@ -82,4 +97,4 @@ Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redi
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
-Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere.
+Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle; `--install-php` lo fa senza chiedere.

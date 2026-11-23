@@ -94,5 +94,13 @@
   "data:sync": {
     "en": "When a new Laravel or PHP release is out and Lockstep's data is older.",
     "it": "Quando esce una nuova release di Laravel o PHP e i dati di Lockstep sono più vecchi."
+  },
+  "php:install": {
+    "en": "When doctor or init finds a PHP version or extension missing (they offer it themselves in a terminal). --for installs everything a copy's plan needs in one go.",
+    "it": "Quando doctor o init trovano mancante una versione di PHP o un'estensione (in un terminale lo propongono loro stessi). --for installa in una volta tutto ciò che serve al piano di una copia."
+  },
+  "php:install --yes": {
+    "en": "For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it.",
+    "it": "Per script e provisioning. Su Linux i comandi usano sudo, che chiede comunque la tua password se la sessione non ce l'ha già."
   }
 }

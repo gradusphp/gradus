@@ -46,7 +46,7 @@ final class PhpBinaries
             }
         }
 
-        throw new UpgradeFailed("No PHP {$minor} binary found. Install it or pass --php-binary={$minor}=/path/to/php.");
+        throw new UpgradeFailed("No PHP {$minor} binary found. Install it with `lockstep php:install {$minor}` (it shows the commands for this system and asks first), or pass --php-binary={$minor}=/path/to/php.");
     }
 
     private function versionOf(string $binary): ?string

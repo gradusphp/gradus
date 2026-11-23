@@ -19,6 +19,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'doctor', description: 'Check that a copy is ready to upgrade: git, lock, PHP binaries, .env (mail, database, live keys), database, tests, baseline')]
 final class DoctorCommand extends Command
 {
+    /** Set after an installation, so the second check never offers it again. */
+    private bool $installed = false;
+
     protected function configure(): void
     {
         $this
@@ -30,7 +33,8 @@ final class DoctorCommand extends Command
             ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Also check this coding agent (claude, codex, gemini, opencode)')
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.lockstep/baseline')
             ->addOption('no-app', null, InputOption::VALUE_NONE, 'Do not boot the app (skips the database and migration checks)')
-            ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output');
+            ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output')
+            ->addOption('install-php', null, InputOption::VALUE_NONE, 'Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -62,7 +66,8 @@ final class DoctorCommand extends Command
 
         try {
             $agent = $input->getOption('agent') !== null ? AgentRegistry::default()->get((string) $input->getOption('agent')) : null;
-            $checks = (new Doctor(VersionCatalog::default(), phpBinaries: $binaries))->check(
+            $doctor = new Doctor(VersionCatalog::default(), phpBinaries: $binaries);
+            $checks = $doctor->check(
                 $path,
                 $input->getOption('php'),
                 $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
@@ -103,6 +108,17 @@ final class DoctorCommand extends Command
             }
         }
         $io->newLine();
+        // Missing PHP versions or extensions: offer to install them, then check again.
+        if (($doctor->missingPhp !== [] || $doctor->missingExtensions !== []) && !$this->installed && ($input->isInteractive() || $input->getOption('install-php'))) {
+            $io->section('Install what is missing');
+            $installer = new \Lockstep\Setup\PhpInstaller();
+            if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan($doctor->missingPhp, $doctor->missingExtensions), (bool) $input->getOption('install-php'))) {
+                $this->installed = true;
+                $io->writeln('Checking again…');
+
+                return $this->execute($input, $output);
+            }
+        }
         if ($failed > 0) {
             $io->error("Not ready: {$failed} problem(s) to fix" . ($warned > 0 ? ", {$warned} warning(s)" : '') . '.');
 

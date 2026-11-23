@@ -20,9 +20,9 @@ lockstep init ~/code/myapp --copy-database --php=8.1
 | Copia | `git clone` in `~/code/myapp-upgrade` (`--into` per scegliere), sul branch su cui è il progetto. Il push dalla copia è disattivato. `.env`, `sftp-config.json` e i file non tracciati **non** vengono copiati; `composer.lock` e gli asset front-end compilati (`public/build`, `public/mix-manifest.json`) sì. |
 | `.env` | Scritto per la copia: il suo database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, i database Redis 14/15 con un prefisso proprio, `APP_URL` su una porta locale. Chiavi, segreti e token dei servizi esterni (Stripe, AWS, Pusher, Sentry…) sono **vuoti**, così la copia non può addebitare, inviare o sincronizzare niente. `APP_KEY` resta: i dati cifrati devono restare leggibili. I valori non vengono mai stampati. |
 | Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
-| Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. |
+| Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-lockstep)). |
 | Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`lockstep@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.lockstep/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
-| Controlli | Parte `doctor`. Sistema ciò che segna con ✗ prima dell'upgrade. |
+| Controlli | Parte `doctor`, che propone di installare le versioni di PHP e le estensioni che servono ancora al piano. Sistema ciò che segna con ✗ prima dell'upgrade. |
 
 Se un passo fallisce, `init` dice perché e tiene ciò che ha fatto; sistema la causa e rilancialo su una cartella nuova.
 

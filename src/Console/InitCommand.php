@@ -93,7 +93,17 @@ final class InitCommand extends Command
             }
             $project = (new ProjectInspector())->inspect($target);
             $php = (string) ($input->getOption('php') ?? (new UpgradePlanner(VersionCatalog::default()))->assumedPhp($project->phpConstraint) ?? '8.2');
-            $bin = (new PhpBinaries($shell, $binaries))->for($php);
+            try {
+                $bin = (new PhpBinaries($shell, $binaries))->for($php);
+            } catch (UpgradeFailed $e) {
+                // The PHP the app runs on today is needed for composer install and the baseline: offer to install it.
+                $io->writeln("PHP {$php} is not installed on this machine: the app runs on it today, so the copy needs it.");
+                $installer = new \Lockstep\Setup\PhpInstaller();
+                if (!PhpInstallCommand::offer($io, $input, $installer, $installer->plan([$php]), false)) {
+                    throw $e;
+                }
+                $bin = (new PhpBinaries($shell, $binaries))->for($php);
+            }
             $io->writeln("PHP {$php}: {$bin}");
 
             // 3. Database and .env.

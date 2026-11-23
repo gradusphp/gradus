@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lockstep\Console;
+
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Doctor\Doctor;
+use Lockstep\Setup\InstallPlan;
+use Lockstep\Setup\PhpInstaller;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+/**
+ * Installs PHP versions and extensions with the system's package manager. Either named (php:install 8.1 8.5
+ * --ext=redis) or worked out for a working copy (--for: the PHP versions of its plan and the extensions the app needs
+ * on each, as doctor finds them). Shows every command first and runs nothing without a yes (or --yes).
+ */
+#[AsCommand(name: 'php:install', description: 'Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first')]
+final class PhpInstallCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('versions', InputArgument::IS_ARRAY, 'PHP versions to install, e.g. 8.1 8.5')
+            ->addOption('ext', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extensions to install on those versions: --ext=redis --ext=imagick')
+            ->addOption('for', null, InputOption::VALUE_REQUIRED, 'A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'With --for: the PHP the app runs on today. Default: the lowest composer.json allows')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'With --for: the final PHP, if not the newest the target supports')
+            ->addOption('yes', 'y', InputOption::VALUE_NONE, 'Run the commands without asking')
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only show the commands');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $versions = (array) $input->getArgument('versions');
+        foreach ($versions as $v) {
+            if (!preg_match('/^\d+\.\d+$/', (string) $v)) {
+                $io->error("'{$v}' is not a PHP minor version such as 8.1.");
+
+                return self::INVALID;
+            }
+        }
+        $known = VersionCatalog::default()->phpVersions();
+        foreach ($versions as $v) {
+            if (!in_array($v, $known, true)) {
+                $io->error("PHP {$v} is not a released version Lockstep knows (" . implode(', ', $known) . '). Refresh the list with data:sync if it is new.');
+
+                return self::INVALID;
+            }
+        }
+        $extensions = [];
+        if (($for = $input->getOption('for')) !== null) {
+            if (!is_file("{$for}/composer.json")) {
+                $io->error("{$for} is not a PHP project (no composer.json).");
+
+                return self::INVALID;
+            }
+            $doctor = new Doctor(VersionCatalog::default());
+            $doctor->check((string) $for, $input->getOption('php'), null, $input->getOption('target-php'), runApp: false);
+            $versions = [...$versions, ...$doctor->missingPhp];
+            $extensions = $doctor->missingExtensions;
+        }
+        foreach ((array) $input->getOption('ext') as $ext) {
+            foreach ($versions as $v) {
+                $extensions[$v][] = (string) $ext;
+            }
+        }
+        if ($versions === [] && $extensions === []) {
+            $io->success($for !== null ? 'Every PHP version and extension the upgrade needs is already installed.' : 'Nothing to install: name the versions (php:install 8.1 8.5) or a working copy (--for=<path>).');
+
+            return self::SUCCESS;
+        }
+
+        $installer = new PhpInstaller();
+        $plan = $installer->plan($versions, $extensions);
+        if ($input->getOption('dry-run')) {
+            self::show($io, $installer, $plan);
+
+            return self::SUCCESS;
+        }
+
+        return self::offer($io, $input, $installer, $plan, (bool) $input->getOption('yes')) ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** Shows what would be installed and how. */
+    public static function show(SymfonyStyle $io, PhpInstaller $installer, InstallPlan $plan): void
+    {
+        if ($plan->steps !== []) {
+            $io->writeln("To install with {$installer->label()}:");
+            foreach ($plan->steps as [$why, $command]) {
+                $io->writeln("  <info>" . PhpInstaller::display($command) . "</info>   <fg=gray># {$why}</>");
+            }
+        }
+        foreach ($plan->manual as $line) {
+            $io->writeln("  <comment>By hand:</comment> {$line}");
+        }
+    }
+
+    /**
+     * Shows the plan, asks (unless $yes), runs it. False when nothing was installed or something failed. Used by
+     * php:install, and by doctor and init when they find something missing.
+     */
+    public static function offer(SymfonyStyle $io, InputInterface $input, PhpInstaller $installer, InstallPlan $plan, bool $yes): bool
+    {
+        self::show($io, $installer, $plan);
+        if ($plan->steps === []) {
+            return false;
+        }
+        if (!$yes) {
+            if (!$input->isInteractive()) {
+                $io->writeln('Run them yourself, or again with --yes.');
+
+                return false;
+            }
+            if (!$io->confirm('Run these commands now?', false)) {
+                return false;
+            }
+        }
+        $ok = $installer->run($plan, static fn (string $line) => $io->writeln($line));
+        $ok ? $io->success('Installed.' . ($plan->manual !== [] ? ' What is listed "by hand" is still to do.' : '')) : $io->error('The installation stopped: see the output above. Nothing else was changed.');
+
+        return $ok;
+    }
+}

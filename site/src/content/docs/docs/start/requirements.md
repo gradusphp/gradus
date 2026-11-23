@@ -43,7 +43,22 @@ You can read both scripts before running them: [install.sh](https://lockstep.tec
 
 ## Installing the PHP versions your app needs
 
-`audit` shows which PHP versions the upgrade goes through, and `doctor` says which ones are missing on this machine. Lockstep finds them on its own in the usual places; anywhere else, point it to a binary with `--php-binary=8.1=/path/to/php`.
+`audit` shows which PHP versions the upgrade goes through, and `doctor` says which ones are missing on this machine, with the extensions the app needs on each.
+
+### Let Lockstep install them
+
+```bash
+lockstep php:install --for=~/code/myapp-upgrade      # what the copy's plan needs: PHP versions and extensions
+lockstep php:install 8.1 8.5 --ext=redis              # or name them
+```
+
+Lockstep works out the commands for your system's package manager (Homebrew on macOS, apt with Ondřej Surý's packages on Ubuntu and Debian, dnf with Remi's on Fedora and RHEL, winget on Windows), **shows them, and runs them only if you say yes**. On Linux they use `sudo`, which asks for your password itself: Lockstep never sees it. Add `--dry-run` to only see them, `--yes` for scripts.
+
+You rarely need to call it: when `init` or `doctor` find a PHP version or an extension missing, they offer the same thing right there. What has no package (PHP 7.4 on Windows, an extension no repository ships) is listed to do by hand.
+
+Lockstep finds the installed versions on its own (Homebrew, Herd, Valet, `php8.x` on Debian/Ubuntu, Remi's `/opt/remi`); anywhere else, point it to a binary with `--php-binary=8.1=/path/to/php`.
+
+### Or install them yourself
 
 **macOS** (Homebrew):
 
@@ -82,4 +97,4 @@ Repeat for every version in the plan, and add the extensions the app uses (redis
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
-A ✗ must be fixed before upgrading; a warning is something to know about.
+A ✗ must be fixed before upgrading; a warning is something to know about. In a terminal, missing PHP versions and extensions come with an offer to install them; `--install-php` does it without asking.

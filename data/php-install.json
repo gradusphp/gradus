@@ -1,0 +1,95 @@
+{
+    "_comment": "How `lockstep php:install` (and doctor/init, when they find a PHP version or extension missing) installs PHP on each platform. Every command is shown first and run only after the user agrees. {v} is the minor version (8.1), {vv} the same without the dot (81), {pkg} an extension's package name for that platform. 'extensions' maps a PHP extension (as `php -m` names it) to its package suffix; null means it is part of the base packages, so nothing more to install. A platform without a recipe for something gets a manual hint instead. Sources: shivammathur/homebrew-php and homebrew-extensions, deb.sury.org (Ondřej Surý), rpms.remirepo.net (Remi Collet), winget PHP.PHP.*.",
+    "brew": {
+        "label": "Homebrew",
+        "php": [["brew", "install", "shivammathur/php/php@{v}"]],
+        "extension": [["brew", "install", "shivammathur/extensions/{pkg}@{v}"]],
+        "extensions": {
+            "redis": "redis", "imagick": "imagick", "apcu": "apcu", "memcached": "memcached", "mongodb": "mongodb",
+            "igbinary": "igbinary", "msgpack": "msgpack", "xdebug": "xdebug", "pcov": "pcov", "amqp": "amqp",
+            "mailparse": "mailparse", "ssh2": "ssh2", "yaml": "yaml", "ds": "ds", "grpc": "grpc", "protobuf": "protobuf",
+            "swoole": "swoole", "imap": "imap", "sqlsrv": "sqlsrv", "pdo_sqlsrv": "pdo_sqlsrv"
+        },
+        "fresh_includes_builtins": true,
+        "builtin_hint": "PHP from shivammathur/php is built with {ext}: if it is missing, reinstall it (brew reinstall shivammathur/php/php@{v})."
+    },
+    "apt-ubuntu": {
+        "label": "apt (Ubuntu, Ondřej Surý's PPA)",
+        "repository": {
+            "check": ["apt-cache", "policy", "php{v}-cli"],
+            "missing_when": "Candidate: (none)",
+            "missing_when_empty": true,
+            "setup": [
+                ["sudo", "apt-get", "update"],
+                ["sudo", "apt-get", "install", "-y", "software-properties-common"],
+                ["sudo", "add-apt-repository", "-y", "ppa:ondrej/php"],
+                ["sudo", "apt-get", "update"]
+            ]
+        },
+        "php": [["sudo", "apt-get", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
+        "extension": [["sudo", "apt-get", "install", "-y", "php{v}-{pkg}"]],
+        "extensions": "debian"
+    },
+    "apt-debian": {
+        "label": "apt (Debian, packages.sury.org)",
+        "repository": {
+            "check": ["apt-cache", "policy", "php{v}-cli"],
+            "missing_when": "Candidate: (none)",
+            "missing_when_empty": true,
+            "setup": [
+                ["sudo", "apt-get", "update"],
+                ["sudo", "apt-get", "install", "-y", "lsb-release", "ca-certificates", "curl"],
+                ["sudo", "curl", "-sSLo", "/tmp/debsuryorg-archive-keyring.deb", "https://packages.sury.org/debsuryorg-archive-keyring.deb"],
+                ["sudo", "dpkg", "-i", "/tmp/debsuryorg-archive-keyring.deb"],
+                ["sudo", "sh", "-c", "echo \"deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main\" > /etc/apt/sources.list.d/php.list"],
+                ["sudo", "apt-get", "update"]
+            ]
+        },
+        "php": [["sudo", "apt-get", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
+        "extension": [["sudo", "apt-get", "install", "-y", "php{v}-{pkg}"]],
+        "extensions": "debian"
+    },
+    "dnf-remi": {
+        "label": "dnf (Fedora/RHEL, Remi's repository)",
+        "repository": {
+            "check": ["rpm", "-q", "remi-release"],
+            "missing_when": "not installed",
+            "setup_fedora": [["sudo", "dnf", "install", "-y", "https://rpms.remirepo.net/fedora/remi-release-{os_version}.rpm"]],
+            "setup_rhel": [
+                ["sudo", "dnf", "install", "-y", "https://dl.fedoraproject.org/pub/epel/epel-release-latest-{os_version}.noarch.rpm"],
+                ["sudo", "dnf", "install", "-y", "https://rpms.remirepo.net/enterprise/remi-release-{os_version}.rpm"]
+            ]
+        },
+        "php": [["sudo", "dnf", "install", "-y", "php{vv}-php-cli", "php{vv}-php-mbstring", "php{vv}-php-xml", "php{vv}-php-intl", "php{vv}-php-bcmath", "php{vv}-php-pecl-zip"]],
+        "extension": [["sudo", "dnf", "install", "-y", "php{vv}-php-{pkg}"]],
+        "extensions": {
+            "pdo_mysql": "mysqlnd", "mysqli": "mysqlnd", "mysqlnd": "mysqlnd", "pdo_pgsql": "pgsql", "pgsql": "pgsql",
+            "pdo_sqlite": "pdo", "sqlite3": "pdo", "pdo": "pdo", "gd": "gd", "intl": "intl", "zip": "pecl-zip",
+            "bcmath": "bcmath", "mbstring": "mbstring", "soap": "soap", "ldap": "ldap", "gmp": "gmp", "sodium": "sodium",
+            "opcache": "opcache", "xsl": "xml", "dom": "xml", "xml": "xml", "simplexml": "xml", "xmlreader": "xml", "xmlwriter": "xml",
+            "redis": "pecl-redis6", "imagick": "pecl-imagick-im7", "apcu": "pecl-apcu", "memcached": "pecl-memcached",
+            "mongodb": "pecl-mongodb", "igbinary": "pecl-igbinary", "xdebug": "pecl-xdebug3",
+            "curl": null, "json": null, "ctype": null, "fileinfo": null, "tokenizer": null, "iconv": null, "exif": null,
+            "openssl": null, "filter": null, "hash": null, "session": null, "pcre": null, "phar": null, "zlib": null
+        }
+    },
+    "winget": {
+        "label": "winget (Windows)",
+        "php": [["winget", "install", "--id", "PHP.PHP.{v}", "--exact", "--accept-source-agreements", "--accept-package-agreements"]],
+        "php_min": "8.1",
+        "extension": [],
+        "extensions": {},
+        "builtin_hint": "On Windows, {ext} ships with PHP {v} as a DLL: enable it with extension={ext} in that PHP's php.ini (php --ini shows where it is)."
+    },
+    "debian_extensions": {
+        "pdo_mysql": "mysql", "mysqli": "mysql", "mysqlnd": "mysql", "pdo_pgsql": "pgsql", "pgsql": "pgsql",
+        "pdo_sqlite": "sqlite3", "sqlite3": "sqlite3", "gd": "gd", "intl": "intl", "zip": "zip", "bcmath": "bcmath",
+        "mbstring": "mbstring", "soap": "soap", "ldap": "ldap", "gmp": "gmp", "xsl": "xsl", "imap": "imap",
+        "dom": "xml", "xml": "xml", "simplexml": "xml", "xmlreader": "xml", "xmlwriter": "xml", "opcache": "opcache",
+        "redis": "redis", "imagick": "imagick", "apcu": "apcu", "memcached": "memcached", "mongodb": "mongodb",
+        "igbinary": "igbinary", "msgpack": "msgpack", "xdebug": "xdebug", "pcov": "pcov", "amqp": "amqp", "yaml": "yaml",
+        "curl": "curl", "readline": "readline",
+        "json": null, "ctype": null, "fileinfo": null, "tokenizer": null, "iconv": null, "exif": null, "pdo": null,
+        "openssl": null, "filter": null, "hash": null, "session": null, "pcre": null, "phar": null, "zlib": null, "sodium": null
+    }
+}
