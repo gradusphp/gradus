@@ -921,8 +921,7 @@ final class UpgradeRunner
             $dependency = $project->dependencies[$package] ?? null;
             $verdict = $dependency !== null ? ($this->compatibility->check([$package => $dependency], $this->laravelMajorNow(), $step->to)[$package] ?? null) : null;
             $latest = $verdict?->latestCompatible;
-            if ($dependency !== null && $latest !== null && preg_match('/(\d+)/', $dependency->constraint, $c) && (int) ltrim($latest, 'v') > (int) $c[1]) {
-                $constraint = '^' . (int) ltrim($latest, 'v') . '.0';
+            if ($dependency !== null && $latest !== null && ($constraint = self::newerMajor($dependency->constraint, $latest)) !== null) {
                 $this->composer->require($bin, [$package => $constraint], $dependency->dev);
                 $result = $this->composer->update($bin, false, [$package]);
                 if ($result->ok()) {
@@ -940,6 +939,23 @@ final class UpgradeRunner
             $this->io->writeln('  Moved for PHP ' . $step->to . ' (deprecation warnings when loaded): ' . implode(', ', $moved) . '.');
             $this->commit("{$step->label()}: " . implode(', ', $moved) . " (they printed deprecation warnings when loaded on PHP {$step->to})", ['composer.json', 'composer.lock']);
         }
+    }
+
+    /**
+     * The caret constraint for $latest when it is a newer major than $constraint allows, in semver terms: below 1.0
+     * the minor is the major (^0.4 does not reach 0.5).
+     */
+    private static function newerMajor(string $constraint, string $latest): ?string
+    {
+        if (!preg_match('/(\d+)(?:\.(\d+))?/', $constraint, $c) || !preg_match('/^v?(\d+)\.(\d+)/', $latest, $l)) {
+            return null;
+        }
+        [$cMajor, $cMinor, $lMajor, $lMinor] = [(int) $c[1], (int) ($c[2] ?? 0), (int) $l[1], (int) $l[2]];
+        if ($lMajor > $cMajor) {
+            return "^{$lMajor}.0";
+        }
+
+        return $lMajor === 0 && $cMajor === 0 && $lMinor > $cMinor ? "^0.{$lMinor}" : null;
     }
 
     private function laravelMajorNow(): int
@@ -1137,8 +1153,8 @@ final class UpgradeRunner
         foreach ($candidates === [] ? [] : $this->compatibility->check($candidates, $laravel, $php) as $name => $verdict) {
             $latest = $verdict->latestCompatible;
             $current = $chosen[$name] ?? $verdict->dependency->constraint;
-            if ($latest !== null && preg_match('/(\d+)/', $current, $c) && (int) ltrim($latest, 'v') > (int) $c[1]) {
-                $bumps[$name] = '^' . (int) ltrim($latest, 'v') . '.0';
+            if ($latest !== null && ($bump = self::newerMajor($current, $latest)) !== null) {
+                $bumps[$name] = $bump;
             }
         }
 
