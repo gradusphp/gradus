@@ -4,11 +4,27 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 
 ## What you need
 
-- **PHP 8.2+** for the tool itself, plus the PHP versions the upgrade goes through. On macOS with Homebrew: `brew install php@8.1 php@8.3 php@8.5` (the tool finds Homebrew, Herd and Valet binaries; elsewhere pass `--php-binary=8.3=/path/to/php`). PHP extensions the app needs (redis, imagick…) must be installed for each of them.
-- **Composer 2.2+** and **git**.
-- For a MySQL/MariaDB app, `mysqldump` and `mysql` (to copy the database).
-- Optional: a coding agent CLI signed in with your own plan or API key: [Claude Code](https://claude.com/claude-code), Codex, Gemini CLI or OpenCode. `laravel-upgrader agents` lists the ones it finds.
-- Your app in git, with `composer.lock` (committed or not).
+| | Why | |
+|---|---|---|
+| **PHP 8.2+** | runs the tool | required |
+| **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
+| **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
+| **Composer 2.2+** and **git** | dependencies, and one commit per change | required |
+| **The app's database server, locally** (MySQL/MariaDB, PostgreSQL, or SQLite) | the copy runs on its own copy of the database | required |
+| `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | for the database copy |
+| Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |
+| A coding agent CLI, signed in (Claude Code, Codex, Gemini CLI, OpenCode) | code fixes the rules cannot make | optional |
+| Node/npm | rebuild front-end assets after the upgrade | optional |
+
+**Not needed: Valet, Herd, Docker or a web server.** To record the baseline and check it after every step, the tool serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. You only need Valet or similar to open the copy in a browser yourself.
+
+On macOS with Homebrew: `brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer` (the tool finds Homebrew, Herd and Valet binaries; elsewhere pass `--php-binary=8.3=/path/to/php`). Extensions per PHP: `pecl install redis` run with that PHP's `pecl`.
+
+**Checking it all.** `init` checks git, Composer and the database tools before it starts. At the end it runs `doctor`, which checks, for **every PHP in the plan**: that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. Run it again any time:
+
+```bash
+laravel-upgrader doctor ~/code/myapp-upgrade --php=8.1
+```
 
 ## 1. Make the working copy
 

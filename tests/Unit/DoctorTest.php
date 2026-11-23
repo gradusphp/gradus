@@ -72,4 +72,23 @@ final class DoctorTest extends TestCase
     {
         return (new Doctor(VersionCatalog::default()))->check($this->dir, '8.2', 12, runApp: false);
     }
+
+    public function testEveryPhpOfThePlanMustHaveTheExtensionsTheAppNeeds(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-ext-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents("{$dir}/composer.json", json_encode(['require' => ['php' => '^8.2', 'ext-json' => '*']]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'acme/fast', 'require' => ['ext-surely-missing-ext' => '*']]]]));
+        $doctor = new \LaravelUpgrader\Doctor\Doctor(\LaravelUpgrader\Data\VersionCatalog::default());
+        $m = new \ReflectionMethod($doctor, 'extensions');
+
+        $checks = $m->invoke($doctor, $dir, ['8.x' => PHP_BINARY], ['DB_CONNECTION' => 'sqlite', 'CACHE_STORE' => 'redis']);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        self::assertCount(1, $checks);
+        $text = $checks[0]->title . ' ' . $checks[0]->detail;
+        self::assertStringContainsString('surely-missing-ext', $text);
+        self::assertStringContainsString('acme/fast', $text, 'it says which package needs it');
+        self::assertStringNotContainsString('json', $checks[0]->title, 'loaded extensions are not listed');
+    }
 }

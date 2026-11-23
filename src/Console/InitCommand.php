@@ -64,6 +64,20 @@ final class InitCommand extends Command
         $io->writeln("Project (only read): <info>{$source}</info>");
         $io->writeln("Working copy:        <info>{$target}</info>");
 
+        // What init needs, checked before anything is made (doctor checks the rest at the end).
+        $finder = new \Symfony\Component\Process\ExecutableFinder();
+        $tools = ['git' => 'git', 'composer' => $input->getOption('composer') ?? 'composer'];
+        $sourceVars = CopyEnvironment::read("{$source}/.env");
+        if ($input->getOption('copy-database') && in_array($sourceVars['DB_CONNECTION'] ?? 'mysql', ['mysql', 'mariadb'], true)) {
+            $tools += ['mysqldump' => 'mysqldump', 'mysql' => 'mysql'];
+        }
+        $absent = array_keys(array_filter($tools, static fn (string $t) => !is_file($t) && $finder->find($t) === null));
+        if ($absent !== []) {
+            $io->error('Not found in PATH: ' . implode(', ', $absent) . '. Install them first (see docs/first-run.md, "What you need").');
+
+            return self::FAILURE;
+        }
+
         try {
             // 1. The copy.
             $io->section('Copy');

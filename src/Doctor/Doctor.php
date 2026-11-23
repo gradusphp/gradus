@@ -59,16 +59,18 @@ final class Doctor
         $planner = new UpgradePlanner($this->catalog);
         $currentPhp ??= $planner->assumedPhp($project->phpConstraint);
         $binary = null;
+        $found = [];
         if ($currentPhp === null) {
             $checks[] = Check::fail(self::PHP, "Cannot tell which PHP the app runs on from '{$project->phpConstraint}'", 'Pass --php=8.x.');
         } else {
             $target ??= $this->catalog->latestLaravelMajor();
             $steps = $planner->plan($project->laravelMajor, $currentPhp, max($target, $project->laravelMajor), targetPhp: $targetPhp);
-            [$phpChecks, $binary] = $this->php($currentPhp, $steps);
+            [$phpChecks, $binary, $found] = $this->php($currentPhp, $steps);
             $checks = [...$checks, ...$phpChecks];
         }
 
         $env = self::readEnv("{$path}/.env");
+        $checks = [...$checks, ...$this->extensions($path, $found, $env)];
         $checks = [...$checks, ...$this->environment($env)];
         $production = strtolower($env['APP_ENV'] ?? '') === 'production';
 
@@ -154,7 +156,7 @@ final class Doctor
 
     /**
      * @param list<UpgradeStep> $steps
-     * @return array{list<Check>, ?string} checks, and the binary for the current PHP
+     * @return array{list<Check>, ?string, array<string, string>} checks, the binary for the current PHP, every binary found by minor
      */
     private function php(string $currentPhp, array $steps): array
     {
@@ -168,9 +170,11 @@ final class Doctor
         $checks = [];
         $current = null;
         $missing = [];
+        $found = [];
         foreach (array_unique($versions) as $minor) {
             try {
                 $binary = $binaries->for($minor);
+                $found[$minor] = $binary;
                 $checks[] = Check::ok(self::PHP, "PHP {$minor}: {$binary}");
                 $current ??= $minor === $currentPhp ? $binary : null;
             } catch (UpgradeFailed) {
@@ -184,7 +188,57 @@ final class Doctor
             $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'e.g. `brew install shivammathur/php/php@' . $missing[0] . '` or `apt install php' . $missing[0] . '-cli`, or pass --php-binary=' . $missing[0] . '=/path/to/php.');
         }
 
-        return [$checks, $current];
+        return [$checks, $current, $found];
+    }
+
+    /**
+     * The PHP extensions the app needs, on every PHP the plan uses: those its packages require (ext-* in the lock and
+     * composer.json), the database driver, and phpredis when Redis serves the cache, sessions or queues. A step on a
+     * PHP without one fails to boot the app, half way through the upgrade.
+     *
+     * @param array<string, string> $binaries minor => binary
+     * @param array<string, string>|null $env
+     * @return list<Check>
+     */
+    private function extensions(string $path, array $binaries, ?array $env): array
+    {
+        $needed = [];
+        $composer = json_decode((string) @file_get_contents("{$path}/composer.json"), true) ?: [];
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        foreach ([$composer, ...($lock['packages'] ?? [])] as $package) {
+            foreach (array_keys($package['require'] ?? []) as $name) {
+                if (str_starts_with((string) $name, 'ext-')) {
+                    $needed[strtolower(substr((string) $name, 4))] = $package['name'] ?? 'composer.json';
+                }
+            }
+        }
+        $driver = $env['DB_CONNECTION'] ?? null;
+        if (in_array($driver, ['mysql', 'mariadb', 'pgsql', 'sqlite', 'sqlsrv'], true)) {
+            $needed['pdo_' . ($driver === 'mariadb' ? 'mysql' : $driver)] = "DB_CONNECTION={$driver}";
+        }
+        $redisUsed = false;
+        foreach (['CACHE_DRIVER', 'CACHE_STORE', 'SESSION_DRIVER', 'QUEUE_CONNECTION'] as $var) {
+            $redisUsed = $redisUsed || strtolower($env[$var] ?? '') === 'redis';
+        }
+        if ($redisUsed && strtolower($env['REDIS_CLIENT'] ?? 'phpredis') === 'phpredis') {
+            $needed['redis'] = 'Redis with REDIS_CLIENT=phpredis';
+        }
+        if ($needed === [] || $binaries === []) {
+            return [];
+        }
+        $checks = [];
+        foreach ($binaries as $minor => $binary) {
+            $loaded = array_map('strtolower', array_filter(array_map('trim', explode("\n", $this->shell->run([$binary, '-m'], $path, 30)->output)), static fn ($l) => $l !== '' && $l[0] !== '['));
+            $loaded = [...$loaded, ...(in_array('zend opcache', $loaded, true) ? ['opcache'] : [])];
+            $missing = array_diff_key($needed, array_flip($loaded));
+            $checks[] = $missing === []
+                ? Check::ok(self::PHP, "PHP {$minor} has the extensions the app needs (" . count($needed) . ')')
+                : Check::fail(self::PHP, "PHP {$minor} lacks " . implode(', ', array_keys($missing)),
+                    'Needed by ' . implode('; ', array_map(static fn ($e, $by) => "{$e}: {$by}", array_keys($missing), $missing))
+                    . '. Install them for this PHP (e.g. `pecl install` with its phpize, or your package manager), or the steps on it cannot boot the app.');
+        }
+
+        return $checks;
     }
 
     /**
