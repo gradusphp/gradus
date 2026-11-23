@@ -196,4 +196,25 @@ final class DecisionCatalog
             $options, $withinTarget ? 'raise' : $options[1]->id,
             $withinTarget ? "the upgrade reaches PHP {$to} anyway; switching one step earlier keeps every dependency secure." : "PHP {$to} is beyond the target you chose.");
     }
+
+    /**
+     * A decision the coding agent found while fixing a step (data the app depends on that nothing installed provides,
+     * a feature that is gone): its options, as the agent wrote them. The answer goes back to the agent.
+     *
+     * @param array{title: string, problem: string, options: list<string>, recommended: int, why: string} $found
+     */
+    public function fromAgent(array $found, string $agent): Decision
+    {
+        $options = [];
+        foreach ($found['options'] as $i => $text) {
+            $n = $i + 1;
+            [$label, $effect] = array_map('trim', preg_split('/\s+[—–]\s+/u', $text, 2) + [1 => '']);
+            $options[] = new DecisionOption((string) $n, $label, $effect !== '' ? [$effect] : [],
+                [['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice."]]);
+        }
+
+        return new Decision('agent-' . substr(sha1(strtolower($found['title'])), 0, 8), $found['title'],
+            "{$agent} found this while fixing the step: {$found['problem']}", $options, (string) $found['recommended'],
+            $found['why'] !== '' ? $found['why'] : "{$agent}'s recommendation.");
+    }
 }

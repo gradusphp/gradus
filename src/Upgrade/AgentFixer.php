@@ -82,8 +82,48 @@ final class AgentFixer
             'sensitive' => array_values(array_filter($changed, static fn (string $f) => self::matches($f, self::SENSITIVE))),
             'summary' => trim(mb_substr(trim($result->output), -3000)),
             'usage' => $result->usage,
+            'decision' => self::decisionIn($result->output),
             'seconds' => $result->durationSeconds,
         ];
+    }
+
+    /**
+     * The decision the agent asks the owner for, from the "## Decision needed" section of its reply.
+     *
+     * @return array{title: string, problem: string, options: list<string>, recommended: int, why: string}|null
+     */
+    public static function decisionIn(string $reply): ?array
+    {
+        if (!preg_match('/^#{2,3}\s*Decision needed:?\s*(.*)$/mi', $reply, $h, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        $title = trim($h[1][0]);
+        $body = substr($reply, $h[0][1] + strlen($h[0][0]));
+        $options = [];
+        $problem = [];
+        $recommended = 1;
+        $why = '';
+        foreach (preg_split('/\R/', $body) ?: [] as $line) {
+            $line = trim($line);
+            if (preg_match('/^#{1,3}\s/', $line) && $options !== []) {
+                break;
+            }
+            if (preg_match('/^(\d+)[.)]\s+(.+)$/', $line, $o)) {
+                $options[(int) $o[1]] = trim($o[2]);
+            } elseif (preg_match('/^\**Recommended\**:?\s*\**\s*(\d+)\s*\**\s*[—–:-]?\s*(.*)$/i', $line, $r)) {
+                $recommended = (int) $r[1];
+                $why = trim($r[2]);
+            } elseif ($line !== '' && $options === []) {
+                $problem[] = $line;
+            }
+        }
+        if ($options === [] || $title === '') {
+            return null;
+        }
+        ksort($options);
+
+        return ['title' => $title, 'problem' => implode(' ', $problem), 'options' => array_values($options),
+            'recommended' => max(1, min(count($options), array_search($recommended, array_keys($options), true) === false ? 1 : array_search($recommended, array_keys($options), true) + 1)), 'why' => $why];
     }
 
     /** @param array<string, string> $files @return string the task's section listing them */
@@ -159,7 +199,13 @@ final class AgentFixer
             - Do not weaken, skip or delete tests to make them pass. If a test must change for the new API, keep what it checks.
             - Never add routes, pages or files only to make a recorded URL answer again: a URL served by a package that the new major no longer provides (its own assets, for example) is expected to go; say so in your summary.
             - Fix the cause in the app's code, the smallest change that works, in the style of the surrounding code.
-            - If something cannot be fixed without a decision by the owner (a feature that no longer exists, a package to replace), leave it and say so in your summary.
+            - If something cannot be fixed without a decision by the owner (a feature that no longer exists, a package to replace, data that would change), do not guess: leave it, and end your reply with this section, exactly in this form (the tool shows it to the owner and gives you the answer in the next attempt):
+
+              ## Decision needed: <one line: what must be decided>
+              <what you found, two to five lines>
+              1. <option> — <what it changes for the app and its users>
+              2. <option> — <what it changes>
+              Recommended: <number> — <why>
 
             ## Context
 

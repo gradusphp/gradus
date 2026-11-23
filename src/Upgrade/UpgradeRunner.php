@@ -589,6 +589,18 @@ final class UpgradeRunner
         foreach ($result['sensitive'] as $file) {
             $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
         }
+        // The agent found a choice for the owner: asked like any decision; the answer is its next instruction.
+        if (($found = $result['decision'] ?? null) !== null) {
+            $decision = $this->decisions->fromAgent($found, $this->fixer->label());
+            $this->io->writeln("  {$this->fixer->label()} needs a decision: {$decision->title}");
+            $option = $this->decide($decision);
+            foreach ($option->actions as $action) {
+                if ($action[0] === 'agent' && !in_array($action[1], $this->agentHints, true)) {
+                    $this->agentHints[] = $action[1];
+                }
+            }
+            $this->saveState();
+        }
 
         return $result['changed'];
     }

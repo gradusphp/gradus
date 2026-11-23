@@ -112,4 +112,31 @@ final class DecisionTest extends TestCase
         self::assertCount(2, $both->decisions);
         self::assertStringContainsString('--decide=package-vendor/old=fork --decide=package-vendor/unused=remove', $both->getMessage());
     }
+
+    public function testADecisionTheAgentFoundIsAskedAndItsAnswerGoesBackToTheAgent(): void
+    {
+        $reply = <<<'MD'
+            I made no changes.
+
+            ## Decision needed: Where the country data comes from now that pragmarx/countries-laravel is gone
+            CountriesHelper uses its facade for localized names, cca2/cca3 codes and timezones.
+            Nothing installed provides the same data.
+            1. Keep pragmarx/countries-laravel as a local fork, its carbon constraint widened — names stay identical
+            2. Rewrite CountriesHelper on symfony/intl — maintained, but some country names change
+            **Recommended: 1** — users see the same names; replace it later.
+            MD;
+        $found = \LaravelUpgrader\Upgrade\AgentFixer::decisionIn($reply);
+        self::assertNotNull($found);
+        self::assertCount(2, $found['options']);
+        self::assertSame(1, $found['recommended']);
+
+        $d = (new DecisionCatalog())->fromAgent($found, 'Claude Code');
+        self::assertStringStartsWith('agent-', $d->id);
+        self::assertSame('1', $d->recommended);
+        self::assertSame('Keep pragmarx/countries-laravel as a local fork, its carbon constraint widened', $d->option('1')->label);
+        self::assertSame(['some country names change'], array_slice(explode(', but ', $d->option('2')->consequences[0]), 1));
+        self::assertSame('agent', $d->option('2')->actions[0][0]);
+        self::assertStringContainsString('Implement this choice', $d->option('2')->actions[0][1]);
+        self::assertNull(\LaravelUpgrader\Upgrade\AgentFixer::decisionIn('Fixed 3 files.'));
+    }
 }
