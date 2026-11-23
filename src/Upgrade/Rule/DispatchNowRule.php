@@ -7,12 +7,14 @@ namespace LaravelUpgrader\Upgrade\Rule;
 use LaravelUpgrader\Upgrade\StepContext;
 
 /**
- * Laravel 9 removed dispatchNow(), deprecated since 8 for dispatchSync(): "Call to undefined function dispatch_now()".
- * - The dispatch_now() helper (also when named in a string, for a dynamic call) becomes dispatch_sync(), unless the
- *   app defines a dispatch_now() function of its own.
- * - Bus::dispatchNow() becomes Bus::dispatchSync().
- * Other ->dispatchNow() / ::dispatchNow() calls are listed, not changed: an app may define a method of that name
- * itself (Akaunting's Jobs trait does), and then the call is the app's, not Laravel's.
+ * Laravel 9 removed the dispatch_now() helper and Bus::dispatchNow(): "Call to undefined function dispatch_now()".
+ * dispatch_sync() is not the same: for a ShouldQueue job it goes through the sync queue, which serializes the job
+ * ("Failed to serialize job …" when it holds a closure or an upload). dispatch_now() ran the job in the process,
+ * without any queue, through Illuminate\Bus\Dispatcher::dispatchNow(), which still exists. So:
+ * - dispatch_now(…) → app(\Illuminate\Bus\Dispatcher::class)->dispatchNow(…), unless the app defines its own;
+ * - 'dispatch_now' returned or passed for a dynamic call → the same method as a callable;
+ * - Bus::dispatchNow(…) → app(\Illuminate\Bus\Dispatcher::class)->dispatchNow(…).
+ * Other ->dispatchNow() calls are left: an app may define a method of that name itself (Akaunting's Jobs trait does).
  */
 final class DispatchNowRule implements CodeRule
 {
@@ -23,7 +25,7 @@ final class DispatchNowRule implements CodeRule
 
     public function title(): string
     {
-        return 'Laravel 9: dispatch_now() and Bus::dispatchNow() → dispatch_sync() and Bus::dispatchSync()';
+        return 'Laravel 9: dispatch_now() and Bus::dispatchNow() removed → the dispatcher\'s dispatchNow() (same behavior, no queue)';
     }
 
     public function appliesTo(StepContext $step): bool
@@ -50,17 +52,22 @@ final class DispatchNowRule implements CodeRule
                 continue;
             }
             $new = $code;
+            $direct = 'app(\\Illuminate\\Bus\\Dispatcher::class)->dispatchNow(';
             if (!$definesHelper) {
-                // The call, and the name as a string ('dispatch_now' handed to call_user_func and the like).
-                $new = (string) preg_replace('/(?<![\w$>:\\\\])dispatch_now(?=\s*\()|(?<=[\'"])dispatch_now(?=[\'"])/', 'dispatch_sync', $new);
+                $new = (string) preg_replace('/(?<![\w$>:\\\\])dispatch_now\s*\(/', $direct, $new);
+                // The name as a string, where it is returned or handed over to be called.
+                $new = (string) preg_replace('/((?:return\b[^;\n]*?|call_user_func(?:_array)?\s*\(\s*))([\'"])dispatch_now\2/', '$1[app(\\Illuminate\\Bus\\Dispatcher::class), \'dispatchNow\']', $new);
+                if (preg_match('/[\'"]dispatch_now[\'"]/', $new)) {
+                    $notes[] = "{$relative}: 'dispatch_now' is named in a string: the helper is gone in Laravel 9; call app(\\Illuminate\\Bus\\Dispatcher::class)->dispatchNow() instead.";
+                }
             }
-            $new = (string) preg_replace('/\b(\\\\?(?:Illuminate\\\\Support\\\\Facades\\\\)?Bus)::dispatchNow\s*\(/', '$1::dispatchSync(', $new);
+            $new = (string) preg_replace('/(?:\\\\?Illuminate\\\\Support\\\\Facades\\\\|\\\\)?\bBus::dispatchNow\s*\(/', $direct, $new);
             if ($new !== $code) {
                 file_put_contents($absolute, $new);
                 $changed[] = $relative;
             }
-            if (!$definesMethod && preg_match_all('/(->|::)dispatchNow\s*\(/', $new, $m) && $m[0] !== []) {
-                $notes[] = "{$relative}: " . count($m[0]) . ' dispatchNow() call(s): Laravel 9 removed it, use dispatchSync() (left as is: check the method is Laravel\'s).';
+            if (!$definesMethod && preg_match_all('/(?<!Dispatcher::class\))(->|::)dispatchNow\s*\(/', $new, $m) && $m[0] !== []) {
+                $notes[] = "{$relative}: " . count($m[0]) . ' dispatchNow() call(s): Laravel 9 removed it from the Bus facade and the Dispatchable trait (left as is: check the method is Laravel\'s; app(\\Illuminate\\Bus\\Dispatcher::class)->dispatchNow() keeps its behavior).';
             }
         }
 
