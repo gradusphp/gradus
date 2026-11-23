@@ -7,7 +7,7 @@ sidebar:
 
 | | A cosa serve | |
 |---|---|---|
-| **PHP 8.2+** | esegue Lockstep | obbligatorio |
+| **PHP 8.3+** | esegue Lockstep | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
 | **Composer 2.2+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |

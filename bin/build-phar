@@ -59,6 +59,10 @@ $archive->addFromString('bin/lockstep', preg_replace('/^#!.*\n/', '', $bin));
 $archive->setStub(<<<'STUB'
 #!/usr/bin/env php
 <?php
+if (PHP_VERSION_ID < 80300) {
+    fwrite(STDERR, 'Lockstep needs PHP 8.3 or newer to run (this is PHP ' . PHP_VERSION . '). The apps it upgrades can be on older PHP versions.' . PHP_EOL);
+    exit(1);
+}
 Phar::mapPhar('lockstep.phar');
 $base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
 $dir = $base . '/lockstep/' . substr(hash_file('sha256', __FILE__), 0, 16);

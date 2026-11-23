@@ -14,7 +14,7 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 ## Install
 
-Requires PHP 8.2+, Composer and git. The app being upgraded can run on an older PHP: Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
 **Single file (recommended).** Download `lockstep.phar` from the [latest release](../../releases/latest), check it against its `.sha256`, and put it on your `PATH`:
 
@@ -263,7 +263,7 @@ Before the first step, the baseline is recorded again on the current version: th
 
 ## Regression suite (developers)
 
-Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `lockstep/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
+Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `lockstep/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
 
 ## Roadmap
 

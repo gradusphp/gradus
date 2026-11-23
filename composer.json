@@ -6,7 +6,7 @@
     "keywords": ["laravel", "upgrade", "php", "security", "audit", "rector"],
     "bin": ["bin/lockstep"],
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "composer/metadata-minifier": "^1.0",
         "composer/semver": "^3.4",
         "dompdf/dompdf": "^3.1",
@@ -38,7 +38,7 @@
     "config": {
         "sort-packages": true,
         "platform": {
-            "php": "8.2.0"
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "stable",

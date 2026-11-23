@@ -1,6 +1,6 @@
 # Instructions for AI agents working on this repository
 
-lockstep is a PHP 8.2+ CLI (Symfony Console) that audits and upgrades Laravel applications and their PHP version.
+lockstep is a PHP 8.3+ CLI (Symfony Console) that audits and upgrades Laravel applications and their PHP version.
 
 ## Commands
 

@@ -6,7 +6,7 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 
 | | Why | |
 |---|---|---|
-| **PHP 8.2+** | runs Lockstep | required |
+| **PHP 8.3+** | runs Lockstep | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
 | **Composer 2.2+** and **git** | dependencies, and one commit per change | required |
