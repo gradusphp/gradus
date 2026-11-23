@@ -17,6 +17,7 @@ export default defineConfig({
       },
       logo: { src: './src/assets/mark.svg', alt: 'Lockstep' },
       favicon: '/favicon.svg',
+      components: { ThemeProvider: './src/components/ThemeProvider.astro' },
       customCss: ['@fontsource/overpass/400.css', '@fontsource/overpass/600.css', '@fontsource/overpass/800.css', '@fontsource/overpass-mono/400.css', './src/styles/docs.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/lockstep-php/lockstep' }],
       sidebar: [

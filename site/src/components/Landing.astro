@@ -3,7 +3,7 @@ import '@fontsource/overpass/400.css';
 import '@fontsource/overpass/600.css';
 import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
-import { copy, apps, steps, type Lang } from '../i18n/landing';
+import { copy, apps, steps, demo, type Lang } from '../i18n/landing';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -13,8 +13,13 @@ const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
 const github = 'https://github.com/lockstep-php/lockstep';
 ---
 <!doctype html>
-<html lang={t.htmlLang}>
+<html lang={t.htmlLang} data-theme="dark">
 <head>
+  <script is:inline>
+    // Dark unless the visitor chose light (same key as the docs, so the choice follows them there).
+    try { if (localStorage.getItem('starlight-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+    document.documentElement.classList.add('js');
+  </script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{t.title}</title>
@@ -35,6 +40,10 @@ const github = 'https://github.com/lockstep-php/lockstep';
       <a href={`${base}/docs/start/introduction/`}>{t.nav.docs}</a>
       <a href={github}>{t.nav.github}</a>
       <a href={t.nav.otherHref} hreflang={lang === 'en' ? 'it' : 'en'} lang={lang === 'en' ? 'it' : 'en'}>{t.nav.other}</a>
+      <button type="button" class="theme" data-dark={t.hero.theme.dark} data-light={t.hero.theme.light} aria-label={t.hero.theme.light}>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      </button>
     </nav>
   </header>
 
@@ -48,6 +57,12 @@ const github = 'https://github.com/lockstep-php/lockstep';
       </div>
 
       <figure class="track-figure">
+        <div class="console" aria-hidden="true">
+          <div class="console-bar"><span></span><span></span><span></span><button type="button" class="replay">{t.hero.replay}</button></div>
+          <pre class="console-body"><code></code></pre>
+        </div>
+        <script type="application/json" id="demo" set:html={JSON.stringify(demo)} />
+        <div class="track-wrap">
         <ol class="track" aria-label={t.hero.diagramCaption}>
           <li class="stop">
             <span class="lv"><b>8</b></span>
@@ -62,7 +77,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
                   {lvMoves && <b>{s.laravel[1]}</b>}
                   {s.via && <small>{t.hero.via} {s.via}</small>}
                 </span>
-                <span class="bar" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+                <span class="bar" data-step={i} aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
                 <span class:list={['pv', { still: !pvMoves }]}>{pvMoves && <b>{s.php[1]}</b>}</span>
                 <span class="sr">Laravel {s.laravel.join(' → ')}, PHP {s.php.join(' → ')}: {t.hero.checked}</span>
               </li>
@@ -70,6 +85,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
           })}
         </ol>
         <div class="rail-names" aria-hidden="true"><span class="n-l">{t.hero.rails.laravel}</span><span class="n-p">{t.hero.rails.php}</span></div>
+        </div>
         <figcaption><strong>{t.hero.done}</strong> {t.hero.diagramCaption}</figcaption>
       </figure>
     </section>
@@ -140,6 +156,72 @@ const github = 'https://github.com/lockstep-php/lockstep';
   </footer>
 
   <script>
+    // Theme toggle: dark by default; the choice is kept (and shared with the docs).
+    const themeButton = document.querySelector<HTMLButtonElement>('button.theme');
+    const syncThemeLabel = () => {
+      const light = document.documentElement.dataset.theme === 'light';
+      themeButton?.setAttribute('aria-label', (light ? themeButton.dataset.dark : themeButton.dataset.light) ?? '');
+    };
+    syncThemeLabel();
+    themeButton?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('starlight-theme', next); } catch {}
+      syncThemeLabel();
+    });
+
+    // The console replays the BookStack run; each step's bar on the track locks when its baseline is verified.
+    type Line = { t: string; c?: string; wait?: number; lock?: number };
+    const data = JSON.parse(document.getElementById('demo')?.textContent ?? '{}') as { command: string; lines: Line[] };
+    const out = document.querySelector<HTMLElement>('.console-body code');
+    const body = document.querySelector<HTMLElement>('.console-body');
+    const bars = [...document.querySelectorAll<HTMLElement>('.track .bar')];
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let run = 0;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const line = (text: string, cls?: string) => {
+      const el = document.createElement('span');
+      el.className = `ln ${cls ?? ''}`;
+      el.textContent = text;
+      out?.append(el, '\n');
+      if (body) body.scrollTop = body.scrollHeight;
+      return el;
+    };
+    async function play() {
+      if (!out || !data.lines) return;
+      const id = ++run;
+      out.textContent = '';
+      bars.forEach((b) => b.classList.remove('locked'));
+      if (still) {
+        line(`$ ${data.command}`, 'cmd');
+        data.lines.forEach((l) => line(l.t, l.c));
+        bars.forEach((b) => b.classList.add('locked'));
+        return;
+      }
+      const prompt = line('$ ', 'cmd');
+      for (const ch of data.command) {
+        if (id !== run) return;
+        prompt.textContent += ch;
+        await sleep(28 + Math.random() * 40);
+      }
+      for (const l of data.lines) {
+        await sleep(l.wait ?? 220);
+        if (id !== run) return;
+        line(l.t, l.c);
+        if (l.lock !== undefined) bars[l.lock]?.classList.add('locked');
+      }
+    }
+    document.querySelector('.replay')?.addEventListener('click', () => play());
+    const figure = document.querySelector('.console');
+    if (figure && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); play(); }
+      }, { threshold: 0.2 });
+      io.observe(figure);
+    } else {
+      play();
+    }
+
     for (const b of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
       b.addEventListener('click', async () => {
         try {
@@ -156,29 +238,14 @@ const github = 'https://github.com/lockstep-php/lockstep';
 
 <style is:global>
   :root {
-    --paper: #eef1f3;
-    --paper-2: #e3e8ec;
-    --ink: #17202b;
-    --muted: #56616e;
-    --line: #c6ced6;
-    --laravel: #d8362b;
-    --php: #4c57b0;
-    --ok: #2e7d4f;
-    --code-bg: #17202b;
-    --code-ink: #e6eaee;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
-      --paper: #111820; --paper-2: #18212b; --ink: #e6eaee; --muted: #9aa5b1; --line: #2c3744;
-      --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --code-bg: #0b1016; --code-ink: #e6eaee;
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme='dark'] {
     --paper: #111820; --paper-2: #18212b; --ink: #e6eaee; --muted: #9aa5b1; --line: #2c3744;
-    --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --code-bg: #0b1016; --code-ink: #e6eaee;
+    --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --warn: #e3b23c; --code-bg: #0b1016; --code-ink: #e6eaee;
     color-scheme: dark;
+  }
+  :root[data-theme='light'] {
+    --paper: #eef1f3; --paper-2: #e3e8ec; --ink: #17202b; --muted: #56616e; --line: #c6ced6;
+    --laravel: #d8362b; --php: #4c57b0; --ok: #2e7d4f; --warn: #a86b00; --code-bg: #17202b; --code-ink: #e6eaee;
+    color-scheme: light;
   }
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -218,12 +285,12 @@ const github = 'https://github.com/lockstep-php/lockstep';
   .btn:hover { border-color: var(--laravel); }
 
   /* The track: two rails (Laravel above, PHP below) and a lock bar at the end of every verified step. */
-  .track-figure { margin: clamp(3rem, 7vw, 5rem) 0 0; position: relative; }
+  .track-figure { margin: clamp(3rem, 7vw, 5rem) 0 0; }
+  .track-wrap { position: relative; }
   .track { list-style: none; margin: 0; padding: 0 1rem 0 4.5rem; display: grid; grid-template-columns: 3rem repeat(4, 1fr); }
   .track li { position: relative; height: 11rem; }
   .track li::before, .track li::after {
     content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px;
-    transform-origin: left; animation: rail 0.5s ease-out both; animation-delay: calc(var(--i, -1) * 0.45s + 0.45s);
   }
   .track li::before { top: 3.25rem; background: var(--laravel); }
   .track li::after { top: 7.5rem; background: var(--php); }
@@ -238,8 +305,13 @@ const github = 'https://github.com/lockstep-php/lockstep';
   .bar {
     position: absolute; right: -0.55rem; top: 2.9rem; width: 1.1rem; height: 5.05rem;
     background: var(--ink); border-radius: 3px; display: grid; place-items: center;
-    transform-origin: top; animation: lock 0.35s cubic-bezier(.3,1.6,.6,1) both; animation-delay: calc(var(--i) * 0.45s + 0.85s);
+    transform-origin: top; transition: transform 0.35s cubic-bezier(.3,1.6,.6,1), opacity 0.2s, background-color 0.2s;
   }
+  /* With JavaScript the bars start open (an outline) and lock as the console verifies each step. */
+  .js .bar:not(.locked) { background: transparent; box-shadow: inset 0 0 0 2px var(--line); transform: scaleY(0.35); }
+  .js .bar:not(.locked) svg { opacity: 0; }
+  .bar.locked { background: var(--ok); }
+  .bar.locked svg { stroke: var(--paper); }
   .bar svg { width: 0.9rem; height: 0.9rem; fill: none; stroke: var(--paper); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .rail-names { position: absolute; left: 0; top: 0; height: 11rem; width: 4rem; font-size: 0.85rem; font-weight: 600; }
   .rail-names span { position: absolute; left: 0; }
@@ -248,30 +320,61 @@ const github = 'https://github.com/lockstep-php/lockstep';
   figcaption strong { color: var(--ok); font-weight: 600; }
   @keyframes rail { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   @keyframes lock { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .track li::before, .track li::after, .bar { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 
   /* On narrow screens the track runs downwards: Laravel on the left rail, PHP on the right. */
   @media (max-width: 40rem) {
     .track { grid-template-columns: 1fr; padding: 2rem 0 0; width: 15rem; margin-inline: auto; }
     .track li { height: 5.5rem; }
     .track .stop { height: 1.5rem; }
-    .track li::before, .track li::after { top: 0; bottom: 0; height: auto; width: 4px; right: auto; transform-origin: top; animation-name: rail-v; }
+    .track li::before, .track li::after { top: 0; bottom: 0; height: auto; width: 4px; right: auto; }
     .track li::before { left: 4.5rem; } .track li::after { left: 10.5rem; }
     .lv, .pv { top: auto; bottom: -0.75rem; height: auto; right: auto; flex-direction: row; gap: 0.4rem; justify-content: flex-end; }
     .lv { left: 0; width: 4rem; } .pv { left: 11.2rem; }
     .stop .lv, .stop .pv { bottom: auto; top: -0.6rem; }
     .stop .lv { left: 0; } .stop .pv { left: 11.2rem; }
     .lv small { order: 0; }
-    .bar { top: auto; bottom: -0.55rem; left: 4.5rem; right: auto; width: 6.25rem; height: 1.1rem; transform-origin: left; animation-name: lock-h; }
+    .bar { top: auto; bottom: -0.55rem; left: 4.5rem; right: auto; width: 6.25rem; height: 1.1rem; transform-origin: left; }
+    .js .bar:not(.locked) { transform: scaleX(0.35); }
     .rail-names { position: static; height: auto; width: 15rem; margin: 0 auto; display: flex; }
     .rail-names span { position: static; }
     .rail-names .n-l { margin-left: 3.4rem; } .rail-names .n-p { margin-left: auto; margin-right: 2.6rem; }
     .rail-names { order: -1; }
-    .track-figure { display: flex; flex-direction: column; }
+    .track-wrap { display: flex; flex-direction: column; }
     figcaption { margin-top: 2rem; }
   }
   @keyframes rail-v { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   @keyframes lock-h { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+
+  /* Theme toggle */
+  .theme { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); width: 2.1rem; height: 2.1rem; display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
+  .theme:hover { border-color: var(--ink); }
+  .theme svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .theme .moon { display: none; }
+  :root[data-theme='light'] .theme .sun { display: none; }
+  :root[data-theme='light'] .theme .moon { display: block; }
+  .top nav { align-items: center; }
+
+  /* The console */
+  .console { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 2.5rem; }
+  .console-bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.8rem; border-bottom: 1px solid #222c38; }
+  .console-bar > span { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #2c3744; }
+  .replay { margin-left: auto; font: inherit; font-size: 0.8rem; color: var(--code-ink); background: none; border: 1px solid #3a4655; border-radius: 3px; padding: 0.2rem 0.6rem 0.1rem; cursor: pointer; }
+  .replay:hover { border-color: var(--code-ink); }
+  .console-body { margin: 0; height: 21rem; overflow: hidden; padding: 1rem 1.1rem; color: #b9c2ca; font: 400 0.84rem/1.6 'Overpass Mono', ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .console-body code { font: inherit; }
+  .console-body :global(.ln.cmd) { color: #e6eaee; }
+  .console-body :global(.ln.h) { color: #e6eaee; font-weight: 700; }
+  .console-body :global(.ln.dim) { color: #7d8894; }
+  .console-body :global(.ln.ok) { color: #6fcf97; }
+  .console-body :global(.ln.warn) { color: #e3b23c; }
+  .console-body :global(.ln.l) { color: #f0584c; font-weight: 700; }
+  .console-body :global(.ln.p) { color: #8f98ea; font-weight: 700; }
+  .console-body :global(.ln.sha) { color: #9aa5b1; }
+  .console-body :global(.ln:last-child::after) { content: '▍'; color: #6fcf97; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .console-body :global(.ln:last-child)::after { animation: none; } }
+  @media (max-width: 40rem) { .console-body { height: 18rem; font-size: 0.74rem; } }
 
   /* Sections */
   section + section { border-top: 1px solid var(--line); }
