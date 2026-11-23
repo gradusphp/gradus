@@ -25,11 +25,42 @@ final class DateShift
         }
         $a = self::maskDays($old, $then);
         $b = self::maskDays($new, $now);
-        if ($a === $b) {
+        if ($a === $b || self::onlyCountersMoved($a, $b, $elapsed)) {
             return true;
         }
+        // Dates computed from today ("from: three months ago", a due date in 30 days) move with it. Taken one by one,
+        // in order: a date of the new body that is the old body's date plus the days elapsed counts as the same.
+        $back = self::alignShiftedDates($a, $b, $elapsed);
 
-        return self::onlyCountersMoved($a, $b, $elapsed);
+        return $back !== null && $back !== $b && ($a === $back || self::onlyCountersMoved($a, $back, $elapsed));
+    }
+
+    private const DATE = '/(?<![\d\/-])(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4}))(?![\d\/])/';
+
+    /** $new with each date that is the matching date of $old plus $days put back as $old has it; null when the dates do not pair up. */
+    private static function alignShiftedDates(string $old, string $new, int $days): ?string
+    {
+        preg_match_all(self::DATE, $old, $o, PREG_SET_ORDER);
+        preg_match_all(self::DATE, $new, $n, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        if ($o === [] || count($o) !== count($n)) {
+            return null;
+        }
+        $toDay = static function (array $m): ?\DateTimeImmutable {
+            [$y, $mo, $d] = ($m[1] ?? '') !== '' ? [(int) $m[1], (int) $m[2], (int) $m[3]] : [(int) $m[6], (int) $m[5], (int) $m[4]];
+
+            return checkdate($mo, $d, $y) ? new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $y, $mo, $d)) : null;
+        };
+        $result = $new;
+        for ($i = count($n) - 1; $i >= 0; $i--) {
+            $newMatch = array_map(static fn (array $g) => $g[0], $n[$i]);
+            $was = $toDay($o[$i]);
+            $is = $toDay($newMatch);
+            if ($was !== null && $is !== null && $is->modify(sprintf('%+d days', -$days))->format('Y-m-d') === $was->format('Y-m-d')) {
+                $result = substr_replace($result, $o[$i][0], $n[$i][0][1], strlen($n[$i][0][0]));
+            }
+        }
+
+        return $result;
     }
 
     /** Replace yesterday, today and tomorrow (relative to $day), in the usual numeric and written formats, with tokens. */

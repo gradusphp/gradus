@@ -350,6 +350,13 @@ final class BaselineTest extends TestCase
         self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, str_replace('403 giorni', '404 giorni', $new), $then, $now), 'a counter must move by the days elapsed');
         self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
         self::assertSame('{day} and {day-1}', \LaravelUpgrader\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
+
+        // Dates computed from today move with it; fixed dates stay.
+        $o = "dataDal: '2026-08-21', dataAl: '2026-12-21', fattura 2025-03-04, scade 20/12/2026";
+        $n = "dataDal: '2026-08-22', dataAl: '2026-12-22', fattura 2025-03-04, scade 21/12/2026";
+        self::assertTrue(\LaravelUpgrader\Baseline\DateShift::equivalent($o, $n, $then, $now));
+        self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($o, str_replace('2025-03-04', '2025-03-06', $n), $then, $now), 'a date that moved by other than the days elapsed is a change');
+        self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($o, str_replace('2026-08-22', '2026-08-25', $n), $then, $now), 'only by the days elapsed');
     }
 
     public function testAGetThatCreatesARecordOnEveryVisitIsLeftOut(): void

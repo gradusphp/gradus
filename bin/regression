@@ -19,6 +19,7 @@ declare(strict_types=1);
  *       "args": ["--php=8.3"],                passed to upgrade
  *       "expect": "complete",                 or {"stops_at": "Laravel 9 → 12 (via 10, 11)"}
  *       "agent": {"args": ["--agent=claude"], "expect": "complete"}   used with --with-agent (spends your agent plan)
+ *       "baseline": false                     optional: no baseline (verified by the app's tests only)
  *     }
  *   }
  * }
@@ -127,7 +128,8 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         return [false, 'the copy has uncommitted changes: commit or stash them first', null];
     }
     $baselineDir = "{$path}/.laravel-upgrader/baseline";
-    if (!is_file("{$baselineDir}/baseline.json")) {
+    // "baseline": false — an app the baseline cannot sign in to (an SPA with token login): verified by its tests only.
+    if (!is_file("{$baselineDir}/baseline.json") && ($app['baseline'] ?? true) !== false) {
         return [false, 'no baseline in .laravel-upgrader/baseline: record one on the start version first', null];
     }
     $mode = $withAgent && isset($app['agent']) ? $app['agent'] : $app;
