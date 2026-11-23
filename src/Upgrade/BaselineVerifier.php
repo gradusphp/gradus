@@ -151,7 +151,13 @@ final class BaselineVerifier
                     $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
                 }
             }
-            $routes = (new RouteDiscovery($php))->discover($this->path);
+            // An app that no longer boots for route:list (a class the new major moved) is breakage to fix, not a stop.
+            try {
+                $routes = (new RouteDiscovery($php))->discover($this->path);
+            } catch (\RuntimeException $e) {
+                return [new Difference(Difference::ERROR, 'routes_failed', 'php artisan route:list', 'The app no longer lists its routes: ' . $e->getMessage()),
+                    ...(new BaselineComparer())->compare($baseline->renormalized(new ResponseNormalizer()), $baseline->routes, $snapshots, $bodies)];
+            }
 
             return (new BaselineComparer())->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         } finally {
