@@ -72,6 +72,8 @@ final class UpgradeRunner
     private array $agentHints = [];
     /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
     private ?string $raisedPhp = null;
+    /** @var array<string, array<string, mixed>> decisions the agent found that wait for the owner's answer */
+    private array $agentDecisions = [];
     /** @var array{attempts?: int, seconds?: int, output?: int, context?: int} what the agent used in this run */
     private array $agentUsage = [];
     /** @var array<int, string> step index => the PHP the owner chose for it (kept in the state, for --resume) */
@@ -115,7 +117,7 @@ final class UpgradeRunner
         } catch (UpgradeFailed $e) {
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
-                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage];
+                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
                 $this->state->save($path);
                 if (!$e instanceof NeedsDecision) {
                     $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
@@ -233,8 +235,8 @@ final class UpgradeRunner
 
         if ($options->resume) {
             $this->state = $previous;
-            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage]
-                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => []];
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions]
+                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => [], 'agentDecisions' => []];
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
             if ($this->tests !== null && $this->before === null) {
@@ -392,7 +394,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
         $this->state->save($this->path);
     }
 
@@ -407,6 +409,14 @@ final class UpgradeRunner
         $this->upgradeNotes = UpgradeNotes::between($this->path, $this->state->stepLockBefore, self::locked($this->path));
         if ($this->fixer !== null && $this->tests !== null) {
             $this->fixer->allowTests([$bin, 'vendor/bin/phpunit']);
+        }
+        // Decisions the agent asked for in the stopped run, answered now: applied before the first attempt.
+        foreach ($this->agentDecisions as $id => $data) {
+            if (isset($this->options->decisions[$id]) || isset($this->answers[$id])) {
+                $this->applyAgentDecision($step, $this->decide(Decision::fromArray($data)));
+                unset($this->agentDecisions[$id]);
+                $this->saveState();
+            }
         }
         $changed = [];
         $attempts = 0;
@@ -593,12 +603,12 @@ final class UpgradeRunner
         if (($found = $result['decision'] ?? null) !== null) {
             $decision = $this->decisions->fromAgent($found, $this->fixer->label());
             $this->io->writeln("  {$this->fixer->label()} needs a decision: {$decision->title}");
+            // Kept, so an answer given with --resume --decide applies before the next attempt.
+            $this->agentDecisions[$decision->id] = $decision->toArray();
+            $this->saveState();
             $option = $this->decide($decision);
-            foreach ($option->actions as $action) {
-                if ($action[0] === 'agent' && !in_array($action[1], $this->agentHints, true)) {
-                    $this->agentHints[] = $action[1];
-                }
-            }
+            unset($this->agentDecisions[$decision->id]);
+            $this->applyAgentDecision($step, $option);
             $this->saveState();
         }
 
@@ -611,6 +621,39 @@ final class UpgradeRunner
         $tokens = isset($u['output']) ? ['output' => $u['output'], 'context' => $u['context'] ?? 0] : null;
 
         return sprintf('%s worked %d time(s) in this run: %s. It runs on your own plan or API key.', $this->fixer?->label() ?? 'The agent', $u['attempts'], self::usageText($u['seconds'] ?? 0, $tokens));
+    }
+
+    /** Runs the owner's answer to a decision the agent found: packages it names are installed here, the rest is the agent's. */
+    private function applyAgentDecision(UpgradeStep $step, DecisionOption $option): void
+    {
+        $php = $this->raisedPhp ?? $this->state->phpAfterDone();
+        $bin = $this->binaries->for($php);
+        $installed = [];
+        foreach ($option->actions as $action) {
+            if ($action[0] === 'agent' && !in_array($action[1], $this->agentHints, true)) {
+                $this->agentHints[] = $action[1];
+            }
+            if ($action[0] !== 'require' || isset(self::locked($this->path)[$action[1]])) {
+                continue;
+            }
+            $found = $this->compatibility->check([$action[1] => new Dependency($action[1], '*', null, false)], (int) $step->to, $php)[$action[1]] ?? null;
+            if ($found?->bestVersion === null) {
+                $this->notes[] = "{$action[1]}: no release for Laravel {$step->to} on PHP {$php}; the agent was told, install a replacement by hand.";
+                continue;
+            }
+            $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+            $this->composer->require($bin, [$action[1] => $constraint], false);
+            if (!$this->composer->update($bin, false, [$action[1]])->ok()) {
+                $this->restoreComposerFiles();
+                $this->notes[] = "{$action[1]} {$constraint} could not be installed with the step's dependencies; install it by hand.";
+                continue;
+            }
+            $installed[] = "{$action[1]} {$constraint}";
+        }
+        if ($installed !== []) {
+            $this->io->writeln('  Installed by your decision: ' . implode(', ', $installed) . '.');
+            $this->commit("{$step->label()}: " . implode(', ', $installed) . " (decided by the owner)", ['composer.json', 'composer.lock']);
+        }
     }
 
     /** @param array{output: int, context: int, turns?: int}|null $usage */

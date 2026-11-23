@@ -203,6 +203,7 @@ final class AgentFixer
 
               ## Decision needed: <one line: what must be decided>
               <what you found, two to five lines>
+              (an option that needs a new package says "require vendor/package": the tool installs it, you cannot run Composer)
               1. <option> — <what it changes for the app and its users>
               2. <option> — <what it changes>
               Recommended: <number> — <why>

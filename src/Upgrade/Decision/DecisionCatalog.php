@@ -209,8 +209,15 @@ final class DecisionCatalog
         foreach ($found['options'] as $i => $text) {
             $n = $i + 1;
             [$label, $effect] = array_map('trim', preg_split('/\s+[—–]\s+/u', $text, 2) + [1 => '']);
-            $options[] = new DecisionOption((string) $n, $label, $effect !== '' ? [$effect] : [],
-                [['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice."]]);
+            // Packages an option adds are installed by the tool (the agent cannot run Composer).
+            $actions = [];
+            if (preg_match_all('/\brequire\s+`?([a-z0-9_.-]+\/[a-z0-9_.-]+)`?/i', $text, $req)) {
+                foreach (array_unique($req[1]) as $package) {
+                    $actions[] = ['require', strtolower($package), '{latest}'];
+                }
+            }
+            $actions[] = ['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice" . ($actions !== [] && count($actions) > 0 ? ' (the tool has installed the package(s) it names).' : '.')];
+            $options[] = new DecisionOption((string) $n, $label, $effect !== '' ? [$effect] : [], $actions);
         }
 
         return new Decision('agent-' . substr(sha1(strtolower($found['title'])), 0, 8), $found['title'],

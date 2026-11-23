@@ -53,6 +53,14 @@ final class Decision
         return implode("\n", $lines);
     }
 
+    /** @param array<string, mixed> $data from toArray() */
+    public static function fromArray(array $data): self
+    {
+        return new self((string) $data['id'], (string) $data['title'], (string) $data['problem'],
+            array_map(static fn (array $o) => new DecisionOption((string) $o['id'], (string) $o['label'], $o['consequences'], $o['actions']), $data['options']),
+            (string) $data['recommended'], (string) $data['why']);
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {
