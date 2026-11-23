@@ -838,7 +838,8 @@ final class UpgradeRunner
             $bumps = $this->securityBumps($project, $output, $next, $php, $require + $requireDev);
             if ($bumps === []) {
                 // Nothing the tool can choose alone: a choice for the owner, or the failure as it is.
-                $decision = $this->decisionAfterFailure($project, $output, $next, $php, $require + $requireDev, $decidedHere);
+                // The PHP the lock is resolved for (the lowest the servers may still run), not the binary running Composer.
+                $decision = $this->decisionAfterFailure($project, $output, $next, $floor, $require + $requireDev, $decidedHere);
                 if ($decision === null) {
                     break;
                 }
