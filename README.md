@@ -35,29 +35,21 @@ bin/laravel-upgrader list                        # or build the phar: php -d pha
 
 ## Quick start
 
-Work on a **copy** of the app: a fresh clone with its own database copy, never the production server or your only working copy.
+The tool works on a **copy** of the app, never on the project you develop in or on a server. `init` makes that copy and only reads the project. Step by step, with what to expect: [docs/first-run.md](docs/first-run.md).
 
 ```bash
-# 1. A copy with its own database, mail sent nowhere (MAIL_MAILER=log), outgoing integrations off
-git clone <your app> ~/sandbox/myapp && cd ~/sandbox/myapp
-composer install                                    # composer.lock must exist: it is the starting point
-php artisan serve --port=8765 &                     # or Valet/Herd/Sail: any local URL
+# 1. A working copy: git clone (pushing disabled), a .env with mail/queues/external services off,
+#    a copy of the database, vendor/, a baseline of the pages signed in as a test user, and the checks
+laravel-upgrader init ~/code/myapp --copy-database --php=8.1
 
-# 2. Is the copy ready? git, lock, PHP binaries, mail, database host, live service keys, migrations, baseline
-laravel-upgrader doctor . --php=8.1
+# 2. What it takes: plan, incompatible packages, vulnerabilities, decisions ahead (read-only)
+laravel-upgrader audit ~/code/myapp-upgrade --php=8.1
 
-# 3. What it takes: plan, incompatible packages, vulnerabilities (read-only; -f pdf for the client)
-laravel-upgrader audit . --php=8.1                  # --php = what production runs today
+# 3. Upgrade on a new branch, one commit per change, verified after every step
+laravel-upgrader upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
 
-# 4. Record how the app behaves today, signed in as a test user the tool creates
-laravel-upgrader baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user
-
-# 5. Upgrade on a new branch, one commit per change, verified after every step
-laravel-upgrader upgrade . --php=8.1 --dry-run
-laravel-upgrader upgrade . --php=8.1 --agent=claude  # --agent is optional
-
-# 6. Stopped? Fix what it reports (or let the agent try), then
-laravel-upgrader upgrade . --resume
+# 4. Paused for a decision, or stopped? Answer, or fix what it reports, then
+laravel-upgrader upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
 ```
 
 When it finishes, review the branch commit by commit (`.laravel-upgrader/review/` has the page diffs to look at), merge it, deploy the code, and only then switch the server's PHP.
