@@ -135,6 +135,21 @@ final class BaselineVerifier
             $bodies = [];
             foreach (array_keys($baseline->snapshots) as $requestPath) {
                 [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
+                // PHP's built-in server is one process: a page that hangs (or kills it) would fail every page after it.
+                // That page keeps its timeout; the server starts again for the others.
+                $error = (string) ($snapshots[$requestPath]->error ?? '');
+                if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
+                    $server->stop();
+                    $url = $server->start($http);
+                    if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
+                        try {
+                            $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                        } catch (LoginFailed) {
+                            $session = [];
+                        }
+                    }
+                    $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
+                }
             }
             $routes = (new RouteDiscovery($php))->discover($this->path);
 
