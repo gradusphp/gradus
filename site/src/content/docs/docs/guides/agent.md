@@ -1,5 +1,5 @@
 ---
-title: Your coding agent
+title: Your AI agent
 description: What the agent does, what it is allowed to touch, and how Lockstep keeps its usage small.
 sidebar:
   order: 2
@@ -19,9 +19,9 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 
 ## What it may do
 
-The agent only edits files. Claude Code may also run the app's tests (with the step's PHP) and `lockstep page /the/page`, which shows a page as the test user (its status now and before the upgrade, the errors it logged) without the agent ever seeing the password.
+Your AI agent only edits files. Where its CLI lets Lockstep allow single commands, it may also run the app's tests (with the step's PHP) and `lockstep page /the/page`, which shows a page as the test user (its status now and before the upgrade, the errors it logged) without the agent ever seeing the password.
 
-Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or Lockstep's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and Lockstep's folder.
+Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or Lockstep's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Where the agent's CLI supports it, reading `.env` and Lockstep's folder is denied too.
 
 **The agent's word is never taken.** After every attempt the step is verified again: tests, baseline, code left to migrate.
 
@@ -40,7 +40,7 @@ Each attempt is one session of your agent, so Lockstep keeps it lean:
 
 - the task holds only the cause to fix and one line per other problem;
 - the full report and the packages' notes are reference files in `.lockstep-brief/`, opened only when needed;
-- Claude Code runs without your MCP servers, plugins, hooks and slash commands, which more than doubled the context of every turn in our measurements;
+- the agent runs without your MCP servers, plugins, hooks and slash commands where its CLI allows it, since in our measurements they more than doubled the context of every turn;
 - every attempt prints its time and tokens, and the run ends with the total.
 
 The model is your agent's own setting: Lockstep never chooses one.

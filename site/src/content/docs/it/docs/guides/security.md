@@ -27,4 +27,4 @@ Una copia di un utente con privilegi, con una password casuale salvata con perme
 
 ## Cosa può toccare l'agente
 
-Solo i file dell'app. Le modifiche a `composer.json`, `composer.lock`, `.env`, `vendor/` e alla cartella di Lockstep vengono ripristinate. A Claude Code è vietato leggere `.env` e la cartella di Lockstep. Ogni modifica viene verificata prima del commit.
+Solo i file dell'app. Le modifiche a `composer.json`, `composer.lock`, `.env`, `vendor/` e alla cartella di Lockstep vengono ripristinate. Dove la CLI dell'agente lo consente, gli è vietato leggere `.env` e la cartella di Lockstep. Ogni modifica viene verificata prima del commit.

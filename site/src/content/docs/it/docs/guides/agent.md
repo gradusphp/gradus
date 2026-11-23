@@ -1,5 +1,5 @@
 ---
-title: Il tuo agente
+title: Il tuo agente AI
 description: Cosa fa l'agente, cosa può toccare, e come Lockstep tiene basso il suo consumo.
 sidebar:
   order: 2
@@ -19,9 +19,9 @@ Con `--agent`, ciò che le regole non sanno fare passa al tuo agente, attraverso
 
 ## Cosa può fare
 
-L'agente modifica solo file. Claude Code può anche eseguire i test dell'app (con il PHP del passo) e `lockstep page /la/pagina`, che mostra una pagina come la vede l'utente di test (lo stato ora e prima dell'upgrade, gli errori registrati) senza che l'agente veda mai la password.
+Il tuo agente AI modifica solo file. Dove la sua CLI permette a Lockstep di autorizzare singoli comandi, può anche eseguire i test dell'app (con il PHP del passo) e `lockstep page /la/pagina`, che mostra una pagina come la vede l'utente di test (lo stato ora e prima dell'upgrade, gli errori registrati) senza che l'agente veda mai la password.
 
-Tutto ciò che cambia in `composer.json`, `composer.lock`, `.env`, `vendor/` o nella cartella di Lockstep viene ripristinato, e i suoi commit vengono annullati. Le modifiche a test e migrazioni vengono elencate da rivedere. A Claude Code è anche vietato leggere `.env` e la cartella di Lockstep.
+Tutto ciò che cambia in `composer.json`, `composer.lock`, `.env`, `vendor/` o nella cartella di Lockstep viene ripristinato, e i suoi commit vengono annullati. Le modifiche a test e migrazioni vengono elencate da rivedere. Dove la CLI dell'agente lo consente, gli è vietato anche leggere `.env` e la cartella di Lockstep.
 
 **Della parola dell'agente non ci si fida mai.** Dopo ogni tentativo il passo viene verificato di nuovo: test, baseline, codice ancora da migrare.
 
@@ -40,7 +40,7 @@ Ogni tentativo è una sessione del tuo agente, quindi Lockstep la tiene leggera:
 
 - il compito contiene solo la causa da correggere e una riga per ogni altro problema;
 - il report completo e le note dei pacchetti sono file di riferimento in `.lockstep-brief/`, aperti solo quando servono;
-- Claude Code gira senza i tuoi server MCP, plugin, hook e slash command, che nelle nostre misure più che raddoppiavano il contesto di ogni turno;
+- l'agente gira senza i tuoi server MCP, plugin, hook e slash command dove la sua CLI lo consente, perché nelle nostre misure più che raddoppiavano il contesto di ogni turno;
 - ogni tentativo stampa tempo e token, e l'esecuzione finisce con il totale.
 
 Il modello è un'impostazione del tuo agente: Lockstep non lo sceglie mai.

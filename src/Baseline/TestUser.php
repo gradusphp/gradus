@@ -55,7 +55,7 @@ final class TestUser
                 'id' => $this->id,
                 'template_id' => $this->templateId,
                 'created_at' => $this->createdAt,
-                'note' => 'Created by lockstep on this working copy. Removed when the upgrade completes, or with: lockstep test-user:remove',
+                'note' => 'Created by Lockstep on this working copy. Removed when the upgrade completes, or with: lockstep test-user:remove',
             ], JSON_PRETTY_PRINT) . "\n");
             chmod($file, 0600);
             // The id the baseline was recorded with, kept after the user is removed so that a new test user can

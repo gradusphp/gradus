@@ -1,5 +1,5 @@
 // Copy of the landing page, one object per language. The numbers in `apps` are real runs (sandbox copies of each
-// project's public release, upgraded by Lockstep with Claude Code as the agent): keep them in sync with the runs.
+// project's public release, upgraded by Lockstep with an AI agent for the code rules could not fix): keep them in sync with the runs.
 export type Lang = 'en' | 'it';
 
 export const apps = [
@@ -40,7 +40,7 @@ export const copy = {
     },
     proof: {
       title: 'Four open-source apps, from Laravel 8 to 13',
-      lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let Lockstep take it to Laravel 13 and PHP 8.5, with Claude Code as the agent.',
+      lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let Lockstep take it to Laravel 13 and PHP 8.5. Where rules were not enough, an AI agent fixed the code, and Lockstep verified every change.',
       cols: { app: 'App', from: 'Started from', php: 'PHP', tests: 'Tests passing', commits: 'Commits', agent: 'by the agent' },
       to: 'Laravel 13, PHP 8.5',
       note: 'Their maintainers made the same journey by hand, over years, and the current releases are already modern. These are sandbox copies; the projects are not affiliated with Lockstep.',
@@ -109,7 +109,7 @@ export const copy = {
     },
     proof: {
       title: 'Quattro app open source, da Laravel 8 a 13',
-      lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e Lockstep l\'ha portata a Laravel 13 e PHP 8.5, con Claude Code come agente.',
+      lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e Lockstep l\'ha portata a Laravel 13 e PHP 8.5. Dove le regole non bastavano, un agente AI ha corretto il codice e Lockstep ha verificato ogni modifica.',
       cols: { app: 'App', from: 'Partenza', php: 'PHP', tests: 'Test che passano', commits: 'Commit', agent: 'dell\'agente' },
       to: 'Laravel 13, PHP 8.5',
       note: 'I loro manutentori hanno fatto lo stesso percorso a mano, in anni, e le release attuali sono già moderne. Queste sono copie in sandbox; i progetti non sono affiliati a Lockstep.',
@@ -162,27 +162,29 @@ export const copy = {
 // numbers; output condensed). `lock` locks the bar of that step in the track when the line appears; `wait` is the
 // pause before the line, in ms. CLI output is English in every language, like the tool.
 export type DemoLine = { t: string; c?: 'h' | 'dim' | 'ok' | 'warn' | 'l' | 'p' | 'sha'; wait?: number; lock?: number };
-export const demo: { command: string; lines: DemoLine[] } = {
-  command: 'lockstep upgrade ~/code/bookstack-upgrade --php=8.1 --agent=claude',
+// The agent id in the command changes at every replay: any supported agent works, and the output names none.
+export const demo: { command: string; agents: string[]; lines: DemoLine[] } = {
+  command: 'lockstep upgrade ~/code/bookstack-upgrade --php=8.1 --agent={agent}',
+  agents: ['claude', 'codex', 'gemini', 'opencode'],
   lines: [
     { t: 'Lockstep — upgrade', c: 'h', wait: 500 },
     { t: '  From   Laravel 8.76 on PHP 8.1', c: 'dim' },
     { t: '  To     Laravel 13 on PHP 8.5', c: 'dim' },
-    { t: '  Agent  Claude Code, on your own plan', c: 'dim' },
+    { t: '  Agent  your AI agent, on your own plan', c: 'dim' },
     { t: 'Tests on the current version: 750 tests, all passing.', c: 'ok', wait: 900 },
     { t: 'Baseline recorded again: 116 pages, signed in as the test user.', c: 'ok', wait: 900 },
     { t: 'Working on branch lockstep/laravel-13. Nothing is pushed.', c: 'dim' },
     { t: 'Laravel 8 → 10 (via 9)', c: 'l', wait: 900 },
     { t: '  Constraints: laravel/framework ^10.0, php ^8.1, barryvdh/laravel-dompdf ^3.0 …', wait: 700 },
     { t: '  vendor-return-types: 2 file(s)' },
-    { t: '  Tests failing after the step: asking Claude Code to fix one cause (attempt 1/10)…', c: 'warn', wait: 900 },
-    { t: '  Claude Code changed 18 files. Verifying…', wait: 1600 },
+    { t: '  Tests failing after the step: asking your agent to fix one cause (attempt 1/10)…', c: 'warn', wait: 900 },
+    { t: '  The agent changed 18 files. Lockstep verifies them…', wait: 1600 },
     { t: '  Tests: 750 run, no new failures.', c: 'ok', wait: 900 },
     { t: '  Baseline: same behavior.', c: 'ok', lock: 0 },
     { t: 'Laravel 10 → 12 (via 11)', c: 'l', wait: 800 },
     { t: '  Constraints: laravel/framework ^12.0, php ^8.2, laravel/tinker ^2.10.1 …', wait: 700 },
-    { t: '  Pages changed after the step: asking Claude Code to fix one cause (attempt 1/10)…', c: 'warn', wait: 900 },
-    { t: '  Claude Code changed 6 files. Verifying…', wait: 1500 },
+    { t: '  Pages changed after the step: asking your agent to fix one cause (attempt 1/10)…', c: 'warn', wait: 900 },
+    { t: '  The agent changed 6 files. Lockstep verifies them…', wait: 1500 },
     { t: '  Tests: 750 run, no new failures.', c: 'ok', wait: 800 },
     { t: '  Baseline: same behavior.', c: 'ok', lock: 1 },
     { t: 'Laravel 12 → 13', c: 'l', wait: 800 },
@@ -194,8 +196,8 @@ export const demo: { command: string; lines: DemoLine[] } = {
     { t: '  Tests: 750 run, no new failures.', c: 'ok', wait: 800 },
     { t: '  Baseline: same behavior.', c: 'ok', lock: 3 },
     { t: 'Done', c: 'h', wait: 700 },
-    { t: '  028e659 Laravel 8 → 10 (via 9): code changes by Claude Code', c: 'sha' },
-    { t: '  d4d1abf Laravel 10 → 12 (via 11): code changes by Claude Code', c: 'sha' },
+    { t: '  028e659 Laravel 8 → 10 (via 9): agent fix, verified by Lockstep', c: 'sha' },
+    { t: '  d4d1abf Laravel 10 → 12 (via 11): agent fix, verified by Lockstep', c: 'sha' },
     { t: '  9cf6de7 PHP 8.5: PDO::MYSQL_ATTR_* → Pdo\\Mysql::ATTR_*', c: 'sha' },
     { t: '  … 8 commits on lockstep/laravel-13, ready to review.', c: 'sha' },
   ],

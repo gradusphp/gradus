@@ -20,7 +20,7 @@ I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vin
 3. **Regole di codice** per ogni major attraversata. Modificano i punti esatti trovati attraverso l'albero sintattico di PHP, così i diff restano minimi; ciò che trovano ma non possono cambiare con sicurezza viene elencato da rivedere.
 4. **I passi PHP** risolvono il lock per il PHP più basso del passo e controllano che si installi su entrambe le versioni, così il codice può andare in produzione prima che i server cambino PHP.
 5. **Verifica**: test per nome, baseline pagina per pagina, codice rimasto su API rimosse, errori registrati dall'app.
-6. **Il tuo agente**, se qualcosa si è rotto e c'è `--agent`. Vedi [Il tuo agente](/it/docs/guides/agent/).
+6. **Il tuo agente AI**, se qualcosa si è rotto e c'è `--agent`. Vedi [Il tuo agente AI](/it/docs/guides/agent/).
 
 L'esecuzione si ferma alla prima regressione che non riesce a correggere e lascia il branch con tutti i commit fatti fin lì. I test che svuotano il database (`RefreshDatabase`) girano solo su un database in memoria oppure con `--test-db-is-disposable`.
 

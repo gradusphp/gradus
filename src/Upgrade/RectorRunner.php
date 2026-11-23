@@ -75,7 +75,7 @@ final class RectorRunner
         }
         $rector = $this->install($php);
         $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
-        file_put_contents($config, "<?php\n// Written by lockstep: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
+        file_put_contents($config, "<?php\n// Written by Lockstep: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
             . '    ->withPaths(' . var_export($paths, true) . ")\n"
             // No autoload of the app: its autoload "files" would run its own code; the rules here need none.
             // The target PHP, not the app's config.platform.php (the step's lower end): rules about deprecations of a
@@ -172,7 +172,7 @@ final class RectorRunner
         }
         @mkdir($dir, 0755, true);
         if (!is_file("{$dir}/composer.json")) {
-            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'lockstep/rector-cache', 'description' => 'Rector, installed by lockstep', 'require' => new \stdClass()]) . "\n");
+            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'lockstep/rector-cache', 'description' => 'Rector, installed by Lockstep', 'require' => new \stdClass()]) . "\n");
         }
         $composer = $this->composer ?? (new ExecutableFinder())->find('composer') ?? throw new UpgradeFailed('Composer not found in PATH: it is needed to install Rector.');
         $packages = ["rector/rector:{$this->data['rector']}", ...(isset($this->data['rector_laravel']) ? ["driftingly/rector-laravel:{$this->data['rector_laravel']}"] : [])];

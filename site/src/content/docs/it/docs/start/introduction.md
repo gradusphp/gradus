@@ -24,7 +24,7 @@ Un'app Laravel vecchia è un problema di sicurezza che cresce ogni mese. Laravel
 - **Gira in locale.** Il tuo codice non viene mai caricato da nessuna parte. Nessun push, nessun pull, nessun accesso ai tuoi remote.
 - **Dimostra che l'app funziona ancora.** Test e baseline dopo ogni passo, non una pull request di cui fidarsi.
 - **Laravel e PHP insieme.** Ogni lock che scrive si installa sia sul PHP dei server sia sul successivo: prima fai il deploy del codice, poi cambi PHP.
-- **Il tuo agente, il tuo piano.** Claude Code, Codex, Gemini CLI o OpenCode, sul tuo abbonamento o sulla tua chiave API. Lockstep non vede mai le tue credenziali e non si fida mai della parola dell'agente: ogni correzione viene verificata come qualsiasi altra modifica.
+- **Il tuo agente AI, il tuo piano.** Claude Code, Codex, Gemini CLI o OpenCode, sul tuo abbonamento o sulla tua chiave API. Lockstep non vede mai le tue credenziali e non si fida mai della parola dell'agente: ogni correzione viene verificata come qualsiasi altra modifica.
 - **Chiede quando la scelta è tua.** Un pacchetto senza release per il nuovo Laravel, una funzione che l'agente non riesce a mantenere identica: spiega le opzioni, ne consiglia una e aspetta.
 
 ## Cosa non è

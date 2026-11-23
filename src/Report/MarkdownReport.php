@@ -18,7 +18,7 @@ final class MarkdownReport
 
         $md[] = '# Upgrade audit — ' . basename($project->path);
         $md[] = '';
-        $md[] = '_Generated ' . $generatedAt->format('Y-m-d H:i') . ' by lockstep. Read-only: no project file was changed._';
+        $md[] = '_Generated ' . $generatedAt->format('Y-m-d H:i') . ' by Lockstep. Read-only: no project file was changed._';
         $md[] = '';
         $md[] = '| | |';
         $md[] = '|---|---|';

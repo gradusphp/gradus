@@ -27,4 +27,4 @@ A copy of a privileged user, with a random password stored with mode 0600 and ke
 
 ## What the agent may touch
 
-Only the app's files. Changes to `composer.json`, `composer.lock`, `.env`, `vendor/` and Lockstep's folder are put back. Claude Code is denied reading `.env` and Lockstep's folder. Every change is verified before it is committed.
+Only the app's files. Changes to `composer.json`, `composer.lock`, `.env`, `vendor/` and Lockstep's folder are put back. Where the agent's CLI supports it, it is denied reading `.env` and Lockstep's folder. Every change is verified before it is committed.

@@ -50,7 +50,7 @@ final class CopyEnvironment
                 $out[] = "{$name}=" . self::quote($value);
             }
         }
-        file_put_contents($targetEnv, "# Written by lockstep init for a working copy: mail, queues and external services are off.\n" . rtrim(implode("\n", $out)) . "\n");
+        file_put_contents($targetEnv, "# Written by Lockstep init for a working copy: mail, queues and external services are off.\n" . rtrim(implode("\n", $out)) . "\n");
         @chmod($targetEnv, 0600);
 
         return $blanked;

@@ -172,7 +172,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
 
     // The console replays the BookStack run; each step's bar on the track locks when its baseline is verified.
     type Line = { t: string; c?: string; wait?: number; lock?: number };
-    const data = JSON.parse(document.getElementById('demo')?.textContent ?? '{}') as { command: string; lines: Line[] };
+    const data = JSON.parse(document.getElementById('demo')?.textContent ?? '{}') as { command: string; agents: string[]; lines: Line[] };
     const out = document.querySelector<HTMLElement>('.console-body code');
     const body = document.querySelector<HTMLElement>('.console-body');
     const bars = [...document.querySelectorAll<HTMLElement>('.track .bar')];
@@ -183,23 +183,26 @@ const github = 'https://github.com/lockstep-php/lockstep';
       const el = document.createElement('span');
       el.className = `ln ${cls ?? ''}`;
       el.textContent = text;
+      // Follow the output unless the visitor scrolled up to read.
+      const follow = !body || body.scrollHeight - body.scrollTop - body.clientHeight < 40;
       out?.append(el, '\n');
-      if (body) body.scrollTop = body.scrollHeight;
+      if (body && follow) body.scrollTop = body.scrollHeight;
       return el;
     };
     async function play() {
       if (!out || !data.lines) return;
       const id = ++run;
+      const command = data.command.replace('{agent}', data.agents[(id - 1) % data.agents.length]);
       out.textContent = '';
       bars.forEach((b) => b.classList.remove('locked'));
       if (still) {
-        line(`$ ${data.command}`, 'cmd');
+        line(`$ ${command}`, 'cmd');
         data.lines.forEach((l) => line(l.t, l.c));
         bars.forEach((b) => b.classList.add('locked'));
         return;
       }
       const prompt = line('$ ', 'cmd');
-      for (const ch of data.command) {
+      for (const ch of command) {
         if (id !== run) return;
         prompt.textContent += ch;
         await sleep(28 + Math.random() * 40);
@@ -361,7 +364,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
   .console-bar > span { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #2c3744; }
   .replay { margin-left: auto; font: inherit; font-size: 0.8rem; color: var(--code-ink); background: none; border: 1px solid #3a4655; border-radius: 3px; padding: 0.2rem 0.6rem 0.1rem; cursor: pointer; }
   .replay:hover { border-color: var(--code-ink); }
-  .console-body { margin: 0; height: 21rem; overflow: hidden; padding: 1rem 1.1rem; color: #b9c2ca; font: 400 0.84rem/1.6 'Overpass Mono', ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .console-body { margin: 0; height: 21rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a4655 transparent; padding: 1rem 1.1rem; color: #b9c2ca; font: 400 0.84rem/1.6 'Overpass Mono', ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   .console-body code { font: inherit; }
   .console-body :global(.ln.cmd) { color: #e6eaee; }
   .console-body :global(.ln.h) { color: #e6eaee; font-weight: 700; }

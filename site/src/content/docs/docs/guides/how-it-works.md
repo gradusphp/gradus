@@ -20,7 +20,7 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 3. **Code rules** for each major crossed. They edit the exact spots found through the PHP syntax tree, so diffs stay minimal; what they find but cannot change safely is listed for review.
 4. **PHP steps** resolve the lock for the lowest PHP of the step and check that it installs on both versions, so the code can be deployed before the servers switch PHP.
 5. **Verification**: tests by name, baseline page by page, code still on a removed API, errors the app logged.
-6. **Your agent**, if something broke and `--agent` is set. See [Your coding agent](/docs/guides/agent/).
+6. **Your AI agent**, if something broke and `--agent` is set. See [Your AI agent](/docs/guides/agent/).
 
 The run stops at the first regression it cannot fix and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
 

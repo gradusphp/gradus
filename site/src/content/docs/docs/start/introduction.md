@@ -24,7 +24,7 @@ An old Laravel app is a security problem that grows every month. Laravel 10 stop
 - **It runs locally.** Your code is never uploaded. Nothing pushes, pulls or touches your remotes.
 - **It proves the app still works.** Tests and the baseline after every step, not a pull request you have to trust.
 - **Laravel and PHP together.** Every lock it writes installs on both the PHP the servers run and the next one, so you deploy the code first and switch PHP after.
-- **Your agent, your plan.** Claude Code, Codex, Gemini CLI or OpenCode, on your own subscription or API key. Lockstep never sees your credentials, and never takes the agent's word: every fix is verified like any other change.
+- **Your AI agent, your plan.** Claude Code, Codex, Gemini CLI or OpenCode, on your own subscription or API key. Lockstep never sees your credentials, and never takes the agent's word: every fix is verified like any other change.
 - **It asks when the choice is yours.** A package with no release for the new Laravel, a feature the agent cannot keep identical: it explains the options, recommends one, and waits.
 
 ## What it is not

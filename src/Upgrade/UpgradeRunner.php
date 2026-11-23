@@ -551,11 +551,11 @@ final class UpgradeRunner
 
         $changed = array_values(array_unique($changed));
         if ($changed !== []) {
-            $sha = $this->commit("{$step->label()}: code changes by {$this->fixer->label()}\n\nVerified by lockstep (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
+            $sha = $this->commit("{$step->label()}: agent fix, verified by Lockstep\n\nWritten by your AI agent ({$this->fixer->label()}), verified by Lockstep (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
             $this->toReview[] = "Commit {$sha}: code written by {$this->fixer->label()} — verified, but read it like any other change.";
         }
         if ($this->git->hasChanges()) {
-            $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by lockstep.");
+            $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by Lockstep.");
         }
     }
 
@@ -605,7 +605,7 @@ final class UpgradeRunner
         if ($files === [] || $this->fixer === null) {
             return;
         }
-        $this->commit("{$step->label()}: progress by {$this->fixer->label()} (" . ($from !== null ? "{$from} → " : '') . "{$to} problem(s) left)\n\nNot the end of the step: verified only as fewer problems and none new. Files:\n- " . implode("\n- ", $files), $files);
+        $this->commit("{$step->label()}: agent progress, verified by Lockstep (" . ($from !== null ? "{$from} → " : '') . "{$to} problem(s) left)\n\nWritten by your AI agent ({$this->fixer->label()}). Not the end of the step: verified only as fewer problems and none new. Files:\n- " . implode("\n- ", $files), $files);
     }
 
     /** Takes an attempt's files back to the last commit (new files go). @param list<string> $files */
