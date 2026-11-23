@@ -323,8 +323,9 @@ final class UpgradeRunner
             $step = $state->steps[$i];
             // A step the owner chose to run on a newer PHP runs (and is verified) there, also after --resume.
             if (isset($this->raisedSteps[$i])) {
-                $php = $this->raisedSteps[$i];
-                $this->raisedPhp = $php;
+                // The lock's floor rises; the PHP running the step never goes down (it may already be newer).
+                $this->raisedPhp = $this->raisedSteps[$i];
+                $php = version_compare($this->raisedSteps[$i], $php, '>') ? $this->raisedSteps[$i] : $php;
             }
             $this->io->section($step->label());
             $applied = $verifyFirst && $i === $resumedAt;
@@ -343,7 +344,7 @@ final class UpgradeRunner
                         $this->raisedPhp = null;
                     } catch (RaiseStepPhp $raise) {
                         $this->raiseStepPhp($i, $raise->php);
-                        $php = $raise->php;
+                        $php = version_compare($raise->php, $php, '>') ? $raise->php : $php;
                         $i--;
                         continue;
                     }
