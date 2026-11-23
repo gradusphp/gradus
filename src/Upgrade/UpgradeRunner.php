@@ -1847,7 +1847,7 @@ final class UpgradeRunner
             break;
         }
         $this->state->steps = array_values($steps);
-        $this->binaries->for($to);
+        // No binary for $to is needed when the step already runs on a newer PHP: only the lock's floor rises.
         $this->raisedPhp = $to;
         $this->raisedSteps[$i] = $to;
         $label = $steps[$i]->label();
