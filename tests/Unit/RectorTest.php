@@ -54,4 +54,18 @@ final class RectorTest extends TestCase
         self::assertStringStartsWith('app/A.php:2 ', $found[0]);
         self::assertStringContainsString('nullable', $found[0]);
     }
+
+    public function testLaravelRulesAreTheRemovalsOfTheCrossedMajorsOnly(): void
+    {
+        $rector = new RectorRunner();
+        $auto = $rector->laravelRulesFor(8, 12, true);
+        $majors = array_unique(array_column($auto, 'laravel'));
+        sort($majors);
+        self::assertSame([9, 10, 11], $majors, '13 is not crossed; 12 has only proposals');
+        self::assertContains('RectorLaravel\Rector\Class_\UnifyModelDatesWithCastsRector', array_column($auto, 'rule'));
+        $renames = array_merge(...array_map(static fn ($r) => isset($r['rename_method']) ? [$r['rename_method'][1] . '→' . $r['rename_method'][2]] : [], $auto));
+        self::assertNotContains('dispatchNow→dispatchSync', $renames, 'dispatch_now has the tool\'s own rule: dispatchSync() serializes queued jobs');
+        self::assertCount(2, $rector->laravelRulesFor(8, 12, false), 'Request::get() → input() is only proposed');
+        self::assertSame([], $rector->laravelRulesFor(13, 13, true));
+    }
 }

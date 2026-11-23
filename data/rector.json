@@ -121,5 +121,179 @@
             "why": "null passed to PHP's string functions is deprecated; Rector casts every argument it cannot prove non-null, which also changes code that never gets null",
             "needs": "7.1"
         }
+    ],
+    "rector_laravel": "^2.7",
+    "_comment_laravel": "laravel: rules of driftingly/rector-laravel for the Laravel major that removes or renames the code, run on the step that crosses it. Only removals and renames: its optional modernizations are left out, and its dispatch_now() → dispatch_sync() is replaced by the tool's own rule (dispatch_sync() serializes ShouldQueue jobs through the sync queue; dispatch_now() ran them in the process). Kinds: rule (a Rector class), rename_method [class, old, new], rename_property [class, old, new], rename_class {old: new}, public_method [class, method].",
+    "laravel": [
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Mail\\Message",
+                "getSwiftMessage",
+                "getSymfonyMessage"
+            ],
+            "why": "Laravel 9 moved to Symfony Mailer"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Mail\\Mailable",
+                "withSwiftMessage",
+                "withSymfonyMessage"
+            ],
+            "why": "Laravel 9 moved to Symfony Mailer"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Notifications\\Messages\\MailMessage",
+                "withSwiftMessage",
+                "withSymfonyMessage"
+            ],
+            "why": "Laravel 9 moved to Symfony Mailer"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Mail\\Mailer",
+                "getSwiftMailer",
+                "getSymfonyTransport"
+            ],
+            "why": "Laravel 9 moved to Symfony Mailer"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Mail\\Mailer",
+                "setSwiftMailer",
+                "setSymfonyTransport"
+            ],
+            "why": "Laravel 9 moved to Symfony Mailer"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Testing\\TestResponse",
+                "assertDeleted",
+                "assertModelMissing"
+            ],
+            "why": "assertDeleted() removed in Laravel 9"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Support\\Enumerable",
+                "reduceWithKeys",
+                "reduce"
+            ],
+            "why": "reduceWithKeys() removed in Laravel 9"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "rename_method": [
+                "Illuminate\\Support\\Enumerable",
+                "reduceMany",
+                "reduceSpread"
+            ],
+            "why": "reduceMany() renamed in Laravel 9"
+        },
+        {
+            "laravel": 9,
+            "auto": true,
+            "public_method": [
+                "Illuminate\\Foundation\\Exceptions\\Handler",
+                "ignore"
+            ],
+            "why": "Handler::ignore() is public in Laravel 9"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\Class_\\UnifyModelDatesWithCastsRector",
+            "why": "the $dates property was removed in Laravel 10: datetime casts"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rename_property": [
+                "Illuminate\\Foundation\\Http\\Kernel",
+                "routeMiddleware",
+                "middlewareAliases"
+            ],
+            "why": "$routeMiddleware renamed in Laravel 10"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\Cast\\DatabaseExpressionCastsToMethodCallRector",
+            "why": "database expressions no longer cast to strings in Laravel 10"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\MethodCall\\DatabaseExpressionToStringToMethodCallRector",
+            "why": "database expressions no longer cast to strings in Laravel 10"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\Class_\\ReplaceExpectsMethodsInTestsRector",
+            "why": "expectsJobs()/expectsEvents() removed in Laravel 10: fakes"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\MethodCall\\ReplaceWithoutJobsEventsAndNotificationsWithFacadeFakeRector",
+            "why": "withoutJobs()/withoutEvents() removed in Laravel 10: fakes"
+        },
+        {
+            "laravel": 10,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\StaticCall\\ReplaceAssertTimesSendWithAssertSentTimesRector",
+            "why": "assertTimesSent() removed in Laravel 10"
+        },
+        {
+            "laravel": 11,
+            "auto": true,
+            "rule": "RectorLaravel\\Rector\\MethodCall\\RefactorBlueprintGeometryColumnsRector",
+            "why": "spatial column types replaced by geometry()/geography() in Laravel 11"
+        },
+        {
+            "laravel": 12,
+            "auto": false,
+            "rename_method": [
+                "Illuminate\\Http\\Request",
+                "get",
+                "input"
+            ],
+            "why": "Symfony deprecates Request::get(); input() also reads JSON bodies, which get() did not: check each call"
+        },
+        {
+            "laravel": 12,
+            "auto": false,
+            "rename_method": [
+                "Illuminate\\Support\\Facades\\Request",
+                "get",
+                "input"
+            ],
+            "why": "Symfony deprecates Request::get(); input() also reads JSON bodies, which get() did not: check each call"
+        },
+        {
+            "laravel": 13,
+            "auto": true,
+            "rename_class": {
+                "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken": "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken": "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"
+            },
+            "why": "the CSRF middleware is PreventRequestForgery in Laravel 13"
+        }
     ]
 }

@@ -871,6 +871,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
+        $this->applyRectorLaravel($step, $bin, $php);
     }
 
     /**
@@ -898,6 +899,37 @@ final class UpgradeRunner
             $file = '.laravel-upgrader/rector-proposed-php' . $step->to . '.diff';
             file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
             $this->toReview[] = sprintf('Rector proposes %d more change(s) for PHP %s deprecations that can change behavior (%s), not applied: review %s and apply what fits.',
+                count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
+        }
+    }
+
+    /** rector-laravel's removals and renames for the majors the step crosses (data/rector.json, "laravel"). */
+    private function applyRectorLaravel(UpgradeStep $step, string $bin, string $php): void
+    {
+        $rector = new RectorRunner($this->shell, null, $this->options->composer);
+        $auto = $rector->laravelRulesFor((int) $step->from, (int) $step->to, true);
+        $propose = $rector->laravelRulesFor((int) $step->from, (int) $step->to, false);
+        if ($auto === [] && $propose === []) {
+            return;
+        }
+        try {
+            $applied = $rector->run($this->path, $auto, $bin, false, $php);
+            $proposed = $rector->run($this->path, $propose, $bin, true, $php);
+        } catch (UpgradeFailed $e) {
+            $this->notes[] = "Rector did not run, so code Laravel {$step->to} renamed or removed is left to the tests and the agent: " . trim((string) strtok($e->getMessage(), "\n"));
+
+            return;
+        }
+        if ($applied['files'] !== []) {
+            $summary = implode(', ', array_map(static fn ($r, $n) => "{$r} ×{$n}", array_keys($applied['rules']), $applied['rules']));
+            $this->io->writeln(sprintf('  <info>rector-laravel</info>: %d file(s) (%s)', count($applied['files']), $summary));
+            $this->commit("{$step->label()}: renamed and removed Laravel APIs, by rector-laravel\n\nRemovals and renames only (data/rector.json): {$summary}\nFiles:\n- " . implode("\n- ", $applied['files']), $applied['files']);
+        }
+        if ($proposed['files'] !== []) {
+            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
+            $file = '.laravel-upgrader/rector-proposed-laravel' . $step->to . '.diff';
+            file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
+            $this->toReview[] = sprintf('rector-laravel proposes %d change(s) for Laravel %s that can change behavior (%s), not applied: review %s.',
                 count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
         }
     }
