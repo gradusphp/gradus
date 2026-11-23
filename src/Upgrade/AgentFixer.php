@@ -94,7 +94,7 @@ final class AgentFixer
      */
     public static function decisionIn(string $reply): ?array
     {
-        if (!preg_match('/^#{2,3}\s*Decision needed:?\s*(.*)$/mi', $reply, $h, PREG_OFFSET_CAPTURE)) {
+        if (!preg_match('/^#{2,3}\s*Decision needed:?\s*(.*)$/miu', $reply, $h, PREG_OFFSET_CAPTURE)) {
             return null;
         }
         $title = trim($h[1][0]);
@@ -103,14 +103,14 @@ final class AgentFixer
         $problem = [];
         $recommended = 1;
         $why = '';
-        foreach (preg_split('/\R/', $body) ?: [] as $line) {
+        foreach (preg_split('/\R/u', $body) ?: [] as $line) {
             $line = trim($line);
             if (preg_match('/^#{1,3}\s/', $line) && $options !== []) {
                 break;
             }
             if (preg_match('/^(\d+)[.)]\s+(.+)$/', $line, $o)) {
                 $options[(int) $o[1]] = trim($o[2]);
-            } elseif (preg_match('/^\**Recommended\**:?\s*\**\s*(\d+)\s*\**\s*[—–:-]?\s*(.*)$/i', $line, $r)) {
+            } elseif (preg_match('/^\**Recommended\**:?\s*\**\s*(\d+)\s*\**\s*(?:—|–|:|-)?\s*(.*)$/iu', $line, $r)) {
                 $recommended = (int) $r[1];
                 $why = trim($r[2]);
             } elseif ($line !== '' && $options === []) {

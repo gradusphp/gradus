@@ -75,7 +75,7 @@ final class UpgradeState
             'unstable' => $this->unstable,
             'log' => $this->log,
             'stepLockBefore' => $this->stepLockBefore,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
     }
 
     public static function forget(string $path): void

@@ -150,7 +150,7 @@ final class UpgradeCommand extends Command
             $io->writeln($e->getMessage());
             $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader';
             @mkdir($dir, 0700, true);
-            @file_put_contents("{$dir}/decision.json", json_encode(array_map(static fn ($d) => $d->toArray(), $e->decisions), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+            @file_put_contents("{$dir}/decision.json", json_encode(array_map(static fn ($d) => $d->toArray(), $e->decisions), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
             $io->newLine();
             $io->writeln('The same decision, for scripts and agents: .laravel-upgrader/decision.json');
 

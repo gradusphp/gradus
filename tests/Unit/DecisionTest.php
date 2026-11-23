@@ -129,6 +129,8 @@ final class DecisionTest extends TestCase
         self::assertNotNull($found);
         self::assertCount(2, $found['options']);
         self::assertSame(1, $found['recommended']);
+        self::assertSame('users see the same names; replace it later.', $found['why'], 'the dash is not cut in half (UTF-8)');
+        self::assertNotFalse(json_encode($found));
 
         $d = (new DecisionCatalog())->fromAgent($found, 'Claude Code');
         self::assertStringStartsWith('agent-', $d->id);
