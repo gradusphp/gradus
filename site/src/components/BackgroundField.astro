@@ -1,0 +1,123 @@
+---
+// The landing's moving background: points that drift slowly and link up when close, in two layers that scroll at
+// different speeds (parallax). Mostly the page's ink, with a few points in the rails' colors. Behind everything,
+// ignores the pointer, pauses when the tab is hidden, and stays still for people who reduce motion.
+---
+<canvas class="field" aria-hidden="true"></canvas>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.field');
+  const ctx = canvas?.getContext('2d');
+  if (canvas && ctx) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    type Point = { x: number; y: number; vx: number; vy: number; r: number; tone: number };
+    type Layer = { speed: number; reach: number; alpha: number; points: Point[] };
+    let width = 0;
+    let height = 0;
+    let colors = { ink: '230,234,238', laravel: '240,88,76', php: '143,152,234' };
+    const layers: Layer[] = [
+      { speed: 0.12, reach: 130, alpha: 0.6, points: [] },
+      { speed: 0.35, reach: 170, alpha: 1, points: [] },
+    ];
+
+    const rgb = (name: string, fallback: string) => {
+      const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex);
+      return m ? `${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)}` : fallback;
+    };
+    const readColors = () => {
+      colors = { ink: rgb('--ink', colors.ink), laravel: rgb('--laravel', colors.laravel), php: rgb('--php', colors.php) };
+    };
+
+    const seed = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(130, Math.round((width * height) / 12000));
+      layers.forEach((layer, i) => {
+        layer.points = Array.from({ length: Math.round(count * (i === 0 ? 0.55 : 0.45)) }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: (Math.random() - 0.5) * 0.25,
+          r: i === 0 ? 1 : 1.6,
+          tone: Math.random(),
+        }));
+      });
+    };
+
+    const light = () => document.documentElement.dataset.theme === 'light';
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      const strength = light() ? 0.5 : 1;
+      for (const layer of layers) {
+        const pts = layer.points;
+        for (let a = 0; a < pts.length; a++) {
+          for (let b = a + 1; b < pts.length; b++) {
+            const dx = pts[a].x - pts[b].x;
+            const dy = pts[a].y - pts[b].y;
+            const d = Math.hypot(dx, dy);
+            if (d < layer.reach) {
+              ctx.strokeStyle = `rgba(${colors.ink},${(1 - d / layer.reach) * 0.24 * layer.alpha * strength})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(pts[a].x, pts[a].y);
+              ctx.lineTo(pts[b].x, pts[b].y);
+              ctx.stroke();
+            }
+          }
+        }
+        for (const p of pts) {
+          const c = p.tone > 0.9 ? colors.laravel : p.tone > 0.8 ? colors.php : colors.ink;
+          const alpha = (p.tone > 0.8 ? 0.85 : 0.45) * layer.alpha * strength;
+          ctx.fillStyle = `rgba(${c},${alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    };
+
+    const wrap = (p: Point) => {
+      if (p.x < -20) p.x += width + 40;
+      if (p.x > width + 20) p.x -= width + 40;
+      if (p.y < -20) p.y += height + 40;
+      if (p.y > height + 20) p.y -= height + 40;
+    };
+
+    let lastScroll = window.scrollY;
+    let frame = 0;
+    const tick = () => {
+      const delta = window.scrollY - lastScroll;
+      lastScroll = window.scrollY;
+      for (const layer of layers) {
+        for (const p of layer.points) {
+          p.x += p.vx;
+          p.y += p.vy - delta * layer.speed;
+          wrap(p);
+        }
+      }
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+
+    readColors();
+    seed();
+    draw();
+    if (!still) frame = requestAnimationFrame(tick);
+    window.addEventListener('resize', () => { seed(); draw(); });
+    document.addEventListener('visibilitychange', () => {
+      if (still) return;
+      cancelAnimationFrame(frame);
+      if (!document.hidden) { lastScroll = window.scrollY; frame = requestAnimationFrame(tick); }
+    });
+    new MutationObserver(() => { readColors(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+</script>
+
+<style>
+  .field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+</style>

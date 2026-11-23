@@ -4,6 +4,9 @@ import '@fontsource/overpass/600.css';
 import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import { copy, apps, steps, demo, type Lang } from '../i18n/landing';
+import LangMenu from './LangMenu.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import BackgroundField from './BackgroundField.astro';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -31,6 +34,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
   <meta property="og:description" content={t.description} />
 </head>
 <body>
+  <BackgroundField />
   <header class="top wrap">
     <a class="brand" href={`${base}/`} aria-label="Lockstep">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10h26" class="r-l"/><path d="M3 22h26" class="r-p"/><path d="M10 7v18M22 7v18" class="r-bar"/></svg>
@@ -39,11 +43,8 @@ const github = 'https://github.com/lockstep-php/lockstep';
     <nav>
       <a href={`${base}/docs/start/introduction/`}>{t.nav.docs}</a>
       <a href={github}>{t.nav.github}</a>
-      <a href={t.nav.otherHref} hreflang={lang === 'en' ? 'it' : 'en'} lang={lang === 'en' ? 'it' : 'en'}>{t.nav.other}</a>
-      <button type="button" class="theme" data-dark={t.hero.theme.dark} data-light={t.hero.theme.light} aria-label={t.hero.theme.light}>
-        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
-        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
-      </button>
+      <LangMenu current={lang} label={t.nav.language} />
+      <ThemeToggle dark={t.hero.theme.dark} light={t.hero.theme.light} />
     </nav>
   </header>
 
@@ -156,20 +157,6 @@ const github = 'https://github.com/lockstep-php/lockstep';
   </footer>
 
   <script>
-    // Theme toggle: dark by default; the choice is kept (and shared with the docs).
-    const themeButton = document.querySelector<HTMLButtonElement>('button.theme');
-    const syncThemeLabel = () => {
-      const light = document.documentElement.dataset.theme === 'light';
-      themeButton?.setAttribute('aria-label', (light ? themeButton.dataset.dark : themeButton.dataset.light) ?? '');
-    };
-    syncThemeLabel();
-    themeButton?.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('starlight-theme', next); } catch {}
-      syncThemeLabel();
-    });
-
     // The console replays the BookStack run; each step's bar on the track locks when its baseline is verified.
     type Line = { t: string; c?: string; wait?: number; lock?: number };
     const data = JSON.parse(document.getElementById('demo')?.textContent ?? '{}') as { command: string; agents: string[]; lines: Line[] };
@@ -243,11 +230,13 @@ const github = 'https://github.com/lockstep-php/lockstep';
   :root {
     --paper: #111820; --paper-2: #18212b; --ink: #e6eaee; --muted: #9aa5b1; --line: #2c3744;
     --laravel: #f0584c; --php: #8f98ea; --ok: #5fbf86; --warn: #e3b23c; --code-bg: #0b1016; --code-ink: #e6eaee;
+    --lm-bg: #18212b; --lm-ink: var(--ink); --lm-muted: var(--muted); --lm-line: var(--line); --lm-hover: #222c38; --lm-accent: var(--php);
     color-scheme: dark;
   }
   :root[data-theme='light'] {
     --paper: #eef1f3; --paper-2: #e3e8ec; --ink: #17202b; --muted: #56616e; --line: #c6ced6;
     --laravel: #d8362b; --php: #4c57b0; --ok: #2e7d4f; --warn: #a86b00; --code-bg: #17202b; --code-ink: #e6eaee;
+    --lm-bg: #fafbfc; --lm-hover: #e3e8ec;
     color-scheme: light;
   }
   *, *::before, *::after { box-sizing: border-box; }
@@ -313,7 +302,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
   /* With JavaScript the bars start open (an outline) and lock as the console verifies each step. */
   .js .bar:not(.locked) { background: transparent; box-shadow: inset 0 0 0 2px var(--line); transform: scaleY(0.35); }
   .js .bar:not(.locked) svg { opacity: 0; }
-  .bar.locked { background: var(--ok); }
+  .bar.locked { background: var(--ink); }
   .bar.locked svg { stroke: var(--paper); }
   .bar svg { width: 0.9rem; height: 0.9rem; fill: none; stroke: var(--paper); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .rail-names { position: absolute; left: 0; top: 0; height: 11rem; width: 4rem; font-size: 0.85rem; font-weight: 600; }
@@ -349,13 +338,6 @@ const github = 'https://github.com/lockstep-php/lockstep';
   @keyframes rail-v { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   @keyframes lock-h { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 
-  /* Theme toggle */
-  .theme { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); width: 2.1rem; height: 2.1rem; display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
-  .theme:hover { border-color: var(--ink); }
-  .theme svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .theme .moon { display: none; }
-  :root[data-theme='light'] .theme .sun { display: none; }
-  :root[data-theme='light'] .theme .moon { display: block; }
   .top nav { align-items: center; }
 
   /* The console */

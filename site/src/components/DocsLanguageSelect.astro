@@ -1,0 +1,6 @@
+---
+// Replaces Starlight's native <select> with the site's language menu.
+import LangMenu from './LangMenu.astro';
+const current = Astro.locals.starlightRoute.locale ?? 'en';
+---
+<LangMenu current={current} label={Astro.locals.t('languageSelect.accessibleLabel')} />

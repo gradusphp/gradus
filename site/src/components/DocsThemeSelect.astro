@@ -1,0 +1,5 @@
+---
+// Replaces Starlight's native <select> with the site's dark/light toggle.
+import ThemeToggle from './ThemeToggle.astro';
+---
+<ThemeToggle dark={Astro.locals.t('themeSelect.dark')} light={Astro.locals.t('themeSelect.light')} />

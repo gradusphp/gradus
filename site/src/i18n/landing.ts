@@ -22,7 +22,7 @@ export const copy = {
     htmlLang: 'en',
     title: 'Lockstep: upgrade Laravel and PHP together, verified',
     description: 'Lockstep upgrades a Laravel app and its PHP version one step at a time, on your machine, and checks every page and test after each step.',
-    nav: { docs: 'Docs', github: 'GitHub', other: 'Italiano', otherHref: '/it/' },
+    nav: { docs: 'Docs', github: 'GitHub', language: 'Language' },
     hero: {
       title: 'Upgrade Laravel and PHP in lockstep.',
       lead: 'Lockstep moves an old Laravel app to the current release, and its PHP with it, one step at a time. After every step it runs your tests and opens every page the app had, signed in, and compares them with before. It runs on your machine and never pushes.',
@@ -91,7 +91,7 @@ export const copy = {
     htmlLang: 'it',
     title: 'Lockstep: aggiorna Laravel e PHP insieme, con verifica',
     description: 'Lockstep aggiorna un\'app Laravel e la sua versione di PHP un passo alla volta, sul tuo computer, e controlla ogni pagina e ogni test dopo ogni passo.',
-    nav: { docs: 'Documentazione', github: 'GitHub', other: 'English', otherHref: '/' },
+    nav: { docs: 'Documentazione', github: 'GitHub', language: 'Lingua' },
     hero: {
       title: 'Aggiorna Laravel e PHP allo stesso passo.',
       lead: 'Lockstep porta un\'app Laravel vecchia alla release attuale, e il suo PHP insieme a lei, un passo alla volta. Dopo ogni passo esegue i tuoi test, apre con il login ogni pagina che l\'app aveva e la confronta con prima. Gira sul tuo computer e non fa mai push.',

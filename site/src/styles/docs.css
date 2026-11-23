@@ -32,3 +32,13 @@
 .sl-markdown-content td code { white-space: nowrap; }
 .sl-markdown-content blockquote { border-inline-start-color: #d8362b; }
 .site-title img { height: 1.6rem; }
+
+/* Colors for the site's language menu and theme toggle (src/components), from Starlight's palette. */
+:root {
+  --lm-bg: var(--sl-color-black);
+  --lm-ink: var(--sl-color-white);
+  --lm-muted: var(--sl-color-gray-3);
+  --lm-line: var(--sl-color-gray-5);
+  --lm-hover: var(--sl-color-gray-6);
+  --lm-accent: var(--sl-color-accent);
+}
