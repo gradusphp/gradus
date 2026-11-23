@@ -11,13 +11,13 @@
   if (canvas && ctx) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     type Point = { x: number; y: number; vx: number; vy: number; r: number; tone: number };
-    type Layer = { speed: number; reach: number; alpha: number; points: Point[] };
+    type Layer = { speed: number; reach: number; alpha: number; drift: number; points: Point[] };
     let width = 0;
     let height = 0;
     let colors = { ink: '230,234,238', laravel: '240,88,76', php: '143,152,234' };
     const layers: Layer[] = [
-      { speed: 0.12, reach: 130, alpha: 0.6, points: [] },
-      { speed: 0.35, reach: 170, alpha: 1, points: [] },
+      { speed: 0.12, reach: 130, alpha: 0.6, drift: 10, points: [] },
+      { speed: 0.35, reach: 170, alpha: 1, drift: 26, points: [] },
     ];
 
     const rgb = (name: string, fallback: string) => {
@@ -39,8 +39,8 @@
       const count = Math.min(130, Math.round((width * height) / 12000));
       layers.forEach((layer, i) => {
         layer.points = Array.from({ length: Math.round(count * (i === 0 ? 0.55 : 0.45)) }, () => ({
-          x: Math.random() * width,
-          y: Math.random() * height,
+          x: Math.random() * (width + 80) - 40,
+          y: Math.random() * (height + 80) - 40,
           vx: (Math.random() - 0.5) * 0.25,
           vy: (Math.random() - 0.5) * 0.25,
           r: i === 0 ? 1 : 1.6,
@@ -55,6 +55,9 @@
       const strength = light() ? 0.5 : 1;
       for (const layer of layers) {
         const pts = layer.points;
+        // The pointer shifts each layer a little towards where it goes, the near one more: depth.
+        ctx.save();
+        ctx.translate(pointer.x * layer.drift, pointer.y * layer.drift);
         for (let a = 0; a < pts.length; a++) {
           for (let b = a + 1; b < pts.length; b++) {
             const dx = pts[a].x - pts[b].x;
@@ -78,21 +81,35 @@
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
       }
     };
 
     const wrap = (p: Point) => {
-      if (p.x < -20) p.x += width + 40;
-      if (p.x > width + 20) p.x -= width + 40;
-      if (p.y < -20) p.y += height + 40;
-      if (p.y > height + 20) p.y -= height + 40;
+      if (p.x < -40) p.x += width + 80;
+      if (p.x > width + 40) p.x -= width + 80;
+      if (p.y < -40) p.y += height + 80;
+      if (p.y > height + 40) p.y -= height + 80;
     };
+
+    // Pointer position from -1 to 1 on each axis, eased towards its target every frame. Mouse and pen only.
+    const pointer = { x: 0, y: 0 };
+    const target = { x: 0, y: 0 };
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      window.addEventListener('pointermove', (e) => {
+        target.x = (e.clientX / width) * 2 - 1;
+        target.y = (e.clientY / height) * 2 - 1;
+      }, { passive: true });
+      document.documentElement.addEventListener('pointerleave', () => { target.x = 0; target.y = 0; });
+    }
 
     let lastScroll = window.scrollY;
     let frame = 0;
     const tick = () => {
       const delta = window.scrollY - lastScroll;
       lastScroll = window.scrollY;
+      pointer.x += (target.x - pointer.x) * 0.04;
+      pointer.y += (target.y - pointer.y) * 0.04;
       for (const layer of layers) {
         for (const p of layer.points) {
           p.x += p.vx;

@@ -91,6 +91,26 @@ const github = 'https://github.com/lockstep-php/lockstep';
       </figure>
     </section>
 
+    <section class="run wrap" aria-labelledby="run-title">
+      <h2 id="run-title">{t.run.title}</h2>
+      <ol class="run-steps">
+        {t.run.steps.map((s) => (
+          <li>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+            <div class="cmd"><code>{s.cmd}</code><button type="button" class="copy" data-copy={s.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="checks wrap" aria-labelledby="checks-title">
+      <h2 id="checks-title">{t.checks.title}</h2>
+      <dl>
+        {t.checks.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
+      </dl>
+    </section>
+
     <section class="proof wrap" aria-labelledby="proof-title">
       <h2 id="proof-title">{t.proof.title}</h2>
       <p class="section-lead">{t.proof.lead}</p>
@@ -111,26 +131,6 @@ const github = 'https://github.com/lockstep-php/lockstep';
         ))}
       </div>
       <p class="fine">{t.proof.note}</p>
-    </section>
-
-    <section class="run wrap" aria-labelledby="run-title">
-      <h2 id="run-title">{t.run.title}</h2>
-      <ol class="run-steps">
-        {t.run.steps.map((s) => (
-          <li>
-            <h3>{s.title}</h3>
-            <p>{s.text}</p>
-            <div class="cmd"><code>{s.cmd}</code><button type="button" class="copy" data-copy={s.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
-          </li>
-        ))}
-      </ol>
-    </section>
-
-    <section class="checks wrap" aria-labelledby="checks-title">
-      <h2 id="checks-title">{t.checks.title}</h2>
-      <dl>
-        {t.checks.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
-      </dl>
     </section>
 
     <section class="trust wrap" aria-labelledby="trust-title">
