@@ -351,6 +351,11 @@ final class BaselineTest extends TestCase
         self::assertFalse(\LaravelUpgrader\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
         self::assertSame('{day} and {day-1}', \LaravelUpgrader\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
 
+        // A week's or month's first day, derived from today, moves with it too (a new week began in between).
+        $weekThen = new \DateTimeImmutable('2026-11-21T10:00:00Z');
+        $weekNow = new \DateTimeImmutable('2026-11-23T10:00:00Z');
+        self::assertTrue(\LaravelUpgrader\Baseline\DateShift::equivalent('<input id="defaultWeekStart" value="2026-11-16" /> from 2026-11-01', '<input id="defaultWeekStart" value="2026-11-23" /> from 2026-11-01', $weekThen, $weekNow));
+
         // Dates computed from today move with it; fixed dates stay.
         $o = "dataDal: '2026-08-21', dataAl: '2026-12-21', fattura 2025-03-04, scade 20/12/2026";
         $n = "dataDal: '2026-08-22', dataAl: '2026-12-22', fattura 2025-03-04, scade 21/12/2026";

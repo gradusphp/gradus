@@ -276,9 +276,13 @@ final class UpgradeRunner
                 }
             }
             if ($persistent !== []) {
+                // The whole diff of each page, where the person deciding (re-record, exclude, or fix) can read it.
+                @mkdir("{$path}/.laravel-upgrader", 0700, true);
+                @file_put_contents("{$path}/.laravel-upgrader/preflight-differences.md", "# Pages that differ from the baseline before any change\n\n" . implode("\n\n", array_map(
+                    static fn (Difference $d) => "## {$d->subject}\n\n{$d->message}\n\n```diff\n" . implode("\n", array_slice($d->diff, 0, 200)) . "\n```", $persistent)));
                 throw new UpgradeFailed("Before any change, these pages already differ from the baseline (twice in a row):\n- "
                     . implode("\n- ", array_slice(array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}" . ($d->diff !== [] ? ' e.g. ' . trim((string) current(array_filter($d->diff, static fn (string $l) => $l !== '' && ($l[0] === '-' || $l[0] === '+')))) : ''), $persistent), 0, 10))
-                    . "\nRe-record the baseline with baseline:record (or exclude pages that change on their own), so that differences after each step mean something.");
+                    . "\nThe full differences are in .laravel-upgrader/preflight-differences.md. Re-record the baseline with baseline:record (or exclude pages that change on their own), so that differences after each step mean something.");
             }
             $this->unstable = array_keys($first);
             if ($this->unstable !== []) {

@@ -28,6 +28,11 @@ final class DateShift
         if ($a === $b || self::onlyCountersMoved($a, $b, $elapsed)) {
             return true;
         }
+        $a2 = self::maskDays($old, $then, true);
+        $b2 = self::maskDays($new, $now, true);
+        if ($a2 === $b2 || self::onlyCountersMoved($a2, $b2, $elapsed)) {
+            return true;
+        }
         // Dates computed from today ("from: three months ago", a due date in 30 days) move with it. Taken one by one,
         // in order: a date of the new body that is the old body's date plus the days elapsed counts as the same.
         $back = self::alignShiftedDates($a, $b, $elapsed);
@@ -64,10 +69,20 @@ final class DateShift
     }
 
     /** Replace yesterday, today and tomorrow (relative to $day), in the usual numeric and written formats, with tokens. */
-    public static function maskDays(string $body, \DateTimeImmutable $day): string
+    public static function maskDays(string $body, \DateTimeImmutable $day, bool $derivedFirst = false): string
     {
-        foreach ([-1 => '{day-1}', 0 => '{day}', 1 => '{day+1}'] as $offset => $token) {
-            $d = $day->modify(sprintf('%+d days', $offset));
+        // Also the days a page derives from today: this week's Monday or Sunday, this month's first and last day.
+        $derived = [
+            '{week-mon}' => $day->modify('monday this week'),
+            '{week-sun}' => $day->modify('sunday last week'),
+            '{month-first}' => $day->modify('first day of this month'),
+            '{month-last}' => $day->modify('last day of this month'),
+        ];
+        $days = [-1 => '{day-1}', 0 => '{day}', 1 => '{day+1}'];
+        // A Monday is both "today" and "this week's Monday": either reading may be the one the page meant.
+        foreach ($derivedFirst ? $derived + $days : $days + $derived as $offset => $token) {
+            $d = is_int($offset) ? $day->modify(sprintf('%+d days', $offset)) : $token;
+            $token = is_int($offset) ? $token : $offset;
             [$Y, $y, $m, $n, $dd, $j] = [$d->format('Y'), $d->format('y'), $d->format('m'), $d->format('n'), $d->format('d'), $d->format('j')];
             $numeric = array_unique(["{$Y}-{$m}-{$dd}", "{$Y}/{$m}/{$dd}", "{$dd}/{$m}/{$Y}", "{$dd}-{$m}-{$Y}", "{$dd}.{$m}.{$Y}", "{$m}/{$dd}/{$Y}",
                 "{$j}/{$n}/{$Y}", "{$n}/{$j}/{$Y}", "{$dd}/{$m}/{$y}", "{$j}.{$n}.{$Y}"]);

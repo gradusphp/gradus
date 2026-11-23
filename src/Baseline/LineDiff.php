@@ -31,7 +31,14 @@ final class LineDiff
         $midB = array_slice($b, $prefix, count($b) - $prefix - $suffix);
 
         if (count($midA) > self::MAX_LINES || count($midB) > self::MAX_LINES) {
-            return ['  (body too large for a line diff: ' . count($midA) . ' vs ' . count($midB) . ' changed lines)'];
+            // No full diff at this size, but where it starts: usually enough to see the cause.
+            $start = array_merge(
+                array_map(static fn (string $l) => '- ' . $l, array_slice($midA, 0, 3)),
+                array_map(static fn (string $l) => '+ ' . $l, array_slice($midB, 0, 3)),
+            );
+
+            return [...array_map(static fn (string $l) => mb_strimwidth($l, 0, 200, '…'), $start),
+                '  (body too large for a line diff: ' . count($midA) . ' vs ' . count($midB) . ' changed lines; the first ones above)'];
         }
 
         $ops = [];
