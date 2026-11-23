@@ -108,9 +108,13 @@ final class Doctor
 
         // Names only: remote URLs can embed access tokens.
         $remotes = array_values(array_filter(preg_split('/\R/', trim($git(['remote'])->output)) ?: []));
+        // A copy made by init keeps its remotes for fetching, with pushing disabled.
+        $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-laravel-upgrader')));
         $checks[] = $remotes === []
             ? Check::ok(self::GIT, 'No git remote (a sandbox copy)')
-            : Check::warn(self::GIT, 'Has remote ' . implode(', ', $remotes), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out.');
+            : ($pushable === []
+                ? Check::ok(self::GIT, 'Pushing to ' . implode(', ', $remotes) . ' is disabled (a copy made by init)')
+                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. laravel-upgrader init makes such a copy.'));
 
         $behind = $git(['rev-list', '--count', 'HEAD..@{upstream}']);
         if ($behind->ok() && (int) trim($behind->output) > 0) {

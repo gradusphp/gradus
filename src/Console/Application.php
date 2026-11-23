@@ -22,6 +22,7 @@ final class Application extends SymfonyApplication
             new DoctorCommand(),
             new VerifyCommand(),
             new PageCommand(),
+            new InitCommand(),
             new TestUserCreateCommand(),
             new TestUserRemoveCommand(),
             new AgentsCommand(),

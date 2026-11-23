@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Console;
+
+use LaravelUpgrader\Audit\UpgradePlanner;
+use LaravelUpgrader\Baseline\RouteDiscovery;
+use LaravelUpgrader\Data\VersionCatalog;
+use LaravelUpgrader\Project\ProjectInspector;
+use LaravelUpgrader\Setup\CopyEnvironment;
+use LaravelUpgrader\Setup\DatabaseCopy;
+use LaravelUpgrader\Setup\RouteParameters;
+use LaravelUpgrader\Setup\WorkingCopy;
+use LaravelUpgrader\Upgrade\AppServer;
+use LaravelUpgrader\Upgrade\Composer;
+use LaravelUpgrader\Upgrade\PhpBinaries;
+use LaravelUpgrader\Upgrade\Shell;
+use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+/**
+ * Prepares a working copy of a project for an upgrade, the project itself only read: a git clone, a .env with mail,
+ * queues and external services off, a copy of the database, vendor/ installed, a baseline of the pages signed in as
+ * a test user, and doctor's checks. What it prints last is the upgrade command to run.
+ */
+#[AsCommand(name: 'init', description: 'Prepare a working copy of a project for an upgrade (the project is only read): clone, safe .env, database copy, vendor, baseline, checks')]
+final class InitCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this
+            ->addArgument('project', InputArgument::REQUIRED, 'The project to upgrade (only read, never changed)')
+            ->addOption('into', null, InputOption::VALUE_REQUIRED, 'Folder for the working copy. Default: <project>-upgrade next to the project')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.1). Default: the lowest composer.json allows')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.1=/usr/bin/php8.1')
+            ->addOption('copy-database', null, InputOption::VALUE_NONE, 'Copy the project\'s database for the working copy (MySQL/MariaDB with mysqldump, SQLite file)')
+            ->addOption('db-database', null, InputOption::VALUE_REQUIRED, 'Name of the copy\'s database (with --copy-database: the new one; without: an existing copy). Default: <project database>_upgrade')
+            ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, if not /login')
+            ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
+            ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
+            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to the composer binary');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $shell = new Shell();
+        $source = rtrim((string) (realpath((string) $input->getArgument('project')) ?: $input->getArgument('project')), '/');
+        if (!is_file("{$source}/artisan")) {
+            $io->error("{$source} is not a Laravel project (no artisan).");
+
+            return self::INVALID;
+        }
+        $target = (string) ($input->getOption('into') ?? $source . '-upgrade');
+        $io->title('Laravel Upgrader — init');
+        $io->writeln("Project (only read): <info>{$source}</info>");
+        $io->writeln("Working copy:        <info>{$target}</info>");
+
+        try {
+            // 1. The copy.
+            $io->section('Copy');
+            $target = (new WorkingCopy($shell))->create($source, $target);
+            $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
+
+            // 2. PHP.
+            $binaries = [];
+            foreach ((array) $input->getOption('php-binary') as $pair) {
+                if (preg_match('/^(\d+\.\d+)=(.+)$/', (string) $pair, $m)) {
+                    $binaries[$m[1]] = $m[2];
+                }
+            }
+            $project = (new ProjectInspector())->inspect($target);
+            $php = (string) ($input->getOption('php') ?? (new UpgradePlanner(VersionCatalog::default()))->assumedPhp($project->phpConstraint) ?? '8.2');
+            $bin = (new PhpBinaries($shell, $binaries))->for($php);
+            $io->writeln("PHP {$php}: {$bin}");
+
+            // 3. Database and .env.
+            $io->section('Database and .env');
+            $sourceEnv = CopyEnvironment::read("{$source}/.env");
+            $database = $this->database($input, $io, $sourceEnv, $target);
+            $port = AppServer::portFor('http://127.0.0.1:0');
+            $url = "http://127.0.0.1:{$port}";
+            $prefix = substr((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(basename($target))), 0, 30);
+            $blanked = CopyEnvironment::write("{$source}/.env", "{$target}/.env", ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix));
+            $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url}.");
+            if ($blanked !== []) {
+                $io->writeln('Blanked (external services the copy must not reach): ' . implode(', ', $blanked) . '.');
+            }
+
+            // 4. vendor/.
+            $io->section('Dependencies');
+            $composer = new Composer($target, $shell, $input->getOption('composer'));
+            $result = $composer->install($bin);
+            if (!$result->ok()) {
+                throw new UpgradeFailed("composer install failed on PHP {$php}:\n" . $result->tail());
+            }
+            $io->writeln('composer install done, from the project\'s composer.lock.');
+
+            // 5. Baseline.
+            if (!$input->getOption('no-baseline')) {
+                $io->section('Baseline');
+                $this->baseline($input, $io, $output, $target, $bin, $port, $url);
+            }
+        } catch (UpgradeFailed | \RuntimeException $e) {
+            $io->error($e->getMessage());
+            if (is_dir($target)) {
+                $io->writeln("What was done so far is in {$target}: fix the cause and run init again on a new folder, or continue by hand (see docs/first-run.md).");
+            }
+
+            return self::FAILURE;
+        }
+
+        // 6. Checks.
+        $io->section('Checks');
+        $this->getApplication()?->find('doctor')->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
+
+        $io->success("The working copy is ready. Next:\n  laravel-upgrader audit {$target} --php={$php}\n  laravel-upgrader upgrade {$target} --php={$php} --agent=claude");
+
+        return self::SUCCESS;
+    }
+
+    /** The copy's database: copied, or an existing copy named with --db-database; never the project's own. @param array<string, string> $env */
+    private function database(InputInterface $input, SymfonyStyle $io, array $env, string $target): string
+    {
+        $own = $env['DB_DATABASE'] ?? '';
+        $name = (string) ($input->getOption('db-database') ?? ($own !== '' ? basename($own, '.sqlite') . '_upgrade' : 'laravel_upgrade'));
+        $copy = (bool) $input->getOption('copy-database');
+        if (!$copy && $input->getOption('db-database') === null) {
+            if (!$input->isInteractive()) {
+                throw new UpgradeFailed('Pass --copy-database (to copy the project\'s database) or --db-database=<an existing copy>: the working copy must never use the project\'s own database.');
+            }
+            $copy = $io->confirm("Copy the project's database ({$own}) into {$name}? The project's one is only read", true);
+            if (!$copy) {
+                $name = (string) $io->ask('Name of an existing copy of the database for the working copy');
+            }
+        }
+        if ($name === '' || $name === $own) {
+            throw new UpgradeFailed('The working copy must not use the project\'s own database: choose another name with --db-database.');
+        }
+        if ($copy) {
+            $io->writeln("Copying the database {$own} into {$name}…");
+            $name = (new DatabaseCopy($env))->copyTo($target, $name);
+            $io->writeln('Database copied.');
+        }
+
+        return $name;
+    }
+
+    private function baseline(InputInterface $input, SymfonyStyle $io, OutputInterface $output, string $target, string $bin, int $port, string $url): void
+    {
+        $routes = (new RouteDiscovery($bin))->discover($target);
+        $login = null;
+        if (!$input->getOption('no-login')) {
+            $login = $input->getOption('login-url');
+            if ($login === null) {
+                foreach ($routes as $route) {
+                    if (in_array('GET', $route->methods, true) && in_array(trim($route->uri, '/'), ['login', 'admin/login', 'auth/login'], true)) {
+                        $login = '/' . trim($route->uri, '/');
+                        break;
+                    }
+                }
+            }
+            if ($login === null) {
+                $io->writeln('No login page found (pass --login-url): only the pages open without signing in are recorded.');
+            }
+        }
+        $params = RouteParameters::guess($routes, CopyEnvironment::read("{$target}/.env"));
+        if ($params !== []) {
+            $io->writeln('Route parameters, from the first row of each table: ' . implode(', ', array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)) . '.');
+        }
+        $server = new AppServer($target, $bin, $port);
+        $server->start();
+        try {
+            $args = ['path' => $target, '--url' => $url, '--php-binary' => $bin, '--param' => array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)];
+            if ($login !== null) {
+                $args += ['--login-url' => $login, '--create-test-user' => true];
+            }
+            $record = new ArrayInput($args);
+            $record->setInteractive(false);
+            $code = $this->getApplication()?->find('baseline:record')->run($record, $output);
+            if ($code !== 0) {
+                throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run laravel-upgrader baseline:record on the copy.');
+            }
+        } finally {
+            $server->stop();
+        }
+    }
+}
