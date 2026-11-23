@@ -72,6 +72,8 @@ final class UpgradeRunner
     private array $agentHints = [];
     /** PHP the current Laravel step runs on by the owner's choice (a secure dependency needs it), null otherwise. */
     private ?string $raisedPhp = null;
+    /** @var array{attempts?: int, seconds?: int, output?: int, context?: int} what the agent used in this run */
+    private array $agentUsage = [];
     /** @var array<int, string> step index => the PHP the owner chose for it (kept in the state, for --resume) */
     private array $raisedSteps = [];
     private DecisionCatalog $decisions;
@@ -113,7 +115,7 @@ final class UpgradeRunner
         } catch (UpgradeFailed $e) {
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
-                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps];
+                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage];
                 $this->state->save($path);
                 if (!$e instanceof NeedsDecision) {
                     $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
@@ -121,6 +123,9 @@ final class UpgradeRunner
             }
             if (TestUser::load($path) !== null) {
                 $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: laravel-upgrader test-user:remove';
+            }
+            if (($this->agentUsage['attempts'] ?? 0) > 0) {
+                $this->notes[] = $this->agentUsageNote();
             }
             // What was done and found so far matters most when the run stops.
             if ($this->commits !== []) {
@@ -228,8 +233,8 @@ final class UpgradeRunner
 
         if ($options->resume) {
             $this->state = $previous;
-            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps]
-                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => []];
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage]
+                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => []];
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
             if ($this->tests !== null && $this->before === null) {
@@ -387,7 +392,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage];
         $this->state->save($this->path);
     }
 
@@ -485,13 +490,13 @@ final class UpgradeRunner
                     throw $e;
                 }
                 $attempts++;
-                [$focus, $problem] = $this->focusedProblem($e, $now, $triedWithoutProgress);
+                [$focus, $problem, $files] = $this->focusedProblem($e, $now, $triedWithoutProgress);
                 $lastCause = $focus;
                 foreach (array_slice(explode("\n", $focus ?? $e->getMessage()), 0, 3) as $line) {
                     $this->io->writeln("  {$line}");
                 }
                 $this->io->writeln("<comment>{$step->label()} broke something</comment>: asking {$this->fixer->label()} to fix " . ($focus !== null ? 'one cause' : 'it') . " (attempt {$attempts}/{$this->options->agentAttempts})…");
-                $files = $this->askAgent($step, 'After this upgrade step the app no longer behaves as before. Find the cause and fix it, so that it behaves exactly as recorded before the upgrade.', $problem, $context);
+                $files = $this->askAgent($step, 'After this upgrade step the app no longer behaves as before. Find the cause and fix it, so that it behaves exactly as recorded before the upgrade.', $problem, $context, $files);
                 $this->lastAttemptFiles = $files;
                 $changed = [...$changed, ...$files];
             }
@@ -512,24 +517,24 @@ final class UpgradeRunner
      * context, then the full report.
      *
      * @param array<string, int> $triedWithoutProgress
-     * @return array{?string, string} the cause, and the problem text
+     * @return array{?string, string, array<string, string>} the cause, the short task, and the reference files
      */
     private function focusedProblem(UpgradeFailed $e, ?Breakage $now, array $triedWithoutProgress): array
     {
-        $full = "## Full report\n\n{$e->getMessage()}\n\n" . mb_substr($e->details, 0, 20000);
+        $report = ['report.md' => "# What broke\n\n{$e->getMessage()}\n\n{$e->details}"];
         $causes = $now?->causes() ?? [];
-        if (count($causes) < 2) {
-            return [$causes[0]['cause'] ?? null, "## What broke\n\n{$e->getMessage()}\n\n{$e->details}"];
+        if ($causes === []) {
+            return [null, "## What broke\n\n" . mb_strimwidth($e->getMessage(), 0, 4000, '…') . "\n\nThe details (diffs, logged errors, every failing test) are in the reference file report.md.", $report];
         }
         usort($causes, static fn (array $a, array $b) => [($triedWithoutProgress[$a['cause']] ?? 0), -count($a['items'])] <=> [($triedWithoutProgress[$b['cause']] ?? 0), -count($b['items'])]);
         [$focus, $others] = [$causes[0], array_slice($causes, 1)];
-        $items = array_slice($focus['items'], 0, 40);
+        $items = array_slice($focus['items'], 0, 25);
 
         return [$focus['cause'], "## Fix this cause now (" . count($focus['items']) . " problem(s))\n\n{$focus['cause']}\n\nAffected:\n"
-            . implode("\n", array_map(static fn (string $i) => "- {$i}", $items)) . (count($focus['items']) > 40 ? "\n- …" : '')
-            . "\n\nFind the one cause behind them and fix it. The other problems below come later, in separate attempts: change them only if the same fix solves them.\n\n"
-            . "## Other problems still open\n\n" . implode("\n", array_map(static fn (array $c) => '- ' . $c['cause'] . ' (' . count($c['items']) . ')', array_slice($others, 0, 15)))
-            . "\n\n{$full}"];
+            . implode("\n", array_map(static fn (string $i) => "- {$i}", $items)) . (count($focus['items']) > 25 ? "\n- … (" . (count($focus['items']) - 25) . ' more, in report.md)' : '')
+            . "\n\nFind the one cause behind them and fix it." . ($others !== [] ? ' The other problems come later, in separate attempts: change them only if the same fix solves them.' : '')
+            . ($others !== [] ? "\n\n## Other problems still open\n\n" . implode("\n", array_map(static fn (array $c) => '- ' . mb_strimwidth($c['cause'], 0, 160, '…') . ' (' . count($c['items']) . ')', array_slice($others, 0, 8))) : '')
+            . "\n\nThe full report (page diffs, the errors the app logged, every failing test) is in report.md: look up only what this cause needs.", $report];
     }
 
     /** The quick check covers it all: only test failures, not too many to filter on. */
@@ -564,18 +569,45 @@ final class UpgradeRunner
      * @param list<string> $context
      * @return list<string> files changed
      */
-    private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context): array
+    /** @param array<string, string> $files reference files beside the task (the full report…) */
+    private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context, array $files = []): array
     {
         if ($this->upgradeNotes !== '') {
-            $problem .= "\n\n{$this->upgradeNotes}";
+            $files['upgrade-notes.md'] = $this->upgradeNotes;
         }
-        $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", $this->agentHints)]);
-        $this->io->writeln(sprintf('  %d file(s) changed%s.', count($result['changed']), $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : ''));
+        $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", $this->agentHints)], $files);
+        $usage = $result['usage'] ?? null;
+        $this->agentUsage['attempts'] = ($this->agentUsage['attempts'] ?? 0) + 1;
+        $this->agentUsage['seconds'] = ($this->agentUsage['seconds'] ?? 0) + (int) ($result['seconds'] ?? 0);
+        if ($usage !== null) {
+            $this->agentUsage['output'] = ($this->agentUsage['output'] ?? 0) + $usage['output'];
+            $this->agentUsage['context'] = ($this->agentUsage['context'] ?? 0) + $usage['context'];
+        }
+        $this->io->writeln(sprintf('  %d file(s) changed%s (%s).', count($result['changed']),
+            $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : '',
+            self::usageText((int) ($result['seconds'] ?? 0), $usage)));
         foreach ($result['sensitive'] as $file) {
             $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
         }
 
         return $result['changed'];
+    }
+
+    private function agentUsageNote(): string
+    {
+        $u = $this->agentUsage;
+        $tokens = isset($u['output']) ? ['output' => $u['output'], 'context' => $u['context'] ?? 0] : null;
+
+        return sprintf('%s worked %d time(s) in this run: %s. It runs on your own plan or API key.', $this->fixer?->label() ?? 'The agent', $u['attempts'], self::usageText($u['seconds'] ?? 0, $tokens));
+    }
+
+    /** @param array{output: int, context: int, turns?: int}|null $usage */
+    private static function usageText(int $seconds, ?array $usage): string
+    {
+        $k = static fn (int $n) => $n >= 1_000_000 ? round($n / 1_000_000, 1) . 'M' : ($n >= 1000 ? round($n / 1000) . 'k' : (string) $n);
+        $time = $seconds >= 60 ? round($seconds / 60) . ' min' : "{$seconds} s";
+
+        return $usage === null ? $time : "{$time}, {$k($usage['output'])} tokens written, {$k($usage['context'])} read as context" . (isset($usage['turns']) ? " over {$usage['turns']} turns" : '');
     }
 
     /** @param list<Migration> $migrations @return list<string> */
@@ -1257,6 +1289,9 @@ final class UpgradeRunner
     {
         $this->io->section('Done');
         $this->io->listing($this->commits);
+        if (($this->agentUsage['attempts'] ?? 0) > 0) {
+            $this->notes[] = $this->agentUsageNote();
+        }
         if ($this->decided !== []) {
             $this->io->section('Your decisions');
             $this->io->listing($this->decided);

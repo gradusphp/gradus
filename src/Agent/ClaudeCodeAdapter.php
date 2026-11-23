@@ -48,12 +48,56 @@ final class ClaudeCodeAdapter extends CliAgentAdapter
 
         return [
             '-p', $prompt,
-            '--output-format', 'text',
+            // JSON, for the tokens used next to the answer.
+            '--output-format', 'json',
+            // A lean session: the user's MCP servers, plugins, hooks and slash commands (Figma, browsers, memory
+            // tools…) are loaded into every turn otherwise and have nothing to do with an upgrade; measured, they
+            // more than double the context of each turn. The app's own project settings and CLAUDE.md still apply.
+            '--strict-mcp-config',
+            '--setting-sources', 'project,local',
+            '--disable-slash-commands',
+            // Without the user's settings the model they chose would be lost: it is kept (the tool never picks one).
+            ...(($model = self::userModel()) !== null ? ['--model', $model] : []),
             // Read-only runs may inspect but not modify; edit runs may change files in the working directory only.
             '--permission-mode', $allowEdits ? 'acceptEdits' : 'plan',
             ...($allowed !== [] ? ['--allowedTools', ...$allowed] : []),
             '--disallowedTools', ...$denied,
         ];
+    }
+
+    /** The model the user set for Claude Code (ANTHROPIC_MODEL wins on its own), read from that one setting only. */
+    private static function userModel(): ?string
+    {
+        if (getenv('ANTHROPIC_MODEL') !== false) {
+            return null;
+        }
+        $home = getenv('HOME') ?: '';
+        $settings = json_decode((string) @file_get_contents("{$home}/.claude/settings.json"), true);
+        $model = is_array($settings) ? ($settings['model'] ?? null) : null;
+
+        return is_string($model) && preg_match('/^[\w.\[\]:-]{1,80}$/', $model) ? $model : null;
+    }
+
+    protected function parseOutput(string $stdout): array
+    {
+        $json = json_decode(trim($stdout), true);
+        if (!is_array($json) || !array_key_exists('result', $json)) {
+            return [$stdout, null];
+        }
+        $u = is_array($json['usage'] ?? null) ? $json['usage'] : [];
+        $usage = $u === [] ? null : [
+            'output' => (int) ($u['output_tokens'] ?? 0),
+            'context' => (int) ($u['input_tokens'] ?? 0) + (int) ($u['cache_read_input_tokens'] ?? 0) + (int) ($u['cache_creation_input_tokens'] ?? 0),
+            'turns' => (int) ($json['num_turns'] ?? 0),
+        ];
+
+        return [(string) $json['result'], $usage];
+    }
+
+    /** @internal for tests @return array{string, array{output: int, context: int, turns: int}|null} */
+    public function parseOutputFor(string $stdout): array
+    {
+        return $this->parseOutput($stdout);
     }
 
     /** @internal for tests */

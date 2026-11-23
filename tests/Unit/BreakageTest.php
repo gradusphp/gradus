@@ -49,5 +49,8 @@ final class BreakageTest extends TestCase
         self::assertSame(['A::a', 'A::b'], $causes[1]['items']);
         self::assertContains('Livewire 2 → 3: code still on the removed API', array_column($causes, 'cause'));
         self::assertContains('page /contacts', array_merge(...array_column($causes, 'items')));
+
+        $classes = (new Breakage(['X::a' => 'Error: Class "PragmaRX\\Countries\\Facade" not found', 'X::b' => 'Error: Class "Foo\\Bar" not found']))->causes();
+        self::assertCount(2, $classes, 'a missing class is its own cause');
     }
 }

@@ -80,9 +80,13 @@ final class TestUser
         }
         $exclude = "{$git}/info/exclude";
         $current = (string) @file_get_contents($exclude);
-        if (!preg_match('#^/?\.laravel-upgrader/?$#m', $current)) {
-            @mkdir("{$git}/info", 0755, true);
-            file_put_contents($exclude, rtrim($current, "\n") . ($current === '' ? '' : "\n") . "/.laravel-upgrader/\n");
+        // The tool's folder, and the reference files it writes for the coding agent.
+        foreach (['.laravel-upgrader', '.laravel-upgrader-brief'] as $dir) {
+            if (!preg_match('#^/?' . preg_quote($dir, '#') . '/?$#m', $current)) {
+                @mkdir("{$git}/info", 0755, true);
+                $current = rtrim($current, "\n") . ($current === '' ? '' : "\n") . "/{$dir}/\n";
+                file_put_contents($exclude, $current);
+            }
         }
     }
 

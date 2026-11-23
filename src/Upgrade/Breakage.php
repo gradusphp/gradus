@@ -118,7 +118,8 @@ final class Breakage
     {
         $m = self::firstLine($message);
         $m = (string) preg_replace('#(/[\w.@-]+)+(\.php)?(:\d+)?#', '<path>', $m);
-        $m = (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '"…"', $m);
+        // Quoted values go, except class names: "Class "PragmaRX\…\Facade" not found" is the cause itself.
+        $m = (string) preg_replace_callback('/"([^"]*)"|\'([^\']*)\'/', static fn (array $q) => str_contains($q[0], '\\') ? $q[0] : '"…"', $m);
         $m = (string) preg_replace('/\b\d+\b/', 'N', $m);
 
         return mb_strimwidth(trim($m), 0, 240, '…');

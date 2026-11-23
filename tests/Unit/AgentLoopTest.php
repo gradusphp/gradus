@@ -155,4 +155,19 @@ final class AgentLoopTest extends TestCase
         self::assertContains('Read(./.env*)', $args);
         self::assertContains('Bash', $claude->argumentsFor('task', false), 'read-only runs never get a shell');
     }
+
+    public function testClaudeRunsLeanAndReportsItsTokens(): void
+    {
+        $claude = new \LaravelUpgrader\Agent\ClaudeCodeAdapter();
+        $args = $claude->argumentsFor('task', true);
+        foreach (['--strict-mcp-config', '--disable-slash-commands', 'json'] as $flag) {
+            self::assertContains($flag, $args);
+        }
+        self::assertSame('project,local', $args[array_search('--setting-sources', $args, true) + 1], 'the user\'s plugins and hooks stay out');
+
+        [$text, $usage] = $claude->parseOutputFor('{"type":"result","result":"Fixed it.","num_turns":7,"usage":{"input_tokens":10,"cache_read_input_tokens":90000,"cache_creation_input_tokens":5000,"output_tokens":1200}}');
+        self::assertSame('Fixed it.', $text);
+        self::assertSame(['output' => 1200, 'context' => 95010, 'turns' => 7], $usage);
+        self::assertSame(['plain text', null], $claude->parseOutputFor('plain text'));
+    }
 }

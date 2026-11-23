@@ -21,6 +21,17 @@ abstract class CliAgentAdapter implements AgentAdapter
     /** @return list<string> Arguments after the binary. */
     abstract protected function arguments(string $prompt, bool $allowEdits): array;
 
+    /**
+     * The agent's answer, and the tokens it reports, from what its CLI printed. Agents that print plain text keep
+     * it as is and report no usage.
+     *
+     * @return array{string, array{output: int, context: int, turns: int}|null}
+     */
+    protected function parseOutput(string $stdout): array
+    {
+        return [$stdout, null];
+    }
+
     /** @var list<string>|null the one command the agent may run, when its CLI can be limited to it */
     protected ?array $testCommand = null;
 
@@ -66,12 +77,15 @@ abstract class CliAgentAdapter implements AgentAdapter
         $start = microtime(true);
         $process->run();
 
+        [$output, $usage] = $this->parseOutput($process->getOutput());
+
         return new AgentResult(
             agent: $this->id(),
             successful: $process->isSuccessful(),
-            output: $process->getOutput(),
+            output: $output,
             errorOutput: $process->getErrorOutput(),
             durationSeconds: microtime(true) - $start,
+            usage: $usage,
         );
     }
 

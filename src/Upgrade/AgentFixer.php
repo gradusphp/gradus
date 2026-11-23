@@ -14,7 +14,10 @@ use LaravelUpgrader\Agent\AgentAdapter;
 final class AgentFixer
 {
     /** Never changed by the agent: dependencies are the tool's job, secrets and history are not the agent's. */
-    private const FORBIDDEN = ['composer.json', 'composer.lock', '.env', 'vendor/', '.laravel-upgrader/', '.git/', 'storage/', 'bootstrap/cache/', 'node_modules/', 'public/vendor/'];
+    /** Reference files for the agent (the full report, the packages' notes): read on demand, outside the prompt. */
+    public const BRIEF_DIR = '.laravel-upgrader-brief';
+
+    private const FORBIDDEN = ['composer.json', 'composer.lock', '.env', 'vendor/', '.laravel-upgrader/', '.laravel-upgrader-brief/', '.git/', 'storage/', 'bootstrap/cache/', 'node_modules/', 'public/vendor/'];
     /** Allowed, but a person must look at them: they can hide a regression instead of fixing it. */
     private const SENSITIVE = ['tests/', 'database/migrations/', 'phpunit.xml', '.github/'];
 
@@ -37,8 +40,13 @@ final class AgentFixer
      * @param list<string> $context lines describing the step (packages moved, rules applied)
      * @return array{changed: list<string>, restored: list<string>, sensitive: list<string>, summary: string}
      */
-    public function fix(string $stepLabel, string $goal, string $problem, array $context): array
+    /**
+     * @param array<string, string> $files reference files (name => Markdown), written to BRIEF_DIR and listed in the
+     *        task: the prompt stays short, and the agent opens only what it needs
+     */
+    public function fix(string $stepLabel, string $goal, string $problem, array $context, array $files = []): array
     {
+        $problem .= $this->writeBrief($files);
         $this->attempt++;
         $dir = "{$this->path}/.laravel-upgrader/agent";
         @mkdir($dir, 0700, true);
@@ -73,7 +81,32 @@ final class AgentFixer
             'restored' => $restored,
             'sensitive' => array_values(array_filter($changed, static fn (string $f) => self::matches($f, self::SENSITIVE))),
             'summary' => trim(mb_substr(trim($result->output), -3000)),
+            'usage' => $result->usage,
+            'seconds' => $result->durationSeconds,
         ];
+    }
+
+    /** @param array<string, string> $files @return string the task's section listing them */
+    private function writeBrief(array $files): string
+    {
+        $dir = "{$this->path}/" . self::BRIEF_DIR;
+        foreach (glob("{$dir}/*") ?: [] as $old) {
+            @unlink($old);
+        }
+        $files = array_filter($files, static fn (string $content) => trim($content) !== '');
+        if ($files === []) {
+            return '';
+        }
+        @mkdir($dir, 0700, true);
+        \LaravelUpgrader\Baseline\TestUser::keepOutOfGit($this->path);
+        $lines = [];
+        foreach ($files as $name => $content) {
+            $name = basename($name);
+            file_put_contents("{$dir}/{$name}", $content);
+            $lines[] = sprintf('- `%s/%s` (%s KB)', self::BRIEF_DIR, $name, number_format(strlen($content) / 1024, 1));
+        }
+
+        return "\n\n## Reference files\n\nOpen them only for what the task above does not tell you (each file you open stays in the conversation):\n" . implode("\n", $lines);
     }
 
     /** @var list<string>|null the test command the agent may run, when its CLI can be limited to it */
@@ -245,7 +278,7 @@ final class AgentFixer
     /** The tool's own files and what the app writes while running are not the agent's changes. */
     private static function isRuntime(string $file): bool
     {
-        return str_starts_with($file, '.laravel-upgrader/') || str_starts_with($file, 'storage/') || str_starts_with($file, 'bootstrap/cache/');
+        return str_starts_with($file, '.laravel-upgrader/') || str_starts_with($file, self::BRIEF_DIR . '/') || str_starts_with($file, 'storage/') || str_starts_with($file, 'bootstrap/cache/');
     }
 
     /** @param list<string> $prefixes */

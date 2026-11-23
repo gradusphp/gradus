@@ -12,6 +12,8 @@ final class AgentResult
         public readonly string $output,
         public readonly string $errorOutput,
         public readonly float $durationSeconds,
+        /** @var array{output: int, context: int, turns: int}|null tokens the agent reports for the run (null: it reports none) */
+        public readonly ?array $usage = null,
     ) {
     }
 }
