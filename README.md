@@ -57,6 +57,9 @@ When it finishes, review the branch commit by commit (`.laravel-upgrader/review/
 ## Commands
 
 ```bash
+# A working copy of a project, which is only read (see docs/first-run.md)
+laravel-upgrader init /path/to/app --copy-database --php=8.1
+
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
 laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
 laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
@@ -81,6 +84,9 @@ laravel-upgrader doctor /path/to/copy --php=8.3 --agent=claude
 
 # Verify a change made elsewhere (a Laravel Shift PR, a colleague's branch) against its base
 laravel-upgrader verify /path/to/copy --base=main -o verify.md
+
+# One page of the copy as the test user: status now and before the upgrade, the errors it logged
+laravel-upgrader page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
 
 # AI agents found on this machine
 laravel-upgrader agents
