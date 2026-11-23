@@ -1738,13 +1738,21 @@ final class UpgradeRunner
         $maxPhp = $this->targetPhp();
         $raiseTo = null;
         $needing = [];
-        if (($needed = self::phpNeededBy($output)) !== null && version_compare($needed, $php, '>')) {
-            $raiseTo = $needed;
-            preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? php (\S+) -> your php version/', $flat, $m, PREG_SET_ORDER);
-            foreach ($m as [, $package, $constraint]) {
-                if (isset($direct[$package])) {
-                    $needing[$package] = "(its releases for this step need PHP {$constraint})";
-                }
+        // The app's own requirements whose releases for this step need a newer PHP (wnx/laravel-stats 2.18+: ^8.4).
+        // Other lines of the failure (an old illuminate/support needing PHP 7.3) say nothing about raising it.
+        preg_match_all('/([a-z0-9_.-]+\/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*)? requires? php (?:\^|>=|~)\s*(\d+\.\d+)\S* -> your php version/', $flat, $m, PREG_SET_ORDER);
+        $needs = [];
+        foreach ($m as [, $package, $minor]) {
+            if (isset($direct[$package]) && version_compare($minor, $php, '>') && version_compare($minor, $maxPhp, '<=')) {
+                $needs[$package] = isset($needs[$package]) && version_compare($needs[$package], $minor, '<') ? $needs[$package] : $minor;
+            }
+        }
+        if ($needs !== []) {
+            $minors = array_values($needs);
+            usort($minors, 'version_compare');
+            $raiseTo = $minors[0];
+            foreach ($needs as $package => $minor) {
+                $needing[$package] = "(its releases for this step need PHP {$minor})";
             }
         } else {
             foreach ($this->catalog->phpSupportedBy($next) as $minor) {
