@@ -1,0 +1,125 @@
+{
+    "_comment": "Rector rules for PHP steps: compatibility only (code PHP deprecates or removes), never optional modernization. php: the version that deprecates the code; needs: the lowest PHP the changed code runs on (a PHP step's code must also run on the PHP it leaves, until the servers switch); a rule runs on every PHP step reaching it, so deprecations left from earlier versions go too. auto: true applies it (one commit, verified with tests and baseline like any rule); false only proposes it (the diff is listed for review), because it can change behavior. Rector is downloaded on first use into the user's cache, never into the app.",
+    "rector": "^2.8",
+    "rules": [
+        {
+            "rule": "Rector\\Php82\\Rector\\Encapsed\\VariableInStringInterpolationFixerRector",
+            "php": "8.2",
+            "auto": true,
+            "why": "\"${var}\" in strings is deprecated: \"{$var}\"",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php82\\Rector\\FuncCall\\Utf8DecodeEncodeToMbConvertEncodingRector",
+            "php": "8.2",
+            "auto": true,
+            "why": "utf8_encode()/utf8_decode() are deprecated: mb_convert_encoding() with the same encodings",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php82\\Rector\\New_\\FilesystemIteratorSkipDotsRector",
+            "php": "8.2",
+            "auto": true,
+            "why": "FilesystemIterator no longer skips dots without the flag: SKIP_DOTS made explicit",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php81\\Rector\\FuncCall\\NullToStrictIntPregSlitFuncCallLimitArgRector",
+            "php": "8.1",
+            "auto": true,
+            "why": "null as preg_split()'s limit is deprecated: -1",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php83\\Rector\\FuncCall\\RemoveGetClassGetParentClassNoArgsRector",
+            "php": "8.3",
+            "auto": true,
+            "why": "get_class()/get_parent_class() without arguments are deprecated: self::class / parent::class",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php84\\Rector\\Param\\ExplicitNullableParamTypeRector",
+            "php": "8.4",
+            "auto": true,
+            "why": "a parameter typed T with default null is implicitly nullable, deprecated: ?T",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php84\\Rector\\FuncCall\\AddEscapeArgumentRector",
+            "php": "8.4",
+            "auto": true,
+            "why": "fgetcsv()/str_getcsv()/fputcsv() without the escape argument are deprecated: the default made explicit",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\FuncCall\\ArrayKeyExistsNullToEmptyStringRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "null as an array key in array_key_exists() is deprecated: ''",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\FuncCall\\ChrArgModuloRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "chr() outside 0–255 is deprecated: the modulo it always applied",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\FuncCall\\OrdSingleByteRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "ord() of more than one byte is deprecated: its first byte, as before",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\FuncCall\\RemoveFinfoBufferContextArgRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "finfo_buffer()'s unused context argument is deprecated",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\ShellExec\\ShellExecFunctionCallOverBackticksRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "the backtick operator is deprecated: shell_exec()",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\ClassMethod\\NullDebugInfoReturnRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "__debugInfo() returning null is deprecated: []",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php85\\Rector\\Switch_\\ColonAfterSwitchCaseRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "a semicolon after a case is deprecated: a colon",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php81\\Rector\\MethodCall\\RemoveReflectionSetAccessibleCallsRector",
+            "php": "8.5",
+            "auto": true,
+            "why": "Reflection*::setAccessible() has had no effect since 8.1 and is deprecated in 8.5",
+            "needs": "8.1"
+        },
+        {
+            "rule": "Rector\\Php83\\Rector\\FuncCall\\CombineHostPortLdapUriRector",
+            "php": "8.3",
+            "auto": false,
+            "why": "ldap_connect($host, $port) is deprecated; the URI form needs a check when the host already holds a scheme (ldaps://)",
+            "needs": "7.1"
+        },
+        {
+            "rule": "Rector\\Php81\\Rector\\FuncCall\\NullToStrictStringFuncCallArgRector",
+            "php": "8.1",
+            "auto": false,
+            "why": "null passed to PHP's string functions is deprecated; Rector casts every argument it cannot prove non-null, which also changes code that never gets null",
+            "needs": "7.1"
+        }
+    ]
+}

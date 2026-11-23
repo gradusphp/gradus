@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Tests\Unit;
+
+use LaravelUpgrader\Upgrade\DeprecationScan;
+use LaravelUpgrader\Upgrade\RectorRunner;
+use PHPUnit\Framework\TestCase;
+
+final class RectorTest extends TestCase
+{
+    public function testOnlyCompatibilityRulesUpToTheStepsPhp(): void
+    {
+        $rector = new RectorRunner();
+        $auto = array_column($rector->rulesFor('8.4', true), 'rule');
+
+        self::assertContains('Rector\Php84\Rector\Param\ExplicitNullableParamTypeRector', $auto);
+        self::assertContains('Rector\Php82\Rector\Encapsed\VariableInStringInterpolationFixerRector', $auto, 'a deprecation from an earlier PHP goes too');
+        self::assertNotContains('Rector\Php85\Rector\ShellExec\ShellExecFunctionCallOverBackticksRector', $auto, 'not before the PHP that deprecates it');
+        $proposed = array_column($rector->rulesFor('8.5', false), 'rule');
+        self::assertContains('Rector\Php83\Rector\FuncCall\CombineHostPortLdapUriRector', $proposed, 'rules that can change behavior are only proposed');
+        self::assertNotContains('Rector\Php83\Rector\FuncCall\CombineHostPortLdapUriRector', array_column($rector->rulesFor('8.5', true), 'rule'));
+        $setAccessible = 'Rector\Php81\Rector\MethodCall\RemoveReflectionSetAccessibleCallsRector';
+        self::assertNotContains($setAccessible, array_column($rector->rulesFor('8.5', true, '8.0'), 'rule'), 'servers still on PHP 8.0 need setAccessible()');
+        self::assertContains($setAccessible, array_column($rector->rulesFor('8.5', true, '8.2'), 'rule'));
+    }
+
+    public function testEveryRuleNamesARectorClass(): void
+    {
+        $data = json_decode((string) file_get_contents(__DIR__ . '/../../data/rector.json'), true);
+        foreach ($data['rules'] as $rule) {
+            self::assertMatchesRegularExpression('/^Rector\\\\Php\d{2}\\\\Rector\\\\\w+\\\\\w+Rector$/', $rule['rule']);
+            self::assertMatchesRegularExpression('/^8\.\d$/', $rule['php']);
+        }
+    }
+
+    public function testDeprecatedCodeIsFoundWithoutRunningTheApp(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-dep-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app", 0777, true);
+        file_put_contents("{$dir}/app/A.php", "<?php\nfunction a(string \$x = null) { return \$x; }\n");
+        file_put_contents("{$dir}/app/B.php", "<?php\nfunction b(?string \$x = null) { return \$x; }\n");
+
+        $found = (new DeprecationScan())->scan($dir, PHP_BINARY);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        if (PHP_VERSION_ID < 80400) {
+            self::assertSame([], $found);
+
+            return;
+        }
+        self::assertCount(1, $found);
+        self::assertStringStartsWith('app/A.php:2 ', $found[0]);
+        self::assertStringContainsString('nullable', $found[0]);
+    }
+}

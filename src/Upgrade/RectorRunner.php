@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelUpgrader\Upgrade;
+
+use Symfony\Component\Process\ExecutableFinder;
+
+/**
+ * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector is installed on first use
+ * into the user's cache (~/.cache/laravel-upgrader/rector), never into the app or the tool's folder; its
+ * configuration is written to a temporary file, outside the app.
+ */
+final class RectorRunner
+{
+    /** @var array{rector: string, rules: list<array{rule: string, php: string, auto: bool, why: string}>} */
+    private array $data;
+
+    public function __construct(private readonly Shell $shell = new Shell(), ?string $file = null, private readonly ?string $composer = null)
+    {
+        $json = json_decode((string) file_get_contents($file ?? dirname(__DIR__, 2) . '/data/rector.json'), true);
+        unset($json['_comment']);
+        $this->data = $json;
+    }
+
+    /**
+     * Rules for code moving to $php that must still run on $lowest (the PHP the servers leave).
+     *
+     * @return list<array{rule: string, php: string, needs: string, auto: bool, why: string}>
+     */
+    public function rulesFor(string $php, bool $auto, ?string $lowest = null): array
+    {
+        return array_values(array_filter($this->data['rules'], static fn (array $r) => $r['auto'] === $auto && version_compare($r['php'], $php, '<=')
+            && version_compare($r['needs'] ?? '7.1', $lowest ?? $php, '<=')));
+    }
+
+    /**
+     * Applies (or, with $dryRun, only computes) the rules on the app's own code.
+     *
+     * @param list<array{rule: string, php: string, auto: bool, why: string}> $rules
+     * @return array{files: list<string>, rules: array<string, int>, diffs: array<string, string>} relative paths, applications per rule, diff per file
+     */
+    public function run(string $projectPath, array $rules, string $php, bool $dryRun, ?string $targetPhp = null): array
+    {
+        $empty = ['files' => [], 'rules' => [], 'diffs' => []];
+        $paths = array_values(array_filter(array_map(static fn (string $d) => "{$projectPath}/{$d}", ['app', 'src', 'database', 'routes', 'config', 'tests', 'modules', 'Modules']), 'is_dir'));
+        if ($rules === [] || $paths === []) {
+            return $empty;
+        }
+        $rector = $this->install($php);
+        $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
+        file_put_contents($config, "<?php\n// Written by laravel-upgrader: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
+            . '    ->withPaths(' . var_export($paths, true) . ")\n"
+            // No autoload of the app: its autoload "files" would run its own code; the rules here need none.
+            // The target PHP, not the app's config.platform.php (the step's lower end): rules about deprecations of a
+            // newer PHP are skipped otherwise.
+            . ($targetPhp !== null && preg_match('/^(\d+)\.(\d+)/', $targetPhp, $v) ? '    ->withPhpVersion(' . ((int) $v[1] * 10000 + (int) $v[2] * 100) . ")\n" : '')
+            . '    ->withRules([' . implode(', ', array_map(static fn (array $r) => '\\' . ltrim($r['rule'], '\\') . '::class', $rules)) . "]);\n");
+        // --clear-cache: Rector skips files it saw in an earlier run (a dry run with other rules included).
+        try {
+            $result = $this->shell->run([$php, '-d', 'memory_limit=2G', $rector, 'process', "--config={$config}", '--output-format=json', '--no-progress-bar', '--clear-cache', ...($dryRun ? ['--dry-run'] : [])], $projectPath, 1800);
+        } finally {
+            @unlink($config);
+        }
+        $json = json_decode(trim($result->output), true);
+        if (!is_array($json)) {
+            throw new UpgradeFailed("Rector did not run:\n" . $result->tail());
+        }
+        $out = $empty;
+        foreach ($json['file_diffs'] ?? [] as $diff) {
+            $file = (string) $diff['file'];
+            $relative = str_starts_with($file, $projectPath . '/') ? substr($file, strlen($projectPath) + 1) : ltrim((string) preg_replace('#^(\.\./)+#', '', $file), '/');
+            $out['files'][] = $relative;
+            $out['diffs'][$relative] = (string) ($diff['diff'] ?? '');
+            foreach ($diff['applied_rectors'] ?? [] as $rule) {
+                $short = substr((string) strrchr('\\' . $rule, '\\'), 1);
+                $out['rules'][$short] = ($out['rules'][$short] ?? 0) + 1;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Rector's entry script, installed into the cache on first use. */
+    private function install(string $php): string
+    {
+        $base = getenv('XDG_CACHE_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
+        $dir = rtrim($base, '/') . '/laravel-upgrader/rector/' . preg_replace('/[^0-9a-z.]+/i', '_', $this->data['rector']);
+        $bin = "{$dir}/vendor/bin/rector";
+        if (is_file($bin)) {
+            return $bin;
+        }
+        @mkdir($dir, 0755, true);
+        if (!is_file("{$dir}/composer.json")) {
+            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'laravel-upgrader/rector-cache', 'description' => 'Rector, installed by laravel-upgrader', 'require' => new \stdClass()]) . "\n");
+        }
+        $composer = $this->composer ?? (new ExecutableFinder())->find('composer') ?? throw new UpgradeFailed('Composer not found in PATH: it is needed to install Rector.');
+        $install = $this->shell->run([$php, $composer, 'require', "rector/rector:{$this->data['rector']}", '--no-interaction', '--no-progress', '--working-dir', $dir], $dir, 600);
+        if (!$install->ok() || !is_file($bin)) {
+            throw new UpgradeFailed("Rector could not be installed into {$dir}:\n" . $install->tail());
+        }
+
+        return $bin;
+    }
+}

@@ -862,6 +862,35 @@ final class UpgradeRunner
         $this->applyRules(self::laravelRules(), $context);
     }
 
+    /**
+     * PHP deprecations fixed by Rector (data/rector.json): the rules safe to apply go in one commit, verified with the
+     * step; the ones that can change behavior are only proposed, their diff kept for review.
+     */
+    private function applyRector(UpgradeStep $step, string $bin): void
+    {
+        $rector = new RectorRunner($this->shell, null, $this->options->composer);
+        try {
+            $applied = $rector->run($this->path, $rector->rulesFor($step->to, true, $step->from), $bin, false, $step->to);
+            $proposed = $rector->run($this->path, $rector->rulesFor($step->to, false, $step->from), $bin, true, $step->to);
+        } catch (UpgradeFailed $e) {
+            $this->notes[] = 'Rector did not run, so deprecated code PHP ' . $step->to . ' still compiles is not fixed: ' . trim((string) strtok($e->getMessage(), "\n"));
+
+            return;
+        }
+        if ($applied['files'] !== []) {
+            $summary = implode(', ', array_map(static fn ($r, $n) => "{$r} ×{$n}", array_keys($applied['rules']), $applied['rules']));
+            $this->io->writeln(sprintf('  <info>rector</info>: %d file(s) (%s)', count($applied['files']), $summary));
+            $this->commit("{$step->label()}: deprecated code fixed by Rector\n\nCompatibility rules only (data/rector.json): {$summary}\nFiles:\n- " . implode("\n- ", $applied['files']), $applied['files']);
+        }
+        if ($proposed['files'] !== []) {
+            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
+            $file = '.laravel-upgrader/rector-proposed-php' . $step->to . '.diff';
+            file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
+            $this->toReview[] = sprintf('Rector proposes %d more change(s) for PHP %s deprecations that can change behavior (%s), not applied: review %s and apply what fits.',
+                count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
+        }
+    }
+
     /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
     private static function laravelRules(): array
     {
@@ -961,6 +990,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
         $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
+        $this->applyRector($step, $newBin);
     }
 
     /**
@@ -1360,6 +1390,14 @@ final class UpgradeRunner
         $this->io->listing($this->commits);
         if (($this->agentUsage['attempts'] ?? 0) > 0) {
             $this->notes[] = $this->agentUsageNote();
+        }
+        // Code the final PHP still compiles with deprecation warnings: it works today, it breaks on the next major.
+        $finalPhp = $this->state?->phpAfterDone();
+        if ($finalPhp !== null) {
+            $left = (new DeprecationScan($this->shell))->scan($this->path, $this->binaries->for($finalPhp));
+            $this->notes[] = $left === []
+                ? "No deprecated code left for PHP {$finalPhp} (php -l on the app's code)."
+                : count($left) . " deprecation(s) left for PHP {$finalPhp} (they break on the next major PHP), e.g.:\n- " . implode("\n- ", array_slice($left, 0, 8));
         }
         if ($this->decided !== []) {
             $this->io->section('Your decisions');
