@@ -71,7 +71,8 @@ final class GitWorkspace
             $this->mustGit(['add', '--update']);
         }
         if (!$this->git(['diff', '--cached', '--quiet'])->ok()) {
-            $this->mustGit(['commit', '--quiet', '--no-verify', '-m', $message]);
+            // With paths, only those: anything else already staged (a leftover of an earlier attempt) stays out.
+            $this->mustGit(['commit', '--quiet', '--no-verify', '-m', $message, ...($paths !== [] ? ['--', ...$paths] : [])]);
 
             return trim($this->git(['rev-parse', '--short', 'HEAD'])->output);
         }

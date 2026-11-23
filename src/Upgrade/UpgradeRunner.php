@@ -1244,7 +1244,7 @@ final class UpgradeRunner
     private function commit(string $message, array $paths = []): ?string
     {
         $this->git->add($this->forks);
-        $sha = $this->git->commit($message, $paths);
+        $sha = $this->git->commit($message, $paths !== [] ? [...$paths, ...array_map(fn (string $f) => substr($f, strlen($this->path) + 1), $this->forks)] : []);
         $this->forks = [];
         if ($sha !== null) {
             $this->commits[] = "{$sha} " . strtok($message, "\n");
