@@ -76,6 +76,30 @@ final class AgentFixer
         ];
     }
 
+    /** @var list<string>|null the test command the agent may run, when its CLI can be limited to it */
+    private ?array $testCommand = null;
+
+    /**
+     * Lets the agent run the app's tests (and nothing else) to check its own work, when its CLI can be limited to
+     * that one command. Its word is still never taken: the tool verifies every attempt itself.
+     *
+     * @param list<string> $command
+     */
+    public function allowTests(array $command): void
+    {
+        $this->testCommand = $this->agent->allowTestCommand($command) ? $command : null;
+    }
+
+    private function testsRule(): string
+    {
+        if ($this->testCommand === null) {
+            return '';
+        }
+        $command = implode(' ', $this->testCommand);
+
+        return "\n- You may run the app's tests to check your work, and no other command: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow). Any other command is refused.";
+    }
+
     private function task(string $stepLabel, string $goal, string $problem, array $context): string
     {
         $forbidden = implode(', ', self::FORBIDDEN);
@@ -96,7 +120,7 @@ final class AgentFixer
             ## Rules
 
             - Keep the behavior identical. The tool compares every page with a recording made before the upgrade, and runs the app's tests: change only what the new versions require, never texts, markup, features or validation.
-            - Edit files only. Do not run git, composer, npm, artisan commands that write (migrations, cache, publish), or anything that touches the database, mail or the network.
+            - Edit files only. Do not run git, composer, npm, artisan commands that write (migrations, cache, publish), or anything that touches the database, mail or the network.{$this->testsRule()}
             - Never edit or delete: {$forbidden}. Changes there are reverted.
             - Do not read .env files or .laravel-upgrader/ (credentials and recorded data): everything you need is in this task.
             - Do not weaken, skip or delete tests to make them pass. If a test must change for the new API, keep what it checks.

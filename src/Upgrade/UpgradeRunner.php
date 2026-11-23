@@ -395,6 +395,9 @@ final class UpgradeRunner
         $migrations = Migration::active($this->state->stepLockBefore, self::locked($this->path));
         $context = $this->agentContext($step, $migrations);
         $this->upgradeNotes = UpgradeNotes::between($this->path, $this->state->stepLockBefore, self::locked($this->path));
+        if ($this->fixer !== null && $this->tests !== null) {
+            $this->fixer->allowTests([$bin, 'vendor/bin/phpunit']);
+        }
         $changed = [];
         $attempts = 0;
 

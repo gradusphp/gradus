@@ -21,6 +21,25 @@ abstract class CliAgentAdapter implements AgentAdapter
     /** @return list<string> Arguments after the binary. */
     abstract protected function arguments(string $prompt, bool $allowEdits): array;
 
+    /** @var list<string>|null the one command the agent may run, when its CLI can be limited to it */
+    protected ?array $testCommand = null;
+
+    /** Agents whose CLI can allow one command and deny every other shell use override this. */
+    protected function canLimitShell(): bool
+    {
+        return false;
+    }
+
+    public function allowTestCommand(array $command): bool
+    {
+        if (!$this->canLimitShell()) {
+            return false;
+        }
+        $this->testCommand = $command;
+
+        return true;
+    }
+
     public function isInstalled(): bool
     {
         return $this->binaryPath() !== null;

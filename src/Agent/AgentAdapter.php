@@ -31,4 +31,12 @@ interface AgentAdapter
      * @param bool $allowEdits false = read-only (analysis); true = the agent may edit files.
      */
     public function run(string $prompt, string $workingDirectory, bool $allowEdits = false, int $timeoutSeconds = 900): AgentResult;
+
+    /**
+     * Lets the agent run this one command (the app's tests), and nothing else in a shell, during edit runs.
+     *
+     * @param list<string> $command e.g. ['/usr/bin/php8.3', 'vendor/bin/phpunit']
+     * @return bool whether this agent's CLI can be limited to it (otherwise it gets no shell at all)
+     */
+    public function allowTestCommand(array $command): bool;
 }

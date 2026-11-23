@@ -113,6 +113,7 @@ final class AgentLoopTest extends TestCase
             public function authHint(): string { return ''; }
             public function isInstalled(): bool { return true; }
             public function version(): ?string { return '1'; }
+            public function allowTestCommand(array $command): bool { return false; }
 
             public function run(string $prompt, string $workingDirectory, bool $allowEdits = false, int $timeoutSeconds = 900): AgentResult
             {
@@ -138,5 +139,20 @@ final class AgentLoopTest extends TestCase
         self::assertSame("<?php // fixed\n", file_get_contents("{$this->dir}/app/A.php"));
         self::assertStringContainsString('## What broke', $agent->prompt);
         self::assertStringContainsString('Keep the behavior identical', $agent->prompt);
+    }
+
+    public function testClaudeMayRunTheTestsAndNoOtherCommand(): void
+    {
+        $claude = new \LaravelUpgrader\Agent\ClaudeCodeAdapter();
+        $closed = $claude->argumentsFor('task', true);
+        self::assertContains('Bash', $closed, 'no shell unless the tests are allowed');
+        self::assertNotContains('--allowedTools', $closed);
+
+        self::assertTrue($claude->allowTestCommand(['/usr/bin/php8.3', 'vendor/bin/phpunit']));
+        $args = $claude->argumentsFor('task', true);
+        self::assertContains('Bash(/usr/bin/php8.3 vendor/bin/phpunit:*)', $args);
+        self::assertNotContains('Bash', $args, 'a deny on Bash would override the allow');
+        self::assertContains('Read(./.env*)', $args);
+        self::assertContains('Bash', $claude->argumentsFor('task', false), 'read-only runs never get a shell');
     }
 }
