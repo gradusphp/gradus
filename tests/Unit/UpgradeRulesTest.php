@@ -10,6 +10,7 @@ use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\DispatchNowRule;
 use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
 use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
@@ -475,5 +476,26 @@ final class UpgradeRulesTest extends TestCase
 
         self::assertSame(['database/migrations/2016_06_01_000001_create_oauth_auth_codes_table.php'], $outcome->changedFiles);
         self::assertFileExists("{$this->dir}/database/migrations/2016_06_01_000001_create_oauth_auth_codes_table.php");
+    }
+
+    public function testDispatchNowBecomesDispatchSyncButNotTheAppsOwnMethod(): void
+    {
+        $this->file('app/Traits/Jobs.php', "<?php\nnamespace App\\Traits;\n\ntrait Jobs\n{\n    public function dispatchNow(\$job, \$handler = null)\n    {\n        return dispatch_now(\$job, \$handler);\n    }\n\n    public function getDispatchFunction()\n    {\n        return \$sync ? 'dispatch_now' : 'dispatch';\n    }\n}\n");
+        $this->file('app/Utilities/Installer.php', "<?php\nuse Illuminate\\Support\\Facades\\Bus;\n\nBus::dispatchNow(new A());\n\$this->dispatchNow(new B());\n");
+        $rule = new DispatchNowRule();
+        self::assertTrue($rule->appliesTo(self::laravelStep(8, 12)));
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(8, 12));
+
+        $files = $outcome->changedFiles;
+        sort($files);
+        self::assertSame(['app/Traits/Jobs.php', 'app/Utilities/Installer.php'], $files);
+        $jobs = $this->read('app/Traits/Jobs.php');
+        self::assertStringContainsString('return dispatch_sync($job, $handler);', $jobs);
+        self::assertStringContainsString("'dispatch_sync' : 'dispatch'", $jobs);
+        self::assertStringContainsString('public function dispatchNow(', $jobs, 'the app\'s own method keeps its name');
+        $installer = $this->read('app/Utilities/Installer.php');
+        self::assertStringContainsString('Bus::dispatchSync(new A())', $installer);
+        self::assertStringContainsString('$this->dispatchNow(new B())', $installer, 'the app defines dispatchNow itself');
     }
 }

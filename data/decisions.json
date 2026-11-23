@@ -11,12 +11,25 @@
                 "label": "Move to intervention/image {needs} and adapt the code that uses it",
                 "consequences": [
                     "The app's Image:: calls are rewritten for the new API (by the coding agent, verified by tests and baseline)",
+                    "intervention/image-laravel is added: it brings back the Laravel integration (the Image facade, the 'image' binding) that the core package no longer has",
                     "Packages that only work with 2.x must be removed or forked (asked next)",
                     "Generated images (resized photos, avatars) can differ in bytes: the baseline will show those pages"
                 ],
                 "actions": [
-                    ["require", "intervention/image", "{needs}"],
-                    ["agent", "intervention/image moved from 2.x to {needs}: rewrite the app's use of it for the new API (Image::make → ImageManager::read via intervention/image-laravel or a manager with the GD/Imagick driver, encode → toJpeg/toPng/toWebp or encode(), resize with aspectRatio → scale, fit → cover, NotReadableException → DecoderException). Keep sizes, formats and quality as they were."]
+                    [
+                        "require",
+                        "intervention/image",
+                        "{needs}"
+                    ],
+                    [
+                        "require",
+                        "intervention/image-laravel",
+                        "{latest}"
+                    ],
+                    [
+                        "agent",
+                        "intervention/image moved from 2.x to {needs}: rewrite the app's use of it for the new API (Image::make → Image::read with the facade of intervention/image-laravel (Intervention\\Image\\Laravel\\Facades\\Image) or a manager with the GD/Imagick driver, encode → toJpeg/toPng/toWebp or encode(), resize with aspectRatio → scale, fit → cover, NotReadableException → DecoderException). Keep sizes, formats and quality as they were."
+                    ]
                 ]
             },
             {
@@ -28,7 +41,9 @@
                     "The forked packages ({dependents}) become the app's to maintain"
                 ],
                 "actions": [
-                    ["fork-dependents"]
+                    [
+                        "fork-dependents"
+                    ]
                 ]
             }
         ],

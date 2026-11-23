@@ -25,6 +25,7 @@ use LaravelUpgrader\Upgrade\Decision\DecisionOption;
 use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
 use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
 use LaravelUpgrader\Upgrade\Rule\CodeRule;
+use LaravelUpgrader\Upgrade\Rule\DispatchNowRule;
 use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
@@ -314,6 +315,10 @@ final class UpgradeRunner
             }
             $this->io->section($step->label());
             $applied = $verifyFirst && $i === $resumedAt;
+            if ($applied && $step->kind === UpgradeStep::LARAVEL) {
+                // A newer tool may know rules the stopped run did not: they apply before the step is verified again.
+                $this->applyRules(self::laravelRules(), new StepContext($step, [...$step->via, (int) $step->to], $php, $php, $state->stepLockBefore, self::locked($this->path), $this->binaries->for($php)));
+            }
             if (!$applied) {
                 $state->stoppedIn = UpgradeState::PREPARE;
                 $state->stepLockBefore = self::locked($this->path);
@@ -753,7 +758,14 @@ final class UpgradeRunner
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
-        $this->applyRules([new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(), new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new VendorReturnTypesRule()], $context);
+        $this->applyRules(self::laravelRules(), $context);
+    }
+
+    /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
+    private static function laravelRules(): array
+    {
+        return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new VendorReturnTypesRule()];
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -1405,9 +1417,20 @@ final class UpgradeRunner
                 $this->io->writeln("  {$action[1]} removed.");
                 break;
             case 'require':
-                $dev($action[1]) ? $requireDev[$action[1]] = $action[2] : $require[$action[1]] = $action[2];
-                $this->composer->require($bin, [$action[1] => $action[2]], $dev($action[1]));
-                $this->io->writeln("  {$action[1]} {$action[2]}.");
+                $constraint = $action[2];
+                if ($constraint === '{latest}') {
+                    // The newest major compatible with the step (a companion package whose majors follow another's).
+                    $php = $this->raisedPhp ?? $this->state->phpAfterDone();
+                    $found = $this->compatibility->check([$action[1] => new Dependency($action[1], '*', null, $dev($action[1]))], $major, $php)[$action[1]] ?? null;
+                    if ($found?->bestVersion === null) {
+                        $this->notes[] = "{$action[1]}: no release found for Laravel {$major} on PHP {$php}; not added.";
+                        break;
+                    }
+                    $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+                }
+                $dev($action[1]) ? $requireDev[$action[1]] = $constraint : $require[$action[1]] = $constraint;
+                $this->composer->require($bin, [$action[1] => $constraint], $dev($action[1]));
+                $this->io->writeln("  {$action[1]} {$constraint}.");
                 break;
             case 'raise-php':
                 throw new RaiseStepPhp($action[1]);
