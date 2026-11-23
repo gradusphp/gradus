@@ -295,5 +295,17 @@
             },
             "why": "the CSRF middleware is PreventRequestForgery in Laravel 13"
         }
+    ],
+    "_comment_packages": "packages: renames a package's own new major makes (its namespace moved), applied on the step whose lock moves the package to that major (from below it). Kinds as for laravel, plus rename_namespace {old: new}.",
+    "packages": [
+        {
+            "package": "barryvdh/laravel-debugbar",
+            "major": 4,
+            "auto": true,
+            "rename_namespace": {
+                "Barryvdh\\Debugbar": "Fruitcake\\LaravelDebugbar"
+            },
+            "why": "laravel-debugbar 4 moved from the Barryvdh\\Debugbar namespace to Fruitcake\\LaravelDebugbar"
+        }
     ]
 }

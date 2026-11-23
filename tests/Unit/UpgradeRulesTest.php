@@ -11,6 +11,7 @@ use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use LaravelUpgrader\Upgrade\Rule\DispatchNowRule;
+use LaravelUpgrader\Upgrade\Rule\PackageNamespaceRule;
 use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
 use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
@@ -497,5 +498,23 @@ final class UpgradeRulesTest extends TestCase
         $installer = $this->read('app/Utilities/Installer.php');
         self::assertStringContainsString('app(\\Illuminate\\Bus\\Dispatcher::class)->dispatchNow(new A())', $installer);
         self::assertStringContainsString('$this->dispatchNow(new B())', $installer, 'the app defines dispatchNow itself');
+    }
+
+    public function testAPackageNamespaceThatMovedWithItsMajorIsFollowed(): void
+    {
+        $this->file('app/Providers/App.php', "<?php\nnamespace App\\Providers;\n\nuse Barryvdh\\Debugbar\\Facades\\Debugbar;\n\nclass App\n{\n    public function register()\n    {\n        \$this->app->register(\\Barryvdh\\Debugbar\\ServiceProvider::class);\n        \$x = 'Barryvdh\\Debugbar\\LaravelDebugbar';\n        \$y = \"Barryvdh\\\\Debugbar\\\\LaravelDebugbar\";\n        \$z = 'Barryvdh\\DebugbarExtra\\Thing';\n    }\n}\n");
+        $rule = new PackageNamespaceRule();
+        $step = self::laravelStep(12, 13, ['barryvdh/laravel-debugbar' => '3.16.0'], ['barryvdh/laravel-debugbar' => '4.4.5']);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(self::laravelStep(12, 13, ['barryvdh/laravel-debugbar' => '4.0.0'], ['barryvdh/laravel-debugbar' => '4.4.5'])));
+
+        $rule->apply($this->dir, $step);
+
+        $code = $this->read('app/Providers/App.php');
+        self::assertStringContainsString('use Fruitcake\LaravelDebugbar\Facades\Debugbar;', $code);
+        self::assertStringContainsString('\Fruitcake\LaravelDebugbar\ServiceProvider::class', $code);
+        self::assertStringContainsString("'Fruitcake\\LaravelDebugbar\\LaravelDebugbar'", $code);
+        self::assertStringContainsString('"Fruitcake\\\\LaravelDebugbar\\\\LaravelDebugbar"', $code);
+        self::assertStringContainsString("'Barryvdh\\DebugbarExtra\\Thing'", $code, 'only that namespace, not one that starts the same');
     }
 }

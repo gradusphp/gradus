@@ -30,6 +30,7 @@ use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
 use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
 use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use LaravelUpgrader\Upgrade\Rule\PackageNamespaceRule;
 use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
 use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
 use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
@@ -987,8 +988,9 @@ final class UpgradeRunner
     private function applyRectorLaravel(UpgradeStep $step, string $bin, string $php): void
     {
         $rector = new RectorRunner($this->shell, null, $this->options->composer);
-        $auto = $rector->laravelRulesFor((int) $step->from, (int) $step->to, true);
-        $propose = $rector->laravelRulesFor((int) $step->from, (int) $step->to, false);
+        $locked = self::locked($this->path);
+        $auto = [...$rector->laravelRulesFor((int) $step->from, (int) $step->to, true), ...$rector->packageRulesFor($this->state->stepLockBefore, $locked, true)];
+        $propose = [...$rector->laravelRulesFor((int) $step->from, (int) $step->to, false), ...$rector->packageRulesFor($this->state->stepLockBefore, $locked, false)];
         if ($auto === [] && $propose === []) {
             return;
         }
@@ -1018,7 +1020,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new VendorReturnTypesRule()];
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new VendorReturnTypesRule()];
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void

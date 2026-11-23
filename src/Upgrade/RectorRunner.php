@@ -19,7 +19,7 @@ final class RectorRunner
     public function __construct(private readonly Shell $shell = new Shell(), ?string $file = null, private readonly ?string $composer = null)
     {
         $json = json_decode((string) file_get_contents($file ?? dirname(__DIR__, 2) . '/data/rector.json'), true);
-        unset($json['_comment'], $json['_comment_laravel']);
+        unset($json['_comment'], $json['_comment_laravel'], $json['_comment_packages']);
         $this->data = $json;
     }
 
@@ -42,6 +42,22 @@ final class RectorRunner
     public function laravelRulesFor(int $from, int $to, bool $auto): array
     {
         return array_values(array_filter($this->data['laravel'] ?? [], static fn (array $r) => $r['auto'] === $auto && $r['laravel'] > $from && $r['laravel'] <= $to));
+    }
+
+    /**
+     * Renames of the packages the step moved to the major that makes them (from below it to it or past it).
+     *
+     * @param array<string, string> $before locked versions before the step
+     * @param array<string, string> $after locked versions now
+     * @return list<array<string, mixed>>
+     */
+    public function packageRulesFor(array $before, array $after, bool $auto): array
+    {
+        $major = static fn (?string $v) => $v !== null && preg_match('/^v?(\d+)\./', $v, $m) ? (int) $m[1] : null;
+
+        return array_values(array_filter($this->data['packages'] ?? [], static fn (array $r) => $r['auto'] === $auto && !isset($r['rename_namespace'])
+            && ($b = $major($before[$r['package']] ?? null)) !== null && ($a = $major($after[$r['package']] ?? null)) !== null
+            && $b < $r['major'] && $a >= $r['major']));
     }
 
     /**
@@ -109,6 +125,7 @@ final class RectorRunner
         $methods = [];
         $properties = [];
         $classes = [];
+        $namespaces = [];
         $visibility = [];
         foreach ($rules as $r) {
             if (isset($r['rule'])) {
@@ -119,6 +136,8 @@ final class RectorRunner
                 $properties[] = 'new \\Rector\\Renaming\\ValueObject\\RenameProperty(' . implode(', ', array_map($q, $r['rename_property'])) . ')';
             } elseif (isset($r['rename_class'])) {
                 $classes += $r['rename_class'];
+            } elseif (isset($r['rename_namespace'])) {
+                $namespaces += $r['rename_namespace'];
             } elseif (isset($r['public_method'])) {
                 $visibility[] = 'new \\Rector\\Visibility\\ValueObject\\ChangeMethodVisibility(' . implode(', ', array_map($q, $r['public_method'])) . ', \\Rector\\ValueObject\\Visibility::PUBLIC)';
             }
@@ -133,6 +152,7 @@ final class RectorRunner
                 $config .= "    ->withConfiguredRule({$rule}, [" . implode(', ', $items) . "])\n";
             }
         }
+        // rename_namespace is the tool's own rule (PackageNamespaceRule): Rector 2 has none for it.
         if ($classes !== []) {
             $config .= '    ->withConfiguredRule(\\Rector\\Renaming\\Rector\\Name\\RenameClassRector::class, ' . var_export($classes, true) . ")\n";
         }
