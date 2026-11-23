@@ -154,6 +154,11 @@ final class AgentLoopTest extends TestCase
         self::assertNotContains('Bash', $args, 'a deny on Bash would override the allow');
         self::assertContains('Read(./.env*)', $args);
         self::assertContains('Bash', $claude->argumentsFor('task', false), 'read-only runs never get a shell');
+
+        $claude->allowTestCommand(['/usr/bin/php', '/opt/lu/bin/laravel-upgrader', 'page', '--php=/usr/bin/php8.3']);
+        $args = $claude->argumentsFor('task', true);
+        self::assertContains('Bash(/usr/bin/php /opt/lu/bin/laravel-upgrader page --php=/usr/bin/php8.3:*)', $args, 'the page view, beside the tests');
+        self::assertContains('Bash(/usr/bin/php8.3 vendor/bin/phpunit:*)', $args);
     }
 
     public function testClaudeRunsLeanAndReportsItsTokens(): void

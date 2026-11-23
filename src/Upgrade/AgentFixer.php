@@ -163,6 +163,20 @@ final class AgentFixer
         $this->testCommand = $this->agent->allowTestCommand($command) ? $command : null;
     }
 
+    /** @var list<string>|null the tool's read-only page view, when the agent may run it */
+    private ?array $pageCommand = null;
+
+    /**
+     * Lets the agent open a page of the copy as the baseline's test user (laravel-upgrader page): the status now and
+     * before the upgrade and the errors the app logged. It never gets the password.
+     *
+     * @param list<string> $command
+     */
+    public function allowPages(array $command): void
+    {
+        $this->pageCommand = $this->agent->allowTestCommand($command) ? $command : null;
+    }
+
     private function testsRule(): string
     {
         if ($this->testCommand === null) {
@@ -170,7 +184,11 @@ final class AgentFixer
         }
         $command = implode(' ', $this->testCommand);
 
-        return "\n- You may run the app's tests to check your work, and no other command: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow). Any other command is refused.";
+        $pages = $this->pageCommand !== null
+            ? "\n- To see a page the report lists (its error, its status before the upgrade), as the app's test user: `" . implode(' ', $this->pageCommand) . ' /the/page`.'
+            : '';
+
+        return "\n- You may run the app's tests to check your work: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow).{$pages} Any other command is refused.";
     }
 
     private function task(string $stepLabel, string $goal, string $problem, array $context): string

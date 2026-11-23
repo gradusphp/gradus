@@ -33,7 +33,8 @@ interface AgentAdapter
     public function run(string $prompt, string $workingDirectory, bool $allowEdits = false, int $timeoutSeconds = 900): AgentResult;
 
     /**
-     * Lets the agent run this one command (the app's tests), and nothing else in a shell, during edit runs.
+     * Lets the agent run this command (the app's tests, the tool's read-only page view), and nothing else in a shell,
+     * during edit runs. Each call adds one.
      *
      * @param list<string> $command e.g. ['/usr/bin/php8.3', 'vendor/bin/phpunit']
      * @return bool whether this agent's CLI can be limited to it (otherwise it gets no shell at all)

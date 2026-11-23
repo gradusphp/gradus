@@ -131,7 +131,7 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 - **Known migrations** the step crosses (Livewire 2 → 3): the agent gets the migration instructions and every place known to break.
 - **Regressions after a step**: the agent gets what broke, the page diffs, the errors the app logged, the failing tests and the packages that moved.
 
-The agent only edits files; Claude Code may also run the app's tests (that one command, with the step's PHP) to check its own work, besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
+The agent only edits files; Claude Code may also run the app's tests (with the step's PHP) to check its own work, and `laravel-upgrader page /the/page` to see a page as the test user (its status now and before the upgrade, the errors it logged; the password stays with the tool), besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
 
 The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate) after every attempt.
 

@@ -64,6 +64,44 @@ final class BaselineVerifier
         }
     }
 
+    /**
+     * One page, signed in as the baseline's user: what it answers now, next to what was recorded before the upgrade.
+     * For the coding agent, which can see a page's error this way without the password or a browser.
+     *
+     * @return array{status: int, location: ?string, recordedStatus: ?int, text: string, logged: list<string>}
+     */
+    public function page(string $php, string $requestPath): array
+    {
+        $baseline = Baseline::load($this->baselineDir);
+        $requestPath = '/' . ltrim($requestPath, '/');
+        $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
+        $log = new AppLog($this->path);
+        try {
+            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $url = $server->start($http);
+            $session = [];
+            if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
+                $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+            }
+            $log->mark();
+            $response = $http->request('GET', $url . $requestPath, ['max_redirects' => 0, 'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $session]);
+            $status = $response->getStatusCode();
+            $headers = $response->getHeaders(false);
+            $body = $response->getContent(false);
+            $text = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) preg_replace('#<(script|style)\b.*?</\1>#si', ' ', $body)))));
+
+            return [
+                'status' => $status,
+                'location' => $headers['location'][0] ?? null,
+                'recordedStatus' => $baseline->snapshots[$requestPath]->status ?? null,
+                'text' => mb_strimwidth($text, 0, 1500, '…'),
+                'logged' => $log->errorsSinceMark(6),
+            ];
+        } finally {
+            $server->stop();
+        }
+    }
+
     /** @return list<Difference> most severe first */
     public function verify(string $php): array
     {

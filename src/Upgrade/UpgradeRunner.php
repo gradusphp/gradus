@@ -410,6 +410,9 @@ final class UpgradeRunner
         if ($this->fixer !== null && $this->tests !== null) {
             $this->fixer->allowTests([$bin, 'vendor/bin/phpunit']);
         }
+        if ($this->fixer !== null && $this->verifier->available()) {
+            $this->fixer->allowPages([PHP_BINARY, self::toolEntry(), 'page', "--php={$bin}"]);
+        }
         // Decisions the agent asked for in the stopped run, answered now: applied before the first attempt.
         foreach ($this->agentDecisions as $id => $data) {
             if (isset($this->options->decisions[$id]) || isset($this->answers[$id])) {
@@ -559,6 +562,14 @@ final class UpgradeRunner
             . "\n\nFind the one cause behind them and fix it." . ($others !== [] ? ' The other problems come later, in separate attempts: change them only if the same fix solves them.' : '')
             . ($others !== [] ? "\n\n## Other problems still open\n\n" . implode("\n", array_map(static fn (array $c) => '- ' . mb_strimwidth($c['cause'], 0, 160, '…') . ' (' . count($c['items']) . ')', array_slice($others, 0, 8))) : '')
             . "\n\nThe full report (page diffs, the errors the app logged, every failing test) is in report.md: look up only what this cause needs.", $report];
+    }
+
+    /** The command that runs this tool: the .phar, or bin/laravel-upgrader from a checkout. */
+    private static function toolEntry(): string
+    {
+        $phar = \Phar::running(false);
+
+        return $phar !== '' ? $phar : dirname(__DIR__, 2) . '/bin/laravel-upgrader';
     }
 
     /** The quick check covers it all: only test failures, not too many to filter on. */

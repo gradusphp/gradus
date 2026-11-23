@@ -32,8 +32,8 @@ abstract class CliAgentAdapter implements AgentAdapter
         return [$stdout, null];
     }
 
-    /** @var list<string>|null the one command the agent may run, when its CLI can be limited to it */
-    protected ?array $testCommand = null;
+    /** @var list<list<string>> the only commands the agent may run, when its CLI can be limited to them */
+    protected array $allowedCommands = [];
 
     /** Agents whose CLI can allow one command and deny every other shell use override this. */
     protected function canLimitShell(): bool
@@ -46,7 +46,9 @@ abstract class CliAgentAdapter implements AgentAdapter
         if (!$this->canLimitShell()) {
             return false;
         }
-        $this->testCommand = $command;
+        if (!in_array($command, $this->allowedCommands, true)) {
+            $this->allowedCommands[] = $command;
+        }
 
         return true;
     }
