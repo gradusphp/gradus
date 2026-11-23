@@ -265,8 +265,8 @@ final class UpgradeRunner
             $this->io->section('Baseline on the current version');
             // Nothing changed yet, so any difference is noise (a clock, a random value). Ask twice: only what differs
             // both times means the baseline is out of date; one-off differences are remembered as unstable pages.
-            $first = self::significant($this->verifier->verify($phpBinary));
-            $second = $first === [] ? [] : self::significant($this->verifier->verify($phpBinary));
+            $first = self::significant($this->inScope($this->verifier->verify($phpBinary)));
+            $second = $first === [] ? [] : self::significant($this->inScope($this->verifier->verify($phpBinary)));
             $persistent = array_intersect_key($second, $first);
             // A page whose two new answers differ from each other changes on every request (a random reference code,
             // a render time): it says nothing about the baseline's age. Only identical differences mean it is stale.
@@ -1349,6 +1349,20 @@ final class UpgradeRunner
      * @param list<Difference> $differences
      * @return array<string, Difference> errors and warnings by subject
      */
+    /**
+     * --baseline=status: only status codes, redirects and errors count, not what pages show. Less noise for apps
+     * full of content that moves on its own, at the price of the silent changes (a number, a text) going unseen.
+     *
+     * @param list<Difference> $differences
+     * @return list<Difference>
+     */
+    private function inScope(array $differences): array
+    {
+        return $this->options->baselineScope === 'status'
+            ? array_values(array_filter($differences, static fn (Difference $d) => $d->kind !== 'body_changed'))
+            : $differences;
+    }
+
     private static function significant(array $differences): array
     {
         $out = [];
@@ -1418,7 +1432,7 @@ final class UpgradeRunner
                 // The sign-in worked before the step: a login page that no longer shows its form is the app breaking.
                 $verified = [new Difference(Difference::ERROR, 'login_failed', $this->verifierLoginPath(), 'Signing in no longer works: ' . $e->getMessage(), self::pageHint($e->getMessage()))];
             }
-            $differences = array_values(array_filter($verified, fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
+            $differences = array_values(array_filter($this->inScope($verified), fn (Difference $d) => !($d->kind === 'body_changed' && in_array($d->subject, $this->unstable, true))));
             $errors = array_values(array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR));
             foreach ($errors as $d) {
                 $pages[$d->subject] = $d->message . ($d->diff !== [] ? ' ' . trim((string) current($d->diff)) : '');

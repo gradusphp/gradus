@@ -40,6 +40,8 @@ final class UpgradeOptions
         public readonly bool $interactive = false,
         /** Agent attempts in a row without progress (fewer problems, none new) before the run stops. */
         public readonly int $agentPatience = 2,
+        /** "full": pages must show what they showed (default); "status": only status codes, redirects and errors. */
+        public readonly string $baselineScope = 'full',
     ) {
     }
 }

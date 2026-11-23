@@ -255,6 +255,12 @@ Pages that print today's date (headings, date pickers, `min` dates) or day count
 
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
+### What the baseline compares
+
+By default (`--baseline=full`) every recorded page must show what it showed before: status code, redirect and content, with what changes on its own left out (CSRF tokens, clocks, relative times, dates derived from today, pages that differ between two reads). That is what finds the silent breakage tests miss: a number Carbon 3 now computes differently, a mail text Laravel reworded, JSON escaped another way.
+
+`--baseline=status` compares status codes, redirects and errors only. Less noise for apps full of content that moves on its own, but those silent changes go unseen: use it when the full comparison cannot be made stable.
+
 ## Regression suite (developers)
 
 Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `laravel-upgrader/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).

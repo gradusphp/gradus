@@ -35,6 +35,7 @@ final class UpgradeCommand extends Command
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
             ->addOption('decide', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Answer a decision the upgrade stops on: --decide=<id>=<option> (the stop message lists both; multiple values allowed)')
+            ->addOption('baseline', null, InputOption::VALUE_REQUIRED, 'What the baseline compares: full (status, redirects and what pages show; the default) or status (status codes, redirects and errors only: less noise, but silent changes go unseen)', 'full')
             ->addOption('fork-unmaintained', null, InputOption::VALUE_NONE, 'Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
@@ -99,6 +100,12 @@ final class UpgradeCommand extends Command
         $path = (string) $input->getArgument('path');
         $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
 
+        $scope = (string) $input->getOption('baseline');
+        if (!in_array($scope, ['full', 'status'], true)) {
+            $io->error('--baseline expects full or status.');
+
+            return self::INVALID;
+        }
         $decisions = [];
         foreach ((array) $input->getOption('decide') as $pair) {
             $at = strrpos((string) $pair, '=');
@@ -139,6 +146,7 @@ final class UpgradeCommand extends Command
                 agentAttempts: $attempts,
                 agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
                 agentPatience: max(1, (int) $input->getOption('agent-patience')),
+                baselineScope: $scope,
                 resume: (bool) $input->getOption('resume'),
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
                 decisions: $decisions,
