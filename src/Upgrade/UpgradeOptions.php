@@ -42,6 +42,8 @@ final class UpgradeOptions
         public readonly int $agentPatience = 2,
         /** "full": pages must show what they showed (default); "status": only status codes, redirects and errors. */
         public readonly string $baselineScope = 'full',
+        /** Compare with the baseline as recorded, instead of recording it again on the current version first. */
+        public readonly bool $recordedBaseline = false,
     ) {
     }
 }

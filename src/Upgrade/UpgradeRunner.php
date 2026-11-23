@@ -263,6 +263,14 @@ final class UpgradeRunner
         }
         if ($this->verifier->available()) {
             $this->io->section('Baseline on the current version');
+            // Recorded again now, on the code about to change: what moved since it was recorded (the date, the data)
+            // is not the upgrade's, and comparing with it would only make noise.
+            $fresh = false;
+            if (!$options->recordedBaseline) {
+                $pages = $this->verifier->refresh($phpBinary);
+                $fresh = true;
+                $this->io->writeln("Baseline recorded again on the current version ({$pages} pages; the earlier recording is kept beside it).");
+            }
             // Nothing changed yet, so any difference is noise (a clock, a random value). Ask twice: only what differs
             // both times means the baseline is out of date; one-off differences are remembered as unstable pages.
             $first = self::significant($this->inScope($this->verifier->verify($phpBinary)));
@@ -276,6 +284,10 @@ final class UpgradeRunner
                 if ($d->kind === 'body_changed' && $first[$subject]->kind === 'body_changed' && ($d->diff !== $first[$subject]->diff || $d->newBodyHash !== $first[$subject]->newBodyHash)) {
                     unset($persistent[$subject]);
                 }
+            }
+            // A baseline recorded a minute ago cannot be out of date: what still differs changes on its own.
+            if ($fresh) {
+                $persistent = [];
             }
             if ($persistent !== []) {
                 // The whole diff of each page, where the person deciding (re-record, exclude, or fix) can read it.

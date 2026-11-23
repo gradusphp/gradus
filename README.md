@@ -259,6 +259,8 @@ Pages that print today's date (headings, date pickers, `min` dates) or day count
 
 By default (`--baseline=full`) every recorded page must show what it showed before: status code, redirect and content, with what changes on its own left out (CSRF tokens, clocks, relative times, dates derived from today, pages that differ between two reads). That is what finds the silent breakage tests miss: a number Carbon 3 now computes differently, a mail text Laravel reworded, JSON escaped another way.
 
+Before the first step, the baseline is recorded again on the current version: the same pages, as the same test user, a minute before anything changes. A baseline recorded days earlier differs today wherever the date or the data moved (this week's agenda, a list the query does not sort), without any change to the code; this one cannot. The earlier recording is kept in `<baseline dir>-recorded`; `--recorded-baseline` compares with it instead. `--resume` keeps the baseline of the run it continues.
+
 `--baseline=status` compares status codes, redirects and errors only. Less noise for apps full of content that moves on its own, but those silent changes go unseen: use it when the full comparison cannot be made stable.
 
 ## Regression suite (developers)

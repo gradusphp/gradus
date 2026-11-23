@@ -36,6 +36,7 @@ final class UpgradeCommand extends Command
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
             ->addOption('decide', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Answer a decision the upgrade stops on: --decide=<id>=<option> (the stop message lists both; multiple values allowed)')
             ->addOption('baseline', null, InputOption::VALUE_REQUIRED, 'What the baseline compares: full (status, redirects and what pages show; the default) or status (status codes, redirects and errors only: less noise, but silent changes go unseen)', 'full')
+            ->addOption('recorded-baseline', null, InputOption::VALUE_NONE, 'Compare with the baseline as it was recorded, instead of recording it again on the current version before the first step')
             ->addOption('fork-unmaintained', null, InputOption::VALUE_NONE, 'Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
@@ -147,6 +148,7 @@ final class UpgradeCommand extends Command
                 agentTimeout: max(60, (int) $input->getOption('agent-timeout')),
                 agentPatience: max(1, (int) $input->getOption('agent-patience')),
                 baselineScope: $scope,
+                recordedBaseline: (bool) $input->getOption('recorded-baseline'),
                 resume: (bool) $input->getOption('resume'),
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
                 decisions: $decisions,

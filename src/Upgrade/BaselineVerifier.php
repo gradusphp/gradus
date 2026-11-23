@@ -102,6 +102,80 @@ final class BaselineVerifier
         }
     }
 
+    /**
+     * Records the baseline again, now, on the version about to be upgraded: the same pages, the same test user. A
+     * baseline recorded days ago differs today wherever the data or the date moved (this week's agenda, a list in
+     * another order) without any change to the code; one recorded a minute before the first step does not. The
+     * recorded one is kept beside it ("<dir>-recorded"), the first time only.
+     *
+     * @return int pages recorded
+     */
+    public function refresh(string $php): int
+    {
+        $baseline = Baseline::load($this->baselineDir);
+        $kept = rtrim($this->baselineDir, '/') . '-recorded';
+        if (!is_dir($kept)) {
+            @mkdir("{$kept}/bodies", 0777, true);
+            foreach ([...(glob("{$this->baselineDir}/*") ?: []), ...(glob("{$this->baselineDir}/bodies/*") ?: [])] as $file) {
+                if (is_file($file)) {
+                    copy($file, $kept . substr($file, strlen(rtrim($this->baselineDir, '/'))));
+                }
+            }
+        }
+        $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
+        try {
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $url = $server->start($http);
+            $session = [];
+            if ($baseline->login !== null) {
+                if ($this->loginPassword === null || $this->loginPassword === '') {
+                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LARAVEL_UPGRADER_LOGIN_PASSWORD so it can be recorded again.');
+                }
+                $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+            }
+            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline);
+            $routes = (new RouteDiscovery($php))->discover($this->path);
+        } finally {
+            $server->stop();
+        }
+        // Same pages, same login, same skipped routes: only what they answer is new.
+        (new Baseline(gmdate('Y-m-d\TH:i:s\Z'), $baseline->baseUrl, $baseline->laravelVersion, $routes, $snapshots, $bodies, $baseline->skipped, $baseline->login))->save($this->baselineDir);
+
+        return count($snapshots);
+    }
+
+    /**
+     * Every page of the baseline, as the app answers now. PHP's built-in server is one process: a page that hangs
+     * (or kills it) would fail every page after it, so the server starts again for the others.
+     *
+     * @param array<string, string> $session
+     * @return array{array<string, \LaravelUpgrader\Baseline\Snapshot>, array<string, string>}
+     */
+    private function capturePages(AppServer $server, \Symfony\Contracts\HttpClient\HttpClientInterface $http, string &$url, array $session, Baseline $baseline): array
+    {
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
+        $snapshots = [];
+        $bodies = [];
+        foreach (array_keys($baseline->snapshots) as $requestPath) {
+            [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
+            $error = (string) ($snapshots[$requestPath]->error ?? '');
+            if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
+                $server->stop();
+                $url = $server->start($http);
+                if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
+                    try {
+                        $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                    } catch (LoginFailed) {
+                        $session = [];
+                    }
+                }
+                $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
+            }
+        }
+
+        return [$snapshots, $bodies];
+    }
+
     /** @return list<Difference> most severe first */
     public function verify(string $php): array
     {
@@ -130,27 +204,7 @@ final class BaselineVerifier
                 }
             }
 
-            $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
-            $snapshots = [];
-            $bodies = [];
-            foreach (array_keys($baseline->snapshots) as $requestPath) {
-                [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
-                // PHP's built-in server is one process: a page that hangs (or kills it) would fail every page after it.
-                // That page keeps its timeout; the server starts again for the others.
-                $error = (string) ($snapshots[$requestPath]->error ?? '');
-                if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
-                    $server->stop();
-                    $url = $server->start($http);
-                    if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
-                        try {
-                            $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
-                        } catch (LoginFailed) {
-                            $session = [];
-                        }
-                    }
-                    $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
-                }
-            }
+            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline);
             // An app that no longer boots for route:list (a class the new major moved) is breakage to fix, not a stop.
             try {
                 $routes = (new RouteDiscovery($php))->discover($this->path);
