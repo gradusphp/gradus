@@ -64,7 +64,8 @@ final class AgentFixer
         }
         [$changed, $restored] = $this->guard($before, $fingerprints);
         if (!$result->successful && $changed === []) {
-            throw new UpgradeFailed("{$this->agent->label()} failed without changing anything:\n" . trim(substr($result->errorOutput ?: $result->output, -1500)));
+            throw new UpgradeFailed("{$this->agent->label()} failed without changing anything:\n" . trim(substr($result->errorOutput ?: $result->output, -1500))
+                . "\n\nThis is usually the agent itself (a usage limit reached, a session or login that ended), not the upgrade. The progress made so far is committed: run upgrade --resume once the agent is available again.");
         }
 
         return [
