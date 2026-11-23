@@ -1,5 +1,5 @@
 // Copy of the landing page, one object per language. The numbers in `apps` are real runs (sandbox copies of each
-// project's public release, upgraded by the tool with Claude Code as the agent): keep them in sync with the runs.
+// project's public release, upgraded by Lockstep with Claude Code as the agent): keep them in sync with the runs.
 export type Lang = 'en' | 'it';
 
 export const apps = [
@@ -30,7 +30,7 @@ export const copy = {
       primaryHref: '/docs/start/first-upgrade/',
       secondary: 'How it works',
       secondaryHref: '/docs/guides/how-it-works/',
-      diagramCaption: 'BookStack v21.12, as the tool upgraded it: four steps, each one verified before the next.',
+      diagramCaption: 'BookStack v21.12, as Lockstep upgraded it: four steps, each one verified before the next.',
       rails: { laravel: 'Laravel', php: 'PHP' },
       via: 'via',
       checked: 'tests and pages checked',
@@ -38,7 +38,7 @@ export const copy = {
     },
     proof: {
       title: 'Four open-source apps, from Laravel 8 to 13',
-      lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let the tool take it to Laravel 13 and PHP 8.5, with Claude Code as the agent.',
+      lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let Lockstep take it to Laravel 13 and PHP 8.5, with Claude Code as the agent.',
       cols: { app: 'App', from: 'Started from', php: 'PHP', tests: 'Tests passing', commits: 'Commits', agent: 'by the agent' },
       to: 'Laravel 13, PHP 8.5',
       note: 'Their maintainers made the same journey by hand, over years, and the current releases are already modern. These are sandbox copies; the projects are not affiliated with Lockstep.',
@@ -65,7 +65,7 @@ export const copy = {
       title: 'Your code stays on your machine',
       items: [
         'No account, no upload, no telemetry. Package data comes from Packagist.',
-        'Your own agent, on your plan or API key: Claude Code, Codex, Gemini CLI or OpenCode. The tool never sees your credentials.',
+        'Your own agent, on your plan or API key: Claude Code, Codex, Gemini CLI or OpenCode. Lockstep never sees your credentials.',
         'The agent only edits files, and its work is verified like any other change.',
         'When a choice is yours, it stops, explains the options, and recommends one.',
       ],
@@ -97,7 +97,7 @@ export const copy = {
       primaryHref: '/it/docs/start/first-upgrade/',
       secondary: 'Come funziona',
       secondaryHref: '/it/docs/guides/how-it-works/',
-      diagramCaption: 'BookStack v21.12, come l\'ha aggiornato il tool: quattro passi, ognuno verificato prima del successivo.',
+      diagramCaption: 'BookStack v21.12, come l\'ha aggiornato Lockstep: quattro passi, ognuno verificato prima del successivo.',
       rails: { laravel: 'Laravel', php: 'PHP' },
       via: 'via',
       checked: 'test e pagine controllati',
@@ -105,7 +105,7 @@ export const copy = {
     },
     proof: {
       title: 'Quattro app open source, da Laravel 8 a 13',
-      lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e il tool l\'ha portata a Laravel 13 e PHP 8.5, con Claude Code come agente.',
+      lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e Lockstep l\'ha portata a Laravel 13 e PHP 8.5, con Claude Code come agente.',
       cols: { app: 'App', from: 'Partenza', php: 'PHP', tests: 'Test che passano', commits: 'Commit', agent: 'dell\'agente' },
       to: 'Laravel 13, PHP 8.5',
       note: 'I loro manutentori hanno fatto lo stesso percorso a mano, in anni, e le release attuali sono già moderne. Queste sono copie in sandbox; i progetti non sono affiliati a Lockstep.',
@@ -132,7 +132,7 @@ export const copy = {
       title: 'Il tuo codice resta sul tuo computer',
       items: [
         'Niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist.',
-        'Il tuo agente, sul tuo piano o sulla tua chiave API: Claude Code, Codex, Gemini CLI o OpenCode. Il tool non vede mai le tue credenziali.',
+        'Il tuo agente, sul tuo piano o sulla tua chiave API: Claude Code, Codex, Gemini CLI o OpenCode. Lockstep non vede mai le tue credenziali.',
         'L\'agente modifica solo file, e il suo lavoro viene verificato come qualsiasi altra modifica.',
         'Quando la scelta è tua si ferma, spiega le opzioni e ne consiglia una.',
       ],

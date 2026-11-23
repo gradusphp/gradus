@@ -69,7 +69,7 @@ final class BaselineRecordCommand extends BaselineCommand
     {
         parent::configure();
         $this
-            ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create the tool\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
+            ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create Lockstep\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
             ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user the test user copies (default: the most privileged active users, tried in order)');
     }
 

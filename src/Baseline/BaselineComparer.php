@@ -183,7 +183,7 @@ final class BaselineComparer
         }
         if ($after->bodyHash !== $before->bodyHash && str_starts_with($oldBody, '{binary ') && !str_starts_with($newBody, '{binary ') && $after->contentType === $before->contentType) {
             // Recorded before file contents were compared (only the file type was kept).
-            yield new Difference(Difference::INFO, 'body_not_recorded', $path, 'File contents are compared since a newer version of the tool: re-record the baseline to check them.');
+            yield new Difference(Difference::INFO, 'body_not_recorded', $path, 'File contents are compared since a newer version of Lockstep: re-record the baseline to check them.');
 
             return;
         }

@@ -82,7 +82,7 @@ final class CopyEnvironment
         ];
     }
 
-    /** @return array<string, string> the variables of a .env, for the tool's own use (never printed) */
+    /** @return array<string, string> the variables of a .env, for Lockstep's own use (never printed) */
     public static function read(string $file): array
     {
         $vars = [];

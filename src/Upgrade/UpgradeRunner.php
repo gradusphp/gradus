@@ -851,7 +851,7 @@ final class UpgradeRunner
             }
             $bumps = $this->securityBumps($project, $output, $next, $php, $require + $requireDev);
             if ($bumps === []) {
-                // Nothing the tool can choose alone: a choice for the owner, or the failure as it is.
+                // Nothing Lockstep can choose alone: a choice for the owner, or the failure as it is.
                 // The PHP the lock is resolved for (the lowest the servers may still run), not the binary running Composer.
                 $decision = $this->decisionAfterFailure($project, $output, $next, $floor, $require + $requireDev, $decidedHere);
                 if ($decision === null) {
@@ -1725,7 +1725,7 @@ final class UpgradeRunner
     }
 
     /**
-     * After Composer failed and no bump helps: the choice the failure calls for, if the tool recognizes one.
+     * After Composer failed and no bump helps: the choice the failure calls for, if Lockstep recognizes one.
      *
      * @param array<string, string> $chosen
      * @param list<string> $decidedHere decisions already applied in this step (each one is asked once)
@@ -1889,7 +1889,7 @@ final class UpgradeRunner
         foreach (glob("{$this->path}/packages/*/*/composer.json") ?: [] as $file) {
             $json = json_decode((string) file_get_contents($file), true);
             if (!is_array($json) || !isset($json['version'])) {
-                continue; // not a fork the tool made (those carry the version they were copied at)
+                continue; // not a fork Lockstep made (those carry the version they were copied at)
             }
             $changed = false;
             foreach (['require', 'require-dev'] as $section) {

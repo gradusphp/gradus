@@ -9,7 +9,7 @@ use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Serves a working copy locally with PHP's built-in server, the way `artisan serve` does, but as one process the tool
+ * Serves a working copy locally with PHP's built-in server, the way `artisan serve` does, but as one process Lockstep
  * owns: `artisan serve` starts `php -S` as a child that survives when the parent is stopped (and forks more with
  * PHP_CLI_SERVER_WORKERS), leaving servers on the baseline's port that then answer for the wrong version.
  */

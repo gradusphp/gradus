@@ -116,7 +116,7 @@ final class Doctor
             ? Check::ok(self::GIT, 'No git remote (a sandbox copy)')
             : ($pushable === []
                 ? Check::ok(self::GIT, 'Pushing to ' . implode(', ', $remotes) . ' is disabled (a copy made by init)')
-                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. lockstep init makes such a copy.'));
+                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'Lockstep never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. lockstep init makes such a copy.'));
 
         $behind = $git(['rev-list', '--count', 'HEAD..@{upstream}']);
         if ($behind->ok() && (int) trim($behind->output) > 0) {
@@ -350,13 +350,13 @@ final class Doctor
             $baseline->laravelVersion !== null ? ", Laravel {$baseline->laravelVersion}" : ''))];
         $port = (int) (parse_url($baseline->baseUrl, PHP_URL_PORT) ?: 0);
         if ($port > 0 && !AppServer::isFree($port)) {
-            $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): the tool serves the app on that port, so that pages printing APP_URL match the baseline.');
+            $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): Lockstep serves the app on that port, so that pages printing APP_URL match the baseline.');
         }
         if ($baseline->login !== null) {
             if (TestUser::load($path) !== null) {
-                $checks[] = Check::ok(self::BASELINE, 'Signs in as the tool\'s test user, which exists');
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as Lockstep\'s test user, which exists');
             } elseif ($baseline->login->username === TestUser::EMAIL) {
-                $checks[] = Check::ok(self::BASELINE, 'Signs in as the tool\'s test user: upgrade creates it again (it was removed after the last run)');
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as Lockstep\'s test user: upgrade creates it again (it was removed after the last run)');
             } elseif ((string) getenv(BaselineCommand::PASSWORD_ENV) === '') {
                 $checks[] = Check::warn(self::BASELINE, "Signs in as {$baseline->login->username}", 'Set $' . BaselineCommand::PASSWORD_ENV . ' before upgrading.');
             }

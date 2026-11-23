@@ -126,7 +126,7 @@ lockstep upgrade [path] [options]
 | `--baseline-dir=…` | Baseline to verify against. Default: &lt;path&gt;/.lockstep/baseline |
 | `--skip-tests` | Do not run the app's test suite (the baseline still verifies each step) |
 | `--test-db-is-disposable` | Allow tests that wipe the database (RefreshDatabase) to run against the database in .env<br/>**When to use it:** Only when the .env points to a database you can lose: tests with RefreshDatabase empty it. |
-| `--keep-test-user` | Keep the tool's test user after a successful upgrade (default: removed) |
+| `--keep-test-user` | Keep Lockstep's test user after a successful upgrade (default: removed) |
 | `--agent=…` | Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified<br/>**When to use it:** Use it on most real apps: rules handle the mechanical part, the agent what is specific to your code. Without it the run stops where code must change, and you fix it by hand. |
 | `--agent-attempts=…` | Agent attempts per step at most (default: `10`) |
 | `--agent-patience=…` | Agent attempts in a row without progress (fewer problems, none new) before stopping (default: `2`)<br/>**When to use it:** Raise it for an app with many unrelated breakages; lower it to save your plan's usage. |
@@ -159,7 +159,7 @@ lockstep verify [path] [options]
 | `--baseline-dir=…` | Baseline recorded on the base. Default: &lt;path&gt;/.lockstep/baseline |
 | `--skip-tests` | Do not run the app's test suite |
 | `--test-db-is-disposable` | Allow tests that wipe the database (RefreshDatabase) to run against the database in .env |
-| `--keep-test-user` | Keep the tool's test user if verify had to create it again |
+| `--keep-test-user` | Keep Lockstep's test user if verify had to create it again |
 | `-o, --output=…` | Also write the report as Markdown (e.g. to paste into the pull request) |
 
 ## Baseline and test user
@@ -191,7 +191,7 @@ lockstep baseline:record [path] [options]
 | `--login-user=…` | Username or email of a TEST user. The password is asked (hidden) or read from $LOCKSTEP_LOGIN_PASSWORD |
 | `--login-user-field=…` | Name of the username field, if it cannot be guessed |
 | `--login-password-field=…` | Name of the password field, if it cannot be guessed |
-| `--create-test-user` | Create the tool's test user (lockstep@sandbox.invalid, random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes |
+| `--create-test-user` | Create Lockstep's test user (lockstep@sandbox.invalid, random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes |
 | `--test-user-like=…` | Id of the user the test user copies (default: the most privileged active users, tried in order) |
 
 ### `baseline:compare`
@@ -245,7 +245,7 @@ lockstep page <page> [options]
 
 ### `test-user:create`
 
-Create the tool's test user (lockstep@sandbox.invalid) again, e.g. to compare a finished upgrade with its baseline
+Create Lockstep's test user (lockstep@sandbox.invalid) again, e.g. to compare a finished upgrade with its baseline
 
 ```bash
 lockstep test-user:create [path] [options]
@@ -264,7 +264,7 @@ lockstep test-user:create [path] [options]
 
 ### `test-user:remove`
 
-Remove the tool's test user (lockstep@sandbox.invalid) and the rows that point to it
+Remove Lockstep's test user (lockstep@sandbox.invalid) and the rows that point to it
 
 ```bash
 lockstep test-user:remove [path] [options]
@@ -296,7 +296,7 @@ lockstep agents [options]
 
 Refresh data/versions.json (Laravel and PHP release cycles) from endoflife.date.
 
-> **When to use it:** When a new Laravel or PHP release is out and the tool's data is older.
+> **When to use it:** When a new Laravel or PHP release is out and Lockstep's data is older.
 
 ```bash
 lockstep data:sync [options]

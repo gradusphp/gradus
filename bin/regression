@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /*
  * Regression suite: runs `upgrade` from scratch on real apps kept as sandbox copies, and checks each one ends
- * the way it is expected to (finished, or stopped at a known step). For the tool's developers, not shipped as a command.
+ * the way it is expected to (finished, or stopped at a known step). For Lockstep's developers, not shipped as a command.
  *
  *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=build/lockstep.phar]
  *

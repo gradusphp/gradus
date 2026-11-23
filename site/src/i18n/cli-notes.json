@@ -92,7 +92,7 @@
     "it": "Per controllare una copia a mano in qualsiasi momento, per esempio dopo modifiche tue."
   },
   "data:sync": {
-    "en": "When a new Laravel or PHP release is out and the tool's data is older.",
-    "it": "Quando esce una nuova release di Laravel o PHP e i dati del tool sono più vecchi."
+    "en": "When a new Laravel or PHP release is out and Lockstep's data is older.",
+    "it": "Quando esce una nuova release di Laravel o PHP e i dati di Lockstep sono più vecchi."
   }
 }

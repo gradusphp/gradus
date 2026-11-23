@@ -1,11 +1,11 @@
 ---
 title: Decisioni
-description: Quando il tool si ferma a chiedere, cosa vogliono dire le opzioni, e come rispondere in anticipo.
+description: Quando Lockstep si ferma a chiedere, cosa vogliono dire le opzioni, e come rispondere in anticipo.
 sidebar:
   order: 3
 ---
 
-Alcuni upgrade non hanno un'unica risposta giusta: un pacchetto senza release per il nuovo Laravel, due pacchetti che vogliono major diverse di un terzo, una release sicura che richiede un PHP più recente di quello del passo. Il tool non sceglie al posto tuo. Si ferma, spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna per l'app, i suoi utenti e la sua sicurezza, e ne consiglia una dicendo perché.
+Alcuni upgrade non hanno un'unica risposta giusta: un pacchetto senza release per il nuovo Laravel, due pacchetti che vogliono major diverse di un terzo, una release sicura che richiede un PHP più recente di quello del passo. Lockstep non sceglie al posto tuo. Si ferma, spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna per l'app, i suoi utenti e la sua sicurezza, e ne consiglia una dicendo perché.
 
 ```text
 Decision needed: intervention/image 2 (no release since May 2022) or its current major
@@ -23,7 +23,7 @@ Recommended: upgrade — security first: intervention/image 2 no longer gets fix
 Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade
 ```
 
-Il tool scrive in inglese; qui sopra c'è un esempio reale, da Monica.
+Lockstep scrive in inglese; qui sopra c'è un esempio reale, da Monica.
 
 ## Rispondere
 

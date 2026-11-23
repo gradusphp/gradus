@@ -1,6 +1,6 @@
 ---
 title: Come funziona un upgrade
-description: Come si costruisce il piano, cosa succede in ogni passo, e le regole che il tool applica da solo.
+description: Come si costruisce il piano, cosa succede in ogni passo, e le regole che Lockstep applica da solo.
 sidebar:
   order: 1
 ---
@@ -24,12 +24,12 @@ I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vin
 
 L'esecuzione si ferma alla prima regressione che non riesce a correggere e lascia il branch con tutti i commit fatti fin lì. I test che svuotano il database (`RefreshDatabase`) girano solo su un database in memoria oppure con `--test-db-is-disposable`.
 
-## Cosa cambia il tool da solo
+## Cosa cambia Lockstep da solo
 
 Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale.
 
 - **Deprecazioni di PHP con [Rector](https://getrector.com)**, solo regole di compatibilità: parametri implicitamente nullable (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backtick (8.5)… Ogni correzione vale anche sul PHP che i server lasciano. Le regole che possono cambiare il comportamento vengono solo proposte, come diff.
-- **API di Laravel rimosse con [rector-laravel](https://github.com/driftingly/rector-laravel)**, selezionate: mail da Swift a Symfony (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), colonne spaziali (11)… La sua conversione `dispatch_now()` → `dispatch_sync()` è esclusa apposta: `dispatch_sync()` serializza i job in coda, la regola del tool li tiene nel processo.
+- **API di Laravel rimosse con [rector-laravel](https://github.com/driftingly/rector-laravel)**, selezionate: mail da Swift a Symfony (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), colonne spaziali (11)… La sua conversione `dispatch_now()` → `dispatch_sync()` è esclusa apposta: `dispatch_sync()` serializza i job in coda, la regola di Lockstep li tiene nel processo.
 - **Carbon 3**: `diffIn*()` ora restituisce float con segno; le chiamate vengono avvolte per tenere i risultati di Carbon 2.
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.

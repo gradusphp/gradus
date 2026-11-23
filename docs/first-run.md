@@ -1,12 +1,12 @@
 # Your first upgrade
 
-A first run on one of your apps, from nothing to a branch you can review. Plan an hour or two for a typical app; most of it is the tool working on its own.
+A first run on one of your apps, from nothing to a branch you can review. Plan an hour or two for a typical app; most of it is Lockstep working on its own.
 
 ## What you need
 
 | | Why | |
 |---|---|---|
-| **PHP 8.2+** | runs the tool | required |
+| **PHP 8.2+** | runs Lockstep | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
 | **Composer 2.2+** and **git** | dependencies, and one commit per change | required |
@@ -16,9 +16,9 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 | A coding agent CLI, signed in (Claude Code, Codex, Gemini CLI, OpenCode) | code fixes the rules cannot make | optional |
 | Node/npm | rebuild front-end assets after the upgrade | optional |
 
-**Not needed: Valet, Herd, Docker or a web server.** To record the baseline and check it after every step, the tool serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. You only need Valet or similar to open the copy in a browser yourself.
+**Not needed: Valet, Herd, Docker or a web server.** To record the baseline and check it after every step, Lockstep serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. You only need Valet or similar to open the copy in a browser yourself.
 
-On macOS with Homebrew: `brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer` (the tool finds Homebrew, Herd and Valet binaries; elsewhere pass `--php-binary=8.3=/path/to/php`). Extensions per PHP: `pecl install redis` run with that PHP's `pecl`.
+On macOS with Homebrew: `brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer` (Lockstep finds Homebrew, Herd and Valet binaries; elsewhere pass `--php-binary=8.3=/path/to/php`). Extensions per PHP: `pecl install redis` run with that PHP's `pecl`.
 
 **Checking it all.** `init` checks git, Composer and the database tools before it starts. At the end it runs `doctor`, which checks, for **every PHP in the plan**: that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. Run it again any time:
 
@@ -70,7 +70,7 @@ Without `--agent`, the run stops where code needs changes and says what; you fix
 
 ### When it pauses for a decision
 
-Some choices are yours: a package with no release for the new Laravel (fork it locally, replace it, or remove it), a secure release that needs a newer PHP, a feature the agent cannot keep identical. The tool explains what it found, lists the options with what each changes, and recommends one:
+Some choices are yours: a package with no release for the new Laravel (fork it locally, replace it, or remove it), a secure release that needs a newer PHP, a feature the agent cannot keep identical. Lockstep explains what it found, lists the options with what each changes, and recommends one:
 
 ```bash
 lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
@@ -83,7 +83,7 @@ In a terminal it asks right there instead.
 It says why, and every commit made so far stays on the branch. The common causes:
 
 - **The agent ran out of attempts or of your plan's usage**: the progress is committed; `upgrade --resume` when it is available again.
-- **Something the tool cannot fix**: fix it by hand in the copy (committed or not), then `--resume`; your changes are verified as the fix.
+- **Something Lockstep cannot fix**: fix it by hand in the copy (committed or not), then `--resume`; your changes are verified as the fix.
 - **A missing PHP binary or extension**: install it, `--resume`.
 
 ## 4. Review and ship

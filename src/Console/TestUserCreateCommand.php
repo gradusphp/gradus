@@ -16,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpClient\HttpClient;
 
-#[AsCommand(name: 'test-user:create', description: 'Create the tool\'s test user (' . TestUser::EMAIL . ') again, e.g. to compare a finished upgrade with its baseline')]
+#[AsCommand(name: 'test-user:create', description: 'Create Lockstep\'s test user (' . TestUser::EMAIL . ') again, e.g. to compare a finished upgrade with its baseline')]
 final class TestUserCreateCommand extends Command
 {
     protected function configure(): void

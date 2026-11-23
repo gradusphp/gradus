@@ -36,7 +36,7 @@ final class AgentsCommand extends Command
             ];
         }
         $io->table(['Id', 'Agent', 'Status', 'How to set up'], $rows);
-        $io->writeln('AI usage runs on your own account: the tool never sees or stores your credentials.');
+        $io->writeln('AI usage runs on your own account: Lockstep never sees or stores your credentials.');
 
         if ($id = $input->getOption('test')) {
             try {

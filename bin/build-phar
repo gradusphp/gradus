@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /*
- * Builds build/lockstep.phar: one file with the tool and its production dependencies.
+ * Builds build/lockstep.phar: one file with Lockstep and its production dependencies.
  *   php -d phar.readonly=0 bin/build-phar [version]
  * The version (default: git describe) is shown by `lockstep --version`.
  */
@@ -46,7 +46,7 @@ $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stage, Fi
 $skip = '#/(tests?|docs?|\.github|examples?)/|\.(md|dist|neon)$|/composer\.(json|lock)$#i';
 foreach ($files as $file) {
     $relative = substr($file->getPathname(), strlen($stage) + 1);
-    // Keep the tool's own composer.json and licenses; vendor docs and tests are dead weight.
+    // Keep Lockstep's own composer.json and licenses; vendor docs and tests are dead weight.
     if (str_starts_with($relative, 'vendor/') && preg_match($skip, '/' . $relative) && !preg_match('#LICEN[CS]E#i', $relative)) {
         continue;
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lockstep\Upgrade\Decision;
 
 /**
- * One way out of a decision: what the tool will do, and what it means for the app.
+ * One way out of a decision: what Lockstep will do, and what it means for the app.
  *
  * Actions, run in order by the upgrade runner:
  * - ['fork', package]: keep the installed package as a local fork in packages/, Laravel constraint widened;

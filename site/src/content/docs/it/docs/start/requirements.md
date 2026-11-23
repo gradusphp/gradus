@@ -7,7 +7,7 @@ sidebar:
 
 | | A cosa serve | |
 |---|---|---|
-| **PHP 8.2+** | esegue il tool | obbligatorio |
+| **PHP 8.2+** | esegue Lockstep | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
 | **Composer 2.2+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |
@@ -19,7 +19,7 @@ sidebar:
 
 ## Non servono Valet, Herd, Docker né un web server
 
-Per registrare la baseline e controllarla dopo ogni passo, il tool serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
+Per registrare la baseline e controllarla dopo ogni passo, Lockstep serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
 
 ## Installare le versioni di PHP
 
@@ -29,7 +29,7 @@ Su macOS con Homebrew:
 brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer
 ```
 
-Il tool trova da solo i binari di Homebrew, Herd e Valet, e i pacchetti `php8.x` di Debian/Ubuntu. Altrove, indicagli il binario: `--php-binary=8.3=/percorso/di/php`. Le estensioni sono per ogni PHP: lancia `pecl install redis` con il `pecl` di quel PHP.
+Lockstep trova da solo i binari di Homebrew, Herd e Valet, e i pacchetti `php8.x` di Debian/Ubuntu. Altrove, indicagli il binario: `--php-binary=8.3=/percorso/di/php`. Le estensioni sono per ogni PHP: lancia `pecl install redis` con il `pecl` di quel PHP.
 
 ## Installare Lockstep
 

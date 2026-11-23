@@ -23,7 +23,7 @@ final class UpgradeOptions
         public readonly bool $testDbIsDisposable = false,
         public readonly ?string $baselineDir = null,
         public readonly ?string $loginPassword = null,
-        /** Remove the tool's test user once the whole upgrade succeeded. */
+        /** Remove Lockstep's test user once the whole upgrade succeeded. */
         public readonly bool $removeTestUser = true,
         /** The user's own coding agent, for what rules cannot fix (null: stop and report instead). */
         public readonly ?AgentAdapter $agent = null,

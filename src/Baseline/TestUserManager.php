@@ -8,7 +8,7 @@ use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Creates and removes the tool's test user through the app itself (see test-user-helper.php): the user is a copy of
+ * Creates and removes Lockstep's test user through the app itself (see test-user-helper.php): the user is a copy of
  * an existing, privileged and active user, so it inherits whatever columns, flags and roles the app relies on,
  * with its own identity, a random password and no personal data. Candidates are tried until signing in works.
  */

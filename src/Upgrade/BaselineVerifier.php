@@ -35,7 +35,7 @@ final class BaselineVerifier
     }
 
     /**
-     * The baseline signs in as the tool's test user, removed after the last upgrade: create it again (it takes the id
+     * The baseline signs in as Lockstep's test user, removed after the last upgrade: create it again (it takes the id
      * the baseline was recorded with), so that the upgrade can sign in. Returns the new user's email, or null.
      */
     public function ensureTestUser(string $php): ?string
@@ -54,7 +54,7 @@ final class BaselineVerifier
             try {
                 $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
             } catch (LoginFailed $e) {
-                throw new UpgradeFailed('The baseline signs in as the tool\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
+                throw new UpgradeFailed('The baseline signs in as Lockstep\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
             }
             $this->loginPassword = $user->password;
 

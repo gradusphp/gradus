@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Plan an hour or two for a typical app; most of it is the tool working on its own.
+Plan an hour or two for a typical app; most of it is Lockstep working on its own.
 
 ## 1. Make the working copy
 
@@ -51,7 +51,7 @@ Without `--agent`, the run stops where code needs changes and says what; you fix
 
 ### When it pauses for a decision
 
-Some choices are yours. The tool explains what it found, lists the options with what each changes, and recommends one. In a terminal it asks right there; otherwise answer and resume:
+Some choices are yours. Lockstep explains what it found, lists the options with what each changes, and recommends one. In a terminal it asks right there; otherwise answer and resume:
 
 ```bash
 lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade

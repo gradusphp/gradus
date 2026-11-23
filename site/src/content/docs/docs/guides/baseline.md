@@ -1,6 +1,6 @@
 ---
 title: The baseline
-description: How the tool records what your app shows today, and compares every page after each step.
+description: How Lockstep records what your app shows today, and compares every page after each step.
 sidebar:
   order: 4
 ---
@@ -9,9 +9,9 @@ Most old apps have few tests. The baseline is the safety net that covers the res
 
 ## What is recorded
 
-`init` records it for you. The tool lists the routes with `artisan route:list`, requests every GET route that is safe to call, and stores the normalized responses in `.lockstep/baseline`. Logout, delete and debug routes are skipped. Routes with parameters (`/invoices/{invoice}`) take the first row of their table, or `--param=invoice=31`.
+`init` records it for you. Lockstep lists the routes with `artisan route:list`, requests every GET route that is safe to call, and stores the normalized responses in `.lockstep/baseline`. Logout, delete and debug routes are skipped. Routes with parameters (`/invoices/{invoice}`) take the first row of their table, or `--param=invoice=31`.
 
-**Signed in, as a test user.** The tool copies an existing active user with the most permissions, so the copy inherits whatever roles and flags the app relies on. It gets a standard identity (`lockstep@sandbox.invalid`), a **random** password stored in `.lockstep/test-user.json` (mode 0600, kept out of git), no personal data and no two-factor secret. It is removed when the upgrade completes. A published default password would be an open admin login wherever a test user survived: that is why there is none.
+**Signed in, as a test user.** Lockstep copies an existing active user with the most permissions, so the copy inherits whatever roles and flags the app relies on. It gets a standard identity (`lockstep@sandbox.invalid`), a **random** password stored in `.lockstep/test-user.json` (mode 0600, kept out of git), no personal data and no two-factor secret. It is removed when the upgrade completes. A published default password would be an open admin login wherever a test user survived: that is why there is none.
 
 Spreadsheet exports (`.xlsx`) are recorded cell by cell. Other files (PDFs, images) are only checked for their type, because they embed their creation time.
 
@@ -21,7 +21,7 @@ By default (`--baseline=full`) every page must show what it showed before: statu
 
 What changes on its own is left out: CSRF tokens, nonces, asset hashes, clocks, relative times ("3 minutes ago"), dates derived from today (this week's Monday, the first of the month), counters of days, and pages that differ between two reads. Lists that come back in another order are reported as a warning, not an error.
 
-**Recorded again before the first step.** A baseline recorded days earlier differs today wherever the date or the data moved, without any change to the code. So the tool records it again on the current version, a minute before anything changes. `--recorded-baseline` compares with the earlier one instead.
+**Recorded again before the first step.** A baseline recorded days earlier differs today wherever the date or the data moved, without any change to the code. So Lockstep records it again on the current version, a minute before anything changes. `--recorded-baseline` compares with the earlier one instead.
 
 `--baseline=status` compares status codes, redirects and errors only: less noise for apps full of content that moves on its own, but silent changes go unseen. Use it only when the full comparison cannot be made stable.
 

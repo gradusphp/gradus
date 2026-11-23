@@ -8,12 +8,12 @@ use Lockstep\Agent\AgentAdapter;
 
 /**
  * Hands what rules cannot fix to the user's own coding agent, then checks what it did. The agent only edits files:
- * the tool keeps Composer, git and verification for itself, and puts back anything the agent must not touch.
+ * Lockstep keeps Composer, git and verification for itself, and puts back anything the agent must not touch.
  * Whether the fix works is never the agent's word: the step is verified again (tests, baseline, code left to migrate).
  */
 final class AgentFixer
 {
-    /** Never changed by the agent: dependencies are the tool's job, secrets and history are not the agent's. */
+    /** Never changed by the agent: dependencies are Lockstep's job, secrets and history are not the agent's. */
     /** Reference files for the agent (the full report, the packages' notes): read on demand, outside the prompt. */
     public const BRIEF_DIR = '.lockstep-brief';
 
@@ -65,7 +65,7 @@ final class AgentFixer
         );
         file_put_contents(substr($task, 0, -3) . '.log', $result->output . "\n--- stderr ---\n" . $result->errorOutput);
 
-        // The agent must not commit: anything it committed goes back to the working tree, for the tool to verify.
+        // The agent must not commit: anything it committed goes back to the working tree, for Lockstep to verify.
         if ($this->head() !== $head) {
             $this->shell->run(['git', 'reset', '--soft', $head], $this->path, 60);
             $this->shell->run(['git', 'reset', '--quiet'], $this->path, 60);
@@ -154,7 +154,7 @@ final class AgentFixer
 
     /**
      * Lets the agent run the app's tests (and nothing else) to check its own work, when its CLI can be limited to
-     * that one command. Its word is still never taken: the tool verifies every attempt itself.
+     * that one command. Its word is still never taken: Lockstep verifies every attempt itself.
      *
      * @param list<string> $command
      */
@@ -163,7 +163,7 @@ final class AgentFixer
         $this->testCommand = $this->agent->allowTestCommand($command) ? $command : null;
     }
 
-    /** @var list<string>|null the tool's read-only page view, when the agent may run it */
+    /** @var list<string>|null Lockstep's read-only page view, when the agent may run it */
     private ?array $pageCommand = null;
 
     /**
@@ -199,7 +199,7 @@ final class AgentFixer
             # Upgrade task: {$stepLabel}
 
             You are working on a disposable copy of a Laravel application that lockstep is upgrading.
-            The tool has already updated the dependencies (composer.json and composer.lock) and applied its own rules, each as a git commit.
+            Lockstep has already updated the dependencies (composer.json and composer.lock) and applied its own rules, each as a git commit.
             What is left needs code changes, and that is your job.
 
             ## Goal
@@ -210,18 +210,18 @@ final class AgentFixer
 
             ## Rules
 
-            - Keep the behavior identical. The tool compares every page with a recording made before the upgrade, and runs the app's tests: change only what the new versions require, never texts, markup, features or validation.
+            - Keep the behavior identical. Lockstep compares every page with a recording made before the upgrade, and runs the app's tests: change only what the new versions require, never texts, markup, features or validation.
             - Edit files only. Do not run git, composer, npm, artisan commands that write (migrations, cache, publish), or anything that touches the database, mail or the network.{$this->testsRule()}
             - Never edit or delete: {$forbidden}. Changes there are reverted.
             - Do not read .env files or .lockstep/ (credentials and recorded data): everything you need is in this task.
             - Do not weaken, skip or delete tests to make them pass. If a test must change for the new API, keep what it checks.
             - Never add routes, pages or files only to make a recorded URL answer again: a URL served by a package that the new major no longer provides (its own assets, for example) is expected to go; say so in your summary.
             - Fix the cause in the app's code, the smallest change that works, in the style of the surrounding code.
-            - If something cannot be fixed without a decision by the owner (a feature that no longer exists, a package to replace, data that would change), do not guess: leave it, and end your reply with this section, exactly in this form (the tool shows it to the owner and gives you the answer in the next attempt):
+            - If something cannot be fixed without a decision by the owner (a feature that no longer exists, a package to replace, data that would change), do not guess: leave it, and end your reply with this section, exactly in this form (Lockstep shows it to the owner and gives you the answer in the next attempt):
 
               ## Decision needed: <one line: what must be decided>
               <what you found, two to five lines>
-              (an option that needs a new package says "require vendor/package": the tool installs it, you cannot run Composer)
+              (an option that needs a new package says "require vendor/package": Lockstep installs it, you cannot run Composer)
               1. <option> — <what it changes for the app and its users>
               2. <option> — <what it changes>
               Recommended: <number> — <why>
@@ -340,7 +340,7 @@ final class AgentFixer
         return [$changed, $restored];
     }
 
-    /** The tool's own files and what the app writes while running are not the agent's changes. */
+    /** Lockstep's own files and what the app writes while running are not the agent's changes. */
     private static function isRuntime(string $file): bool
     {
         return str_starts_with($file, '.lockstep/') || str_starts_with($file, self::BRIEF_DIR . '/') || str_starts_with($file, 'storage/') || str_starts_with($file, 'bootstrap/cache/');

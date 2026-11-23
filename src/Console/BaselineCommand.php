@@ -77,7 +77,7 @@ abstract class BaselineCommand extends Command
         }
 
         $password = getenv(self::PASSWORD_ENV);
-        // The tool's own test user: its password is stored with the baseline, nobody has to type it.
+        // Lockstep's own test user: its password is stored with the baseline, nobody has to type it.
         $testUser = TestUser::load(rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/'));
         if ($testUser !== null && $login->username === $testUser->email) {
             $password = $testUser->password;

@@ -122,7 +122,7 @@ final class Auditor
             $known = $replacements[$name] ?? null;
             $autoSuccessor = str_contains($verdict->note, 'suggested replacement:') && !($known?->keep ?? false);
             if (($known !== null && !$known->keep) || $autoSuccessor) {
-                continue; // replaced by the tool itself
+                continue; // replaced by Lockstep itself
             }
             $installed = ($locked[$name]->installed ?? null) !== null && is_dir("{$audit->project->path}/vendor/{$name}");
             $decisions[] = $catalog->blockedPackage($name, $verdict->note, $audit->targetLaravel, $installed, PackageUsages::find($audit->project->path, $name), null);

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lockstep\Baseline;
 
 /**
- * The tool's own test user: a standard, recognizable identity with a random password, created on a working copy
+ * Lockstep's own test user: a standard, recognizable identity with a random password, created on a working copy
  * so that every page behind login can be recorded and compared, and removed when the upgrade is complete.
  *
  * Stored in <path>/.lockstep/test-user.json (mode 0600, never committed). The password is random on purpose:
@@ -80,7 +80,7 @@ final class TestUser
         }
         $exclude = "{$git}/info/exclude";
         $current = (string) @file_get_contents($exclude);
-        // The tool's folder, and the reference files it writes for the coding agent.
+        // Lockstep's folder, and the reference files it writes for the coding agent.
         foreach (['.lockstep', '.lockstep-brief'] as $dir) {
             if (!preg_match('#^/?' . preg_quote($dir, '#') . '/?$#m', $current)) {
                 @mkdir("{$git}/info", 0755, true);

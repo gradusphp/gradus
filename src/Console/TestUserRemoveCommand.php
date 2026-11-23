@@ -15,7 +15,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'test-user:remove', description: 'Remove the tool\'s test user (' . TestUser::EMAIL . ') and the rows that point to it')]
+#[AsCommand(name: 'test-user:remove', description: 'Remove Lockstep\'s test user (' . TestUser::EMAIL . ') and the rows that point to it')]
 final class TestUserRemoveCommand extends Command
 {
     protected function configure(): void

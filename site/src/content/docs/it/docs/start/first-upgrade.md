@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Per un'app tipica conta un'ora o due; per la maggior parte del tempo il tool lavora da solo.
+Per un'app tipica conta un'ora o due; per la maggior parte del tempo Lockstep lavora da solo.
 
 ## 1. Crea la copia di lavoro
 
@@ -51,7 +51,7 @@ Senza `--agent`, l'esecuzione si ferma dove il codice va cambiato e dice cosa; l
 
 ### Quando si ferma per una decisione
 
-Alcune scelte spettano a te. Il tool spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
+Alcune scelte spettano a te. Lockstep spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
 
 ```bash
 lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade

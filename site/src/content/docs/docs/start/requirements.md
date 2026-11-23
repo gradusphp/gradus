@@ -7,7 +7,7 @@ sidebar:
 
 | | Why | |
 |---|---|---|
-| **PHP 8.2+** | runs the tool | required |
+| **PHP 8.2+** | runs Lockstep | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
 | **Composer 2.2+** and **git** | dependencies, and one commit per change | required |
@@ -19,7 +19,7 @@ sidebar:
 
 ## You do not need Valet, Herd, Docker or a web server
 
-To record the baseline and check it after every step, the tool serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. Valet or Herd are only useful to open the copy in your browser.
+To record the baseline and check it after every step, Lockstep serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. Valet or Herd are only useful to open the copy in your browser.
 
 ## Installing PHP versions
 
@@ -29,7 +29,7 @@ On macOS with Homebrew:
 brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5 mysql composer
 ```
 
-The tool finds Homebrew, Herd and Valet binaries, and Debian/Ubuntu `php8.x` packages. Anywhere else, point it to a binary: `--php-binary=8.3=/path/to/php`. Extensions are per PHP: run `pecl install redis` with that PHP's `pecl`.
+Lockstep finds Homebrew, Herd and Valet binaries, and Debian/Ubuntu `php8.x` packages. Anywhere else, point it to a binary: `--php-binary=8.3=/path/to/php`. Extensions are per PHP: run `pecl install redis` with that PHP's `pecl`.
 
 ## Installing Lockstep
 

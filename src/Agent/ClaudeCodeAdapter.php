@@ -33,7 +33,7 @@ final class ClaudeCodeAdapter extends CliAgentAdapter
 
     protected function arguments(string $prompt, bool $allowEdits): array
     {
-        // Secrets stay local: the app's .env and the tool's own folder (test user password, recorded pages).
+        // Secrets stay local: the app's .env and Lockstep's own folder (test user password, recorded pages).
         $denied = ['Read(./.env*)', 'Read(./.lockstep/**)', 'Edit(./.lockstep/**)'];
         $allowed = [];
         if ($allowEdits && $this->allowedCommands !== []) {
@@ -58,7 +58,7 @@ final class ClaudeCodeAdapter extends CliAgentAdapter
             '--strict-mcp-config',
             '--setting-sources', 'project,local',
             '--disable-slash-commands',
-            // Without the user's settings the model they chose would be lost: it is kept (the tool never picks one).
+            // Without the user's settings the model they chose would be lost: it is kept (Lockstep never picks one).
             ...(($model = self::userModel()) !== null ? ['--model', $model] : []),
             // Read-only runs may inspect but not modify; edit runs may change files in the working directory only.
             '--permission-mode', $allowEdits ? 'acceptEdits' : 'plan',

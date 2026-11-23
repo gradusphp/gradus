@@ -8,7 +8,7 @@ use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector is installed on first use
- * into the user's cache (~/.cache/lockstep/rector), never into the app or the tool's folder; its
+ * into the user's cache (~/.cache/lockstep/rector), never into the app or Lockstep's folder; its
  * configuration is written to a temporary file, outside the app.
  */
 final class RectorRunner
@@ -152,7 +152,7 @@ final class RectorRunner
                 $config .= "    ->withConfiguredRule({$rule}, [" . implode(', ', $items) . "])\n";
             }
         }
-        // rename_namespace is the tool's own rule (PackageNamespaceRule): Rector 2 has none for it.
+        // rename_namespace is Lockstep's own rule (PackageNamespaceRule): Rector 2 has none for it.
         if ($classes !== []) {
             $config .= '    ->withConfiguredRule(\\Rector\\Renaming\\Rector\\Name\\RenameClassRector::class, ' . var_export($classes, true) . ")\n";
         }

@@ -126,7 +126,7 @@ lockstep upgrade [path] [options]
 | `--baseline-dir=…` | Baseline con cui verificare. Predefinita: &lt;path&gt;/.lockstep/baseline |
 | `--skip-tests` | Non esegue i test dell'app (la baseline verifica comunque ogni passo) |
 | `--test-db-is-disposable` | Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env<br/>**Quando usarla:** Solo quando il .env punta a un database che puoi perdere: i test con RefreshDatabase lo svuotano. |
-| `--keep-test-user` | Tiene l'utente di test del tool dopo un upgrade riuscito (predefinito: viene rimosso) |
+| `--keep-test-user` | Tiene l'utente di test di Lockstep dopo un upgrade riuscito (predefinito: viene rimosso) |
 | `--agent=…` | Il tuo agente (claude, codex, gemini, opencode) corregge ciò che le regole non sanno fare: migrazioni note e ciò che si rompe dopo un passo. Usa il tuo piano o la tua chiave API; ogni correzione viene verificata<br/>**Quando usarla:** Usala sulla maggior parte delle app reali: le regole fanno la parte meccanica, l'agente quella specifica del tuo codice. Senza, l'esecuzione si ferma dove il codice va cambiato e lo correggi a mano. |
 | `--agent-attempts=…` | Tentativi massimi dell'agente per passo (predefinito: `10`) |
 | `--agent-patience=…` | Tentativi di fila dell'agente senza progressi (meno problemi, nessuno nuovo) prima di fermarsi (predefinito: `2`)<br/>**Quando usarla:** Alzala per un'app con molte rotture indipendenti; abbassala per risparmiare l'uso del tuo piano. |
@@ -159,7 +159,7 @@ lockstep verify [path] [options]
 | `--baseline-dir=…` | Baseline registrata sulla base. Predefinita: &lt;path&gt;/.lockstep/baseline |
 | `--skip-tests` | Non esegue i test dell'app |
 | `--test-db-is-disposable` | Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env |
-| `--keep-test-user` | Tiene l'utente di test del tool se verify ha dovuto ricrearlo |
+| `--keep-test-user` | Tiene l'utente di test di Lockstep se verify ha dovuto ricrearlo |
 | `-o, --output=…` | Scrive il report anche in Markdown (es. da incollare nella pull request) |
 
 ## Baseline e utente di test
@@ -191,7 +191,7 @@ lockstep baseline:record [path] [options]
 | `--login-user=…` | Username o email di un utente di TEST. La password viene chiesta (nascosta) o letta da $LOCKSTEP_LOGIN_PASSWORD |
 | `--login-user-field=…` | Nome del campo username, se non si riesce a indovinarlo |
 | `--login-password-field=…` | Nome del campo password, se non si riesce a indovinarlo |
-| `--create-test-user` | Crea l'utente di test del tool (lockstep@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
+| `--create-test-user` | Crea l'utente di test di Lockstep (lockstep@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
 | `--test-user-like=…` | Id dell'utente che l'utente di test copia (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
 
 ### `baseline:compare`
@@ -245,7 +245,7 @@ lockstep page <page> [options]
 
 ### `test-user:create`
 
-Ricrea l'utente di test del tool (lockstep@sandbox.invalid), es. per confrontare un upgrade finito con la sua baseline
+Ricrea l'utente di test di Lockstep (lockstep@sandbox.invalid), es. per confrontare un upgrade finito con la sua baseline
 
 ```bash
 lockstep test-user:create [path] [options]
@@ -264,7 +264,7 @@ lockstep test-user:create [path] [options]
 
 ### `test-user:remove`
 
-Rimuove l'utente di test del tool (lockstep@sandbox.invalid) e le righe che puntano a lui
+Rimuove l'utente di test di Lockstep (lockstep@sandbox.invalid) e le righe che puntano a lui
 
 ```bash
 lockstep test-user:remove [path] [options]
@@ -296,7 +296,7 @@ lockstep agents [options]
 
 Aggiorna data/versions.json (cicli di vita di Laravel e PHP) da endoflife.date.
 
-> **Quando usarla:** Quando esce una nuova release di Laravel o PHP e i dati del tool sono più vecchi.
+> **Quando usarla:** Quando esce una nuova release di Laravel o PHP e i dati di Lockstep sono più vecchi.
 
 ```bash
 lockstep data:sync [options]

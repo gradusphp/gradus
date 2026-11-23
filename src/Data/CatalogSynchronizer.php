@@ -15,7 +15,7 @@ final class CatalogSynchronizer
     private const LARAVEL_URL = 'https://endoflife.date/api/laravel.json';
     private const PHP_URL = 'https://endoflife.date/api/php.json';
 
-    /** Oldest cycles worth tracking: anything older is out of scope for the tool. */
+    /** Oldest cycles worth tracking: anything older is out of scope for Lockstep. */
     private const MIN_LARAVEL_MAJOR = 8;
     private const MIN_PHP = '7.3';
 

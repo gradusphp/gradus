@@ -1,6 +1,6 @@
 ---
 title: Il tuo agente
-description: Cosa fa l'agente, cosa può toccare, e come il tool tiene basso il suo consumo.
+description: Cosa fa l'agente, cosa può toccare, e come Lockstep tiene basso il suo consumo.
 sidebar:
   order: 2
 ---
@@ -21,13 +21,13 @@ Con `--agent`, ciò che le regole non sanno fare passa al tuo agente, attraverso
 
 L'agente modifica solo file. Claude Code può anche eseguire i test dell'app (con il PHP del passo) e `lockstep page /la/pagina`, che mostra una pagina come la vede l'utente di test (lo stato ora e prima dell'upgrade, gli errori registrati) senza che l'agente veda mai la password.
 
-Tutto ciò che cambia in `composer.json`, `composer.lock`, `.env`, `vendor/` o nella cartella del tool viene ripristinato, e i suoi commit vengono annullati. Le modifiche a test e migrazioni vengono elencate da rivedere. A Claude Code è anche vietato leggere `.env` e la cartella del tool.
+Tutto ciò che cambia in `composer.json`, `composer.lock`, `.env`, `vendor/` o nella cartella di Lockstep viene ripristinato, e i suoi commit vengono annullati. Le modifiche a test e migrazioni vengono elencate da rivedere. A Claude Code è anche vietato leggere `.env` e la cartella di Lockstep.
 
 **Della parola dell'agente non ci si fida mai.** Dopo ogni tentativo il passo viene verificato di nuovo: test, baseline, codice ancora da migrare.
 
 ## Come affronta un passo
 
-- **Una causa alla volta.** Centinaia di test rotti di solito vengono da poche cause. Il tool raggruppa i problemi per causa e dà all'agente prima la più grande, con le altre elencate come contesto.
+- **Una causa alla volta.** Centinaia di test rotti di solito vengono da poche cause. Lockstep raggruppa i problemi per causa e dà all'agente prima la più grande, con le altre elencate come contesto.
 - **Progressi, non un numero fisso di tentativi.** Un tentativo che lascia meno problemi e nessuno nuovo viene committato ("progress: 140 → 60 problems left"), così un tentativo successivo non può rovinarlo. Uno che non lo fa viene annullato, e il tentativo seguente lavora su un'altra causa.
 - **Controlli rapidi.** Dopo un tentativo girano prima i test che fallivano; finché nessuno di loro passa, l'intera suite non viene rieseguita per niente.
 - **Limiti.** L'esecuzione si ferma dopo `--agent-patience` tentativi di fila senza progressi (predefinito 2), o `--agent-attempts` in tutto (predefinito 10). `--resume` riparte dall'ultimo progresso.
@@ -36,14 +36,14 @@ Su Monica, un CRM open source, il primo passo di Laravel è sceso da 1.637 probl
 
 ## Consumare poco del tuo piano
 
-Ogni tentativo è una sessione del tuo agente, quindi il tool la tiene leggera:
+Ogni tentativo è una sessione del tuo agente, quindi Lockstep la tiene leggera:
 
 - il compito contiene solo la causa da correggere e una riga per ogni altro problema;
 - il report completo e le note dei pacchetti sono file di riferimento in `.lockstep-brief/`, aperti solo quando servono;
 - Claude Code gira senza i tuoi server MCP, plugin, hook e slash command, che nelle nostre misure più che raddoppiavano il contesto di ogni turno;
 - ogni tentativo stampa tempo e token, e l'esecuzione finisce con il totale.
 
-Il modello è un'impostazione del tuo agente: il tool non lo sceglie mai.
+Il modello è un'impostazione del tuo agente: Lockstep non lo sceglie mai.
 
 ## Se serve il tuo intervento
 

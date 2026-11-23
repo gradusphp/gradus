@@ -7,7 +7,7 @@ namespace Lockstep\Report;
 use Lockstep\Audit\AuditResult;
 use Lockstep\Estimate\Estimate;
 
-/** Stable machine-readable output: for CI, dashboards and AI agents driving the tool. */
+/** Stable machine-readable output: for CI, dashboards and AI agents driving Lockstep. */
 final class JsonReport
 {
     public const SCHEMA_VERSION = 1;

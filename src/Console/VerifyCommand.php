@@ -37,7 +37,7 @@ final class VerifyCommand extends Command
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.lockstep/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
-            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user if verify had to create it again')
+            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Lockstep\'s test user if verify had to create it again')
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Also write the report as Markdown (e.g. to paste into the pull request)');
     }
 

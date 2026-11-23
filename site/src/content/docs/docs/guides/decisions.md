@@ -1,11 +1,11 @@
 ---
 title: Decisions
-description: When the tool pauses to ask, what the options mean, and how to answer in advance.
+description: When Lockstep pauses to ask, what the options mean, and how to answer in advance.
 sidebar:
   order: 3
 ---
 
-Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. The tool does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why.
+Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. Lockstep does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why.
 
 ```text
 Decision needed: intervention/image 2 (no release since May 2022) or its current major

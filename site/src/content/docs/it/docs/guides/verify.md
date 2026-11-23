@@ -10,7 +10,7 @@ git checkout shift-12345            # una pull request di Laravel Shift, il bran
 lockstep verify . --base=main -o verify.md
 ```
 
-`verify` controlla una modifica che il tool non ha fatto, con gli stessi controlli di `upgrade`:
+`verify` controlla una modifica che Lockstep non ha fatto, con gli stessi controlli di `upgrade`:
 
 1. installa il lock della base ed esegue lì i test;
 2. installa il lock della modifica e confronta i test per nome: nuovi fallimenti, e test che hanno smesso di girare;

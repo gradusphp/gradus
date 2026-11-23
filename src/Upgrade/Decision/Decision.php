@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Lockstep\Upgrade\Decision;
 
 /**
- * A choice the app's owner must make: the facts the tool found, the ways out, and the one it recommends with the
- * criterion that decided it. The tool never picks for the owner; --decide=<id>=<option> (or the interactive prompt)
+ * A choice the app's owner must make: the facts Lockstep found, the ways out, and the one it recommends with the
+ * criterion that decided it. Lockstep never picks for the owner; --decide=<id>=<option> (or the interactive prompt)
  * records the answer, and the choice ends up in the commits and the final report.
  *
  * Recommendations follow one order, stated in the report: security first (no unmaintained code that handles user

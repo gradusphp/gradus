@@ -27,14 +27,14 @@ final class VersionCatalog
             ? self::userFile() : self::bundledFile());
     }
 
-    /** Shipped with the tool (refreshed with data:sync in a development checkout). */
+    /** Shipped with Lockstep (refreshed with data:sync in a development checkout). */
     public static function bundledFile(): string
     {
         return dirname(__DIR__, 2) . '/data/versions.json';
     }
 
     /**
-     * Where data:sync writes when the tool's own folder is read-only (the .phar, a global Composer install):
+     * Where data:sync writes when Lockstep's own folder is read-only (the .phar, a global Composer install):
      * ~/.config/lockstep/versions.json, used while it is newer than the shipped copy.
      */
     public static function userFile(): ?string

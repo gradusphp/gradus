@@ -1,4 +1,4 @@
-// Generates the reference pages of the documentation, in English and Italian, from the tool itself:
+// Generates the reference pages of the documentation, in English and Italian, from Lockstep itself:
 //   commands  ← `php bin/lockstep list --format=json` (descriptions translated with src/i18n/cli.it.json,
 //               "when to use it" notes from src/i18n/cli-notes.json)
 //   versions  ← data/versions.json
@@ -45,34 +45,34 @@ const L = {
     commandsIntro: 'Every command and option, generated from the CLI itself. **When to use it** notes are ours, for the options where the choice matters. Global options (`-n`, `-v`, `--help`…) work on every command.',
     usage: 'Usage', args: 'Arguments', opts: 'Options', option: 'Option', what: 'What it does', when: 'When to use it', def: 'default', repeat: 'can be repeated',
     versionsTitle: 'Supported versions', versionsDesc: 'The Laravel and PHP versions lockstep knows, with their support dates.',
-    versionsIntro: (d) => `From \`data/versions.json\`, refreshed with \`lockstep data:sync\` from [endoflife.date](https://endoflife.date) (last refresh: ${d}). The tool plans with these dates: a version past its security date is never a place to stop.`,
+    versionsIntro: (d) => `From \`data/versions.json\`, refreshed with \`lockstep data:sync\` from [endoflife.date](https://endoflife.date) (last refresh: ${d}). Lockstep plans with these dates: a version past its security date is never a place to stop.`,
     laravel: 'Laravel', php: 'PHP', released: 'Released', bugfix: 'Bug fixes until', security: 'Security fixes until', phpCol: 'PHP versions', latest: 'Latest', active: 'Active support until',
     rulesTitle: 'Rules and data', rulesDesc: 'What lockstep changes on its own, package by package and rule by rule, from its data files.',
-    rulesIntro: 'What the tool changes on its own, generated from its data files. The rules written in code are described in [How an upgrade works](/docs/guides/how-it-works/).',
+    rulesIntro: 'What Lockstep changes on its own, generated from its data files. The rules written in code are described in [How an upgrade works](/docs/guides/how-it-works/).',
     rectorPhp: 'PHP deprecations (Rector)', rectorPhpIntro: 'Applied on PHP steps. *Runs on* is the lowest PHP the changed code still runs on: each fix is valid on the PHP the servers leave too. Rules marked *proposed* can change behavior, so they are written as a diff to review instead.',
     rule: 'Rule', deprecatedIn: 'PHP', runsOn: 'Runs on', why: 'Why', mode: 'Mode', applied: 'applied', proposed: 'proposed',
     rectorLaravel: 'Removed Laravel APIs (rector-laravel, curated)', rectorLaravelIntro: 'Applied on the Laravel step named in the first column.',
     packagesTitle: 'Package namespaces', packageCol: 'Package', major: 'Major',
     replTitle: 'Packages replaced or removed', replIntro: 'Renamed, abandoned for a successor, or merged into the framework.', replacement: 'Replaced by', from: 'From Laravel', removed: 'removed', asSoon: 'as soon as it blocks',
     migTitle: 'Migrations for your agent', migIntro: 'Package majors that need code changes no version bump can make. With `--agent` they go to your agent with these instructions; without, the run stops and lists what is left. *Checks* are patterns of code known to break: the step fails while any remains.', guide: 'Upgrade guide', instructions: 'Instructions', checks: 'Checks',
-    decTitle: 'Known decisions', decIntro: 'Choices the tool leaves to you, with its recommendation. See [Decisions](/docs/guides/decisions/).', options: 'Options', recommended: 'Recommended',
+    decTitle: 'Known decisions', decIntro: 'Choices Lockstep leaves to you, with its recommendation. See [Decisions](/docs/guides/decisions/).', options: 'Options', recommended: 'Recommended',
   },
   it: {
     commandsTitle: 'Comandi', commandsDesc: 'Tutti i comandi e le opzioni della CLI di lockstep: cosa fanno e quando usarli.',
     commandsIntro: 'Tutti i comandi e le opzioni, generati dalla CLI stessa. Le note **Quando usarla** sono nostre, per le opzioni in cui la scelta conta. Le opzioni globali (`-n`, `-v`, `--help`…) valgono per ogni comando.',
     usage: 'Uso', args: 'Argomenti', opts: 'Opzioni', option: 'Opzione', what: 'Cosa fa', when: 'Quando usarla', def: 'predefinito', repeat: 'ripetibile',
     versionsTitle: 'Versioni supportate', versionsDesc: 'Le versioni di Laravel e PHP che lockstep conosce, con le date di supporto.',
-    versionsIntro: (d) => `Da \`data/versions.json\`, aggiornato con \`lockstep data:sync\` da [endoflife.date](https://endoflife.date) (ultimo aggiornamento: ${d}). Il tool pianifica con queste date: una versione senza più patch di sicurezza non è mai un punto di arrivo.`,
+    versionsIntro: (d) => `Da \`data/versions.json\`, aggiornato con \`lockstep data:sync\` da [endoflife.date](https://endoflife.date) (ultimo aggiornamento: ${d}). Lockstep pianifica con queste date: una versione senza più patch di sicurezza non è mai un punto di arrivo.`,
     laravel: 'Laravel', php: 'PHP', released: 'Uscita', bugfix: 'Bug fix fino al', security: 'Patch di sicurezza fino al', phpCol: 'Versioni PHP', latest: 'Ultima', active: 'Supporto attivo fino al',
     rulesTitle: 'Regole e dati', rulesDesc: 'Cosa cambia lockstep da solo, pacchetto per pacchetto e regola per regola, dai suoi file di dati.',
-    rulesIntro: 'Cosa cambia il tool da solo, generato dai suoi file di dati. Le regole scritte nel codice sono descritte in [Come funziona un upgrade](/it/docs/guides/how-it-works/). Le motivazioni vengono dai file di dati e restano in inglese.',
+    rulesIntro: 'Cosa cambia Lockstep da solo, generato dai suoi file di dati. Le regole scritte nel codice sono descritte in [Come funziona un upgrade](/it/docs/guides/how-it-works/). Le motivazioni vengono dai file di dati e restano in inglese.',
     rectorPhp: 'Deprecazioni di PHP (Rector)', rectorPhpIntro: 'Applicate nei passi PHP. *Gira su* è il PHP più basso su cui il codice modificato funziona ancora: ogni correzione vale anche sul PHP che i server lasciano. Le regole *proposte* possono cambiare il comportamento, quindi vengono scritte come diff da rivedere.',
     rule: 'Regola', deprecatedIn: 'PHP', runsOn: 'Gira su', why: 'Perché', mode: 'Modo', applied: 'applicata', proposed: 'proposta',
     rectorLaravel: 'API di Laravel rimosse (rector-laravel, selezionate)', rectorLaravelIntro: 'Applicate nel passo di Laravel indicato nella prima colonna.',
     packagesTitle: 'Namespace dei pacchetti', packageCol: 'Pacchetto', major: 'Major',
     replTitle: 'Pacchetti sostituiti o rimossi', replIntro: 'Rinominati, abbandonati per un successore, o entrati nel framework.', replacement: 'Sostituito da', from: 'Da Laravel', removed: 'rimosso', asSoon: 'appena blocca',
     migTitle: 'Migrazioni per il tuo agente', migIntro: 'Major di pacchetti che richiedono modifiche al codice che nessun aggiornamento di versione può fare. Con `--agent` vanno al tuo agente con queste istruzioni; senza, l\'esecuzione si ferma ed elenca cosa resta. I *controlli* sono schemi di codice che si sa che si rompe: il passo fallisce finché ne resta uno.', guide: 'Guida di upgrade', instructions: 'Istruzioni', checks: 'Controlli',
-    decTitle: 'Decisioni note', decIntro: 'Scelte che il tool lascia a te, con la sua raccomandazione. Vedi [Decisioni](/it/docs/guides/decisions/).', options: 'Opzioni', recommended: 'Consigliata',
+    decTitle: 'Decisioni note', decIntro: 'Scelte che Lockstep lascia a te, con la sua raccomandazione. Vedi [Decisioni](/it/docs/guides/decisions/).', options: 'Opzioni', recommended: 'Consigliata',
   },
 };
 
