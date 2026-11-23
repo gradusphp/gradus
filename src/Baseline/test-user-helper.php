@@ -1,7 +1,7 @@
 <?php
 
 /*
- * laravel-upgrader test user helper. Runs INSIDE the app (its PHP binary, config and database), so it works with
+ * lockstep test user helper. Runs INSIDE the app (its PHP binary, config and database), so it works with
  * whatever driver, hasher and user model the app has, from Laravel 8 to 13. Plain PHP 7.3 syntax: it runs on the app's PHP.
  *
  *   php test-user-helper.php <app path> <input.json>
@@ -201,7 +201,7 @@ foreach (array_keys($row) as $column) {
     } elseif (in_array($lc, ['last_name', 'lastname', 'surname', 'family_name'], true)) {
         $set($column, $value === null ? null : 'Upgrader');
     } elseif (in_array($lc, ['display_name', 'full_name', 'fullname'], true)) {
-        $set($column, $value === null ? null : 'Laravel Upgrader');
+        $set($column, $value === null ? null : 'Lockstep');
     } elseif (preg_match('/remember_token|api_token|two_factor|2fa|google2fa|activation|recovery|reset_token|confirmation_token|verification_token|social_(id|token)|provider_id/', $lc)) {
         $set($column, null);
     } elseif (str_contains($lc, 'mail') && is_string($value) && str_contains($value, '@')) {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Agent;
+namespace Lockstep\Agent;
 
 final class ClaudeCodeAdapter extends CliAgentAdapter
 {
@@ -34,7 +34,7 @@ final class ClaudeCodeAdapter extends CliAgentAdapter
     protected function arguments(string $prompt, bool $allowEdits): array
     {
         // Secrets stay local: the app's .env and the tool's own folder (test user password, recorded pages).
-        $denied = ['Read(./.env*)', 'Read(./.laravel-upgrader/**)', 'Edit(./.laravel-upgrader/**)'];
+        $denied = ['Read(./.env*)', 'Read(./.lockstep/**)', 'Edit(./.lockstep/**)'];
         $allowed = [];
         if ($allowEdits && $this->allowedCommands !== []) {
             // The app's tests may run. Beyond them, print mode refuses any command not allowed, except what Claude

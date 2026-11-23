@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 /**
  * What is broken after a step, item by item: new test failures, tests that no longer run, pages that broke, code left

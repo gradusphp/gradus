@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Estimate;
+namespace Lockstep\Estimate;
 
 final class EstimatePhase
 {

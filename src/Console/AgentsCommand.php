@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Agent\AgentRegistry;
+use Lockstep\Agent\AgentRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\UpgradeNotes;
+use Lockstep\Upgrade\UpgradeNotes;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradeNotesTest extends TestCase

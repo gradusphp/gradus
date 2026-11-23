@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Decision;
+namespace Lockstep\Upgrade\Decision;
 
 /**
  * One way out of a decision: what the tool will do, and what it means for the app.

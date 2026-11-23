@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Setup;
+namespace Lockstep\Setup;
 
-use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Lockstep\Upgrade\UpgradeFailed;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 

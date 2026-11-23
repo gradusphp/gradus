@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\BaselineComparer;
-use LaravelUpgrader\Baseline\BaselineRecorder;
-use LaravelUpgrader\Baseline\Difference;
-use LaravelUpgrader\Baseline\FormLogin;
-use LaravelUpgrader\Baseline\LoginFailed;
-use LaravelUpgrader\Baseline\ResponseNormalizer;
-use LaravelUpgrader\Baseline\RouteDiscovery;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\BaselineComparer;
+use Lockstep\Baseline\BaselineRecorder;
+use Lockstep\Baseline\Difference;
+use Lockstep\Baseline\FormLogin;
+use Lockstep\Baseline\LoginFailed;
+use Lockstep\Baseline\ResponseNormalizer;
+use Lockstep\Baseline\RouteDiscovery;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
 use Symfony\Component\HttpClient\HttpClient;
 
 /**
@@ -49,7 +49,7 @@ final class BaselineVerifier
         }
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
             $url = $server->start($http);
             try {
                 $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
@@ -77,7 +77,7 @@ final class BaselineVerifier
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         $log = new AppLog($this->path);
         try {
-            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'lockstep']]);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
@@ -124,12 +124,12 @@ final class BaselineVerifier
         }
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null) {
                 if ($this->loginPassword === null || $this->loginPassword === '') {
-                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LARAVEL_UPGRADER_LOGIN_PASSWORD so it can be recorded again.');
+                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LOCKSTEP_LOGIN_PASSWORD so it can be recorded again.');
                 }
                 $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
             }
@@ -149,7 +149,7 @@ final class BaselineVerifier
      * (or kills it) would fail every page after it, so the server starts again for the others.
      *
      * @param array<string, string> $session
-     * @return array{array<string, \LaravelUpgrader\Baseline\Snapshot>, array<string, string>}
+     * @return array{array<string, \Lockstep\Baseline\Snapshot>, array<string, string>}
      */
     private function capturePages(AppServer $server, \Symfony\Contracts\HttpClient\HttpClientInterface $http, string &$url, array $session, Baseline $baseline): array
     {
@@ -182,13 +182,13 @@ final class BaselineVerifier
         $baseline = Baseline::load($this->baselineDir);
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
             $url = $server->start($http);
 
             $session = [];
             if ($baseline->login !== null) {
                 if ($this->loginPassword === null || $this->loginPassword === '') {
-                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LARAVEL_UPGRADER_LOGIN_PASSWORD so the upgrade can sign in too.');
+                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LOCKSTEP_LOGIN_PASSWORD so the upgrade can sign in too.');
                 }
                 try {
                     $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];

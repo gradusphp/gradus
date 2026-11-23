@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Audit\SecureReleaseChecker;
+use Lockstep\Audit\SecureReleaseChecker;
 use PHPUnit\Framework\TestCase;
 
 final class SecureReleaseCheckerTest extends TestCase

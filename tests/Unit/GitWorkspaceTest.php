@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\GitWorkspace;
-use LaravelUpgrader\Upgrade\Shell;
+use Lockstep\Upgrade\GitWorkspace;
+use Lockstep\Upgrade\Shell;
 use PHPUnit\Framework\TestCase;
 
 final class GitWorkspaceTest extends TestCase

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
 use Symfony\Component\Console\Application as SymfonyApplication;
 
@@ -12,7 +12,7 @@ final class Application extends SymfonyApplication
 
     public function __construct()
     {
-        parent::__construct('laravel-upgrader', self::VERSION);
+        parent::__construct('lockstep', self::VERSION);
 
         $this->addCommands([
             new AuditCommand(),

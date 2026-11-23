@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Agent;
+namespace Lockstep\Agent;
 
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;

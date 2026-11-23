@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Data\CatalogSynchronizer;
-use LaravelUpgrader\Project\ProjectInspector;
+use Lockstep\Data\CatalogSynchronizer;
+use Lockstep\Project\ProjectInspector;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectInspectorTest extends TestCase

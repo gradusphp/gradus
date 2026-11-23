@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
-use LaravelUpgrader\Upgrade\StepContext;
+use Lockstep\Upgrade\StepContext;
 
 /**
  * Laravel 9 removed the dispatch_now() helper and Bus::dispatchNow(): "Call to undefined function dispatch_now()".

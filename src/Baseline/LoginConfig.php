@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Baseline;
+namespace Lockstep\Baseline;
 
 /**
  * How to sign in before recording. Saved with the baseline so that

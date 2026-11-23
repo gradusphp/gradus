@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Process\Process;

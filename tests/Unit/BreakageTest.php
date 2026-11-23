@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\Breakage;
+use Lockstep\Upgrade\Breakage;
 use PHPUnit\Framework\TestCase;
 
 final class BreakageTest extends TestCase

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Audit\UpgradeStep;
+use Lockstep\Audit\UpgradeStep;
 
 /**
  * Where an upgrade run is, so a stopped run can resume (upgrade --resume) after the problem was fixed:
- * <path>/.laravel-upgrader/upgrade-state.json, never committed.
+ * <path>/.lockstep/upgrade-state.json, never committed.
  */
 final class UpgradeState
 {
@@ -42,7 +42,7 @@ final class UpgradeState
 
     public static function file(string $path): string
     {
-        return "{$path}/.laravel-upgrader/upgrade-state.json";
+        return "{$path}/.lockstep/upgrade-state.json";
     }
 
     public static function load(string $path): ?self
@@ -59,7 +59,7 @@ final class UpgradeState
 
     public function save(string $path): void
     {
-        \LaravelUpgrader\Baseline\TestUser::keepOutOfGit($path);
+        \Lockstep\Baseline\TestUser::keepOutOfGit($path);
         @mkdir(dirname(self::file($path)), 0700, true);
         file_put_contents(self::file($path), json_encode([
             'version' => 1,

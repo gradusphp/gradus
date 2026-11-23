@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
 use PhpParser\Node;
 use PhpParser\NodeTraverser;

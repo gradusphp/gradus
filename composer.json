@@ -1,10 +1,10 @@
 {
-    "name": "laravel-upgrader/cli",
+    "name": "lockstep/cli",
     "description": "Audit and upgrade legacy Laravel applications and their PHP version, step by step, with behavioral verification and your own AI agent.",
     "type": "project",
     "license": "FSL-1.1-ALv2",
     "keywords": ["laravel", "upgrade", "php", "security", "audit", "rector"],
-    "bin": ["bin/laravel-upgrader"],
+    "bin": ["bin/lockstep"],
     "require": {
         "php": "^8.2",
         "composer/metadata-minifier": "^1.0",
@@ -24,12 +24,12 @@
     },
     "autoload": {
         "psr-4": {
-            "LaravelUpgrader\\": "src/"
+            "Lockstep\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "LaravelUpgrader\\Tests\\": "tests/"
+            "Lockstep\\Tests\\": "tests/"
         }
     },
     "scripts": {

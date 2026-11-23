@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
-use LaravelUpgrader\Upgrade\StepContext;
+use Lockstep\Upgrade\StepContext;
 
 /**
  * Passport 12 no longer loads its migrations from vendor/ (its upgrade guide: publish them), and

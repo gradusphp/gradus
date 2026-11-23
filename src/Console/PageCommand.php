@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Upgrade\BaselineVerifier;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Upgrade\BaselineVerifier;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -33,7 +33,7 @@ final class PageCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $path = rtrim((string) (realpath((string) $input->getOption('path')) ?: $input->getOption('path')), '/');
-        $dir = "{$path}/.laravel-upgrader/baseline";
+        $dir = "{$path}/.lockstep/baseline";
         if (!is_file("{$dir}/baseline.json")) {
             $output->writeln('No baseline in this copy: nothing to compare the page with.');
 

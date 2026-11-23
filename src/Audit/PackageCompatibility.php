@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
 use Composer\MetadataMinifier\MetadataMinifier;
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
-use LaravelUpgrader\Project\Dependency;
+use Lockstep\Project\Dependency;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\BaselineComparer;
-use LaravelUpgrader\Baseline\Difference;
-use LaravelUpgrader\Baseline\ResponseNormalizer;
-use LaravelUpgrader\Baseline\RouteDiscovery;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\BaselineComparer;
+use Lockstep\Baseline\Difference;
+use Lockstep\Baseline\ResponseNormalizer;
+use Lockstep\Baseline\RouteDiscovery;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;

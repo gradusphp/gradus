@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Baseline;
+namespace Lockstep\Baseline;
 
 /**
  * Pages print today's date (headings, date pickers defaulting to today, "min" dates) and day counters ("since 402 days").

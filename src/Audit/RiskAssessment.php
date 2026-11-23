@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
-use LaravelUpgrader\Data\VersionCatalog;
+use Lockstep\Data\VersionCatalog;
 
 /**
  * Two separate scores, because they answer different questions:

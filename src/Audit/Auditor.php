@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
-use LaravelUpgrader\Project\PackageUsages;
-use LaravelUpgrader\Upgrade\Decision\Decision;
-use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
-use LaravelUpgrader\Upgrade\PackageReplacement;
+use Lockstep\Project\PackageUsages;
+use Lockstep\Upgrade\Decision\Decision;
+use Lockstep\Upgrade\Decision\DecisionCatalog;
+use Lockstep\Upgrade\PackageReplacement;
 
 use Composer\Semver\VersionParser;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Project\ProjectInspector;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Project\ProjectInspector;
 
 /**
  * Read-only audit: nothing in the project is modified or executed.

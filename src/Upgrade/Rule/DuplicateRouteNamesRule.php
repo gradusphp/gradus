@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\StepContext;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\StepContext;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -150,7 +150,7 @@ final class DuplicateRouteNamesRule implements CodeRule
         $marker = strrpos($result->output, '@@ROUTES@@');
         $routes = $marker !== false ? json_decode(substr($result->output, $marker + strlen('@@ROUTES@@')), true) : null;
         if (!is_array($routes)) {
-            throw new \LaravelUpgrader\Upgrade\UpgradeFailed("Could not list the app's routes:\n" . $result->tail());
+            throw new \Lockstep\Upgrade\UpgradeFailed("Could not list the app's routes:\n" . $result->tail());
         }
 
         return $routes;

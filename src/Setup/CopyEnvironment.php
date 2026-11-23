@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Setup;
+namespace Lockstep\Setup;
 
 /**
  * The copy's .env, written from the project's: the same app (APP_KEY, so encrypted data still reads; the database
@@ -50,7 +50,7 @@ final class CopyEnvironment
                 $out[] = "{$name}=" . self::quote($value);
             }
         }
-        file_put_contents($targetEnv, "# Written by laravel-upgrader init for a working copy: mail, queues and external services are off.\n" . rtrim(implode("\n", $out)) . "\n");
+        file_put_contents($targetEnv, "# Written by lockstep init for a working copy: mail, queues and external services are off.\n" . rtrim(implode("\n", $out)) . "\n");
         @chmod($targetEnv, 0600);
 
         return $blanked;

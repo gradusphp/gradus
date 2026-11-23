@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\UpgradeRunner;
+use Lockstep\Upgrade\UpgradeRunner;
 use PHPUnit\Framework\TestCase;
 
 final class NewerMajorTest extends TestCase

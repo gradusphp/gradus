@@ -1,4 +1,4 @@
-# laravel-upgrader
+# Lockstep
 
 Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
 
@@ -6,7 +6,7 @@ Audit and upgrade legacy Laravel applications **and** their PHP version, one saf
 
 ## Why
 
-Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. laravel-upgrader plans that path, checks every package against the target, lists known vulnerabilities, and runs each step with a behavioral check before moving on.
+Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. lockstep plans that path, checks every package against the target, lists known vulnerabilities, and runs each step with a behavioral check before moving on.
 
 - **Runs locally.** Your code never leaves your machine, except what your own AI agent sends to its provider.
 - **Bring your own agent.** AI work runs on your Claude, ChatGPT or Gemini plan or API key. The tool never sees your credentials.
@@ -16,21 +16,21 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 Requires PHP 8.2+, Composer and git. The app being upgraded can run on an older PHP: the tool finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**Single file (recommended).** Download `laravel-upgrader.phar` from the [latest release](../../releases/latest), check it against its `.sha256`, and put it on your `PATH`:
+**Single file (recommended).** Download `lockstep.phar` from the [latest release](../../releases/latest), check it against its `.sha256`, and put it on your `PATH`:
 
 ```bash
-chmod +x laravel-upgrader.phar && sudo mv laravel-upgrader.phar /usr/local/bin/laravel-upgrader
-laravel-upgrader --version
+chmod +x lockstep.phar && sudo mv lockstep.phar /usr/local/bin/lockstep
+lockstep --version
 ```
 
-On first run it unpacks itself once into `~/.cache/laravel-upgrader/`.
+On first run it unpacks itself once into `~/.cache/lockstep/`.
 
 **From source.**
 
 ```bash
-git clone <repo> laravel-upgrader && cd laravel-upgrader
+git clone <repo> lockstep && cd lockstep
 composer install
-bin/laravel-upgrader list                        # or build the phar: php -d phar.readonly=0 bin/build-phar
+bin/lockstep list                        # or build the phar: php -d phar.readonly=0 bin/build-phar
 ```
 
 ## Quick start
@@ -40,60 +40,60 @@ The tool works on a **copy** of the app, never on the project you develop in or 
 ```bash
 # 1. A working copy: git clone (pushing disabled), a .env with mail/queues/external services off,
 #    a copy of the database, vendor/, a baseline of the pages signed in as a test user, and the checks
-laravel-upgrader init ~/code/myapp --copy-database --php=8.1
+lockstep init ~/code/myapp --copy-database --php=8.1
 
 # 2. What it takes: plan, incompatible packages, vulnerabilities, decisions ahead (read-only)
-laravel-upgrader audit ~/code/myapp-upgrade --php=8.1
+lockstep audit ~/code/myapp-upgrade --php=8.1
 
 # 3. Upgrade on a new branch, one commit per change, verified after every step
-laravel-upgrader upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
+lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
 
 # 4. Paused for a decision, or stopped? Answer, or fix what it reports, then
-laravel-upgrader upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
+lockstep upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
 ```
 
-When it finishes, review the branch commit by commit (`.laravel-upgrader/review/` has the page diffs to look at), merge it, deploy the code, and only then switch the server's PHP.
+When it finishes, review the branch commit by commit (`.lockstep/review/` has the page diffs to look at), merge it, deploy the code, and only then switch the server's PHP.
 
 ## Commands
 
 ```bash
 # A working copy of a project, which is only read (see docs/first-run.md)
-laravel-upgrader init /path/to/app --copy-database --php=8.1
+lockstep init /path/to/app --copy-database --php=8.1
 
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
-laravel-upgrader audit /path/to/app --php=8.3            # --php = what production runs today
-laravel-upgrader audit /path/to/app --target=12           # stop at a given Laravel major
-laravel-upgrader audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
-laravel-upgrader audit /path/to/app -f markdown -o audit.md
-laravel-upgrader audit /path/to/app -f json               # for CI and agents
+lockstep audit /path/to/app --php=8.3            # --php = what production runs today
+lockstep audit /path/to/app --target=12           # stop at a given Laravel major
+lockstep audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
+lockstep audit /path/to/app -f markdown -o audit.md
+lockstep audit /path/to/app -f json               # for CI and agents
 
 # Client report (PDF/HTML): plain language, effort estimate, technical appendix
-laravel-upgrader audit /path/to/app -f pdf --lang=it \
+lockstep audit /path/to/app -f pdf --lang=it \
     --prepared-by="Your Agency" --client="Client Ltd" --logo=logo.png --rate=50
 
 # Behavioral baseline, on a working copy served locally or on staging (never production)
-laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+lockstep baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --login-user=test@example.com         # password asked, never saved
-laravel-upgrader baseline:record /path/to/copy --url=http://myapp.test \
+lockstep baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --create-test-user                    # the tool creates its own test user
-laravel-upgrader baseline:compare /path/to/copy           # exit code 1 if behavior broke
-laravel-upgrader test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
+lockstep baseline:compare /path/to/copy           # exit code 1 if behavior broke
+lockstep test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
 
 # Is the copy ready to upgrade? Exit code 1 when something must be fixed first (--json for agents)
-laravel-upgrader doctor /path/to/copy --php=8.3 --agent=claude
+lockstep doctor /path/to/copy --php=8.3 --agent=claude
 
 # Verify a change made elsewhere (a Laravel Shift PR, a colleague's branch) against its base
-laravel-upgrader verify /path/to/copy --base=main -o verify.md
+lockstep verify /path/to/copy --base=main -o verify.md
 
 # One page of the copy as the test user: status now and before the upgrade, the errors it logged
-laravel-upgrader page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
+lockstep page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
 
 # AI agents found on this machine
-laravel-upgrader agents
-laravel-upgrader agents --test=claude
+lockstep agents
+lockstep agents --test=claude
 
 # Refresh Laravel/PHP release data from endoflife.date
-laravel-upgrader data:sync
+lockstep data:sync
 ```
 
 The audit never modifies or executes the project: `composer audit` runs with `--no-plugins --no-scripts`. It contacts Packagist (package names and versions only).
@@ -101,18 +101,18 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 ## Upgrade
 
 ```bash
-laravel-upgrader upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
-laravel-upgrader upgrade /path/to/copy --php=8.3               # apply it on a new branch
-laravel-upgrader upgrade /path/to/copy --php=8.3 --target-php=8.4
+lockstep upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
+lockstep upgrade /path/to/copy --php=8.3               # apply it on a new branch
+lockstep upgrade /path/to/copy --php=8.3 --target-php=8.4
 ```
 
-Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `laravel-upgrader/laravel-<target>` and never pushes, pulls or touches remotes. Every change is its own commit:
+Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `lockstep/laravel-<target>` and never pushes, pulls or touches remotes. Every change is its own commit:
 
 1. **Before each Laravel step**, rules that need the old version (e.g. duplicate route names: the name keeps pointing to the route it resolves to today).
 2. **Dependencies**: `laravel/framework`, the packages the audit found incompatible, and the skeleton's tool versions (`data/skeleton.json`, so `phpunit` and `collision` agree), then one `composer update -W`. Composer never runs with `--no-security-blocking`, except for an intermediate major you explicitly asked to stop on.
 3. **Code rules** for each major crossed (Carbon 3 `diffIn*()`, PHPUnit 12 attributes, Laravel Excel 4 return types, PHP 8.5 `PDO::MYSQL_ATTR_*`). They edit the exact spots found through the PHP AST, so diffs stay minimal; what they find but cannot change safely is listed at the end.
 4. **PHP steps** resolve the lock for the lowest PHP of the step (`config.platform.php`) and check it installs on both versions, so the code can be deployed before the server switches PHP. A package that refuses the new PHP is unblocked by moving the direct requirement that pulls it in.
-5. **Verification after every step**: the app's tests, compared by name with the run before any change (only new failures count, and tests that silently stopped running are caught), and the baseline if one was recorded (the tool serves the app with the step's PHP and signs in with `$LARAVEL_UPGRADER_LOGIN_PASSWORD`).
+5. **Verification after every step**: the app's tests, compared by name with the run before any change (only new failures count, and tests that silently stopped running are caught), and the baseline if one was recorded (the tool serves the app with the step's PHP and signs in with `$LOCKSTEP_LOGIN_PASSWORD`).
 
 The run stops at the first regression and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
 
@@ -121,7 +121,7 @@ Some package majors need code changes no version bump can make, such as Livewire
 ### With your coding agent
 
 ```bash
-laravel-upgrader upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
+lockstep upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
 ```
 
 With `--agent`, what rules cannot do goes to your own agent, through its official CLI, on your plan or API key:
@@ -129,7 +129,7 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 - **Known migrations** the step crosses (Livewire 2 → 3): the agent gets the migration instructions and every place known to break.
 - **Regressions after a step**: the agent gets what broke, the page diffs, the errors the app logged, the failing tests and the packages that moved.
 
-The agent only edits files; Claude Code may also run the app's tests (with the step's PHP) to check its own work, and `laravel-upgrader page /the/page` to see a page as the test user (its status now and before the upgrade, the errors it logged; the password stays with the tool), besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
+The agent only edits files; Claude Code may also run the app's tests (with the step's PHP) to check its own work, and `lockstep page /the/page` to see a page as the test user (its status now and before the upgrade, the errors it logged; the password stays with the tool), besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or the tool's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Claude Code is also denied reading `.env` and the tool's folder.
 
 The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate) after every attempt.
 
@@ -137,15 +137,15 @@ The agent's word is never taken: the step is verified again (tests, baseline, co
 - **The packages' own upgrade notes.** For every package the step moved across a major, the sections of its `UPGRADE.md` between the old and the new major go with the task, so the agent follows the authors' list of breaking changes instead of guessing.
 - **Progress, not a fixed number of tries.** An attempt that leaves fewer problems and no new one is kept and committed ("progress: 140 → 60 problems left"), so a later attempt cannot spoil it. An attempt that does not is taken back, and the next one works on another cause. The run stops after `--agent-patience` attempts in a row without progress (default 2), or `--agent-attempts` in all (default 10). `--resume` picks up from the last progress.
 - **Quick checks.** After an attempt, the tests that failed run first; when none of them passes yet, the whole suite and the baseline are not run again for nothing.
-- **Lean on your plan.** Each attempt is one session of your agent, on your plan or API key, so the tool keeps it small: the task holds only the cause to fix and a line per other problem; the full report and the packages' notes are reference files (`.laravel-upgrader-brief/`) the agent opens only when it needs them. Claude Code runs without your MCP servers, plugins, hooks and slash commands (they more than doubled the context of every turn, measured), keeping the model you set. Every attempt prints its time and tokens, and the run ends with the total.
+- **Lean on your plan.** Each attempt is one session of your agent, on your plan or API key, so the tool keeps it small: the task holds only the cause to fix and a line per other problem; the full report and the packages' notes are reference files (`.lockstep-brief/`) the agent opens only when it needs them. Claude Code runs without your MCP servers, plugins, hooks and slash commands (they more than doubled the context of every turn, measured), keeping the model you set. Every attempt prints its time and tokens, and the run ends with the total.
 - The model is your agent's own setting (Claude Code's `model`, Codex's config): the tool never chooses one.
-- Only the final, fully verified state ends the step, as a commit of its own. Tasks and answers are kept in `.laravel-upgrader/agent/`.
+- Only the final, fully verified state ends the step, as a commit of its own. Tasks and answers are kept in `.lockstep/agent/`.
 
 ### Verify a change made elsewhere
 
 ```bash
 git checkout shift-12345            # a Laravel Shift pull request, a colleague's upgrade branch, a manual composer update
-laravel-upgrader verify . --base=main -o verify.md
+lockstep verify . --base=main -o verify.md
 ```
 
 `verify` checks a change the tool did not make, with the same checks as `upgrade`: it installs the base's lock and runs the tests there, then installs the change's lock and compares the tests by name (new failures, tests that stopped running), the baseline (recorded on the base; pages that already differ on the base are not blamed on the change), code still using an API the change's packages removed, and errors the app logged. It also catches a lock that does not install on the PHP the change claims to support. Nothing is committed; the copy ends on the branch it was on. `-o` writes the report as Markdown, ready to paste into the pull request.
@@ -154,10 +154,10 @@ laravel-upgrader verify . --base=main -o verify.md
 
 ```bash
 # fix what was reported, committed or not, then:
-laravel-upgrader upgrade /path/to/copy --resume [--agent=claude]
+lockstep upgrade /path/to/copy --resume [--agent=claude]
 ```
 
-The run's position is kept in `.laravel-upgrader/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
+The run's position is kept in `.lockstep/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
 
 ### Decisions: the tool never guesses on your product's choices
 
@@ -176,10 +176,10 @@ Options:
       · intervention/image 2 gets no more fixes, and it decodes the images users upload
 
 Recommended: upgrade — security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
-Choose with: laravel-upgrader upgrade --resume --decide=intervention-image=upgrade (or another option).
+Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade (or another option).
 ```
 
-- In a terminal the question is asked right there, the recommended option as default. With `-n`, in CI or from an agent, the run pauses and writes the same decision to `.laravel-upgrader/decision.json`; answer with `--decide=<id>=<option>` (several at once when a step has several).
+- In a terminal the question is asked right there, the recommended option as default. With `-n`, in CI or from an agent, the run pauses and writes the same decision to `.lockstep/decision.json`; answer with `--decide=<id>=<option>` (several at once when a step has several).
 - `audit` lists the decisions it can foresee, so you can answer them before the run starts.
 - Every answer is kept for `--resume`, written in the step's commit ("Decided by the owner") and in the final report, next to what was recommended.
 - Recommendations follow one order: security first (no unmaintained code that handles user input), then packages maintained by their authors over forks, then fewer changes users can see, then less code to change.
@@ -194,7 +194,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 9 | `fideloper/proxy` and `fruitcake/laravel-cors` removed: `TrustProxies` and the HTTP kernel point to the framework's middleware, `HEADER_X_FORWARDED_ALL` becomes the skeleton's header list |
 | Any step | `intervention/imagecache` (abandoned) removed: `Image::cache(function ($image) { … })` becomes a direct `intervention/image` call returning the same image data |
 | Any step | A dev package that holds PHPUnit below what the new major's dev tools need (`dms/phpunit-arraysubset-asserts` vs Collision 8) is removed; the tests that used it are fixed like any failing test |
-| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/laravel-upgrader`, never into the app |
+| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/lockstep`, never into the app |
 | Laravel steps | Removed and renamed Laravel APIs fixed with [rector-laravel](https://github.com/driftingly/rector-laravel), curated (`data/rector.json`): Swift → Symfony mail methods (9), `assertDeleted()` (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), `expectsJobs()`/`withoutEvents()` → fakes (10), spatial columns (11), `VerifyCsrfToken` → `PreventRequestForgery` (13). Its optional modernizations are left out, and so is its `dispatch_now()` → `dispatch_sync()`: `dispatch_sync()` serializes queued jobs, the tool's own rule keeps them in the process. `Request::get()` → `input()` is only proposed (`input()` also reads JSON bodies) |
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
 | Laravel 11 | Doctrine DBAL removed: code still on `getDoctrineSchemaManager()` and friends is found and migrated to the `Schema` facade (by the agent, with the instructions) |
@@ -237,9 +237,9 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 ## Behavioral baseline
 
-`baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.laravel-upgrader/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. The tool finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LARAVEL_UPGRADER_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
+`baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.lockstep/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. The tool finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LOCKSTEP_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
 
-**Test user created by the tool** (`--create-test-user`): the tool copies an existing active user with the most permissions (Spatie roles, admin flags or levels; or the one given with `--test-user-like=<id>`), so the copy inherits whatever columns, flags and roles the app relies on. It gets a standard identity, `laravel-upgrader@sandbox.invalid` / username `laravel-upgrader`, a **random** password (never a fixed one: a published default password would be an open admin login wherever a test user survived), no personal data and no two-factor secret. Candidates are tried until signing in actually works. The password is stored in `.laravel-upgrader/test-user.json` (mode 0600; the folder is added to `.git/info/exclude`), so `baseline:compare` and `upgrade` sign in without asking. The user and every row pointing to it are removed when `upgrade` completes, kept when it stops (to verify again), and removable any time with `test-user:remove`. It refuses to run when `APP_ENV=production`.
+**Test user created by the tool** (`--create-test-user`): the tool copies an existing active user with the most permissions (Spatie roles, admin flags or levels; or the one given with `--test-user-like=<id>`), so the copy inherits whatever columns, flags and roles the app relies on. It gets a standard identity, `lockstep@sandbox.invalid` / username `lockstep`, a **random** password (never a fixed one: a published default password would be an open admin login wherever a test user survived), no personal data and no two-factor secret. Candidates are tried until signing in actually works. The password is stored in `.lockstep/test-user.json` (mode 0600; the folder is added to `.git/info/exclude`), so `baseline:compare` and `upgrade` sign in without asking. The user and every row pointing to it are removed when `upgrade` completes, kept when it stops (to verify again), and removable any time with `test-user:remove`. It refuses to run when `APP_ENV=production`.
 
 The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database. Pending migrations in that copy are another common cause: run them on the copy before recording.
 
@@ -263,7 +263,7 @@ Before the first step, the baseline is recorded again on the current version: th
 
 ## Regression suite (developers)
 
-Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `laravel-upgrader/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
+Unit tests run in CI on PHP 8.2–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `lockstep/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
 
 ## Roadmap
 

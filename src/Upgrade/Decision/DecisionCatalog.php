@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Decision;
+namespace Lockstep\Upgrade\Decision;
 
 /**
  * Builds the decisions an upgrade can stop on: the known ones (data/decisions.json, matched on Composer's failure)

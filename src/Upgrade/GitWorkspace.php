@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 /**
  * The upgrade only ever works on a new local branch: it never pushes, pulls, fetches or touches remotes.
@@ -102,6 +102,6 @@ final class GitWorkspace
     {
         $this->hasIdentity ??= trim($this->shell->run(['git', 'config', 'user.email'], $this->path, 30)->output) !== '';
 
-        return $this->hasIdentity ? [] : ['-c', 'user.name=laravel-upgrader', '-c', 'user.email=laravel-upgrader@localhost'];
+        return $this->hasIdentity ? [] : ['-c', 'user.name=lockstep', '-c', 'user.email=lockstep@localhost'];
     }
 }

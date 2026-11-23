@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 /**
  * Code the target PHP compiles with deprecation warnings (an implicitly nullable parameter, "${var}"…), found with

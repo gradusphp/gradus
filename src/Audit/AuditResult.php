@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
-use LaravelUpgrader\Project\Project;
+use Lockstep\Project\Project;
 
 final class AuditResult
 {
     public ?RiskAssessment $risk = null;
-    /** @var list<\LaravelUpgrader\Upgrade\Decision\Decision> choices the upgrade will ask the owner for, known before it starts */
+    /** @var list<\Lockstep\Upgrade\Decision\Decision> choices the upgrade will ask the owner for, known before it starts */
     public array $decisions = [];
 
     /**

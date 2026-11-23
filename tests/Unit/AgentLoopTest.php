@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Agent\AgentAdapter;
-use LaravelUpgrader\Agent\AgentResult;
-use LaravelUpgrader\Audit\UpgradeStep;
-use LaravelUpgrader\Upgrade\AgentFixer;
-use LaravelUpgrader\Upgrade\AppLog;
-use LaravelUpgrader\Upgrade\Migration;
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\UpgradeState;
+use Lockstep\Agent\AgentAdapter;
+use Lockstep\Agent\AgentResult;
+use Lockstep\Audit\UpgradeStep;
+use Lockstep\Upgrade\AgentFixer;
+use Lockstep\Upgrade\AppLog;
+use Lockstep\Upgrade\Migration;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\UpgradeState;
 use PHPUnit\Framework\TestCase;
 
 final class AgentLoopTest extends TestCase
@@ -56,7 +56,7 @@ final class AgentLoopTest extends TestCase
 
     public function testStateSurvivesASaveAndLoad(): void
     {
-        $state = new UpgradeState('laravel-upgrader/laravel-13', 'main', '8.1', 13, false, [
+        $state = new UpgradeState('lockstep/laravel-13', 'main', '8.1', 13, false, [
             new UpgradeStep(UpgradeStep::PHP, '8.1', '8.2', 'why'),
             new UpgradeStep(UpgradeStep::LARAVEL, '9', '12', 'why', [10, 11]),
         ], 1, UpgradeState::VERIFY, ['names' => ['A::b'], 'failed' => []], ['/x'], ['commits' => ['abc first'], 'toReview' => [], 'notes' => []], ['livewire/livewire' => '2.12.6']);
@@ -143,7 +143,7 @@ final class AgentLoopTest extends TestCase
 
     public function testClaudeMayRunTheTestsAndNoOtherCommand(): void
     {
-        $claude = new \LaravelUpgrader\Agent\ClaudeCodeAdapter();
+        $claude = new \Lockstep\Agent\ClaudeCodeAdapter();
         $closed = $claude->argumentsFor('task', true);
         self::assertContains('Bash', $closed, 'no shell unless the tests are allowed');
         self::assertNotContains('--allowedTools', $closed);
@@ -155,15 +155,15 @@ final class AgentLoopTest extends TestCase
         self::assertContains('Read(./.env*)', $args);
         self::assertContains('Bash', $claude->argumentsFor('task', false), 'read-only runs never get a shell');
 
-        $claude->allowTestCommand(['/usr/bin/php', '/opt/lu/bin/laravel-upgrader', 'page', '--php=/usr/bin/php8.3']);
+        $claude->allowTestCommand(['/usr/bin/php', '/opt/lu/bin/lockstep', 'page', '--php=/usr/bin/php8.3']);
         $args = $claude->argumentsFor('task', true);
-        self::assertContains('Bash(/usr/bin/php /opt/lu/bin/laravel-upgrader page --php=/usr/bin/php8.3:*)', $args, 'the page view, beside the tests');
+        self::assertContains('Bash(/usr/bin/php /opt/lu/bin/lockstep page --php=/usr/bin/php8.3:*)', $args, 'the page view, beside the tests');
         self::assertContains('Bash(/usr/bin/php8.3 vendor/bin/phpunit:*)', $args);
     }
 
     public function testClaudeRunsLeanAndReportsItsTokens(): void
     {
-        $claude = new \LaravelUpgrader\Agent\ClaudeCodeAdapter();
+        $claude = new \Lockstep\Agent\ClaudeCodeAdapter();
         $args = $claude->argumentsFor('task', true);
         foreach (['--strict-mcp-config', '--disable-slash-commands', 'json'] as $flag) {
             self::assertContains($flag, $args);

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
 use Composer\Semver\VersionParser;
-use LaravelUpgrader\Data\VersionCatalog;
+use Lockstep\Data\VersionCatalog;
 
 /**
  * Orders PHP and Laravel upgrades so that every intermediate state is a

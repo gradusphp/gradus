@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
-use LaravelUpgrader\Upgrade\StepContext;
+use Lockstep\Upgrade\StepContext;
 
 /**
  * Laravel 9 ships trusted proxies and CORS itself; fideloper/proxy and fruitcake/laravel-cors are removed

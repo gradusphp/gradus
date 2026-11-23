@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Report;
+namespace Lockstep\Report;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Estimate\Estimate;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Estimate\Estimate;
 
 /** Stable machine-readable output: for CI, dashboards and AI agents driving the tool. */
 final class JsonReport

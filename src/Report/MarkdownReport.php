@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Report;
+namespace Lockstep\Report;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Audit\RiskAssessment;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Audit\RiskAssessment;
 
 /** A report meant to be shared: with a team, a client, or attached to a security review. */
 final class MarkdownReport
@@ -18,7 +18,7 @@ final class MarkdownReport
 
         $md[] = '# Upgrade audit — ' . basename($project->path);
         $md[] = '';
-        $md[] = '_Generated ' . $generatedAt->format('Y-m-d H:i') . ' by laravel-upgrader. Read-only: no project file was changed._';
+        $md[] = '_Generated ' . $generatedAt->format('Y-m-d H:i') . ' by lockstep. Read-only: no project file was changed._';
         $md[] = '';
         $md[] = '| | |';
         $md[] = '|---|---|';
@@ -72,7 +72,7 @@ final class MarkdownReport
             $md[] = '| Severity | Package | Advisory |';
             $md[] = '|---|---|---|';
             $advisories = $audit->security->advisories;
-            usort($advisories, static fn ($a, $b) => array_search($a->severity, \LaravelUpgrader\Audit\SecurityScanner::SEVERITIES, true) <=> array_search($b->severity, \LaravelUpgrader\Audit\SecurityScanner::SEVERITIES, true));
+            usort($advisories, static fn ($a, $b) => array_search($a->severity, \Lockstep\Audit\SecurityScanner::SEVERITIES, true) <=> array_search($b->severity, \Lockstep\Audit\SecurityScanner::SEVERITIES, true));
             foreach ($advisories as $advisory) {
                 $title = str_replace('|', '\|', $advisory->cve ? "{$advisory->cve}: {$advisory->title}" : $advisory->title);
                 $md[] = "| {$advisory->severity} | {$advisory->package} | " . ($advisory->link ? "[{$title}]({$advisory->link})" : $title) . ' |';

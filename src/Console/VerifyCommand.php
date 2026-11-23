@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Audit\UpgradePlanner;
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Project\ProjectInspector;
-use LaravelUpgrader\Upgrade\CopyLock;
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
-use LaravelUpgrader\Verify\ChangeVerifier;
+use Lockstep\Audit\UpgradePlanner;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Project\ProjectInspector;
+use Lockstep\Upgrade\CopyLock;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\UpgradeFailed;
+use Lockstep\Verify\ChangeVerifier;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,7 +34,7 @@ final class VerifyCommand extends Command
             ->addOption('php-after', null, InputOption::VALUE_REQUIRED, 'PHP the change runs on. Default: the lowest allowed by its composer.json')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.lockstep/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
             ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user if verify had to create it again')
@@ -65,7 +65,7 @@ final class VerifyCommand extends Command
             }
             $binaries[$m[1]] = $m[2];
         }
-        $baselineDir = $input->getOption('baseline-dir') ?? "{$path}/.laravel-upgrader/baseline";
+        $baselineDir = $input->getOption('baseline-dir') ?? "{$path}/.lockstep/baseline";
 
         $lock = new CopyLock($path);
         try {

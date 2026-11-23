@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Baseline\FormLogin;
-use LaravelUpgrader\Baseline\LoginConfig;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
+use Lockstep\Baseline\FormLogin;
+use Lockstep\Baseline\LoginConfig;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -24,7 +24,7 @@ final class TestUserTest extends TestCase
         TestUser::keepOutOfGit($dir); // idempotent
 
         self::assertSame('0600', substr(sprintf('%o', fileperms(TestUser::file($dir))), -4));
-        self::assertSame(1, substr_count((string) file_get_contents("{$dir}/.git/info/exclude"), '/.laravel-upgrader/'));
+        self::assertSame(1, substr_count((string) file_get_contents("{$dir}/.git/info/exclude"), '/.lockstep/'));
         self::assertSame('r4nd0m', TestUser::load($dir)?->password);
 
         TestUser::forget($dir);

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Agent\AgentAdapter;
+use Lockstep\Agent\AgentAdapter;
 
 /**
  * Hands what rules cannot fix to the user's own coding agent, then checks what it did. The agent only edits files:
@@ -15,9 +15,9 @@ final class AgentFixer
 {
     /** Never changed by the agent: dependencies are the tool's job, secrets and history are not the agent's. */
     /** Reference files for the agent (the full report, the packages' notes): read on demand, outside the prompt. */
-    public const BRIEF_DIR = '.laravel-upgrader-brief';
+    public const BRIEF_DIR = '.lockstep-brief';
 
-    private const FORBIDDEN = ['composer.json', 'composer.lock', '.env', 'vendor/', '.laravel-upgrader/', '.laravel-upgrader-brief/', '.git/', 'storage/', 'bootstrap/cache/', 'node_modules/', 'public/vendor/'];
+    private const FORBIDDEN = ['composer.json', 'composer.lock', '.env', 'vendor/', '.lockstep/', '.lockstep-brief/', '.git/', 'storage/', 'bootstrap/cache/', 'node_modules/', 'public/vendor/'];
     /** Allowed, but a person must look at them: they can hide a regression instead of fixing it. */
     private const SENSITIVE = ['tests/', 'database/migrations/', 'phpunit.xml', '.github/'];
 
@@ -48,7 +48,7 @@ final class AgentFixer
     {
         $problem .= $this->writeBrief($files);
         $this->attempt++;
-        $dir = "{$this->path}/.laravel-upgrader/agent";
+        $dir = "{$this->path}/.lockstep/agent";
         @mkdir($dir, 0700, true);
         $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($stepLabel)), '-');
         $task = "{$dir}/{$slug}-{$this->attempt}.md";
@@ -138,7 +138,7 @@ final class AgentFixer
             return '';
         }
         @mkdir($dir, 0700, true);
-        \LaravelUpgrader\Baseline\TestUser::keepOutOfGit($this->path);
+        \Lockstep\Baseline\TestUser::keepOutOfGit($this->path);
         $lines = [];
         foreach ($files as $name => $content) {
             $name = basename($name);
@@ -167,7 +167,7 @@ final class AgentFixer
     private ?array $pageCommand = null;
 
     /**
-     * Lets the agent open a page of the copy as the baseline's test user (laravel-upgrader page): the status now and
+     * Lets the agent open a page of the copy as the baseline's test user (lockstep page): the status now and
      * before the upgrade and the errors the app logged. It never gets the password.
      *
      * @param list<string> $command
@@ -198,7 +198,7 @@ final class AgentFixer
         return <<<MD
             # Upgrade task: {$stepLabel}
 
-            You are working on a disposable copy of a Laravel application that laravel-upgrader is upgrading.
+            You are working on a disposable copy of a Laravel application that lockstep is upgrading.
             The tool has already updated the dependencies (composer.json and composer.lock) and applied its own rules, each as a git commit.
             What is left needs code changes, and that is your job.
 
@@ -213,7 +213,7 @@ final class AgentFixer
             - Keep the behavior identical. The tool compares every page with a recording made before the upgrade, and runs the app's tests: change only what the new versions require, never texts, markup, features or validation.
             - Edit files only. Do not run git, composer, npm, artisan commands that write (migrations, cache, publish), or anything that touches the database, mail or the network.{$this->testsRule()}
             - Never edit or delete: {$forbidden}. Changes there are reverted.
-            - Do not read .env files or .laravel-upgrader/ (credentials and recorded data): everything you need is in this task.
+            - Do not read .env files or .lockstep/ (credentials and recorded data): everything you need is in this task.
             - Do not weaken, skip or delete tests to make them pass. If a test must change for the new API, keep what it checks.
             - Never add routes, pages or files only to make a recorded URL answer again: a URL served by a package that the new major no longer provides (its own assets, for example) is expected to go; say so in your summary.
             - Fix the cause in the app's code, the smallest change that works, in the style of the surrounding code.
@@ -343,7 +343,7 @@ final class AgentFixer
     /** The tool's own files and what the app writes while running are not the agent's changes. */
     private static function isRuntime(string $file): bool
     {
-        return str_starts_with($file, '.laravel-upgrader/') || str_starts_with($file, self::BRIEF_DIR . '/') || str_starts_with($file, 'storage/') || str_starts_with($file, 'bootstrap/cache/');
+        return str_starts_with($file, '.lockstep/') || str_starts_with($file, self::BRIEF_DIR . '/') || str_starts_with($file, 'storage/') || str_starts_with($file, 'bootstrap/cache/');
     }
 
     /** @param list<string> $prefixes */

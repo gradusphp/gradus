@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Estimate;
+namespace Lockstep\Estimate;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Audit\UpgradeStep;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Audit\UpgradeStep;
 
 /**
  * Turns an audit into an indicative effort range per phase, from tunable

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Audit\UpgradePlanner;
-use LaravelUpgrader\Baseline\RouteDiscovery;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Project\ProjectInspector;
-use LaravelUpgrader\Setup\CopyEnvironment;
-use LaravelUpgrader\Setup\DatabaseCopy;
-use LaravelUpgrader\Setup\RouteParameters;
-use LaravelUpgrader\Setup\WorkingCopy;
-use LaravelUpgrader\Upgrade\AppServer;
-use LaravelUpgrader\Upgrade\Composer;
-use LaravelUpgrader\Upgrade\PhpBinaries;
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Lockstep\Audit\UpgradePlanner;
+use Lockstep\Baseline\RouteDiscovery;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Project\ProjectInspector;
+use Lockstep\Setup\CopyEnvironment;
+use Lockstep\Setup\DatabaseCopy;
+use Lockstep\Setup\RouteParameters;
+use Lockstep\Setup\WorkingCopy;
+use Lockstep\Upgrade\AppServer;
+use Lockstep\Upgrade\Composer;
+use Lockstep\Upgrade\PhpBinaries;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\UpgradeFailed;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -60,7 +60,7 @@ final class InitCommand extends Command
             return self::INVALID;
         }
         $target = (string) ($input->getOption('into') ?? $source . '-upgrade');
-        $io->title('Laravel Upgrader — init');
+        $io->title('Lockstep — init');
         $io->writeln("Project (only read): <info>{$source}</info>");
         $io->writeln("Working copy:        <info>{$target}</info>");
 
@@ -136,7 +136,7 @@ final class InitCommand extends Command
         $io->section('Checks');
         $this->getApplication()?->find('doctor')->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
 
-        $io->success("The working copy is ready. Next:\n  laravel-upgrader audit {$target} --php={$php}\n  laravel-upgrader upgrade {$target} --php={$php} --agent=claude");
+        $io->success("The working copy is ready. Next:\n  lockstep audit {$target} --php={$php}\n  lockstep upgrade {$target} --php={$php} --agent=claude");
 
         return self::SUCCESS;
     }
@@ -201,7 +201,7 @@ final class InitCommand extends Command
             $record->setInteractive(false);
             $code = $this->getApplication()?->find('baseline:record')->run($record, $output);
             if ($code !== 0) {
-                throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run laravel-upgrader baseline:record on the copy.');
+                throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run lockstep baseline:record on the copy.');
             }
         } finally {
             $server->stop();

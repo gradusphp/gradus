@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Data\CatalogSynchronizer;
-use LaravelUpgrader\Data\VersionCatalog;
+use Lockstep\Data\CatalogSynchronizer;
+use Lockstep\Data\VersionCatalog;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -23,7 +23,7 @@ final class DataSyncCommand extends Command
         $current = is_file($file) ? $file : VersionCatalog::bundledFile();
         $old = json_decode((string) @file_get_contents($current), true);
 
-        $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+        $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
         $data = (new CatalogSynchronizer($http))->build();
         @mkdir(dirname($file), 0755, true);
         file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");

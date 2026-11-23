@@ -4,9 +4,9 @@
 declare(strict_types=1);
 
 /*
- * Builds build/laravel-upgrader.phar: one file with the tool and its production dependencies.
+ * Builds build/lockstep.phar: one file with the tool and its production dependencies.
  *   php -d phar.readonly=0 bin/build-phar [version]
- * The version (default: git describe) is shown by `laravel-upgrader --version`.
+ * The version (default: git describe) is shown by `lockstep --version`.
  */
 
 if (ini_get('phar.readonly')) {
@@ -19,7 +19,7 @@ $version = $argv[1] ?? trim((string) shell_exec('git -C ' . escapeshellarg($root
 $version = ltrim($version, 'v');
 $build = "{$root}/build";
 $stage = "{$build}/stage";
-$phar = "{$build}/laravel-upgrader.phar";
+$phar = "{$build}/lockstep.phar";
 
 $run = static function (array $command, string $cwd): void {
     $line = implode(' ', array_map('escapeshellarg', $command));
@@ -32,7 +32,7 @@ $run = static function (array $command, string $cwd): void {
 
 $run(['rm', '-rf', $stage, $phar], $root);
 @mkdir($stage, 0755, true);
-foreach (['src', 'data', 'bin/laravel-upgrader', 'composer.json', 'composer.lock', 'LICENSE.md'] as $item) {
+foreach (['src', 'data', 'bin/lockstep', 'composer.json', 'composer.lock', 'LICENSE.md'] as $item) {
     @mkdir(dirname("{$stage}/{$item}"), 0755, true);
     $run(['cp', '-R', "{$root}/{$item}", "{$stage}/{$item}"], $root);
 }
@@ -52,16 +52,16 @@ foreach ($files as $file) {
     }
     $archive->addFile($file->getPathname(), $relative);
 }
-$bin = (string) file_get_contents("{$stage}/bin/laravel-upgrader");
-$archive->addFromString('bin/laravel-upgrader', preg_replace('/^#!.*\n/', '', $bin));
+$bin = (string) file_get_contents("{$stage}/bin/lockstep");
+$archive->addFromString('bin/lockstep', preg_replace('/^#!.*\n/', '', $bin));
 // Dependencies such as Dompdf use realpath(), which does not work inside a phar: the stub unpacks the phar once per
-// build into the user's cache (~/.cache/laravel-upgrader/<hash>) and runs from there.
+// build into the user's cache (~/.cache/lockstep/<hash>) and runs from there.
 $archive->setStub(<<<'STUB'
 #!/usr/bin/env php
 <?php
-Phar::mapPhar('laravel-upgrader.phar');
+Phar::mapPhar('lockstep.phar');
 $base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
-$dir = $base . '/laravel-upgrader/' . substr(hash_file('sha256', __FILE__), 0, 16);
+$dir = $base . '/lockstep/' . substr(hash_file('sha256', __FILE__), 0, 16);
 if (!is_file($dir . '/.complete')) {
     @mkdir(dirname($dir), 0700, true);
     $tmp = $dir . '.' . getmypid();
@@ -77,7 +77,7 @@ if (!is_file($dir . '/.complete')) {
         }
     }
 }
-require $dir . '/bin/laravel-upgrader';
+require $dir . '/bin/lockstep';
 __HALT_COMPILER();
 STUB);
 $archive->compressFiles(Phar::GZ);

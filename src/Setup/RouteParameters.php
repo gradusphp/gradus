@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Setup;
+namespace Lockstep\Setup;
 
-use LaravelUpgrader\Baseline\Route;
+use Lockstep\Baseline\Route;
 
 /**
  * Values for the required parameters of the app's GET routes, so the baseline records /contacts/{contact} too: the

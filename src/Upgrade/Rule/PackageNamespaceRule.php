@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Rule;
+namespace Lockstep\Upgrade\Rule;
 
-use LaravelUpgrader\Upgrade\StepContext;
+use Lockstep\Upgrade\StepContext;
 
 /**
  * A package whose new major moved its namespace (laravel-debugbar 4: Barryvdh\Debugbar → Fruitcake\LaravelDebugbar):

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Agent;
+namespace Lockstep\Agent;
 
 /**
  * A coding agent the user already has installed and signed in to.

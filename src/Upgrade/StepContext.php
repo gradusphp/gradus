@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Audit\UpgradeStep;
+use Lockstep\Audit\UpgradeStep;
 
 /** What a rule needs to know about the step being applied. */
 final class StepContext

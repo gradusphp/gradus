@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Audit\PackageCompatibility;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Project\Dependency;
+use Lockstep\Audit\PackageCompatibility;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Project\Dependency;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 

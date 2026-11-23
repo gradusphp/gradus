@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Report\Client;
+namespace Lockstep\Report\Client;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Audit\RiskAssessment;
-use LaravelUpgrader\Audit\SecurityScanner;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Estimate\Estimate;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Audit\RiskAssessment;
+use Lockstep\Audit\SecurityScanner;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Estimate\Estimate;
 
 /**
  * A report for non-technical readers (the app owner, a manager, a client):

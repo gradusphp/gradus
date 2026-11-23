@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\LoginFailed;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
+use Lockstep\Baseline\LoginFailed;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;

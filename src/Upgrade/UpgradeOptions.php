@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Agent\AgentAdapter;
+use Lockstep\Agent\AgentAdapter;
 
 final class UpgradeOptions
 {
@@ -30,7 +30,7 @@ final class UpgradeOptions
         /** Agent attempts per step at most. */
         public readonly int $agentAttempts = 10,
         public readonly int $agentTimeout = 1800,
-        /** Continue a stopped run from .laravel-upgrader/upgrade-state.json. */
+        /** Continue a stopped run from .lockstep/upgrade-state.json. */
         public readonly bool $resume = false,
         /** A package with no release for the new major is kept as a local fork (packages/), its Laravel constraint widened. */
         public readonly bool $forkUnmaintained = false,

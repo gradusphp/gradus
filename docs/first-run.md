@@ -23,13 +23,13 @@ On macOS with Homebrew: `brew install shivammathur/php/php@8.1 shivammathur/php/
 **Checking it all.** `init` checks git, Composer and the database tools before it starts. At the end it runs `doctor`, which checks, for **every PHP in the plan**: that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. Run it again any time:
 
 ```bash
-laravel-upgrader doctor ~/code/myapp-upgrade --php=8.1
+lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
 ## 1. Make the working copy
 
 ```bash
-laravel-upgrader init ~/code/myapp --copy-database --php=8.1
+lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
 `--php` is the PHP your production server runs today. `init` only **reads** `~/code/myapp`, and does this:
@@ -40,7 +40,7 @@ laravel-upgrader init ~/code/myapp --copy-database --php=8.1
 | `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `APP_KEY` is kept: encrypted data must still read. Values are never printed. |
 | Database | With `--copy-database`, the project's database is dumped and loaded into `<database>_upgrade` (`--db-database` to name it). The project's database is only read; an existing database is never overwritten. Without the option, pass `--db-database=<an existing copy>`: the copy never uses the project's own database. |
 | Dependencies | `composer install` from the project's lock, with the PHP you gave. |
-| Baseline | The pages the app answers today, recorded to compare after every step. `init` finds the login page (`/login`, or `--login-url`), creates a **test user** (`laravel-upgrader@sandbox.invalid`) as a copy of a privileged user of the copied database, with a random password kept in `.laravel-upgrader/test-user.json`, and signs in with it. Route parameters (`/contacts/{contact}`) take the first row of their table; pages it cannot fill are skipped. |
+| Baseline | The pages the app answers today, recorded to compare after every step. `init` finds the login page (`/login`, or `--login-url`), creates a **test user** (`lockstep@sandbox.invalid`) as a copy of a privileged user of the copied database, with a random password kept in `.lockstep/test-user.json`, and signs in with it. Route parameters (`/contacts/{contact}`) take the first row of their table; pages it cannot fill are skipped. |
 | Checks | `doctor` runs: git, lock, PHP binaries, `.env`, database, tests, baseline. Fix what it marks ✗ before upgrading. |
 
 If a step fails, `init` says why and keeps what it did; fix the cause and run it again into a new folder.
@@ -48,7 +48,7 @@ If a step fails, `init` says why and keeps what it did; fix the cause and run it
 ## 2. Look at the plan
 
 ```bash
-laravel-upgrader audit ~/code/myapp-upgrade --php=8.1
+lockstep audit ~/code/myapp-upgrade --php=8.1
 ```
 
 Read-only. It shows the steps (Laravel majors without secure releases are merged into the next one; PHP moves where the framework allows), the packages that block, known vulnerabilities, and the **decisions** it can already see (a package with no release for the target, for example). You can answer those now: the audit prints the `--decide` options.
@@ -56,10 +56,10 @@ Read-only. It shows the steps (Laravel majors without secure releases are merged
 ## 3. Upgrade
 
 ```bash
-laravel-upgrader upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
+lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 ```
 
-On a new branch `laravel-upgrader/laravel-13`, one commit per change. For each step:
+On a new branch `lockstep/laravel-13`, one commit per change. For each step:
 
 1. **Dependencies.** Composer, with packages moved to the major that supports the target, abandoned ones replaced by their successor, and packages that block a secure lock handled.
 2. **Rules.** Deterministic code changes, each its own commit: Carbon 3, PHPUnit attributes, removed Laravel APIs, PHP deprecations with Rector, and more (the README lists them).
@@ -73,7 +73,7 @@ Without `--agent`, the run stops where code needs changes and says what; you fix
 Some choices are yours: a package with no release for the new Laravel (fork it locally, replace it, or remove it), a secure release that needs a newer PHP, a feature the agent cannot keep identical. The tool explains what it found, lists the options with what each changes, and recommends one:
 
 ```bash
-laravel-upgrader upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
+lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
 ```
 
 In a terminal it asks right there instead.
@@ -88,14 +88,14 @@ It says why, and every commit made so far stays on the branch. The common causes
 
 ## 4. Review and ship
 
-At the end, the summary lists what to review: decisions you made, packages forked, agent commits, page differences to look at (`.laravel-upgrader/review/`), and deprecations left for the next PHP.
+At the end, the summary lists what to review: decisions you made, packages forked, agent commits, page differences to look at (`.lockstep/review/`), and deprecations left for the next PHP.
 
 ```bash
 cd ~/code/myapp-upgrade
-git log --oneline main..laravel-upgrader/laravel-13
+git log --oneline main..lockstep/laravel-13
 ```
 
-Read the branch commit by commit, like a colleague's pull request. Then bring it to your project (`git fetch ~/code/myapp-upgrade laravel-upgrader/laravel-13` from the project), deploy the code, and switch the servers' PHP with that deploy, as the summary says.
+Read the branch commit by commit, like a colleague's pull request. Then bring it to your project (`git fetch ~/code/myapp-upgrade lockstep/laravel-13` from the project), deploy the code, and switch the servers' PHP with that deploy, as the summary says.
 
 ## Trying the upgraded copy in a browser
 

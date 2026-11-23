@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Data;
+namespace Lockstep\Data;
 
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 

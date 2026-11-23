@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Baseline;
+namespace Lockstep\Baseline;
 
 /**
  * The recorded behavior of an application: its route table and the

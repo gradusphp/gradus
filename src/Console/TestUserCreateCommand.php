@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\LoginFailed;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
+use Lockstep\Baseline\LoginFailed;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -39,12 +39,12 @@ final class TestUserCreateCommand extends Command
             return self::INVALID;
         }
         if (TestUser::load($path) !== null) {
-            $io->error('A test user already exists for this copy (.laravel-upgrader/test-user.json): remove it first with test-user:remove.');
+            $io->error('A test user already exists for this copy (.lockstep/test-user.json): remove it first with test-user:remove.');
 
             return self::FAILURE;
         }
         try {
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
             $user = (new TestUserManager($path, (string) $input->getOption('php-binary')))->create(
                 $input->getOption('test-user-like'),
                 TestUserManager::signInCheck($http, rtrim((string) $input->getOption('url'), '/'), (string) $input->getOption('login-url')),
@@ -55,7 +55,7 @@ final class TestUserCreateCommand extends Command
 
             return self::FAILURE;
         }
-        $io->success("Test user {$user->email} ready (copy of user #{$user->templateId}); password in .laravel-upgrader/test-user.json. Remove it with test-user:remove.");
+        $io->success("Test user {$user->email} ready (copy of user #{$user->templateId}); password in .lockstep/test-user.json. Remove it with test-user:remove.");
 
         return self::SUCCESS;
     }

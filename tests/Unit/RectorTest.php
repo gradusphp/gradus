@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\DeprecationScan;
-use LaravelUpgrader\Upgrade\RectorRunner;
+use Lockstep\Upgrade\DeprecationScan;
+use Lockstep\Upgrade\RectorRunner;
 use PHPUnit\Framework\TestCase;
 
 final class RectorTest extends TestCase

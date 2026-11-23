@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Baseline\Difference;
-use LaravelUpgrader\Verify\ChangeVerifier;
-use LaravelUpgrader\Verify\VerifyResult;
+use Lockstep\Baseline\Difference;
+use Lockstep\Verify\ChangeVerifier;
+use Lockstep\Verify\VerifyResult;
 use PHPUnit\Framework\TestCase;
 
 final class VerifyTest extends TestCase

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Audit\UpgradePlanner;
-use LaravelUpgrader\Audit\UpgradeStep;
-use LaravelUpgrader\Data\VersionCatalog;
+use Lockstep\Audit\UpgradePlanner;
+use Lockstep\Audit\UpgradeStep;
+use Lockstep\Data\VersionCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradePlannerTest extends TestCase

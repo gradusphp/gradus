@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 /**
  * A package major whose upgrade needs code changes no version bump can make (data/migrations.json).

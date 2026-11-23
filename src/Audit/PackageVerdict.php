@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Audit;
+namespace Lockstep\Audit;
 
-use LaravelUpgrader\Project\Dependency;
+use Lockstep\Project\Dependency;
 
 final class PackageVerdict
 {

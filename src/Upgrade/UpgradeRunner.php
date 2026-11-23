@@ -2,41 +2,41 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
-use LaravelUpgrader\Audit\PackageCompatibility;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Audit\SecureReleaseChecker;
-use LaravelUpgrader\Audit\UpgradePlanner;
-use LaravelUpgrader\Audit\UpgradeStep;
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\Difference;
-use LaravelUpgrader\Baseline\LoginFailed;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Project\Dependency;
-use LaravelUpgrader\Project\Project;
-use LaravelUpgrader\Project\PackageUsages;
-use LaravelUpgrader\Project\ProjectInspector;
-use LaravelUpgrader\Upgrade\Decision\Decision;
-use LaravelUpgrader\Upgrade\Decision\DecisionCatalog;
-use LaravelUpgrader\Upgrade\Decision\DecisionOption;
-use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
-use LaravelUpgrader\Upgrade\Rule\CarbonDiffInRule;
-use LaravelUpgrader\Upgrade\Rule\CodeRule;
-use LaravelUpgrader\Upgrade\Rule\DispatchNowRule;
-use LaravelUpgrader\Upgrade\Rule\DuplicateRouteNamesRule;
-use LaravelUpgrader\Upgrade\Rule\LaravelExcel4Rule;
-use LaravelUpgrader\Upgrade\Rule\InterventionImageCacheRule;
-use LaravelUpgrader\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
-use LaravelUpgrader\Upgrade\Rule\PackageNamespaceRule;
-use LaravelUpgrader\Upgrade\Rule\PassportMigrationsRule;
-use LaravelUpgrader\Upgrade\Rule\RawExpressionQueriesRule;
-use LaravelUpgrader\Upgrade\Rule\PdoMysqlConstantsRule;
-use LaravelUpgrader\Upgrade\Rule\PhpUnitAttributesRule;
-use LaravelUpgrader\Upgrade\Rule\TranslationKeysRule;
-use LaravelUpgrader\Upgrade\Rule\VendorReturnTypesRule;
+use Lockstep\Audit\PackageCompatibility;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Audit\SecureReleaseChecker;
+use Lockstep\Audit\UpgradePlanner;
+use Lockstep\Audit\UpgradeStep;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\Difference;
+use Lockstep\Baseline\LoginFailed;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Project\Dependency;
+use Lockstep\Project\Project;
+use Lockstep\Project\PackageUsages;
+use Lockstep\Project\ProjectInspector;
+use Lockstep\Upgrade\Decision\Decision;
+use Lockstep\Upgrade\Decision\DecisionCatalog;
+use Lockstep\Upgrade\Decision\DecisionOption;
+use Lockstep\Upgrade\Decision\NeedsDecision;
+use Lockstep\Upgrade\Rule\CarbonDiffInRule;
+use Lockstep\Upgrade\Rule\CodeRule;
+use Lockstep\Upgrade\Rule\DispatchNowRule;
+use Lockstep\Upgrade\Rule\DuplicateRouteNamesRule;
+use Lockstep\Upgrade\Rule\LaravelExcel4Rule;
+use Lockstep\Upgrade\Rule\InterventionImageCacheRule;
+use Lockstep\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use Lockstep\Upgrade\Rule\PackageNamespaceRule;
+use Lockstep\Upgrade\Rule\PassportMigrationsRule;
+use Lockstep\Upgrade\Rule\RawExpressionQueriesRule;
+use Lockstep\Upgrade\Rule\PdoMysqlConstantsRule;
+use Lockstep\Upgrade\Rule\PhpUnitAttributesRule;
+use Lockstep\Upgrade\Rule\TranslationKeysRule;
+use Lockstep\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -121,11 +121,11 @@ final class UpgradeRunner
                 $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
                 $this->state->save($path);
                 if (!$e instanceof NeedsDecision) {
-                    $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: laravel-upgrader upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
+                    $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: lockstep upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
                 }
             }
             if (TestUser::load($path) !== null) {
-                $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: laravel-upgrader test-user:remove';
+                $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: lockstep test-user:remove';
             }
             if (($this->agentUsage['attempts'] ?? 0) > 0) {
                 $this->notes[] = $this->agentUsageNote();
@@ -175,7 +175,7 @@ final class UpgradeRunner
         }
         $this->target = $target;
 
-        $this->io->title('Laravel Upgrader — upgrade' . ($options->resume ? ' (resumed)' : ''));
+        $this->io->title('Lockstep — upgrade' . ($options->resume ? ' (resumed)' : ''));
         $this->io->definitionList(
             ['Project' => $path],
             ['From' => $options->resume ? "Laravel {$previous->steps[0]->from} on PHP {$currentPhp} (now Laravel {$project->laravelInstalled})" : "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
@@ -227,7 +227,7 @@ final class UpgradeRunner
             throw new UpgradeFailed($reason);
         }
         $this->tests = $runTests ? $tests : null;
-        $this->verifier = new BaselineVerifier($path, $options->baselineDir ?? "{$path}/.laravel-upgrader/baseline", $options->loginPassword);
+        $this->verifier = new BaselineVerifier($path, $options->baselineDir ?? "{$path}/.lockstep/baseline", $options->loginPassword);
         if (!$options->dryRun && ($email = $this->verifier->ensureTestUser($this->binaries->for($options->resume ? $previous->phpAfterDone() : $currentPhp))) !== null) {
             $this->io->writeln("Test user {$email} created again, so the baseline can sign in (it is removed when the upgrade completes).");
         }
@@ -249,7 +249,7 @@ final class UpgradeRunner
             return $this->runSteps($previous->stoppedIn === UpgradeState::VERIFY);
         }
 
-        $branch = $options->branch ?? 'laravel-upgrader/laravel-' . $target;
+        $branch = $options->branch ?? 'lockstep/laravel-' . $target;
         if ($this->git->branchExists($branch)) {
             throw new UpgradeFailed("Branch {$branch} already exists: delete it or pass --branch.");
         }
@@ -292,12 +292,12 @@ final class UpgradeRunner
             }
             if ($persistent !== []) {
                 // The whole diff of each page, where the person deciding (re-record, exclude, or fix) can read it.
-                @mkdir("{$path}/.laravel-upgrader", 0700, true);
-                @file_put_contents("{$path}/.laravel-upgrader/preflight-differences.md", "# Pages that differ from the baseline before any change\n\n" . implode("\n\n", array_map(
+                @mkdir("{$path}/.lockstep", 0700, true);
+                @file_put_contents("{$path}/.lockstep/preflight-differences.md", "# Pages that differ from the baseline before any change\n\n" . implode("\n\n", array_map(
                     static fn (Difference $d) => "## {$d->subject}\n\n{$d->message}\n\n```diff\n" . implode("\n", array_slice($d->diff, 0, 200)) . "\n```", $persistent)));
                 throw new UpgradeFailed("Before any change, these pages already differ from the baseline (twice in a row):\n- "
                     . implode("\n- ", array_slice(array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}" . ($d->diff !== [] ? ' e.g. ' . trim((string) current(array_filter($d->diff, static fn (string $l) => $l !== '' && ($l[0] === '-' || $l[0] === '+')))) : ''), $persistent), 0, 10))
-                    . "\nThe full differences are in .laravel-upgrader/preflight-differences.md. Re-record the baseline with baseline:record (or exclude pages that change on their own), so that differences after each step mean something.");
+                    . "\nThe full differences are in .lockstep/preflight-differences.md. Re-record the baseline with baseline:record (or exclude pages that change on their own), so that differences after each step mean something.");
             }
             $this->unstable = array_keys($first);
             if ($this->unstable !== []) {
@@ -532,7 +532,7 @@ final class UpgradeRunner
                     if ($e->fixable && $this->fixer !== null) {
                         $why = $stalled >= $this->options->agentPatience ? "{$stalled} attempt(s) in a row without progress" : "{$attempts} attempt(s), the limit (--agent-attempts)";
                         $left = $now !== null ? "\n\nWhat is left, by cause:\n" . implode("\n", array_map(static fn (array $c) => '- ' . $c['cause'] . ' (' . count($c['items']) . ')', array_slice($now->causes(), 0, 10))) : '';
-                        throw new UpgradeFailed("{$e->getMessage()}\n\n{$this->fixer->label()} stopped after {$why}: see .laravel-upgrader/agent/ for its tasks and answers.{$left}\n\nThe progress it made is committed; run upgrade --resume to continue (--agent-attempts, --agent-patience give it more room).", $e->details, true, $now);
+                        throw new UpgradeFailed("{$e->getMessage()}\n\n{$this->fixer->label()} stopped after {$why}: see .lockstep/agent/ for its tasks and answers.{$left}\n\nThe progress it made is committed; run upgrade --resume to continue (--agent-attempts, --agent-patience give it more room).", $e->details, true, $now);
                     }
                     throw $e;
                 }
@@ -551,11 +551,11 @@ final class UpgradeRunner
 
         $changed = array_values(array_unique($changed));
         if ($changed !== []) {
-            $sha = $this->commit("{$step->label()}: code changes by {$this->fixer->label()}\n\nVerified by laravel-upgrader (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
+            $sha = $this->commit("{$step->label()}: code changes by {$this->fixer->label()}\n\nVerified by lockstep (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
             $this->toReview[] = "Commit {$sha}: code written by {$this->fixer->label()} — verified, but read it like any other change.";
         }
         if ($this->git->hasChanges()) {
-            $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by laravel-upgrader.");
+            $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by lockstep.");
         }
     }
 
@@ -584,12 +584,12 @@ final class UpgradeRunner
             . "\n\nThe full report (page diffs, the errors the app logged, every failing test) is in report.md: look up only what this cause needs.", $report];
     }
 
-    /** The command that runs this tool: the .phar, or bin/laravel-upgrader from a checkout. */
+    /** The command that runs this tool: the .phar, or bin/lockstep from a checkout. */
     private static function toolEntry(): string
     {
         $phar = \Phar::running(false);
 
-        return $phar !== '' ? $phar : dirname(__DIR__, 2) . '/bin/laravel-upgrader';
+        return $phar !== '' ? $phar : dirname(__DIR__, 2) . '/bin/lockstep';
     }
 
     /** The quick check covers it all: only test failures, not too many to filter on. */
@@ -917,8 +917,8 @@ final class UpgradeRunner
             $this->commit("{$step->label()}: deprecated code fixed by Rector\n\nCompatibility rules only (data/rector.json): {$summary}\nFiles:\n- " . implode("\n- ", $applied['files']), $applied['files']);
         }
         if ($proposed['files'] !== []) {
-            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
-            $file = '.laravel-upgrader/rector-proposed-php' . $step->to . '.diff';
+            @mkdir("{$this->path}/.lockstep", 0700, true);
+            $file = '.lockstep/rector-proposed-php' . $step->to . '.diff';
             file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
             $this->toReview[] = sprintf('Rector proposes %d more change(s) for PHP %s deprecations that can change behavior (%s), not applied: review %s and apply what fits.',
                 count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
@@ -1008,8 +1008,8 @@ final class UpgradeRunner
             $this->commit("{$step->label()}: renamed and removed Laravel APIs, by rector-laravel\n\nRemovals and renames only (data/rector.json): {$summary}\nFiles:\n- " . implode("\n- ", $applied['files']), $applied['files']);
         }
         if ($proposed['files'] !== []) {
-            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
-            $file = '.laravel-upgrader/rector-proposed-laravel' . $step->to . '.diff';
+            @mkdir("{$this->path}/.lockstep", 0700, true);
+            $file = '.lockstep/rector-proposed-laravel' . $step->to . '.diff';
             file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
             $this->toReview[] = sprintf('rector-laravel proposes %d change(s) for Laravel %s that can change behavior (%s), not applied: review %s.',
                 count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
@@ -1490,19 +1490,19 @@ final class UpgradeRunner
         $errors = array_filter($differences, static fn (Difference $d) => $d->severity === Difference::ERROR);
         $warnings = array_filter($differences, static fn (Difference $d) => $d->severity === Difference::WARNING);
         // Each changed page is listed once, at the step where it first changed; its diffs, step by step, are kept
-        // in .laravel-upgrader/review/ so they can be read after the run (the test user may be gone by then).
+        // in .lockstep/review/ so they can be read after the run (the test user may be gone by then).
         $diffs = '';
         foreach ($warnings as $d) {
             $diffs .= "## {$d->subject}: {$d->message}\n\n```diff\n" . implode("\n", array_slice($d->diff, 0, 200)) . "\n```\n\n";
             $seen = array_filter($this->toReview, static fn (string $r) => str_contains($r, "] {$d->subject}: "));
             if ($seen === []) {
-                $this->toReview[] = "[{$stepLabel}] {$d->subject}: {$d->message} (diff in .laravel-upgrader/review/)";
+                $this->toReview[] = "[{$stepLabel}] {$d->subject}: {$d->message} (diff in .lockstep/review/)";
             }
         }
         if ($diffs !== '') {
-            @mkdir("{$this->path}/.laravel-upgrader/review", 0700, true);
+            @mkdir("{$this->path}/.lockstep/review", 0700, true);
             $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($stepLabel)), '-');
-            file_put_contents("{$this->path}/.laravel-upgrader/review/{$slug}.md", "# Pages that changed after {$stepLabel} (compared with the baseline)\n\n{$diffs}");
+            file_put_contents("{$this->path}/.lockstep/review/{$slug}.md", "# Pages that changed after {$stepLabel} (compared with the baseline)\n\n{$diffs}");
         }
         if ($errors !== []) {
             throw new UpgradeFailed("Behavior broke {$when}:\n- " . implode("\n- ", array_map(static fn (Difference $d) => "{$d->subject}: {$d->message}", array_slice($errors, 0, 15))));
@@ -1645,7 +1645,7 @@ final class UpgradeRunner
             $answer = (string) $this->io->choice($decision->title, $choices, $decision->recommended);
         }
         if ($answer === null) {
-            @mkdir("{$this->path}/.laravel-upgrader", 0700, true);
+            @mkdir("{$this->path}/.lockstep", 0700, true);
             throw new NeedsDecision($decision);
         }
         $option = $decision->option($answer);
@@ -1946,7 +1946,7 @@ final class UpgradeRunner
 
     private function verifierLoginPath(): string
     {
-        $dir = $this->options->baselineDir ?? "{$this->path}/.laravel-upgrader/baseline";
+        $dir = $this->options->baselineDir ?? "{$this->path}/.lockstep/baseline";
 
         return is_file("{$dir}/baseline.json") ? (Baseline::load($dir)->login?->loginPath ?? '/login') : '/login';
     }

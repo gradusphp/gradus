@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Baseline;
+namespace Lockstep\Baseline;
 
 /**
  * Removes what legitimately changes between two identical requests (CSRF

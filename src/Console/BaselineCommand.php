@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\BaselineRecorder;
-use LaravelUpgrader\Baseline\FormLogin;
-use LaravelUpgrader\Baseline\LoginConfig;
-use LaravelUpgrader\Baseline\ResponseNormalizer;
-use LaravelUpgrader\Baseline\TestUser;
+use Lockstep\Baseline\BaselineRecorder;
+use Lockstep\Baseline\FormLogin;
+use Lockstep\Baseline\LoginConfig;
+use Lockstep\Baseline\ResponseNormalizer;
+use Lockstep\Baseline\TestUser;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,7 +20,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /** Options shared by baseline:record and baseline:compare. */
 abstract class BaselineCommand extends Command
 {
-    public const PASSWORD_ENV = 'LARAVEL_UPGRADER_LOGIN_PASSWORD';
+    public const PASSWORD_ENV = 'LOCKSTEP_LOGIN_PASSWORD';
 
     /** The password used to sign in during this run (kept in memory only, for re-checks). */
     protected ?string $sessionPassword = null;
@@ -30,7 +30,7 @@ abstract class BaselineCommand extends Command
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project (the working copy being upgraded)', '.')
             ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of a running local or staging instance (never production)')
-            ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.lockstep/baseline')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary used to run artisan', 'php')
             ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a required route parameter: --param=id=1')
             ->addOption('header', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra request header: --header="Name: value"')
@@ -46,12 +46,12 @@ abstract class BaselineCommand extends Command
     {
         $path = rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/');
 
-        return (string) ($input->getOption('dir') ?? "{$path}/.laravel-upgrader/baseline");
+        return (string) ($input->getOption('dir') ?? "{$path}/.lockstep/baseline");
     }
 
     protected function http(): HttpClientInterface
     {
-        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION]]);
+        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep/' . Application::VERSION]]);
     }
 
     /** Login settings from the command line, else the ones saved with the baseline. */

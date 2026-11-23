@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade;
+namespace Lockstep\Upgrade;
 
 /**
  * The app's own PHPUnit suite, compared by test name: only new failures, and tests that stopped

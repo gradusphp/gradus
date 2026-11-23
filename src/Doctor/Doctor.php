@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Doctor;
+namespace Lockstep\Doctor;
 
-use LaravelUpgrader\Agent\AgentAdapter;
-use LaravelUpgrader\Audit\UpgradePlanner;
-use LaravelUpgrader\Audit\UpgradeStep;
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Console\BaselineCommand;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Project\ProjectInspector;
-use LaravelUpgrader\Upgrade\AppServer;
-use LaravelUpgrader\Upgrade\PhpBinaries;
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\TestSuite;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Lockstep\Agent\AgentAdapter;
+use Lockstep\Audit\UpgradePlanner;
+use Lockstep\Audit\UpgradeStep;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Console\BaselineCommand;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Project\ProjectInspector;
+use Lockstep\Upgrade\AppServer;
+use Lockstep\Upgrade\PhpBinaries;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\TestSuite;
+use Lockstep\Upgrade\UpgradeFailed;
 
 /**
  * Is this copy ready for an upgrade? Checks the things that, in practice, make a run fail late or reach real people:
@@ -39,7 +39,7 @@ final class Doctor
 
     /** Variables that look like credentials for an outside service (a copy with them set can charge, message or notify for real). */
     private const SERVICE_KEY = '/(SECRET|TOKEN|API_?KEY|ACCESS_KEY|WEBHOOK|_DSN$|_SID$)/i';
-    private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|LARAVEL_UPGRADER_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
+    private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|LOCKSTEP_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
 
     /** @param array<string, string> $phpBinaries explicit binaries, by minor version */
     public function __construct(
@@ -85,7 +85,7 @@ final class Doctor
         }
 
         $checks = [...$checks, ...$this->tests($path)];
-        $checks = [...$checks, ...$this->baseline($path, $baselineDir ?? "{$path}/.laravel-upgrader/baseline")];
+        $checks = [...$checks, ...$this->baseline($path, $baselineDir ?? "{$path}/.lockstep/baseline")];
         if ($agent !== null) {
             $checks[] = $agent->isInstalled()
                 ? Check::ok(self::AGENT, "{$agent->label()} " . ($agent->version() ?? '') . ' found')
@@ -111,12 +111,12 @@ final class Doctor
         // Names only: remote URLs can embed access tokens.
         $remotes = array_values(array_filter(preg_split('/\R/', trim($git(['remote'])->output)) ?: []));
         // A copy made by init keeps its remotes for fetching, with pushing disabled.
-        $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-laravel-upgrader')));
+        $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-lockstep')));
         $checks[] = $remotes === []
             ? Check::ok(self::GIT, 'No git remote (a sandbox copy)')
             : ($pushable === []
                 ? Check::ok(self::GIT, 'Pushing to ' . implode(', ', $remotes) . ' is disabled (a copy made by init)')
-                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. laravel-upgrader init makes such a copy.'));
+                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'The tool never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. lockstep init makes such a copy.'));
 
         $behind = $git(['rev-list', '--count', 'HEAD..@{upstream}']);
         if ($behind->ok() && (int) trim($behind->output) > 0) {
@@ -342,7 +342,7 @@ final class Doctor
     private function baseline(string $path, string $dir): array
     {
         if (!is_file("{$dir}/baseline.json")) {
-            return [Check::warn(self::BASELINE, 'No baseline recorded', 'Serve the copy, then: laravel-upgrader baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user')];
+            return [Check::warn(self::BASELINE, 'No baseline recorded', 'Serve the copy, then: lockstep baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user')];
         }
         $baseline = Baseline::load($dir);
         $ok = count(array_filter($baseline->snapshots, static fn ($s) => !$s->failed() && $s->status < 400));

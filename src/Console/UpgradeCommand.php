@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Agent\AgentRegistry;
-use LaravelUpgrader\Audit\PackageCompatibility;
-use LaravelUpgrader\Audit\SecureReleaseChecker;
-use LaravelUpgrader\Baseline\Baseline;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Upgrade\CopyLock;
-use LaravelUpgrader\Upgrade\Decision\NeedsDecision;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
-use LaravelUpgrader\Upgrade\UpgradeOptions;
-use LaravelUpgrader\Upgrade\UpgradeRunner;
+use Lockstep\Agent\AgentRegistry;
+use Lockstep\Audit\PackageCompatibility;
+use Lockstep\Audit\SecureReleaseChecker;
+use Lockstep\Baseline\Baseline;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Upgrade\CopyLock;
+use Lockstep\Upgrade\Decision\NeedsDecision;
+use Lockstep\Upgrade\UpgradeFailed;
+use Lockstep\Upgrade\UpgradeOptions;
+use Lockstep\Upgrade\UpgradeRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -41,8 +41,8 @@ final class UpgradeCommand extends Command
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
-            ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: laravel-upgrader/laravel-<target>')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: lockstep/laravel-<target>')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.lockstep/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
             ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep the tool\'s test user after a successful upgrade (default: removed)')
@@ -99,7 +99,7 @@ final class UpgradeCommand extends Command
         }
 
         $path = (string) $input->getArgument('path');
-        $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/baseline';
+        $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep/baseline';
 
         $scope = (string) $input->getOption('baseline');
         if (!in_array($scope, ['full', 'status'], true)) {
@@ -119,13 +119,13 @@ final class UpgradeCommand extends Command
         }
 
         $lock = new CopyLock($path);
-        @unlink(rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader/decision.json');
+        @unlink(rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep/decision.json');
         try {
             if (is_dir($path)) {
                 $lock->acquire();
             }
             $password = $this->loginPassword($baselineDir, $input, $io);
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
             $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);
 
             return $runner->run(new UpgradeOptions(
@@ -158,11 +158,11 @@ final class UpgradeCommand extends Command
             // Not an error: the owner's choice. Shown as text, not squeezed into an error block.
             $io->warning('Upgrade paused: a decision is needed (the branch keeps every commit made so far).');
             $io->writeln($e->getMessage());
-            $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.laravel-upgrader';
+            $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep';
             @mkdir($dir, 0700, true);
             @file_put_contents("{$dir}/decision.json", json_encode(array_map(static fn ($d) => $d->toArray(), $e->decisions), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
             $io->newLine();
-            $io->writeln('The same decision, for scripts and agents: .laravel-upgrader/decision.json');
+            $io->writeln('The same decision, for scripts and agents: .lockstep/decision.json');
 
             return self::FAILURE;
         } catch (UpgradeFailed $e) {

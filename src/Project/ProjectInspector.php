@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Project;
+namespace Lockstep\Project;
 
 /**
  * Reads a Laravel project from disk without executing any of its code.

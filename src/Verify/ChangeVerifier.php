@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Verify;
+namespace Lockstep\Verify;
 
-use LaravelUpgrader\Baseline\Difference;
-use LaravelUpgrader\Baseline\LoginFailed;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
-use LaravelUpgrader\Upgrade\AppLog;
-use LaravelUpgrader\Upgrade\BaselineVerifier;
-use LaravelUpgrader\Upgrade\Composer;
-use LaravelUpgrader\Upgrade\GitWorkspace;
-use LaravelUpgrader\Upgrade\Migration;
-use LaravelUpgrader\Upgrade\PhpBinaries;
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\TestSuite;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
-use LaravelUpgrader\Upgrade\UpgradeRunner;
+use Lockstep\Baseline\Difference;
+use Lockstep\Baseline\LoginFailed;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
+use Lockstep\Upgrade\AppLog;
+use Lockstep\Upgrade\BaselineVerifier;
+use Lockstep\Upgrade\Composer;
+use Lockstep\Upgrade\GitWorkspace;
+use Lockstep\Upgrade\Migration;
+use Lockstep\Upgrade\PhpBinaries;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\TestSuite;
+use Lockstep\Upgrade\UpgradeFailed;
+use Lockstep\Upgrade\UpgradeRunner;
 
 /**
  * Verifies a change made by someone else (a Laravel Shift pull request, a colleague's upgrade branch, a manual
@@ -58,7 +58,7 @@ final class ChangeVerifier
         [$before, $after] = [$binaries->for($phpBefore), $binaries->for($phpAfter)];
         $composer = new Composer($this->path, $this->shell, $this->composerBinary);
         $suite = new TestSuite($this->path, $this->shell);
-        $verifier = new BaselineVerifier($this->path, $baselineDir ?? "{$this->path}/.laravel-upgrader/baseline", $loginPassword);
+        $verifier = new BaselineVerifier($this->path, $baselineDir ?? "{$this->path}/.lockstep/baseline", $loginPassword);
         $result = new VerifyResult($base, $head, $phpBefore, $phpAfter);
         $createdUser = false;
 
@@ -168,7 +168,7 @@ final class ChangeVerifier
         try {
             (new TestUserManager($this->path, $php))->remove();
         } catch (\Throwable) {
-            $result->notes[] = 'The test user could not be removed: run laravel-upgrader test-user:remove.';
+            $result->notes[] = 'The test user could not be removed: run lockstep test-user:remove.';
         }
     }
 

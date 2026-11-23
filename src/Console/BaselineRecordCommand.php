@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Baseline\FormLogin;
-use LaravelUpgrader\Baseline\LoginConfig;
-use LaravelUpgrader\Baseline\TestUser;
-use LaravelUpgrader\Baseline\TestUserManager;
+use Lockstep\Baseline\FormLogin;
+use Lockstep\Baseline\LoginConfig;
+use Lockstep\Baseline\TestUser;
+use Lockstep\Baseline\TestUserManager;
 use Symfony\Component\Console\Input\InputOption;
-use LaravelUpgrader\Baseline\RouteDiscovery;
-use LaravelUpgrader\Baseline\Snapshot;
-use LaravelUpgrader\Project\ProjectInspector;
+use Lockstep\Baseline\RouteDiscovery;
+use Lockstep\Baseline\Snapshot;
+use Lockstep\Project\ProjectInspector;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -25,7 +25,7 @@ final class BaselineRecordCommand extends BaselineCommand
      * page, sign in again, visit it, and check whether the session survived. Run on the same copy, so a page with
      * side effects is visited one more time.
      */
-    private function sessionKiller(\LaravelUpgrader\Baseline\Baseline $baseline, \LaravelUpgrader\Baseline\LoginConfig $login, string $url): ?string
+    private function sessionKiller(\Lockstep\Baseline\Baseline $baseline, \Lockstep\Baseline\LoginConfig $login, string $url): ?string
     {
         $password = $this->sessionPassword;
         if ($password === null || $password === '') {
@@ -33,7 +33,7 @@ final class BaselineRecordCommand extends BaselineCommand
         }
         $http = $this->http();
         $loginPath = '/' . ltrim($login->loginPath, '/');
-        $isLoginRedirect = static fn (\LaravelUpgrader\Baseline\Snapshot $s) => $s->status >= 300 && $s->status < 400
+        $isLoginRedirect = static fn (\Lockstep\Baseline\Snapshot $s) => $s->status >= 300 && $s->status < 400
             && in_array(rtrim((string) parse_url((string) $s->location, PHP_URL_PATH), '/'), ['/login', rtrim($loginPath, '/')], true);
         $signedIn = static function (string $cookie) use ($http, $url, $loginPath): bool {
             // A signed-in user asking for the login form is sent away (guest middleware); a guest gets the form.
@@ -86,7 +86,7 @@ final class BaselineRecordCommand extends BaselineCommand
             static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}"),
         );
         $user->rememberIdForBaseline($path);
-        $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .laravel-upgrader/test-user.json, removed when the upgrade completes.");
+        $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .lockstep/test-user.json, removed when the upgrade completes.");
 
         return TestUserManager::loginConfig((string) $loginPath);
     }

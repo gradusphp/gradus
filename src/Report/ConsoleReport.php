@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Report;
+namespace Lockstep\Report;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Audit\RiskAssessment;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Audit\RiskAssessment;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 final class ConsoleReport
@@ -24,7 +24,7 @@ final class ConsoleReport
         $project = $audit->project;
         $risk = $audit->risk;
 
-        $io->title('Laravel Upgrader — audit');
+        $io->title('Lockstep — audit');
         $io->definitionList(
             ['Project' => $project->path],
             ['Laravel' => ($project->laravelInstalled ?? $project->laravelConstraint) . " (constraint {$project->laravelConstraint})"],
@@ -100,7 +100,7 @@ final class ConsoleReport
                 $io->writeln("   Recommended: {$decision->recommended} — {$decision->why}");
                 $io->newLine();
             }
-            $io->writeln(' Answer them up front: laravel-upgrader upgrade ' . implode(' ', array_map(static fn ($d) => "--decide={$d->id}={$d->recommended}", $audit->decisions)));
+            $io->writeln(' Answer them up front: lockstep upgrade ' . implode(' ', array_map(static fn ($d) => "--decide={$d->id}={$d->recommended}", $audit->decisions)));
         }
 
         if ($audit->notes !== []) {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Verify;
+namespace Lockstep\Verify;
 
-use LaravelUpgrader\Baseline\Difference;
+use Lockstep\Baseline\Difference;
 
 /** What `verify` found on a change, compared with its base. */
 final class VerifyResult
@@ -64,7 +64,7 @@ final class VerifyResult
     {
         $md = "## Verification of `{$this->head}` against `{$this->base}`\n\n"
             . ($this->broke() ? "**Something broke.** " : "**Nothing broke.** ")
-            . "Base on PHP {$this->phpBefore}, change on PHP {$this->phpAfter}. Checked with laravel-upgrader `verify`.\n\n";
+            . "Base on PHP {$this->phpBefore}, change on PHP {$this->phpAfter}. Checked with lockstep `verify`.\n\n";
         foreach ($this->problems as $problem) {
             $md .= "- :x: " . str_replace("\n", "\n  ", $problem) . "\n";
         }

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Baseline\FormLogin;
-use LaravelUpgrader\Baseline\LoginConfig;
-use LaravelUpgrader\Baseline\LoginFailed;
+use Lockstep\Baseline\FormLogin;
+use Lockstep\Baseline\LoginConfig;
+use Lockstep\Baseline\LoginFailed;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -29,7 +29,7 @@ final class FormLoginTest extends TestCase
             return new \Symfony\Component\HttpClient\Response\MockResponse(str_ends_with($url, '/home') ? '<h1>Home</h1>' : $page, ['http_code' => 200, 'response_headers' => ['content-type: text/html']]);
         });
 
-        (new \LaravelUpgrader\Baseline\FormLogin($http))->login('http://app.test', new \LaravelUpgrader\Baseline\LoginConfig('/login', 'test@example.com'), 'secret');
+        (new \Lockstep\Baseline\FormLogin($http))->login('http://app.test', new \Lockstep\Baseline\LoginConfig('/login', 'test@example.com'), 'secret');
 
         self::assertSame('test@example.com', $posted['email'] ?? null);
         self::assertSame('secret', $posted['password'] ?? null);

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Agent\AgentRegistry;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Doctor\Check;
-use LaravelUpgrader\Doctor\Doctor;
+use Lockstep\Agent\AgentRegistry;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Doctor\Check;
+use Lockstep\Doctor\Doctor;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -28,7 +28,7 @@ final class DoctorCommand extends Command
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Also check this coding agent (claude, codex, gemini, opencode)')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.laravel-upgrader/baseline')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.lockstep/baseline')
             ->addOption('no-app', null, InputOption::VALUE_NONE, 'Do not boot the app (skips the database and migration checks)')
             ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output');
     }
@@ -85,7 +85,7 @@ final class DoctorCommand extends Command
             return $failed === 0 ? self::SUCCESS : self::FAILURE;
         }
 
-        $io->title('Laravel Upgrader — doctor');
+        $io->title('Lockstep — doctor');
         $io->writeln(" {$path}");
         $group = null;
         foreach ($checks as $check) {

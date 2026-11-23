@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Project;
+namespace Lockstep\Project;
 
 final class Project
 {

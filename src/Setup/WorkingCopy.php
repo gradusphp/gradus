@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Setup;
+namespace Lockstep\Setup;
 
-use LaravelUpgrader\Upgrade\Shell;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Lockstep\Upgrade\Shell;
+use Lockstep\Upgrade\UpgradeFailed;
 
 /**
  * Makes the copy an upgrade works on, from the real project, which is only read: a local git clone (the branch it is
@@ -32,7 +32,7 @@ final class WorkingCopy
         $target = rtrim((string) realpath($target), '/');
         // The copy must never push to the project's remotes: the upgrade's branch stays local until a person moves it.
         foreach (array_filter(explode("\n", trim($this->shell->run(['git', 'remote'], $target, 30)->output))) as $remote) {
-            $this->shell->run(['git', 'remote', 'set-url', '--push', $remote, 'DISABLED-by-laravel-upgrader'], $target, 30);
+            $this->shell->run(['git', 'remote', 'set-url', '--push', $remote, 'DISABLED-by-lockstep'], $target, 30);
         }
         // composer.lock is what makes the starting point reproducible: copied when the project keeps it out of git.
         if (!is_file("{$target}/composer.lock") && is_file("{$source}/composer.lock")) {

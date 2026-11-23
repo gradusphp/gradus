@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Upgrade\Decision;
+namespace Lockstep\Upgrade\Decision;
 
 /**
  * A choice the app's owner must make: the facts the tool found, the ways out, and the one it recommends with the
@@ -48,7 +48,7 @@ final class Decision
         }
         $lines[] = '';
         $lines[] = "Recommended: {$this->recommended} — {$this->why}";
-        $lines[] = "Choose with: laravel-upgrader upgrade --resume --decide={$this->id}={$this->recommended} (or another option).";
+        $lines[] = "Choose with: lockstep upgrade --resume --decide={$this->id}={$this->recommended} (or another option).";
 
         return implode("\n", $lines);
     }

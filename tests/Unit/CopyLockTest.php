@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Upgrade\CopyLock;
-use LaravelUpgrader\Upgrade\UpgradeFailed;
+use Lockstep\Upgrade\CopyLock;
+use Lockstep\Upgrade\UpgradeFailed;
 use PHPUnit\Framework\TestCase;
 
 final class CopyLockTest extends TestCase
@@ -20,7 +20,7 @@ final class CopyLockTest extends TestCase
             (new CopyLock($dir))->acquire();
             self::fail('a second run must be refused');
         } catch (UpgradeFailed $e) {
-            self::assertStringContainsString('Another laravel-upgrader run', $e->getMessage());
+            self::assertStringContainsString('Another lockstep run', $e->getMessage());
         }
         $first->release();
         (new CopyLock($dir))->acquire();

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Data;
+namespace Lockstep\Data;
 
 /**
  * Read-only view over data/versions.json: Laravel majors, the PHP versions
@@ -35,13 +35,13 @@ final class VersionCatalog
 
     /**
      * Where data:sync writes when the tool's own folder is read-only (the .phar, a global Composer install):
-     * ~/.config/laravel-upgrader/versions.json, used while it is newer than the shipped copy.
+     * ~/.config/lockstep/versions.json, used while it is newer than the shipped copy.
      */
     public static function userFile(): ?string
     {
         $base = getenv('XDG_CONFIG_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.config' : null);
 
-        return $base !== null ? "{$base}/laravel-upgrader/versions.json" : null;
+        return $base !== null ? "{$base}/lockstep/versions.json" : null;
     }
 
     /** Where data:sync should write. */
@@ -65,7 +65,7 @@ final class VersionCatalog
     public static function fromFile(string $path): self
     {
         if (!is_file($path)) {
-            throw new \RuntimeException("Version catalog not found: {$path}. Run `laravel-upgrader data:sync`.");
+            throw new \RuntimeException("Version catalog not found: {$path}. Run `lockstep data:sync`.");
         }
 
         $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);

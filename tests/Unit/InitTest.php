@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Baseline\Route;
-use LaravelUpgrader\Setup\CopyEnvironment;
-use LaravelUpgrader\Setup\RouteParameters;
+use Lockstep\Baseline\Route;
+use Lockstep\Setup\CopyEnvironment;
+use Lockstep\Setup\RouteParameters;
 use PHPUnit\Framework\TestCase;
 
 final class InitTest extends TestCase

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Console;
+namespace Lockstep\Console;
 
-use LaravelUpgrader\Audit\Auditor;
-use LaravelUpgrader\Audit\PackageCompatibility;
-use LaravelUpgrader\Audit\SecureReleaseChecker;
-use LaravelUpgrader\Audit\SecurityScanner;
-use LaravelUpgrader\Data\VersionCatalog;
-use LaravelUpgrader\Estimate\EffortEstimator;
-use LaravelUpgrader\Report\Client\ClientReport;
-use LaravelUpgrader\Report\Client\ClientReportOptions;
-use LaravelUpgrader\Report\Client\PdfRenderer;
-use LaravelUpgrader\Project\ProjectInspector;
-use LaravelUpgrader\Report\ConsoleReport;
-use LaravelUpgrader\Report\JsonReport;
-use LaravelUpgrader\Report\MarkdownReport;
+use Lockstep\Audit\Auditor;
+use Lockstep\Audit\PackageCompatibility;
+use Lockstep\Audit\SecureReleaseChecker;
+use Lockstep\Audit\SecurityScanner;
+use Lockstep\Data\VersionCatalog;
+use Lockstep\Estimate\EffortEstimator;
+use Lockstep\Report\Client\ClientReport;
+use Lockstep\Report\Client\ClientReportOptions;
+use Lockstep\Report\Client\PdfRenderer;
+use Lockstep\Project\ProjectInspector;
+use Lockstep\Report\ConsoleReport;
+use Lockstep\Report\JsonReport;
+use Lockstep\Report\MarkdownReport;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -87,7 +87,7 @@ final class AuditCommand extends Command
             return self::INVALID;
         }
 
-        $http = HttpClient::create(['headers' => ['User-Agent' => 'laravel-upgrader/' . Application::VERSION], 'timeout' => 30]);
+        $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
         $catalog = VersionCatalog::default();
         $auditor = new Auditor(
             $catalog,

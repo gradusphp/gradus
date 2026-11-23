@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Report\Client;
+namespace Lockstep\Report\Client;
 
 final class ClientReportOptions
 {

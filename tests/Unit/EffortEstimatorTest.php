@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace LaravelUpgrader\Tests\Unit;
+namespace Lockstep\Tests\Unit;
 
-use LaravelUpgrader\Audit\AuditResult;
-use LaravelUpgrader\Audit\PackageVerdict;
-use LaravelUpgrader\Audit\UpgradeStep;
-use LaravelUpgrader\Estimate\EffortEstimator;
-use LaravelUpgrader\Project\Dependency;
-use LaravelUpgrader\Project\Project;
+use Lockstep\Audit\AuditResult;
+use Lockstep\Audit\PackageVerdict;
+use Lockstep\Audit\UpgradeStep;
+use Lockstep\Estimate\EffortEstimator;
+use Lockstep\Project\Dependency;
+use Lockstep\Project\Project;
 use PHPUnit\Framework\TestCase;
 
 final class EffortEstimatorTest extends TestCase
