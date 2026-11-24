@@ -98,4 +98,11 @@ Leggi il branch commit per commit, come la pull request di un collega. Poi porta
 
 ## Aprire la copia nel browser
 
-La copia è una normale app Laravel: servila con Valet (`valet link myapp-upgrade && valet isolate php@8.5`), Herd o `php artisan serve`, e imposta `APP_URL` nel suo `.env` a quell'indirizzo. Mail e code restano spente. Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.
+Lockstep serve la copia solo mentre registra o verifica, sulla porta del suo `APP_URL` (`init` la stampa), poi la spegne: aperto in altri momenti, quell'indirizzo non risponde. Per guardare la copia, servila su quella stessa porta con il PHP su cui è adesso, e fermala prima di `upgrade`, `baseline:compare` o `verify`, che la servono da sé:
+
+```bash
+cd ~/code/myapp-upgrade
+php artisan serve --port=60330   # la porta dell'APP_URL della copia
+```
+
+Lascia `APP_URL` com'è: la baseline è stata registrata con quello, e link e redirect verso un altro indirizzo risulterebbero differenze. Mail e code restano spente. Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.

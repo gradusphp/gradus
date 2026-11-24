@@ -119,7 +119,7 @@ final class InitCommand extends Command
             $url = "http://127.0.0.1:{$port}";
             $prefix = substr((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(basename($target))), 0, 30);
             $blanked = CopyEnvironment::write("{$source}/.env", "{$target}/.env", ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix));
-            $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url}.");
+            $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url} (served by Lockstep only while it records and verifies).");
             if ($blanked !== []) {
                 $io->writeln('Blanked (external services the copy must not reach): ' . implode(', ', $blanked) . '.');
             }
@@ -175,6 +175,7 @@ final class InitCommand extends Command
             '',
             "upgrade works on a new branch, lockstep/laravel-{$latest}: one for the whole run (every major on the way to Laravel {$latest}), a commit per change. The branch the copy is on now stays as it is.",
             "Run from the project by mistake, Lockstep notices and works on this copy anyway.",
+            "To open the copy in a browser: <info>{$bin} artisan serve --port={$port}</info> in the copy, then {$url} (stop it before upgrade, which serves the copy itself).",
         ]);
 
         return self::SUCCESS;
