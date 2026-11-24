@@ -1,7 +1,10 @@
 ---
 // Starlight's ThemeProvider with one change: dark by default instead of following the system.
 import { Icon } from '@astrojs/starlight/components';
+import LangRedirect from './LangRedirect.astro';
 ---
+
+<LangRedirect />
 
 {/* This is intentionally inlined to avoid FOUC. */}
 <script is:inline>

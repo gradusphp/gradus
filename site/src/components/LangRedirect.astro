@@ -1,0 +1,25 @@
+---
+// The visitor's language: the one they chose in the language menu (remembered), otherwise the browser's first
+// language the site has, otherwise English. Runs first in <head>, so the page in the wrong language is not shown.
+// Crawlers are never redirected, so every language stays indexable.
+import { locales } from '../i18n/locales';
+const config = JSON.stringify(locales.map((l) => [l.code, l.prefix]));
+---
+<script is:inline define:vars={{ config }}>
+  try {
+    const all = JSON.parse(config);
+    const codes = all.map((l) => l[0]);
+    const path = location.pathname;
+    const here = (all.find((l) => l[1] && (path === l[1] || path.startsWith(l[1] + '/'))) || all.find((l) => !l[1]))[0];
+    let want = localStorage.getItem('lockstep-lang');
+    if (!codes.includes(want)) {
+      want = (navigator.languages || [navigator.language]).map((l) => String(l).toLowerCase().split('-')[0]).find((l) => codes.includes(l)) || 'en';
+    }
+    const bot = navigator.webdriver || /bot|crawl|spider|slurp|preview|lighthouse/i.test(navigator.userAgent);
+    if (want !== here && !bot) {
+      const from = all.find((l) => l[0] === here)[1];
+      const rest = (from ? path.slice(from.length) : path) || '/';
+      location.replace((all.find((l) => l[0] === want)[1] || '') + rest + location.search + location.hash);
+    }
+  } catch {}
+</script>
