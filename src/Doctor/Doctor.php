@@ -47,6 +47,12 @@ final class Doctor
     /** @var array<string, list<string>> minor => extensions the app needs that this PHP lacks, after check() */
     public array $missingExtensions = [];
 
+    /** Pending migrations found by the last check(). */
+    public int $pendingMigrations = 0;
+
+    /** The app's PHP binary used by the last check(), or null. */
+    public ?string $appBinary = null;
+
     /** @param array<string, string> $phpBinaries explicit binaries, by minor version */
     public function __construct(
         private readonly VersionCatalog $catalog,
@@ -59,6 +65,8 @@ final class Doctor
     public function check(string $path, ?string $currentPhp = null, ?int $target = null, ?string $targetPhp = null, bool $runApp = true, ?AgentAdapter $agent = null, ?string $baselineDir = null): array
     {
         $this->missingPhp = [];
+        $this->pendingMigrations = 0;
+        $this->appBinary = null;
         $this->missingExtensions = [];
         $checks = [...$this->git($path)];
         $project = (new ProjectInspector())->inspect($path);
@@ -87,6 +95,7 @@ final class Doctor
         } elseif ($production) {
             $checks[] = Check::warn(self::DATABASE, 'Not checked: APP_ENV is production', 'The app is never booted with a production environment.');
         } elseif ($binary !== null && $env !== null && is_file("{$path}/vendor/autoload.php")) {
+            $this->appBinary = $binary;
             $checks = [...$checks, ...$this->database($path, $binary)];
         } else {
             $checks[] = Check::warn(self::DATABASE, 'Not checked', 'Needs .env, vendor/ and the app\'s PHP binary first.');
@@ -325,11 +334,12 @@ final class Doctor
 
             return [Check::fail(self::DATABASE, 'The app cannot use its database', mb_strimwidth($reason !== '' ? $reason : trim(substr($output, 0, 300)), 0, 240, '…'))];
         }
-        $pending = preg_match_all('/\bPending\b/', $output) ?: preg_match_all('/^\|\s*No\s*\|/m', $output);
-        $ran = preg_match_all('/\bRan\b/', $output) ?: preg_match_all('/^\|\s*Yes\s*\|/m', $output);
+        $pending = \Lockstep\Setup\Migrations::count($output, 'Pending', 'No');
+        $ran = \Lockstep\Setup\Migrations::count($output, 'Ran', 'Yes');
+        $this->pendingMigrations = $pending;
         $checks = [Check::ok(self::DATABASE, "The app reaches its database ({$ran} migration(s) ran)")];
         if ($pending > 0) {
-            $checks[] = Check::warn(self::DATABASE, "{$pending} pending migration(s)", 'Pages that need the new tables fail in the baseline: run `php artisan migrate` on the copy before recording.');
+            $checks[] = Check::warn(self::DATABASE, "{$pending} pending migration(s)", 'Pages that need the new tables fail in the baseline. Run `php artisan migrate` on the copy (doctor offers it); upgrade records the baseline again before any change.');
         }
 
         return $checks;

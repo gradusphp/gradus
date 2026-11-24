@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lockstep\Tests\Unit;
+
+use Lockstep\Setup\Migrations;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Style\SymfonyStyle;
+
+final class MigrationsTest extends TestCase
+{
+    public function testCountsPendingMigrationsInBothStatusFormats(): void
+    {
+        $laravel10 = "  2014_10_12_000000_create_users_table ........ [1] Ran\n  2024_01_01_000000_create_trips_table ........ Pending\n";
+        $laravel8 = "+------+------------------------------+-------+\n| Ran? | Migration                    | Batch |\n+------+------------------------------+-------+\n| Yes  | 2014_10_12_create_users      | 1     |\n| No   | 2024_01_01_create_trips      |       |\n| No   | 2024_01_02_create_stops      |       |\n";
+
+        self::assertSame(1, Migrations::count($laravel10, 'Pending', 'No'));
+        self::assertSame(1, Migrations::count($laravel10, 'Ran', 'Yes'));
+        self::assertSame(2, Migrations::count($laravel8, 'Pending', 'No'));
+        self::assertSame(1, Migrations::count($laravel8, 'Ran', 'Yes'));
+    }
+
+    public function testNeverRunsWithoutATerminalToAskUnlessTold(): void
+    {
+        $input = new ArrayInput([]);
+        $input->setInteractive(false);
+        $output = new BufferedOutput();
+        // A PHP binary that does not exist: offer() must return before running anything.
+        $ran = (new Migrations(sys_get_temp_dir(), '/nonexistent/php'))->offer(new SymfonyStyle($input, $output), $input, 2, 'shop_upgrade', false);
+
+        self::assertFalse($ran);
+        self::assertSame('', $output->fetch());
+    }
+}

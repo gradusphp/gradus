@@ -35,6 +35,7 @@ lockstep init [project] [options]
 | `--login-url=…` | Page with the login form, if not /login |
 | `--no-login` | Record the baseline without signing in (only public pages)<br/>**When to use it:** For apps whose login has a captcha or two-factor authentication: only the public pages go in the baseline. |
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
+| `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
 | `--composer=…` | Path to the composer binary |
 
 ### `doctor`
@@ -62,6 +63,7 @@ lockstep doctor [path] [options]
 | `--no-app` | Do not boot the app (skips the database and migration checks) |
 | `--json` | Machine-readable output |
 | `--install-php` | Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal) |
+| `--migrate` | Run the copy's pending migrations without asking (otherwise doctor asks, in a terminal) |
 
 ### `php:install`
 

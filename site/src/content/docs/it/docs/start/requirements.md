@@ -115,10 +115,10 @@ Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redi
 lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
-Alla fine lancia `doctor`, che controlla, per **ogni PHP del piano**, che il binario esista e abbia le estensioni che servono all'app (quelle richieste dai pacchetti in `composer.lock`, il driver del database, phpredis quando Redis gestisce cache, sessioni o code), più Composer, il `.env` della copia, la connessione al database, i test e la baseline. `doctor` non crea niente: puoi rilanciarlo quando vuoi, per esempio dopo aver installato qualcosa a mano:
+Alla fine lancia `doctor`, che controlla, per **ogni PHP del piano**, che il binario esista e abbia le estensioni che servono all'app (quelle richieste dai pacchetti in `composer.lock`, il driver del database, phpredis quando Redis gestisce cache, sessioni o code), più Composer, il `.env` della copia, la connessione al database, i test e la baseline. `doctor` non cambia niente senza chiedere: puoi rilanciarlo quando vuoi, per esempio dopo aver installato qualcosa a mano:
 
 ```bash
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
-Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle; `--install-php` lo fa senza chiedere. Poi: [Il primo upgrade](/it/docs/start/first-upgrade/).
+Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle (`--install-php` lo fa senza chiedere), e per le migration non ancora eseguite sul database della copia propone di lanciarle (`--migrate` senza chiedere; `upgrade` registra poi di nuovo la baseline prima di cambiare qualsiasi cosa). Poi: [Il primo upgrade](/it/docs/start/first-upgrade/).

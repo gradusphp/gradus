@@ -36,8 +36,13 @@ Se per sbaglio lanci un comando dalla cartella del progetto, Lockstep se ne acco
 | `.env` | Scritto per la copia: il suo database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, i database Redis 14/15 con un prefisso proprio, `APP_URL` su una porta locale. Chiavi, segreti e token dei servizi esterni (Stripe, AWS, Pusher, Sentry…) sono **vuoti**, così la copia non può addebitare, inviare o sincronizzare niente. `APP_KEY` resta: i dati cifrati devono restare leggibili. I valori non vengono mai stampati. |
 | Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
 | Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-lockstep)). |
+| Migrazioni | Se il database copiato ha migration non ancora eseguite, `init` propone di lanciarle sul database della copia (`--migrate` le lancia senza chiedere). Altrimenti le pagine che usano quelle tabelle falliscono nella baseline e non vengono mai verificate. Il database del progetto non viene toccato. |
 | Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`lockstep@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.lockstep/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
 | Controlli | Parte `doctor`, che propone di installare le versioni di PHP e le estensioni che servono ancora al piano. Sistema ciò che segna con ✗ prima dell'upgrade. |
+
+La copia resta sul branch del progetto (`main`, `master`…) senza commit nuovi: la baseline registra l'app com'è **prima** dell'upgrade. Il branch dell'upgrade lo crea `upgrade`, al passo 3.
+
+Lanciato in seguito, anche `doctor` propone di eseguire le migration in sospeso della copia (`--migrate` senza chiedere). Dopo non serve registrare di nuovo la baseline: `upgrade` la registra di nuovo sulla versione attuale prima di cambiare qualsiasi cosa.
 
 Se un passo fallisce, `init` dice perché e tiene ciò che ha fatto; sistema la causa e rilancialo su una cartella nuova.
 
@@ -55,7 +60,9 @@ Sola lettura. Mostra i passi, i pacchetti che bloccano, le vulnerabilità note e
 lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 ```
 
-Su un nuovo branch `lockstep/laravel-13`, un commit per ogni modifica. Per ogni passo:
+Su un nuovo branch, `lockstep/laravel-<arrivo>`: `<arrivo>` è la major di Laravel a cui arrivi (`--target`, di default l'ultima), quindi da Laravel 10 a 12 nasce `lockstep/laravel-12`. C'è **un solo branch per tutta l'esecuzione**, non uno per major: le major intermedie (10 → 11 → 12) sono passi su quel branch, ognuno con i suoi commit. `--branch` gli dà un altro nome. Il branch su cui era la copia resta com'è.
+
+Un commit per ogni modifica. Per ogni passo:
 
 1. **Dipendenze.** I pacchetti passano alla major che supporta l'arrivo, quelli abbandonati vengono sostituiti dal loro successore.
 2. **Regole.** Modifiche al codice deterministiche, ognuna con il suo commit.
@@ -84,10 +91,10 @@ Alla fine il riepilogo elenca cosa rivedere: le decisioni prese, i pacchetti in 
 
 ```bash
 cd ~/code/myapp-upgrade
-git log --oneline main..lockstep/laravel-13
+git log --oneline main..lockstep/laravel-12   # il tuo branch e il tuo arrivo
 ```
 
-Leggi il branch commit per commit, come la pull request di un collega. Poi portalo nel tuo progetto (`git fetch ~/code/myapp-upgrade lockstep/laravel-13` dal progetto), fai il deploy del codice e cambia il PHP dei server con quel deploy, come indica il riepilogo.
+Leggi il branch commit per commit, come la pull request di un collega. Poi portalo nel tuo progetto (`git fetch ~/code/myapp-upgrade lockstep/laravel-12` dal progetto), fai il deploy del codice e cambia il PHP dei server con quel deploy, come indica il riepilogo.
 
 ## Aprire la copia nel browser
 

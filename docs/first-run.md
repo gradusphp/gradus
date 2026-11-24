@@ -26,6 +26,8 @@ Install Lockstep with `curl -fsSL https://lockstep.tech/install.sh | sh` (Window
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
+On a working copy with migrations not run yet, `doctor` offers to run them on the copy's database (`--migrate` without asking); `upgrade` then records the baseline again before changing anything.
+
 ## 1. Make the working copy
 
 ```bash
@@ -40,6 +42,7 @@ lockstep init ~/code/myapp --copy-database --php=8.1
 | `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `APP_KEY` is kept: encrypted data must still read. Values are never printed. |
 | Database | With `--copy-database`, the project's database is dumped and loaded into `<database>_upgrade` (`--db-database` to name it). The project's database is only read; an existing database is never overwritten. Without the option, pass `--db-database=<an existing copy>`: the copy never uses the project's own database. |
 | Dependencies | `composer install` from the project's lock, with the PHP you gave (offered for installation first if it is missing). |
+| Migrations | Migrations not run yet on the copied database: `init` offers to run them on the copy's database (`--migrate` without asking), so the pages that need those tables do not fail in the baseline. The project's database is not touched. |
 | Baseline | The pages the app answers today, recorded to compare after every step. `init` finds the login page (`/login`, or `--login-url`), creates a **test user** (`lockstep@sandbox.invalid`) as a copy of a privileged user of the copied database, with a random password kept in `.lockstep/test-user.json`, and signs in with it. Route parameters (`/contacts/{contact}`) take the first row of their table; pages it cannot fill are skipped. |
 | Checks | `doctor` runs: git, lock, PHP binaries, `.env`, database, tests, baseline. Fix what it marks ✗ before upgrading. |
 
@@ -59,7 +62,7 @@ Read-only. It shows the steps (Laravel majors without secure releases are merged
 lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 ```
 
-On a new branch `lockstep/laravel-13`, one commit per change. For each step:
+`init` leaves the copy on the project's branch, with no new commits. `upgrade` makes a new branch, `lockstep/laravel-<target>` (`<target>` is the Laravel major you reach, by default the latest; `--branch` to name it): **one branch for the whole run**, with the majors on the way as steps on it. One commit per change. For each step:
 
 1. **Dependencies.** Composer, with packages moved to the major that supports the target, abandoned ones replaced by their successor, and packages that block a secure lock handled.
 2. **Rules.** Deterministic code changes, each its own commit: Carbon 3, PHPUnit attributes, removed Laravel APIs, PHP deprecations with Rector, and more (the README lists them).
@@ -92,10 +95,10 @@ At the end, the summary lists what to review: decisions you made, packages forke
 
 ```bash
 cd ~/code/myapp-upgrade
-git log --oneline main..lockstep/laravel-13
+git log --oneline main..lockstep/laravel-12   # your branch and your target
 ```
 
-Read the branch commit by commit, like a colleague's pull request. Then bring it to your project (`git fetch ~/code/myapp-upgrade lockstep/laravel-13` from the project), deploy the code, and switch the servers' PHP with that deploy, as the summary says.
+Read the branch commit by commit, like a colleague's pull request. Then bring it to your project (`git fetch ~/code/myapp-upgrade lockstep/laravel-12` from the project), deploy the code, and switch the servers' PHP with that deploy, as the summary says.
 
 ## Trying the upgraded copy in a browser
 

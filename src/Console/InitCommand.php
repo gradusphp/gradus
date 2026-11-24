@@ -10,6 +10,7 @@ use Lockstep\Data\VersionCatalog;
 use Lockstep\Project\ProjectInspector;
 use Lockstep\Setup\CopyEnvironment;
 use Lockstep\Setup\DatabaseCopy;
+use Lockstep\Setup\Migrations;
 use Lockstep\Setup\RouteParameters;
 use Lockstep\Setup\WorkingCopy;
 use Lockstep\Upgrade\AppServer;
@@ -46,6 +47,7 @@ final class InitCommand extends Command
             ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, if not /login')
             ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
+            ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to the composer binary');
     }
 
@@ -131,7 +133,18 @@ final class InitCommand extends Command
             }
             $io->writeln('composer install done, from the project\'s composer.lock.');
 
-            // 5. Baseline.
+            // 5. Pending migrations, run on the copy's database before recording: otherwise the pages that need the
+            // new tables fail in the baseline, and are never verified.
+            $pending = (new Migrations($target, $bin, $shell))->pending();
+            if ($pending > 0) {
+                $io->section('Migrations');
+                $io->writeln("{$pending} migration(s) not run yet on the copied database.");
+                if (!(new Migrations($target, $bin, $shell))->offer($io, $input, $pending, $database, (bool) $input->getOption('migrate')) && !$input->isInteractive()) {
+                    $io->writeln('Not run (no terminal to ask): pass --migrate, or run php artisan migrate in the copy.');
+                }
+            }
+
+            // 6. Baseline.
             if (!$input->getOption('no-baseline')) {
                 $io->section('Baseline');
                 $this->baseline($input, $io, $output, $target, $bin, $port, $url);
@@ -145,16 +158,22 @@ final class InitCommand extends Command
             return self::FAILURE;
         }
 
-        // 6. Checks.
+        // 7. Checks.
         $io->section('Checks');
-        $this->getApplication()?->find('doctor')->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
+        $doctor = $this->getApplication()?->find('doctor');
+        if ($doctor instanceof DoctorCommand) {
+            $doctor->offerMigrations = false;
+        }
+        $doctor?->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
 
+        $latest = VersionCatalog::default()->latestLaravelMajor();
         $io->success("The working copy is ready: {$target}\nFrom now on, work in the copy, not in the project:");
         $io->writeln([
             "  <info>cd {$target}</info>",
             "  <info>lockstep audit --php={$php}</info>",
             "  <info>lockstep upgrade --php={$php} --agent=claude</info>   <fg=gray># or codex, gemini, opencode; without --agent, rules only</>",
             '',
+            "upgrade works on a new branch, lockstep/laravel-{$latest}: one for the whole run (every major on the way to Laravel {$latest}), a commit per change. The branch the copy is on now stays as it is.",
             "Run from the project by mistake, Lockstep notices and works on this copy anyway.",
         ]);
 

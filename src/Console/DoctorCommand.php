@@ -22,6 +22,9 @@ final class DoctorCommand extends Command
     /** Set after an installation, so the second check never offers it again. */
     private bool $installed = false;
 
+    /** Whether to offer the copy's pending migrations; init turns it off once it asked itself. */
+    public bool $offerMigrations = true;
+
     protected function configure(): void
     {
         $this
@@ -34,7 +37,8 @@ final class DoctorCommand extends Command
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.lockstep/baseline')
             ->addOption('no-app', null, InputOption::VALUE_NONE, 'Do not boot the app (skips the database and migration checks)')
             ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output')
-            ->addOption('install-php', null, InputOption::VALUE_NONE, 'Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)');
+            ->addOption('install-php', null, InputOption::VALUE_NONE, 'Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)')
+            ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations without asking (otherwise doctor asks, in a terminal)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -116,6 +120,18 @@ final class DoctorCommand extends Command
             if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan($doctor->missingPhp, $doctor->missingExtensions), (bool) $input->getOption('install-php'))) {
                 $this->installed = true;
                 $io->writeln('Checking again…');
+
+                return $this->execute($input, $output);
+            }
+        }
+        // Pending migrations on a working copy: offer to run them on its database, then check again.
+        if ($doctor->pendingMigrations > 0 && $doctor->appBinary !== null && $this->offerMigrations && \Lockstep\Setup\WorkingCopies::isCopy($path)
+            && ($input->isInteractive() || $input->getOption('migrate'))) {
+            $this->offerMigrations = false;
+            $io->section('Pending migrations');
+            $database = (string) ((Doctor::readEnv("{$path}/.env") ?? [])['DB_DATABASE'] ?? 'its database');
+            if ((new \Lockstep\Setup\Migrations($path, $doctor->appBinary))->offer($io, $input, $doctor->pendingMigrations, $database, (bool) $input->getOption('migrate'))) {
+                $io->writeln('upgrade records the baseline again before any change, with the new tables. Checking again…');
 
                 return $this->execute($input, $output);
             }

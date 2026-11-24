@@ -111,7 +111,7 @@ lockstep upgrade /path/to/copy --php=8.3               # apply it on a new branc
 lockstep upgrade /path/to/copy --php=8.3 --target-php=8.4
 ```
 
-Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `lockstep/laravel-<target>` and never pushes, pulls or touches remotes. Every change is its own commit:
+Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `lockstep/laravel-<target>` (one for the whole run, with every major on the way as steps on it) and never pushes, pulls or touches remotes. Every change is its own commit:
 
 1. **Before each Laravel step**, rules that need the old version (e.g. duplicate route names: the name keeps pointing to the route it resolves to today).
 2. **Dependencies**: `laravel/framework`, the packages the audit found incompatible, and the skeleton's tool versions (`data/skeleton.json`, so `phpunit` and `collision` agree), then one `composer update -W`. Composer never runs with `--no-security-blocking`, except for an intermediate major you explicitly asked to stop on.

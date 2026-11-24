@@ -115,10 +115,10 @@ Repeat for every version in the plan, and add the extensions the app uses (redis
 lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
-At the end it runs `doctor`, which checks, for **every PHP in the plan**, that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. `doctor` does not create anything: run it again any time, for example after installing something by hand:
+At the end it runs `doctor`, which checks, for **every PHP in the plan**, that the binary exists and has the extensions the app needs (those its packages require in `composer.lock`, the database driver, phpredis when Redis serves the cache, sessions or queues), plus Composer, the copy's `.env`, the database connection, the tests and the baseline. `doctor` changes nothing without asking: run it again any time, for example after installing something by hand:
 
 ```bash
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
-A ✗ must be fixed before upgrading; a warning is something to know about. In a terminal, missing PHP versions and extensions come with an offer to install them; `--install-php` does it without asking. Next: [Your first upgrade](/docs/start/first-upgrade/).
+A ✗ must be fixed before upgrading; a warning is something to know about. In a terminal, missing PHP versions and extensions come with an offer to install them (`--install-php` does it without asking), and migrations not run yet on the copy's database with an offer to run them (`--migrate` without asking; `upgrade` then records the baseline again before changing anything). Next: [Your first upgrade](/docs/start/first-upgrade/).
