@@ -49,6 +49,16 @@ Il supporto per Windows è nuovo: per ora la strada provata è [WSL 2](https://l
 
 Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://lockstep.tech/install.sh), [install.ps1](https://lockstep.tech/install.ps1). Per installare a mano, scarica `lockstep.phar` e il suo `.sha256` dall'ultima release, controlla il checksum e metti il file nel PATH come `lockstep`. Al primo avvio si estrae una volta sola in `~/.cache/lockstep/`.
 
+## Aggiornare Lockstep
+
+```bash
+lockstep self-update            # l'ultima release
+lockstep self-update --check    # dice solo se ce n'è una nuova
+lockstep self-update --rollback # torna alla versione di prima
+```
+
+Scarica la release da GitHub, ne verifica lo SHA-256, la avvia una volta e solo allora la mette al posto del file vecchio, che viene conservato per `--rollback`. `--to=0.2.0` installa una release precisa, anche più vecchia. Lockstep non controlla mai da solo se ci sono aggiornamenti: va online per questo solo quando lanci il comando. `lockstep --version` mostra la versione che hai.
+
 ## Installare le versioni di PHP che servono all'app
 
 `audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer, con le estensioni che servono all'app su ognuna.

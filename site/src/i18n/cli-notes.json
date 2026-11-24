@@ -102,5 +102,9 @@
   "php:install --yes": {
     "en": "For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it.",
     "it": "Per script e provisioning. Su Linux i comandi usano sudo, che chiede comunque la tua password se la sessione non ce l'ha già."
+  },
+  "self-update": {
+    "en": "Lockstep never checks for updates on its own: run this when you want a new release. The previous version is kept, so --rollback is always one command away.",
+    "it": "Lockstep non controlla mai da solo se ci sono aggiornamenti: lancialo quando vuoi una nuova release. La versione precedente viene conservata, quindi --rollback è sempre a un comando di distanza."
   }
 }

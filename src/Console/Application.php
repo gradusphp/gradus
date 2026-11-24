@@ -8,6 +8,7 @@ use Symfony\Component\Console\Application as SymfonyApplication;
 
 final class Application extends SymfonyApplication
 {
+    // The next release, with -dev. The phar build replaces it (bin/build-phar); bump it right after each release.
     public const VERSION = '0.1.0-dev';
 
     public function __construct()
@@ -28,6 +29,7 @@ final class Application extends SymfonyApplication
             new TestUserRemoveCommand(),
             new AgentsCommand(),
             new DataSyncCommand(),
+            new SelfUpdateCommand(),
         ]);
     }
 }

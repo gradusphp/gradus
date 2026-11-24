@@ -105,5 +105,9 @@
  "With --for: the final PHP, if not the newest the target supports": "Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo",
  "Run the commands without asking": "Esegue i comandi senza chiedere",
  "Only show the commands": "Mostra soltanto i comandi",
- "PHP versions to install, e.g. 8.1 8.5": "Versioni di PHP da installare, es. 8.1 8.5"
+ "PHP versions to install, e.g. 8.1 8.5": "Versioni di PHP da installare, es. 8.1 8.5",
+ "Update Lockstep itself to the latest release (or --to a given one), checking its SHA-256; --rollback goes back": "Aggiorna Lockstep stesso all'ultima release (o a una precisa con --to), verificandone lo SHA-256; --rollback torna indietro",
+ "Only say whether a newer release exists": "Dice solo se esiste una release più recente",
+ "Install this release instead of the latest (e.g. 0.2.0), also an older one": "Installa questa release invece dell'ultima (es. 0.2.0), anche una più vecchia",
+ "Go back to the version used before the last update": "Torna alla versione usata prima dell'ultimo aggiornamento"
 }

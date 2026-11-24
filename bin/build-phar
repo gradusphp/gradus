@@ -6,7 +6,9 @@ declare(strict_types=1);
 /*
  * Builds build/lockstep.phar: one file with Lockstep and its production dependencies.
  *   php -d phar.readonly=0 bin/build-phar [version]
- * The version (default: git describe) is shown by `lockstep --version`.
+ * The version is shown by `lockstep --version` and compared by `self-update`. Application::VERSION holds the next
+ * release with -dev (0.1.0-dev). A release build gets the tag (v0.1.0 → 0.1.0), which must match it; any other build
+ * is that version plus the commit: 0.1.0-dev+6d0d9dc, with .dirty when files were not committed.
  */
 
 if (ini_get('phar.readonly')) {
@@ -15,8 +17,19 @@ if (ini_get('phar.readonly')) {
 }
 
 $root = dirname(__DIR__);
-$version = $argv[1] ?? trim((string) shell_exec('git -C ' . escapeshellarg($root) . ' describe --tags --always --dirty 2>/dev/null')) ?: 'dev';
-$version = ltrim($version, 'v');
+preg_match("/VERSION = '([^']*)'/", (string) file_get_contents("{$root}/src/Console/Application.php"), $m);
+$next = preg_replace('/-dev$/', '', $m[1] ?? '0.0.0');
+$git = static fn (string $args): string => trim((string) shell_exec('git -C ' . escapeshellarg($root) . " {$args} 2>/dev/null"));
+if (isset($argv[1])) {
+    $version = ltrim($argv[1], 'v');
+    if ($version !== $next) {
+        fwrite(STDERR, "The release {$version} does not match Application::VERSION ({$m[1]}): set VERSION = '{$version}-dev' before tagging.\n");
+        exit(1);
+    }
+} else {
+    $commit = $git('rev-parse --short HEAD');
+    $version = "{$next}-dev" . ($commit !== '' ? "+{$commit}" . ($git('status --porcelain') !== '' ? '.dirty' : '') : '');
+}
 $build = "{$root}/build";
 $stage = "{$build}/stage";
 $phar = "{$build}/lockstep.phar";
@@ -64,6 +77,7 @@ if (PHP_VERSION_ID < 80300) {
     exit(1);
 }
 Phar::mapPhar('lockstep.phar');
+define('LOCKSTEP_PHAR', __FILE__);
 $base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
 $dir = $base . '/lockstep/' . substr(hash_file('sha256', __FILE__), 0, 16);
 if (!is_file($dir . '/.complete')) {

@@ -25,6 +25,8 @@ irm https://lockstep.tech/install.ps1 | iex             # Windows PowerShell (ne
 
 The scripts are in [`install/`](install/). By hand: download `lockstep.phar` and `lockstep.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `lockstep`. On first run it unpacks itself once into `~/.cache/lockstep/`.
 
+**Updating.** `lockstep self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Lockstep never checks for updates on its own.
+
 **From source.**
 
 ```bash

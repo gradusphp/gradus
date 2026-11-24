@@ -8,6 +8,7 @@ lockstep is a PHP 8.3+ CLI (Symfony Console) that audits and upgrades Laravel ap
 - Tests: `vendor/bin/phpunit` (must pass before any change is done)
 - Run: `bin/lockstep audit <path> --php=8.3`
 - Build the single-file release: `php -d phar.readonly=0 bin/build-phar` (writes `build/lockstep.phar`)
+- Release: `Application::VERSION` is the next release with `-dev` (`0.1.0-dev`). Tag `v0.1.0` and push the tag: CI builds the phar with that version (it refuses a tag that does not match) and publishes it. Then set `VERSION` to the next one (`0.2.0-dev`). Local builds read `0.1.0-dev+<commit>`.
 - Regression on real sandbox apps (local, private config): `bin/regression <config.json> --parallel [--tool=build/lockstep.phar]`
 
 ## Layout
