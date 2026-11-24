@@ -204,6 +204,12 @@ final class InitCommand extends Command
             $io->writeln("Copying the database {$own} into {$name}…");
             $name = (new DatabaseCopy($env))->copyTo($target, $name);
             $io->writeln('Database copied.');
+            // A MySQL/MariaDB database lives outside the copy's folder: recorded, so cleanup can drop it (an SQLite
+            // copy is a file in the folder).
+            $driver = strtolower((string) ($env['DB_CONNECTION'] ?? 'mysql'));
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                \Lockstep\Setup\WorkingCopies::recordDatabase($target, $driver, $name);
+            }
         }
 
         return $name;

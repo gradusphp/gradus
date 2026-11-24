@@ -413,6 +413,43 @@ final class UpgradeRunner
         return 0;
     }
 
+    /**
+     * Runs the pending migrations that are new in this upgrade (not in the starting branch's code) on the copy's
+     * database, and lists them to run in production with the deploy. Migrations pending before the upgrade are the
+     * owner's to run (init and doctor offer it): left alone. Returns the error, or null.
+     */
+    private function migrateCopy(string $bin): ?string
+    {
+        $migrations = new \Lockstep\Setup\Migrations($this->path, $bin, $this->shell);
+        $pending = $migrations->pendingNames();
+        if ($pending === []) {
+            return null;
+        }
+        $start = $this->state?->startBranch;
+        $known = $start !== null ? explode("\n", $this->shell->run(['git', 'ls-tree', '-r', '--name-only', $start, '--', 'database/migrations'], $this->path, 60)->output) : [];
+        $known = array_map(static fn (string $f) => basename($f, '.php'), array_filter($known));
+        $new = array_values(array_diff($pending, $known));
+        if ($new === []) {
+            return null;
+        }
+        if (count($new) < count($pending)) {
+            // migrate has no "only these": the ones from before the upgrade would run too. Leave them all to the owner.
+            $this->notes[] = 'Migrations new in this upgrade were not run on the copy, because migrations from before it are still pending there (run them with lockstep doctor): ' . implode(', ', $new) . '.';
+
+            return null;
+        }
+        $result = $migrations->run();
+        if (!$result->ok()) {
+            return trim($result->tail(20));
+        }
+        $this->io->writeln('Migrations new in this step, run on the copy\'s database: ' . implode(', ', $new) . '.');
+        foreach ($new as $name) {
+            $this->toReview[] = "New migration {$name}: run php artisan migrate in production with the deploy (it already ran on the copy's database).";
+        }
+
+        return null;
+    }
+
     private function saveState(): void
     {
         $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
@@ -1445,6 +1482,13 @@ final class UpgradeRunner
             }
         }
         if ($this->verifier->available()) {
+            // Migrations the step brought (a package's, or one the agent wrote) run on the copy's database before its
+            // pages are opened: otherwise they fail for a missing table, not for the upgrade.
+            $failed = $this->migrateCopy($bin);
+            if ($failed !== null) {
+                $problems[] = "Migrations added by {$step->label()} fail on the copy's database:\n  " . str_replace("\n", "\n  ", $failed);
+                $details[] = "### Migrations\n\nThey fail on the copy's database (php artisan migrate):\n\n```\n{$failed}\n```";
+            }
             try {
                 $verified = $this->verifier->verify($bin);
             } catch (LoginFailed $e) {
@@ -1555,9 +1599,24 @@ final class UpgradeRunner
         }
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
         if ($finalPhp !== null) {
+            $this->io->section('1. Try it');
             $appUrl = (string) ((\Lockstep\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');
             $this->io->writeln(\Lockstep\Setup\TryInBrowser::lines($this->path, $finalPhp, $this->binaries->for($finalPhp), $appUrl));
         }
+        // The upgrade lives only in this folder until its branch is in the project: say how, before any cleanup.
+        $source = (string) (\Lockstep\Setup\WorkingCopies::entry($this->path)['source'] ?? '');
+        $this->io->section('2. Keep it: bring the branch into your project');
+        $this->io->writeln([
+            'Until then the upgrade exists only in this copy. This adds the branch to the project; your files and ' . $startBranch . ' are not touched:',
+            '  <info>cd ' . ($source !== '' ? $source : '<your project>') . '</info>',
+            "  <info>git fetch {$this->path} {$branch}:{$branch}</info>",
+            "  <info>git log --oneline {$startBranch}..{$branch}</info>   <fg=gray># review it, then merge it (or push it and open a pull request)</>",
+        ]);
+        $this->io->section('3. Clean up');
+        $this->io->writeln([
+            'Once the branch is in the project, remove the copy (and the database init created for it):',
+            '  <info>lockstep cleanup</info>   <fg=gray># refuses while the copy holds commits or changes the project does not have</>',
+        ]);
     }
 
     /**

@@ -38,6 +38,8 @@ lockstep init [project] [options]
 | `--migrate` | Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale) |
 | `--composer=…` | Percorso del binario di composer |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `doctor`
 
 Controlla che una copia sia pronta per l'upgrade: git, lock, binari PHP, .env (mail, database, chiavi reali), database, test, baseline
@@ -65,6 +67,8 @@ lockstep doctor [path] [options]
 | `--install-php` | Installa le versioni di PHP e le estensioni mancanti senza chiedere (altrimenti doctor chiede, in un terminale) |
 | `--migrate` | Esegue le migration in sospeso della copia senza chiedere (altrimenti doctor lo chiede, nel terminale) |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `php:install`
 
 Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo gestore di pacchetti (Homebrew, apt, dnf, winget). Mostra i comandi e chiede prima
@@ -87,6 +91,8 @@ lockstep php:install [versions] [options]
 | `--target-php=…` | Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo |
 | `-y, --yes` | Esegue i comandi senza chiedere<br/>**Quando usarla:** Per script e provisioning. Su Linux i comandi usano sudo, che chiede comunque la tua password se la sessione non ce l'ha già. |
 | `--dry-run` | Mostra soltanto i comandi |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ## Pianificare
 
@@ -122,6 +128,8 @@ lockstep audit [path] [options]
 | `--rate=…` | Tariffa oraria: aggiunge gli importi alla stima (implica --estimate)<br/>**Quando usarla:** Trasforma le ore in importi per un preventivo. I coefficienti sono in data/estimate.json: si regolano con --estimate-config. |
 | `--currency=…` | Simbolo della valuta per gli importi (predefinito: `€`) |
 | `--estimate-config=…` | I tuoi coefficienti di stima (stessa forma di data/estimate.json; implica --estimate) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ## Aggiornare e verificare
 
@@ -161,6 +169,8 @@ lockstep upgrade [path] [options]
 | `--resume` | Riprende un upgrade fermo sul suo branch, dopo aver corretto ciò che ha segnalato (le correzioni non committate vengono verificate, poi committate)<br/>**Quando usarla:** Dopo qualsiasi stop: una decisione, un agente che ha finito i tentativi, una correzione fatta a mano. |
 | `--dry-run` | Mostra il piano senza cambiare niente<br/>**Quando usarla:** Per vedere i passi prima di avviare un'esecuzione. |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `verify`
 
 Verifica una modifica fatta altrove (una pull request di Laravel Shift, il branch di upgrade di un collega) rispetto alla sua base: test, baseline, codice rimasto su API eliminate
@@ -188,6 +198,29 @@ lockstep verify [path] [options]
 | `--test-db-is-disposable` | Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env |
 | `--keep-test-user` | Tiene l'utente di test di Lockstep se verify ha dovuto ricrearlo |
 | `-o, --output=…` | Scrive il report anche in Markdown (es. da incollare nella pull request) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
+### `cleanup`
+
+Rimuove una copia di lavoro creata da init, e il database che init ha creato per lei, quando il suo branch di upgrade è nel progetto
+
+> **Quando usarla:** Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade). Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto non ha, e chiede sempre prima.
+
+```bash
+lockstep cleanup [path] [options]
+```
+
+**Argomenti**
+
+- `path`: La copia di lavoro (o il progetto: la sua copia viene trovata)
+
+| Opzione | Cosa fa |
+|---|---|
+| `--keep-database` | Rimuove solo la cartella, non il database creato da init |
+| `--discard-upgrade` | Rimuove anche il lavoro che non è nel progetto (commit, modifiche): va perso. Chiede di scrivere il nome della cartella<br/>**Quando usarla:** Solo per rinunciare apposta a un upgrade: ciò che esiste solo nella copia va perso. |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ## Baseline e utente di test
 
@@ -221,6 +254,8 @@ lockstep baseline:record [path] [options]
 | `--create-test-user` | Crea l'utente di test di Lockstep (lockstep@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
 | `--test-user-like=…` | Id dell'utente che l'utente di test copia (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `baseline:compare`
 
 Confronta il comportamento attuale dell'app con la baseline registrata. Exit code 1 quando qualcosa si è rotto.
@@ -251,6 +286,8 @@ lockstep baseline:compare [path] [options]
 | `--json` | Output leggibile dalle macchine (per CI e agenti) |
 | `--show-info` | Elenca anche le differenze informative (rotte aggiunte, rotte dei pacchetti) |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `page`
 
 Mostra una pagina della copia come la vede l'utente di test della baseline: lo stato ora e prima dell'upgrade, il testo, gli errori registrati (sola lettura)
@@ -269,6 +306,8 @@ lockstep page <page> [options]
 |---|---|
 | `--path=…` | La copia di lavoro (predefinito: `.`) |
 | `--php=…` | Binario PHP con cui servirla (predefinito: `/opt/homebrew/Cellar/php/8.5.12/bin/php`) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ### `test-user:create`
 
@@ -289,6 +328,8 @@ lockstep test-user:create [path] [options]
 | `--test-user-like=…` | Id dell'utente da copiare (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
 | `--php-binary=…` | Binario PHP che esegue l'app (predefinito: `php`) |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `test-user:remove`
 
 Rimuove l'utente di test di Lockstep (lockstep@sandbox.invalid) e le righe che puntano a lui
@@ -304,6 +345,8 @@ lockstep test-user:remove [path] [options]
 | Opzione | Cosa fa |
 |---|---|
 | `--php-binary=…` | Binario PHP che esegue l'app (predefinito: `php`) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ## Altro
 
@@ -323,6 +366,8 @@ lockstep self-update [options]
 | `--to=…` | Installa questa release invece dell'ultima (es. 0.2.0), anche una più vecchia |
 | `--rollback` | Torna alla versione usata prima dell'ultimo aggiornamento |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `agents`
 
 Elenca gli agenti AI per il codice trovati su questo computer; a richiesta manda a uno di loro un prompt di prova.
@@ -335,6 +380,8 @@ lockstep agents [options]
 |---|---|
 | `--test=…` | Manda a questo agente un prompt di prova di una riga (usa il tuo piano o la tua chiave API) |
 
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `data:sync`
 
 Aggiorna data/versions.json (cicli di vita di Laravel e PHP) da endoflife.date.
@@ -344,6 +391,8 @@ Aggiorna data/versions.json (cicli di vita di Laravel e PHP) da endoflife.date.
 ```bash
 lockstep data:sync [options]
 ```
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
 ## Opzioni globali
 

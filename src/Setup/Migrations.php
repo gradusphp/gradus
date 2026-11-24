@@ -34,6 +34,31 @@ final class Migrations
         return $status->ok() ? self::count($status->output, 'Pending', 'No') : null;
     }
 
+    /** @return list<string> the names of the pending migrations (empty when the status cannot be read) */
+    public function pendingNames(): array
+    {
+        $status = $this->status();
+        if (!$status->ok()) {
+            return [];
+        }
+
+        return self::names($status->output);
+    }
+
+    /** @return list<string> */
+    public static function names(string $status): array
+    {
+        $names = [];
+        foreach (preg_split('/\R/', $status) ?: [] as $line) {
+            // "  2024_01_01_000000_create_trips_table ..... Pending" (Laravel 9+) or "| No   | 2024_01_01_... |" (8).
+            if (preg_match('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_\w+)\s.*\bPending\b/', $line, $m) || preg_match('/^\|\s*No\s*\|\s*(\S+)/', $line, $m)) {
+                $names[] = $m[1];
+            }
+        }
+
+        return $names;
+    }
+
     public static function count(string $status, string $word, string $tableValue): int
     {
         return preg_match_all('/\b' . $word . '\b/', $status) ?: preg_match_all('/^\|\s*' . $tableValue . '\s*\|/m', $status);

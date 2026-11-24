@@ -38,6 +38,8 @@ lockstep init [project] [options]
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
 | `--composer=…` | Path to the composer binary |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `doctor`
 
 Check that a copy is ready to upgrade: git, lock, PHP binaries, .env (mail, database, live keys), database, tests, baseline
@@ -65,6 +67,8 @@ lockstep doctor [path] [options]
 | `--install-php` | Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal) |
 | `--migrate` | Run the copy's pending migrations without asking (otherwise doctor asks, in a terminal) |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `php:install`
 
 Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first
@@ -87,6 +91,8 @@ lockstep php:install [versions] [options]
 | `--target-php=…` | With --for: the final PHP, if not the newest the target supports |
 | `-y, --yes` | Run the commands without asking<br/>**When to use it:** For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it. |
 | `--dry-run` | Only show the commands |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ## Plan
 
@@ -122,6 +128,8 @@ lockstep audit [path] [options]
 | `--rate=…` | Hourly rate: adds amounts to the estimate (implies --estimate)<br/>**When to use it:** Turns the hours into amounts for a quote. The coefficients are in data/estimate.json: tune them with --estimate-config. |
 | `--currency=…` | Currency symbol for amounts (default: `€`) |
 | `--estimate-config=…` | Your own effort coefficients (same shape as data/estimate.json; implies --estimate) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ## Upgrade and verify
 
@@ -161,6 +169,8 @@ lockstep upgrade [path] [options]
 | `--resume` | Continue a stopped upgrade on its branch, after fixing what it reported (uncommitted fixes are verified, then committed)<br/>**When to use it:** After any stop: a decision, an agent that ran out of attempts, a fix you made by hand. |
 | `--dry-run` | Show the plan without changing anything<br/>**When to use it:** To see the steps before committing to a run. |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `verify`
 
 Verify a change made elsewhere (a Laravel Shift pull request, a colleague's upgrade branch) against its base: tests, baseline, code left on removed APIs
@@ -188,6 +198,29 @@ lockstep verify [path] [options]
 | `--test-db-is-disposable` | Allow tests that wipe the database (RefreshDatabase) to run against the database in .env |
 | `--keep-test-user` | Keep Lockstep's test user if verify had to create it again |
 | `-o, --output=…` | Also write the report as Markdown (e.g. to paste into the pull request) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
+### `cleanup`
+
+Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project
+
+> **When to use it:** After the upgrade's branch is in the project (git fetch from the copy, shown at the end of upgrade). It refuses while the copy holds commits, changes or stashes the project does not have, and always asks first.
+
+```bash
+lockstep cleanup [path] [options]
+```
+
+**Arguments**
+
+- `path`: The working copy (or the project: its copy is found)
+
+| Option | What it does |
+|---|---|
+| `--keep-database` | Remove the folder only, not the database init created |
+| `--discard-upgrade` | Also remove work that is not in the project (commits, changes): it is lost. Asks you to type the folder name<br/>**When to use it:** Only to give up on an upgrade on purpose: what exists only in the copy is lost. |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ## Baseline and test user
 
@@ -221,6 +254,8 @@ lockstep baseline:record [path] [options]
 | `--create-test-user` | Create Lockstep's test user (lockstep@sandbox.invalid, random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes |
 | `--test-user-like=…` | Id of the user the test user copies (default: the most privileged active users, tried in order) |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `baseline:compare`
 
 Compare the app's current behavior with the recorded baseline. Exit code 1 when something broke.
@@ -251,6 +286,8 @@ lockstep baseline:compare [path] [options]
 | `--json` | Machine-readable output (for CI and agents) |
 | `--show-info` | Also list informational differences (added routes, package routes) |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `page`
 
 Show one page of the copy as the baseline's test user: status now and before the upgrade, its text, the errors it logged (read-only)
@@ -269,6 +306,8 @@ lockstep page <page> [options]
 |---|---|
 | `--path=…` | The working copy (default: `.`) |
 | `--php=…` | PHP binary to serve it with (default: `/opt/homebrew/Cellar/php/8.5.12/bin/php`) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ### `test-user:create`
 
@@ -289,6 +328,8 @@ lockstep test-user:create [path] [options]
 | `--test-user-like=…` | Id of the user to copy (default: the most privileged active users, tried in order) |
 | `--php-binary=…` | PHP binary that runs the app (default: `php`) |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `test-user:remove`
 
 Remove Lockstep's test user (lockstep@sandbox.invalid) and the rows that point to it
@@ -304,6 +345,8 @@ lockstep test-user:remove [path] [options]
 | Option | What it does |
 |---|---|
 | `--php-binary=…` | PHP binary that runs the app (default: `php`) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ## Other
 
@@ -323,6 +366,8 @@ lockstep self-update [options]
 | `--to=…` | Install this release instead of the latest (e.g. 0.2.0), also an older one |
 | `--rollback` | Go back to the version used before the last update |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `agents`
 
 List the AI coding agents found on this machine, optionally sending one a test prompt.
@@ -335,6 +380,8 @@ lockstep agents [options]
 |---|---|
 | `--test=…` | Send a one-line test prompt to this agent (uses your own plan or API key) |
 
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `data:sync`
 
 Refresh data/versions.json (Laravel and PHP release cycles) from endoflife.date.
@@ -344,6 +391,8 @@ Refresh data/versions.json (Laravel and PHP release cycles) from endoflife.date.
 ```bash
 lockstep data:sync [options]
 ```
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
 ## Global options
 

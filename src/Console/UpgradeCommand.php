@@ -178,6 +178,7 @@ final class UpgradeCommand extends Command
                 $io->writeln($e->details);
             }
             $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
+            $io->writeln('<fg=gray>To give up on this copy instead: lockstep cleanup --discard-upgrade (it asks you to type the folder name; the project is not touched).</>');
 
             return self::FAILURE;
         } catch (\InvalidArgumentException | \RuntimeException $e) {

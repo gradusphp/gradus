@@ -21,6 +21,8 @@ final class WorkingCopies
     public static function remember(string $source, string $copy, string $php, ?string $registry = null): void
     {
         $entry = ['source' => self::real($source), 'copy' => self::real($copy), 'php' => $php, 'created' => date(DATE_ATOM)];
+        // Called again as init goes on: what an earlier call recorded (the database it created) is kept.
+        $entry += array_diff_key(self::entry($copy) ?? [], $entry);
         @mkdir("{$entry['copy']}/.lockstep", 0700, true);
         \Lockstep\Baseline\TestUser::keepOutOfGit($entry['copy']);
         file_put_contents("{$entry['copy']}/.lockstep/copy.json", json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
@@ -32,6 +34,38 @@ final class WorkingCopies
         $all = array_values(array_filter(self::load($registry), static fn (array $e) => ($e['copy'] ?? '') !== $entry['copy']));
         $all[] = $entry;
         @mkdir(dirname($registry), 0700, true);
+        file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** What init recorded in the copy (.lockstep/copy.json), or null for a folder init did not make. @return array<string, mixed>|null */
+    public static function entry(string $copy): ?array
+    {
+        $file = self::real($copy) . '/.lockstep/copy.json';
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($data) ? $data : null;
+    }
+
+    /** The database init created for the copy (MySQL/MariaDB): cleanup may drop it, and only it. */
+    public static function recordDatabase(string $copy, string $driver, string $name): void
+    {
+        $entry = self::entry($copy);
+        if ($entry === null) {
+            return;
+        }
+        $entry['database'] = ['driver' => $driver, 'name' => $name, 'createdByInit' => true];
+        file_put_contents(self::real($copy) . '/.lockstep/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** Removes a copy from the user's registry (cleanup). */
+    public static function forget(string $copy, ?string $registry = null): void
+    {
+        $registry ??= self::registryFile();
+        if ($registry === null || !is_file($registry)) {
+            return;
+        }
+        $copy = self::real($copy);
+        $all = array_values(array_filter(self::load($registry), static fn (array $e) => ($e['copy'] ?? '') !== $copy));
         file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 

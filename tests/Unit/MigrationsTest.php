@@ -23,6 +23,15 @@ final class MigrationsTest extends TestCase
         self::assertSame(1, Migrations::count($laravel8, 'Ran', 'Yes'));
     }
 
+    public function testReadsThePendingNames(): void
+    {
+        $laravel10 = "  2014_10_12_000000_create_users_table ........ [1] Ran\n  2024_01_01_000000_create_trips_table ........ Pending\n";
+        $laravel8 = "| Yes  | 2014_10_12_000000_create_users_table | 1     |\n| No   | 2024_01_02_000000_create_stops_table |       |\n";
+
+        self::assertSame(['2024_01_01_000000_create_trips_table'], Migrations::names($laravel10));
+        self::assertSame(['2024_01_02_000000_create_stops_table'], Migrations::names($laravel8));
+    }
+
     public function testNeverRunsWithoutATerminalToAskUnlessTold(): void
     {
         $input = new ArrayInput([]);

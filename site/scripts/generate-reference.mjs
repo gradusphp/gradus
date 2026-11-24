@@ -25,7 +25,7 @@ const STANDARD = new Set(['help', 'quiet', 'verbose', 'version', 'ansi', 'no-ans
 const GROUPS = [
   { en: 'Prepare', it: 'Preparare', commands: ['init', 'doctor', 'php:install'] },
   { en: 'Plan', it: 'Pianificare', commands: ['audit'] },
-  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify'] },
+  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify', 'cleanup'] },
   { en: 'Baseline and test user', it: 'Baseline e utente di test', commands: ['baseline:record', 'baseline:compare', 'page', 'test-user:create', 'test-user:remove'] },
   { en: 'Other', it: 'Altro', commands: ['self-update', 'agents', 'data:sync'] },
 ];
@@ -43,6 +43,7 @@ const L = {
   en: {
     commandsTitle: 'Commands', commandsDesc: 'Every command and option of the lockstep CLI, what it does and when to use it.',
     commandsIntro: 'Every command and option, generated from the CLI itself. **When to use it** notes are ours, for the options where the choice matters. The global options (`-v`, `-vv`, `-n`…) are listed at the end.',
+    globalLink: 'The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.',
     globalTitle: 'Global options',
     globalIntro: 'They work on every command.',
     globalRows: [
@@ -72,6 +73,7 @@ const L = {
   it: {
     commandsTitle: 'Comandi', commandsDesc: 'Tutti i comandi e le opzioni della CLI di lockstep: cosa fanno e quando usarli.',
     commandsIntro: 'Tutti i comandi e le opzioni, generati dalla CLI stessa. Le note **Quando usarla** sono nostre, per le opzioni in cui la scelta conta. Le opzioni globali (`-v`, `-vv`, `-n`…) sono in fondo.',
+    globalLink: 'Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.',
     globalTitle: 'Opzioni globali',
     globalIntro: 'Valgono per ogni comando.',
     globalRows: [
@@ -134,6 +136,7 @@ function commands(lang) {
         }
         out += '\n';
       }
+      out += `${l.globalLink}\n\n`;
     }
   }
   out += `## ${l.globalTitle}\n\n${l.globalIntro}\n\n| ${l.option} | ${l.what} |\n|---|---|\n`;

@@ -89,16 +89,30 @@ See [Decisions](/docs/guides/decisions/).
 
 It says why, and every commit made so far stays on the branch. See [Stops and resume](/docs/guides/resume/).
 
-## 4. Review and ship
+## 4. Review and bring it into your project
 
-At the end, the summary lists the commits, then what to review before merging (in yellow): decisions you made, packages forked, agent commits, changes proposed but not applied, page differences (`.lockstep/review/`). Then **Good to know**: what Lockstep did on its own and what to keep in mind later (deprecations left for the next PHP, when to raise `config.platform.php`), nothing that failed. Last, the command to open the upgraded copy in a browser.
+At the end, the summary lists the commits, then what to review before merging (in yellow): decisions you made, packages forked, agent commits, changes proposed but not applied, page differences (`.lockstep/review/`), new migrations to run in production. Then **Good to know**: what Lockstep did on its own and what to keep in mind later (deprecations left for the next PHP, when to raise `config.platform.php`), nothing that failed. Last, three steps: try it, keep it, clean up.
+
+**Until its branch is in your project, the upgrade exists only in the copy.** The copy is a clone of the project, so git moves the branch across, without copying files. From the project:
 
 ```bash
-cd ~/code/myapp-upgrade
-git log --oneline main..lockstep/laravel-12   # your branch and your target
+cd ~/code/myapp
+git fetch ~/code/myapp-upgrade lockstep/laravel-12:lockstep/laravel-12   # adds the branch; your files and main are not touched
+git log --oneline main..lockstep/laravel-12                              # read it commit by commit, like a colleague's pull request
+git merge lockstep/laravel-12                                            # or push it and open a pull request
 ```
 
-Read the branch commit by commit, like a colleague's pull request. Then bring it to your project (`git fetch ~/code/myapp-upgrade lockstep/laravel-12` from the project), deploy the code, and switch the servers' PHP with that deploy, as the summary says.
+Write the branch name twice (`name:name`): without it git only keeps the commits until its next clean-up, and `cleanup` does not count them as saved. Then deploy the code, run the new migrations the summary lists (`php artisan migrate`), and switch the servers' PHP with that deploy, as the summary says.
+
+## 5. Clean up
+
+```bash
+lockstep cleanup   # in the copy, or in the project: it finds the copy
+```
+
+It removes the copy's folder, the database `init` created for it (never the project's own, nor one you passed with `--db-database`; `--keep-database` keeps it) and the copy's entry in `~/.config/lockstep/copies.json`. It lists all of it and asks first.
+
+**It refuses** while the copy holds work the project does not have: a branch whose last commit is on no branch or tag of the project, changes not committed, a stash. It then prints the `git fetch` to run and removes nothing. To give up on an upgrade on purpose, `lockstep cleanup --discard-upgrade` asks you to type the folder's name. With `-n` it never removes anything.
 
 ## Opening the copy in a browser
 

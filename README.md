@@ -52,9 +52,15 @@ lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is op
 
 # 4. Paused for a decision, or stopped? Answer, or fix what it reports, then
 lockstep upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
+
+# 5. Bring the branch into the project (the upgrade exists only in the copy until then), review it, merge it
+cd ~/code/myapp && git fetch ~/code/myapp-upgrade lockstep/laravel-13:lockstep/laravel-13
+
+# 6. Remove the copy and the database init made for it (refuses while the copy holds work the project lacks)
+lockstep cleanup
 ```
 
-When it finishes, review the branch commit by commit (`.lockstep/review/` has the page diffs to look at), merge it, deploy the code, and only then switch the server's PHP.
+When it finishes, review the branch commit by commit (`.lockstep/review/` has the page diffs to look at), merge it, deploy the code with the new migrations the summary lists, and only then switch the server's PHP. `cleanup` removes the copy only once every branch's last commit is on a branch or tag of the project, nothing is uncommitted and there is no stash; `--discard-upgrade` throws an upgrade away on purpose, after you type the folder name.
 
 ## Commands
 

@@ -112,5 +112,9 @@
  "Run the copy's pending migrations without asking (otherwise doctor asks, in a terminal)": "Esegue le migration in sospeso della copia senza chiedere (altrimenti doctor lo chiede, nel terminale)",
  "Hourly rate: adds amounts to the estimate (implies --estimate)": "Tariffa oraria: aggiunge gli importi alla stima (implica --estimate)",
  "Your own effort coefficients (same shape as data/estimate.json; implies --estimate)": "I tuoi coefficienti di stima (stessa forma di data/estimate.json; implica --estimate)",
- "Add the effort estimate (hours per phase) to the pdf, html and json reports; off by default": "Aggiunge la stima dell'impegno (ore per fase) ai report pdf, html e json; spenta di default"
+ "Add the effort estimate (hours per phase) to the pdf, html and json reports; off by default": "Aggiunge la stima dell'impegno (ore per fase) ai report pdf, html e json; spenta di default",
+ "Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project": "Rimuove una copia di lavoro creata da init, e il database che init ha creato per lei, quando il suo branch di upgrade è nel progetto",
+ "The working copy (or the project: its copy is found)": "La copia di lavoro (o il progetto: la sua copia viene trovata)",
+ "Remove the folder only, not the database init created": "Rimuove solo la cartella, non il database creato da init",
+ "Also remove work that is not in the project (commits, changes): it is lost. Asks you to type the folder name": "Rimuove anche il lavoro che non è nel progetto (commit, modifiche): va perso. Chiede di scrivere il nome della cartella"
 }
