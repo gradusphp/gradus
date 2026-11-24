@@ -37,7 +37,7 @@ final class InitCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('project', InputArgument::REQUIRED, 'The project to upgrade (only read, never changed)')
+            ->addArgument('project', InputArgument::OPTIONAL, 'The project to upgrade (only read, never changed). Default: the current folder', '.')
             ->addOption('into', null, InputOption::VALUE_REQUIRED, 'Folder for the working copy. Default: <project>-upgrade next to the project')
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.1=/usr/bin/php8.1')

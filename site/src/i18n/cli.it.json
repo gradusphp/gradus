@@ -35,7 +35,7 @@
  "Record the baseline without signing in (only public pages)": "Registra la baseline senza fare login (solo pagine pubbliche)",
  "Do not record the baseline (tests only will verify the upgrade)": "Non registra la baseline (a verificare l'upgrade saranno solo i test)",
  "Path to the composer binary": "Percorso del binario di composer",
- "The project to upgrade (only read, never changed)": "Il progetto da aggiornare (solo letto, mai modificato)",
+ "The project to upgrade (only read, never changed). Default: the current folder": "Il progetto da aggiornare (solo letto, mai modificato). Predefinito: la cartella corrente",
  "Show one page of the copy as the baseline's test user: status now and before the upgrade, its text, the errors it logged (read-only)": "Mostra una pagina della copia come la vede l'utente di test della baseline: lo stato ora e prima dell'upgrade, il testo, gli errori registrati (sola lettura)",
  "The working copy": "La copia di lavoro",
  "PHP binary to serve it with": "Binario PHP con cui servirla",

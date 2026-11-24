@@ -17,6 +17,15 @@ lockstep init ~/code/myapp --copy-database --php=8.1
 
 `--php` is **optional but recommended**. Without it, Lockstep uses the lowest version the app's `composer.json` allows: if production runs a newer one, the plan would start from a PHP your servers do not use. Use the same value with `audit` and `upgrade` too.
 
+You can also run it from the project's folder, without a path:
+
+```bash
+cd ~/code/myapp
+lockstep init --copy-database --php=8.1
+```
+
+The copy is still made next to the project, in `~/code/myapp-upgrade`: the next commands (`audit`, `upgrade`) run on the copy, with its path or from inside its folder.
+
 `init` only **reads** `~/code/myapp`, and does this:
 
 | Step | What happens |
