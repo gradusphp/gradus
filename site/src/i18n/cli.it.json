@@ -14,9 +14,7 @@
  "The client the report is for": "Il cliente a cui è destinato il report",
  "Application name to show (default: folder name)": "Nome dell'applicazione da mostrare (predefinito: il nome della cartella)",
  "Logo image (PNG/JPG) for the header": "Logo (PNG/JPG) per l'intestazione",
- "Hourly rate: adds amounts to the estimate": "Tariffa oraria: aggiunge gli importi alla stima",
  "Currency symbol for amounts": "Simbolo della valuta per gli importi",
- "Your own effort coefficients (same shape as data/estimate.json)": "I tuoi coefficienti di stima (stessa forma di data/estimate.json)",
  "Path to the Laravel project": "Percorso del progetto Laravel",
  "Check that a copy is ready to upgrade: git, lock, PHP binaries, .env (mail, database, live keys), database, tests, baseline": "Controlla che una copia sia pronta per l'upgrade: git, lock, binari PHP, .env (mail, database, chiavi reali), database, test, baseline",
  "Final PHP version, if not the newest the target supports": "Versione PHP finale, se non la più recente supportata dal Laravel di arrivo",
@@ -111,5 +109,8 @@
  "Install this release instead of the latest (e.g. 0.2.0), also an older one": "Installa questa release invece dell'ultima (es. 0.2.0), anche una più vecchia",
  "Go back to the version used before the last update": "Torna alla versione usata prima dell'ultimo aggiornamento",
  "Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal)": "Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale)",
- "Run the copy's pending migrations without asking (otherwise doctor asks, in a terminal)": "Esegue le migration in sospeso della copia senza chiedere (altrimenti doctor lo chiede, nel terminale)"
+ "Run the copy's pending migrations without asking (otherwise doctor asks, in a terminal)": "Esegue le migration in sospeso della copia senza chiedere (altrimenti doctor lo chiede, nel terminale)",
+ "Hourly rate: adds amounts to the estimate (implies --estimate)": "Tariffa oraria: aggiunge gli importi alla stima (implica --estimate)",
+ "Your own effort coefficients (same shape as data/estimate.json; implies --estimate)": "I tuoi coefficienti di stima (stessa forma di data/estimate.json; implica --estimate)",
+ "Add the effort estimate (hours per phase) to the pdf, html and json reports; off by default": "Aggiunge la stima dell'impegno (ore per fase) ai report pdf, html e json; spenta di default"
 }

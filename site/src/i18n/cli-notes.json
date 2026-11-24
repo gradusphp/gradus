@@ -106,5 +106,9 @@
   "self-update": {
     "en": "Lockstep never checks for updates on its own: run this when you want a new release. The previous version is kept, so --rollback is always one command away.",
     "it": "Lockstep non controlla mai da solo se ci sono aggiornamenti: lancialo quando vuoi una nuova release. La versione precedente viene conservata, quindi --rollback è sempre a un comando di distanza."
+  },
+  "audit --estimate": {
+    "en": "Off by default: a report is often shown to a client before a quote is agreed. --rate and --estimate-config turn it on too.",
+    "it": "Spenta di default: spesso il report si mostra al cliente prima di concordare un preventivo. Anche --rate ed --estimate-config la accendono."
   }
 }

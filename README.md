@@ -69,7 +69,7 @@ lockstep audit /path/to/app --target-php=8.4        # end on a supported PHP tha
 lockstep audit /path/to/app -f markdown -o audit.md
 lockstep audit /path/to/app -f json               # for CI and agents
 
-# Client report (PDF/HTML): plain language, effort estimate, technical appendix
+# Client report (PDF/HTML): plain language, technical appendix; --estimate adds the hours, --rate the amounts
 lockstep audit /path/to/app -f pdf --lang=it \
     --prepared-by="Your Agency" --client="Client Ltd" --logo=logo.png --rate=50
 
@@ -238,7 +238,7 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 ## Client report and estimate
 
-`-f pdf` (or `-f html`) writes a report for non-technical readers: urgency in plain words, why it matters, the proposed steps with an effort range and, with `--rate`, amounts. Vulnerability counts in the summary only include packages that are deployed (dev-only tools are listed separately in the appendix). The effort coefficients live in `data/estimate.json`; tune a copy to your team's history and pass it with `--estimate-config`. The estimate is a starting point for a quote, to be reviewed by a person.
+`-f pdf` (or `-f html`) writes a report for non-technical readers: urgency in plain words, why it matters, the proposed steps and, only when asked for, the effort estimate: `--estimate` adds a range of hours per phase, `--rate` also the amounts (it turns the estimate on by itself, as does `--estimate-config`). Off by default, since a report is often shown before a quote is agreed; in `-f json`, `estimate` is `null` without it. Vulnerability counts in the summary only include packages that are deployed (dev-only tools are listed separately in the appendix). The effort coefficients live in `data/estimate.json`; tune a copy to your team's history and pass it with `--estimate-config`. The estimate is a starting point for a quote, to be reviewed by a person.
 
 ## Behavioral baseline
 

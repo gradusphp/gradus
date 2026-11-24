@@ -118,9 +118,10 @@ lockstep audit [path] [options]
 | `--client=…` | The client the report is for |
 | `--project-name=…` | Application name to show (default: folder name) |
 | `--logo=…` | Logo image (PNG/JPG) for the header |
-| `--rate=…` | Hourly rate: adds amounts to the estimate<br/>**When to use it:** Turns the hours into amounts for a quote. The coefficients are in data/estimate.json: tune them with --estimate-config. |
+| `--estimate` | Add the effort estimate (hours per phase) to the pdf, html and json reports; off by default<br/>**When to use it:** Off by default: a report is often shown to a client before a quote is agreed. --rate and --estimate-config turn it on too. |
+| `--rate=…` | Hourly rate: adds amounts to the estimate (implies --estimate)<br/>**When to use it:** Turns the hours into amounts for a quote. The coefficients are in data/estimate.json: tune them with --estimate-config. |
 | `--currency=…` | Currency symbol for amounts (default: `€`) |
-| `--estimate-config=…` | Your own effort coefficients (same shape as data/estimate.json) |
+| `--estimate-config=…` | Your own effort coefficients (same shape as data/estimate.json; implies --estimate) |
 
 ## Upgrade and verify
 

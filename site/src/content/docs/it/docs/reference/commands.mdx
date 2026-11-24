@@ -118,9 +118,10 @@ lockstep audit [path] [options]
 | `--client=…` | Il cliente a cui è destinato il report |
 | `--project-name=…` | Nome dell'applicazione da mostrare (predefinito: il nome della cartella) |
 | `--logo=…` | Logo (PNG/JPG) per l'intestazione |
-| `--rate=…` | Tariffa oraria: aggiunge gli importi alla stima<br/>**Quando usarla:** Trasforma le ore in importi per un preventivo. I coefficienti sono in data/estimate.json: si regolano con --estimate-config. |
+| `--estimate` | Aggiunge la stima dell'impegno (ore per fase) ai report pdf, html e json; spenta di default<br/>**Quando usarla:** Spenta di default: spesso il report si mostra al cliente prima di concordare un preventivo. Anche --rate ed --estimate-config la accendono. |
+| `--rate=…` | Tariffa oraria: aggiunge gli importi alla stima (implica --estimate)<br/>**Quando usarla:** Trasforma le ore in importi per un preventivo. I coefficienti sono in data/estimate.json: si regolano con --estimate-config. |
 | `--currency=…` | Simbolo della valuta per gli importi (predefinito: `€`) |
-| `--estimate-config=…` | I tuoi coefficienti di stima (stessa forma di data/estimate.json) |
+| `--estimate-config=…` | I tuoi coefficienti di stima (stessa forma di data/estimate.json; implica --estimate) |
 
 ## Aggiornare e verificare
 

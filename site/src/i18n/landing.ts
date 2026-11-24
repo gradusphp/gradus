@@ -64,7 +64,7 @@ export const copy = {
       title: 'Know the risk before you start',
       items: [
         { title: 'Security audit', text: 'Read-only: the Laravel majors to cross, when PHP moves, every package checked against the target, the known vulnerabilities and the versions past their end of life, with a risk score.', cmd: 'lockstep audit ~/code/shop --php=8.1' },
-        { title: 'A report for your client', text: 'A PDF for people who do not read code: how urgent it is and why, the proposed steps, an effort estimate and, with your hourly rate, the amounts. Your name and logo in the header, in English or Italian.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --prepared-by="Your agency" --rate=80' },
+        { title: 'A report for your client', text: 'A PDF for people who do not read code: how urgent it is and why, the proposed steps and, if you want it, an effort estimate with the amounts at your hourly rate. Your name and logo in the header, in English or Italian.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --prepared-by="Your agency" --rate=80' },
       ],
     },
     faq: {
@@ -174,7 +174,7 @@ export const copy = {
       title: 'Conosci il rischio prima di iniziare',
       items: [
         { title: 'Audit di sicurezza', text: 'In sola lettura: le major di Laravel da attraversare, quando si sposta PHP, ogni pacchetto controllato rispetto al target, le vulnerabilità note e le versioni a fine vita, con un punteggio di rischio.', cmd: 'lockstep audit ~/code/shop --php=8.1' },
-        { title: 'Un report per il tuo cliente', text: 'Un PDF per chi non legge codice: quanto è urgente e perché, i passi proposti, una stima dell\'impegno e, con la tua tariffa oraria, gli importi. Il tuo nome e il tuo logo nell\'intestazione, in italiano o in inglese.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --lang=it --prepared-by="La tua agenzia" --rate=80' },
+        { title: 'Un report per il tuo cliente', text: 'Un PDF per chi non legge codice: quanto è urgente e perché, i passi proposti e, se vuoi, una stima dell\'impegno con gli importi alla tua tariffa oraria. Il tuo nome e il tuo logo nell\'intestazione, in italiano o in inglese.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --lang=it --prepared-by="La tua agenzia" --rate=80' },
       ],
     },
     faq: {

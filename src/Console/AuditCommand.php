@@ -46,9 +46,10 @@ final class AuditCommand extends Command
             ->addOption('client', null, InputOption::VALUE_REQUIRED, 'The client the report is for')
             ->addOption('project-name', null, InputOption::VALUE_REQUIRED, 'Application name to show (default: folder name)')
             ->addOption('logo', null, InputOption::VALUE_REQUIRED, 'Logo image (PNG/JPG) for the header')
-            ->addOption('rate', null, InputOption::VALUE_REQUIRED, 'Hourly rate: adds amounts to the estimate')
+            ->addOption('estimate', null, InputOption::VALUE_NONE, 'Add the effort estimate (hours per phase) to the pdf, html and json reports; off by default')
+            ->addOption('rate', null, InputOption::VALUE_REQUIRED, 'Hourly rate: adds amounts to the estimate (implies --estimate)')
             ->addOption('currency', null, InputOption::VALUE_REQUIRED, 'Currency symbol for amounts', '€')
-            ->addOption('estimate-config', null, InputOption::VALUE_REQUIRED, 'Your own effort coefficients (same shape as data/estimate.json)');
+            ->addOption('estimate-config', null, InputOption::VALUE_REQUIRED, 'Your own effort coefficients (same shape as data/estimate.json; implies --estimate)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -118,7 +119,9 @@ final class AuditCommand extends Command
             return self::SUCCESS;
         }
 
-        $estimate = $estimator->estimate($result);
+        // The estimate only when asked for: a report is often shown to a client before any quote is agreed.
+        $withEstimate = $input->getOption('estimate') || $input->getOption('rate') !== null || $input->getOption('estimate-config') !== null;
+        $estimate = $withEstimate ? $estimator->estimate($result) : null;
 
         if (in_array($format, ['pdf', 'html'], true)) {
             $report = new ClientReport($catalog, $clientOptions);

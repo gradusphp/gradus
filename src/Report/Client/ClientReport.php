@@ -31,7 +31,7 @@ final class ClientReport
         $this->t = require __DIR__ . "/lang/{$options->lang}.php";
     }
 
-    public function render(AuditResult $audit, Estimate $estimate, \DateTimeImmutable $date): string
+    public function render(AuditResult $audit, ?Estimate $estimate, \DateTimeImmutable $date): string
     {
         $project = $audit->project;
         $projectName = $this->options->projectName ?? basename($project->path);
@@ -78,7 +78,7 @@ final class ClientReport
         }
         $html[] = '</ul>';
 
-        // Plan and estimate: its own page, so it can be read (or forwarded) as the quote.
+        // Plan and estimate (with --estimate): its own page, so it can be read (or forwarded) as the quote.
         $html[] = '<h2 class="page-break">' . $this->e($this->tr('plan_heading')) . '</h2>';
         if ($audit->steps === []) {
             $html[] = '<p>' . $this->e($this->tr('plan_none')) . '</p>';
@@ -89,7 +89,9 @@ final class ClientReport
                 'php' => $audit->targetPhp,
                 'until' => $this->date(new \DateTimeImmutable($this->supportedUntil($audit))),
             ])) . '</strong></p>';
-            $html[] = $this->estimateTable($estimate);
+            if ($estimate !== null) {
+                $html[] = $this->estimateTable($estimate);
+            }
         }
 
         $html[] = $this->appendix($audit);

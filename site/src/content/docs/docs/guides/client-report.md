@@ -18,6 +18,8 @@ lockstep audit ~/code/myapp-upgrade --php=8.1 -f pdf -o report.pdf \
   --lang=en --prepared-by="Your agency" --client="Their company" --logo=logo.png --rate=80
 ```
 
-Written for readers who do not read code: urgency in plain words, why it matters, the proposed steps with an effort range and, with `--rate`, amounts. Vulnerability counts in the summary only include packages that are deployed; dev-only tools are listed apart. A technical appendix lists every package and advisory. Available in English and Italian.
+Written for readers who do not read code: urgency in plain words, why it matters, the proposed steps and, when you ask for it, the effort estimate. Vulnerability counts in the summary only include packages that are deployed; dev-only tools are listed apart. A technical appendix lists every package and advisory. Available in English and Italian.
+
+**The hours estimate is off by default**, since a report is often shown to a client before a quote is agreed. `--estimate` adds it: a range of hours per phase. `--rate` also adds amounts (and turns the estimate on by itself), as does `--estimate-config`. The same goes for `-f json`: without `--estimate`, `estimate` is `null`.
 
 The effort coefficients are in `data/estimate.json`. Tune a copy to your team's history and pass it with `--estimate-config`. The estimate is a starting point for a quote, to be reviewed by a person.
