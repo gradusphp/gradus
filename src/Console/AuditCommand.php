@@ -33,7 +33,7 @@ final class AuditCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project', '.')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version (e.g. 8.4), if not the newest the target supports. Must still receive security fixes')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'console, json, markdown, or a client report: pdf, html', 'console')

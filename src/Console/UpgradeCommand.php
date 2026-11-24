@@ -31,7 +31,7 @@ final class UpgradeCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project: a git working copy, never production', '.')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
             ->addOption('decide', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Answer a decision the upgrade stops on: --decide=<id>=<option> (the stop message lists both; multiple values allowed)')

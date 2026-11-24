@@ -28,7 +28,7 @@ lockstep init <project> [options]
 | Opzione | Cosa fa |
 |---|---|
 | `--into=…` | Cartella della copia di lavoro. Predefinita: &lt;progetto&gt;-upgrade accanto al progetto |
-| `--php=…` | Versione PHP su cui gira oggi l'app (es. 8.1). Predefinita: la più bassa ammessa da composer.json<br/>**Quando usarla:** Il PHP dei server di produzione di oggi, non quello del tuo portatile: i primi passi vengono verificati su quello. |
+| `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json<br/>**Quando usarla:** Il PHP dei server di produzione di oggi, non quello del tuo portatile: i primi passi vengono verificati su quello. |
 | `--php-binary=…` | Binario PHP per una versione: --php-binary=8.1=/usr/bin/php8.1 (ripetibile) |
 | `--copy-database` | Copia il database del progetto per la copia di lavoro (MySQL/MariaDB con mysqldump, file SQLite)<br/>**Quando usarla:** Usala, a meno che tu non abbia già una copia del database. Il database del progetto non viene mai scritto e un database esistente non viene mai sovrascritto. |
 | `--db-database=…` | Nome del database della copia (con --copy-database: quello nuovo; senza: una copia esistente). Predefinito: &lt;database del progetto&gt;_upgrade |
@@ -53,7 +53,7 @@ lockstep doctor [path] [options]
 
 | Opzione | Cosa fa |
 |---|---|
-| `--php=…` | Versione PHP su cui gira oggi l'app (es. 8.3). Predefinita: la più bassa ammessa da composer.json |
+| `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
 | `--target-php=…` | Versione PHP finale, se non la più recente supportata dal Laravel di arrivo |
 | `--php-binary=…` | Binario PHP per una versione: --php-binary=8.5=/usr/bin/php8.5 (ripetibile) |
@@ -104,7 +104,7 @@ lockstep audit [path] [options]
 
 | Opzione | Cosa fa |
 |---|---|
-| `--php=…` | Versione PHP su cui gira oggi l'app (es. 8.3). Predefinita: la più bassa ammessa da composer.json |
+| `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
 | `--target-php=…` | Versione PHP finale (es. 8.4), se non la più recente supportata dal Laravel di arrivo. Deve ricevere ancora patch di sicurezza<br/>**Quando usarla:** Quando l'hosting offre solo alcune versioni di PHP, o un pacchetto non è pronto per il PHP più recente. |
 | `-f, --format=…` | console, json, markdown, oppure un report per il cliente: pdf, html (predefinito: `console`)<br/>**Quando usarla:** pdf o html per un cliente che non legge codice; json per la CI e gli agenti (formato stabile). |
@@ -136,7 +136,7 @@ lockstep upgrade [path] [options]
 
 | Opzione | Cosa fa |
 |---|---|
-| `--php=…` | Versione PHP su cui gira oggi l'app (es. 8.3). Predefinita: la più bassa ammessa da composer.json |
+| `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
 | `--target-php=…` | Versione PHP finale, se non la più recente supportata dal Laravel di arrivo. Deve ricevere ancora patch di sicurezza |
 | `--decide=…` | Risponde a una decisione su cui l'upgrade si è fermato: --decide=&lt;id&gt;=&lt;opzione&gt; (il messaggio di stop li elenca entrambi; si può ripetere) (ripetibile)<br/>**Quando usarla:** Risponde in anticipo alle decisioni che audit mostra già, così un'esecuzione non sorvegliata non si ferma su quelle. |

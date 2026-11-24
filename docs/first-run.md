@@ -32,7 +32,7 @@ lockstep doctor ~/code/myapp-upgrade --php=8.1
 lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
-`--php` is the PHP your production server runs today. `init` only **reads** `~/code/myapp`, and does this:
+**`--php` is the PHP version that runs in production today** (`php -v` on the server: `8.1` for 8.1.27), not the one to reach: Lockstep picks the target (`--target-php` to stop earlier). Optional but recommended: without it Lockstep assumes the lowest version `composer.json` allows. Use the same value with `audit` and `upgrade`. `init` only **reads** `~/code/myapp`, and does this:
 
 | Step | What happens |
 |---|---|

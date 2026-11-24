@@ -40,7 +40,7 @@ Lockstep works on a **copy** of the app, never on the project you develop in or 
 ```bash
 # 1. A working copy: git clone (pushing disabled), a .env with mail/queues/external services off,
 #    a copy of the database, vendor/, a baseline of the pages signed in as a test user, and the checks
-lockstep init ~/code/myapp --copy-database --php=8.1
+lockstep init ~/code/myapp --copy-database --php=8.1   # --php: the PHP version production runs today
 
 # 2. What it takes: plan, incompatible packages, vulnerabilities, decisions ahead (read-only)
 lockstep audit ~/code/myapp-upgrade --php=8.1

@@ -20,7 +20,7 @@ sidebar:
 **In short: [install Lockstep](#installing-lockstep), then run `init`.** You do not have to prepare the rest by hand: `init` checks it, and offers to install the PHP versions and extensions the upgrade needs.
 
 ```bash
-lockstep init ~/code/myapp --copy-database --php=8.1
+lockstep init ~/code/myapp --copy-database --php=8.1   # --php: the PHP version production runs today
 ```
 
 The rest of this page is the detail, for when something is missing or you prefer to install it yourself. What `init` does step by step is in [Your first upgrade](/docs/start/first-upgrade/).

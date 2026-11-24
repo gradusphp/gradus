@@ -13,7 +13,11 @@ Plan an hour or two for a typical app; most of it is Lockstep working on its own
 lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
-`--php` is the PHP your production servers run today. `init` only **reads** `~/code/myapp`, and does this:
+**In `--php`, give the PHP version that runs in production today** (`php -v` on the server: for PHP 8.1.27 write `8.1`). It is not the version you want to reach: Lockstep picks that one, the newest the target Laravel supports; to stop earlier, pass `--target-php` to `audit` and `upgrade`.
+
+`--php` is **optional but recommended**. Without it, Lockstep uses the lowest version the app's `composer.json` allows: if production runs a newer one, the plan would start from a PHP your servers do not use. Use the same value with `audit` and `upgrade` too.
+
+`init` only **reads** `~/code/myapp`, and does this:
 
 | Step | What happens |
 |---|---|

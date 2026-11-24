@@ -28,7 +28,7 @@ lockstep init <project> [options]
 | Option | What it does |
 |---|---|
 | `--into=…` | Folder for the working copy. Default: &lt;project&gt;-upgrade next to the project |
-| `--php=…` | PHP version the app runs on today (e.g. 8.1). Default: the lowest composer.json allows<br/>**When to use it:** The PHP your production servers run today, not the one on your laptop: the first steps are verified on it. |
+| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows<br/>**When to use it:** The PHP your production servers run today, not the one on your laptop: the first steps are verified on it. |
 | `--php-binary=…` | PHP binary for a version: --php-binary=8.1=/usr/bin/php8.1 (can be repeated) |
 | `--copy-database` | Copy the project's database for the working copy (MySQL/MariaDB with mysqldump, SQLite file)<br/>**When to use it:** Use it unless you already have a copy of the database. The project's own database is never written, and an existing database is never overwritten. |
 | `--db-database=…` | Name of the copy's database (with --copy-database: the new one; without: an existing copy). Default: &lt;project database&gt;_upgrade |
@@ -53,7 +53,7 @@ lockstep doctor [path] [options]
 
 | Option | What it does |
 |---|---|
-| `--php=…` | PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json |
+| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
 | `--target-php=…` | Final PHP version, if not the newest the target supports |
 | `--php-binary=…` | PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5 (can be repeated) |
@@ -104,7 +104,7 @@ lockstep audit [path] [options]
 
 | Option | What it does |
 |---|---|
-| `--php=…` | PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json |
+| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
 | `--target-php=…` | Final PHP version (e.g. 8.4), if not the newest the target supports. Must still receive security fixes<br/>**When to use it:** When the hosting only offers some PHP versions, or a package is not ready for the newest PHP. |
 | `-f, --format=…` | console, json, markdown, or a client report: pdf, html (default: `console`)<br/>**When to use it:** pdf or html for a client who does not read code; json for CI and agents (a stable format). |
@@ -136,7 +136,7 @@ lockstep upgrade [path] [options]
 
 | Option | What it does |
 |---|---|
-| `--php=…` | PHP version the app runs on today (e.g. 8.3). Default: the lowest allowed by composer.json |
+| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
 | `--target-php=…` | Final PHP version, if not the newest the target supports. Must still receive security fixes |
 | `--decide=…` | Answer a decision the upgrade stops on: --decide=&lt;id&gt;=&lt;option&gt; (the stop message lists both; multiple values allowed) (can be repeated)<br/>**When to use it:** Answer in advance the decisions audit already shows, so an unattended run does not pause on them. |

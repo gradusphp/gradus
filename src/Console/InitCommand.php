@@ -39,7 +39,7 @@ final class InitCommand extends Command
         $this
             ->addArgument('project', InputArgument::REQUIRED, 'The project to upgrade (only read, never changed)')
             ->addOption('into', null, InputOption::VALUE_REQUIRED, 'Folder for the working copy. Default: <project>-upgrade next to the project')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP version the app runs on today (e.g. 8.1). Default: the lowest composer.json allows')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.1=/usr/bin/php8.1')
             ->addOption('copy-database', null, InputOption::VALUE_NONE, 'Copy the project\'s database for the working copy (MySQL/MariaDB with mysqldump, SQLite file)')
             ->addOption('db-database', null, InputOption::VALUE_REQUIRED, 'Name of the copy\'s database (with --copy-database: the new one; without: an existing copy). Default: <project database>_upgrade')
