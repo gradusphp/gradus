@@ -27,7 +27,7 @@ final class SecurityScanner
             $projectPath,
             timeout: 120,
         );
-        $process->run();
+        \Lockstep\Console\Activity::run($process, 'Checking known vulnerabilities (composer audit)');
 
         // composer audit exits non-zero when it finds advisories, so the exit code alone means nothing.
         $data = json_decode($process->getOutput(), true);

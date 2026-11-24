@@ -42,13 +42,16 @@ final class PackageCompatibility
             $responses[$name] = $this->http->request('GET', sprintf(self::METADATA_URL, $name));
         }
 
+        \Lockstep\Console\Activity::status('Checking packages on Packagist');
         $frameworkRelease = self::latestStableOfMajor(
             MetadataMinifier::expand($framework->toArray()['packages']['laravel/framework'] ?? []),
             $targetLaravel,
         );
 
         $verdicts = [];
+        $done = 0;
         foreach ($responses as $name => $response) {
+            \Lockstep\Console\Activity::progress('Checking packages on Packagist', ++$done, count($responses));
             $dependency = $dependencies[$name];
             try {
                 if ($response->getStatusCode() === 404) {
@@ -63,6 +66,8 @@ final class PackageCompatibility
 
             $verdicts[$name] = $this->judge($dependency, $versions, $targetLaravel, $targetPhp, $frameworkRelease);
         }
+
+        \Lockstep\Console\Activity::done();
 
         return $verdicts;
     }

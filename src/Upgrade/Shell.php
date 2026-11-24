@@ -12,11 +12,12 @@ final class Shell
     /**
      * @param list<string> $command
      * @param array<string, string> $env
+     * @param string|null $label what the spinner says while it runs (derived from the command when null)
      */
-    public function run(array $command, string $cwd, int $timeout = 900, array $env = []): ShellResult
+    public function run(array $command, string $cwd, int $timeout = 900, array $env = [], ?string $label = null): ShellResult
     {
         $process = new Process($command, $cwd, $env === [] ? null : $env, null, $timeout);
-        $process->run();
+        \Lockstep\Console\Activity::run($process, $label);
 
         return new ShellResult($command, $process->getExitCode() ?? 1, $process->getOutput(), $process->getErrorOutput());
     }

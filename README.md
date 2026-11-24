@@ -108,6 +108,7 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 ```bash
 lockstep upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
 lockstep upgrade /path/to/copy --php=8.3               # apply it on a new branch
+lockstep upgrade /path/to/copy --php=8.3 -v            # also list every program it runs (-vv: their output)
 lockstep upgrade /path/to/copy --php=8.3 --target-php=8.4
 ```
 

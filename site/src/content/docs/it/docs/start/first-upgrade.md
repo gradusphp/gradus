@@ -71,6 +71,10 @@ Un commit per ogni modifica. Per ogni passo:
 
 Senza `--agent`, l'esecuzione si ferma dove il codice va cambiato e dice cosa; lo sistemi tu e fai `--resume`.
 
+### Mentre lavora
+
+Una riga in fondo al terminale dice cosa sta girando (`Step 3/6 · Running the tests 41% · 32s`), con la percentuale quando si conosce (test, Composer, pagine, pacchetti) e l'ultima riga scritta dal programma. `-v` elenca anche ogni programma che Lockstep lancia, con la sua durata; `-vv` ne mostra anche l'output (mai la password dell'utente di test). Lo stesso vale per `init`, `doctor` e `audit`. In CI o in una pipe non viene disegnato niente.
+
 ### Quando si ferma per una decisione
 
 Alcune scelte spettano a te. Lockstep spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
@@ -87,7 +91,7 @@ Dice perché, e ogni commit fatto fin lì resta sul branch. Vedi [Stop e ripresa
 
 ## 4. Rivedi e rilascia
 
-Alla fine il riepilogo elenca cosa rivedere: le decisioni prese, i pacchetti in fork, i commit dell'agente, le differenze delle pagine (`.lockstep/review/`) e le deprecazioni rimaste per il prossimo PHP.
+Alla fine il riepilogo elenca i commit, poi cosa rivedere prima del merge (in giallo): le decisioni prese, i pacchetti in fork, i commit dell'agente, le modifiche proposte ma non applicate, le differenze delle pagine (`.lockstep/review/`). Poi **Good to know**: cosa ha fatto Lockstep da solo e cosa tenere a mente più avanti (le deprecazioni rimaste per il prossimo PHP, quando alzare `config.platform.php`), niente che sia fallito. In fondo, il comando per aprire la copia aggiornata nel browser.
 
 ```bash
 cd ~/code/myapp-upgrade

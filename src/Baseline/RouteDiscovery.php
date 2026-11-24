@@ -22,7 +22,7 @@ final class RouteDiscovery
     {
         // PHP's own warnings (an old package's deprecations on a newer PHP) go to stderr, not into the JSON.
         $process = new Process([$this->phpBinary, '-d', 'display_errors=stderr', 'artisan', 'route:list', '--json', '--no-interaction'], $projectPath, timeout: 120);
-        $process->run();
+        \Lockstep\Console\Activity::run($process, 'Listing the routes');
 
         $output = $process->getOutput();
         $routes = json_decode($output, true);

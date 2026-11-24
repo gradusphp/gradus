@@ -81,7 +81,7 @@ final class TestUserManager
         }
         try {
             $process = new Process([$this->phpBinary, $helper, $this->projectPath, $file], $this->projectPath, null, null, 120);
-            $process->run();
+            \Lockstep\Console\Activity::run($process, 'Preparing the test user', private: true);
         } finally {
             @unlink($file);
             if (isset($copy)) {

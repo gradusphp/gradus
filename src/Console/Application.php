@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Lockstep\Console;
 
 use Symfony\Component\Console\Application as SymfonyApplication;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 final class Application extends SymfonyApplication
 {
@@ -31,5 +34,15 @@ final class Application extends SymfonyApplication
             new DataSyncCommand(),
             new SelfUpdateCommand(),
         ]);
+    }
+
+    protected function doRunCommand(Command $command, InputInterface $input, OutputInterface $output): int
+    {
+        Activity::configure($output);
+        try {
+            return parent::doRunCommand($command, $input, $output);
+        } finally {
+            Activity::done();
+        }
     }
 }

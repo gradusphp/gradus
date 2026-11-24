@@ -47,9 +47,12 @@ final class BaselineCompareCommand extends BaselineCommand
         // Re-request exactly the paths in the baseline, so both sides cover the same ground.
         $snapshots = [];
         $bodies = [];
+        $done = 0;
         foreach (array_keys($baseline->snapshots) as $requestPath) {
+            Activity::progress('Opening the baseline\'s pages', ++$done, count($baseline->snapshots));
             [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture(rtrim($url, '/'), $requestPath);
         }
+        Activity::done();
 
         $differences = (new BaselineComparer())->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         $counts = array_count_values(array_map(static fn (Difference $d) => $d->severity, $differences)) + [Difference::ERROR => 0, Difference::WARNING => 0, Difference::INFO => 0];

@@ -156,7 +156,9 @@ final class BaselineVerifier
         $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
         $snapshots = [];
         $bodies = [];
+        $done = 0;
         foreach (array_keys($baseline->snapshots) as $requestPath) {
+            \Lockstep\Console\Activity::progress('Opening the baseline\'s pages', ++$done, count($baseline->snapshots));
             [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
             $error = (string) ($snapshots[$requestPath]->error ?? '');
             if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
@@ -172,6 +174,8 @@ final class BaselineVerifier
                 $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
             }
         }
+
+        \Lockstep\Console\Activity::done();
 
         return [$snapshots, $bodies];
     }

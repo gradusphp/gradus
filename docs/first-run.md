@@ -71,6 +71,8 @@ lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 
 Without `--agent`, the run stops where code needs changes and says what; you fix it and `--resume`.
 
+While it works, a line at the bottom of the terminal says what runs, how long it has run and, when known, how far it is (tests, Composer, pages, packages). `-v` lists every program Lockstep runs; `-vv` shows their output too (never the test user's password).
+
 ### When it pauses for a decision
 
 Some choices are yours: a package with no release for the new Laravel (fork it locally, replace it, or remove it), a secure release that needs a newer PHP, a feature the agent cannot keep identical. Lockstep explains what it found, lists the options with what each changes, and recommends one:
@@ -91,7 +93,7 @@ It says why, and every commit made so far stays on the branch. The common causes
 
 ## 4. Review and ship
 
-At the end, the summary lists what to review: decisions you made, packages forked, agent commits, page differences to look at (`.lockstep/review/`), and deprecations left for the next PHP.
+At the end, the summary lists the commits, then what to review before merging (in yellow): decisions you made, packages forked, agent commits, changes proposed but not applied, page differences (`.lockstep/review/`). Then **Good to know**: what Lockstep did on its own and what to keep in mind later (deprecations left for the next PHP, when to raise `config.platform.php`), nothing that failed. Last, the command to open the upgraded copy in a browser.
 
 ```bash
 cd ~/code/myapp-upgrade

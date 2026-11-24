@@ -45,11 +45,14 @@ final class AppServer
         $http ??= HttpClient::create(['timeout' => 5]);
         $deadline = microtime(true) + 30;
         while (microtime(true) < $deadline) {
+            \Lockstep\Console\Activity::status('Starting the app');
             if (!$this->process->isRunning()) {
+                \Lockstep\Console\Activity::done();
                 throw new UpgradeFailed("The app could not be served on port {$this->port}:\n" . trim($this->process->getErrorOutput() . $this->process->getOutput()));
             }
             try {
                 $http->request('GET', $url . '/', ['max_redirects' => 0, 'timeout' => 5])->getStatusCode();
+                \Lockstep\Console\Activity::done();
 
                 return $url;
             } catch (\Throwable) {
@@ -57,6 +60,7 @@ final class AppServer
             }
         }
         $this->stop();
+        \Lockstep\Console\Activity::done();
         throw new UpgradeFailed("The app did not answer on {$url} within 30 seconds.");
     }
 

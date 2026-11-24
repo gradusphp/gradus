@@ -77,7 +77,7 @@ abstract class CliAgentAdapter implements AgentAdapter
 
         $process = new Process([$binary, ...$this->arguments($prompt, $allowEdits)], $workingDirectory, timeout: $timeoutSeconds);
         $start = microtime(true);
-        $process->run();
+        \Lockstep\Console\Activity::run($process, "{$this->label()} is working" . ($allowEdits ? ' on the code' : ''));
 
         [$output, $usage] = $this->parseOutput($process->getOutput());
 

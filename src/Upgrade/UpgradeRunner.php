@@ -341,6 +341,7 @@ final class UpgradeRunner
                 $php = version_compare($this->raisedSteps[$i], $php, '>') ? $this->raisedSteps[$i] : $php;
             }
             $this->io->section($step->label());
+            \Lockstep\Console\Activity::context(sprintf('Step %d/%d', $i + 1, count($state->steps)));
             $applied = $verifyFirst && $i === $resumedAt;
             if ($applied && $step->kind === UpgradeStep::LARAVEL) {
                 // A newer tool may know rules the stopped run did not: they apply before the step is verified again.
@@ -1526,6 +1527,7 @@ final class UpgradeRunner
 
     private function summary(string $branch, string $startBranch): void
     {
+        \Lockstep\Console\Activity::context('');
         $this->io->section('Done');
         $this->io->listing($this->commits);
         if (($this->agentUsage['attempts'] ?? 0) > 0) {
@@ -1547,9 +1549,21 @@ final class UpgradeRunner
             $this->io->warning("Review before merging:\n- " . implode("\n- ", array_unique($this->toReview)));
         }
         if ($this->notes !== []) {
-            $this->io->note(array_values(array_unique($this->notes)));
+            // Information, not problems: what Lockstep did on its own, and what to keep in mind later.
+            $this->io->section('Good to know');
+            $this->io->listing(array_values(array_unique($this->notes)));
         }
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
+        // How to look at the upgraded copy: on the port of its APP_URL, the address the baseline was recorded with.
+        $appUrl = (string) ((\Lockstep\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');
+        $port = (int) (parse_url($appUrl, PHP_URL_PORT) ?: 0);
+        if ($finalPhp !== null && $port > 0) {
+            $this->io->writeln([
+                'To try the upgraded copy in a browser:',
+                "  <info>cd {$this->path}</info>",
+                '  <info>' . $this->binaries->for($finalPhp) . " artisan serve --port={$port}</info>   <fg=gray># then {$appUrl}; stop it before running Lockstep again</>",
+            ]);
+        }
     }
 
     /**
