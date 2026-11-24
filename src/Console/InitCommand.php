@@ -175,7 +175,8 @@ final class InitCommand extends Command
             '',
             "upgrade works on a new branch, lockstep/laravel-{$latest}: one for the whole run (every major on the way to Laravel {$latest}), a commit per change. The branch the copy is on now stays as it is.",
             "Run from the project by mistake, Lockstep notices and works on this copy anyway.",
-            "To open the copy in a browser: <info>{$bin} artisan serve --port={$port}</info> in the copy, then {$url} (stop it before upgrade, which serves the copy itself).",
+            '',
+            ...\Lockstep\Setup\TryInBrowser::lines($target, $php, $bin, $url),
         ]);
 
         return self::SUCCESS;

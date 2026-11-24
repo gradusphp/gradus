@@ -104,11 +104,17 @@ Read the branch commit by commit, like a colleague's pull request. Then bring it
 
 ## Trying the upgraded copy in a browser
 
-Lockstep serves the copy only while it records or verifies, on the port in its `APP_URL` (`init` prints it), then stops: opened at other times, that address does not answer. To look at the copy, serve it on that same port with the PHP it is on now, and stop it before `upgrade`, `baseline:compare` or `verify`, which serve it themselves:
+Lockstep serves the copy only while it records or verifies, on the address in its `APP_URL` (`http://127.0.0.1:<port>`, printed by `init`), then stops it: at other times that address does not answer. `init` and `upgrade` end with how to open the copy.
+
+**Best: the way you run the app every day** (Valet, Herd, Docker…). The copy is a normal Laravel app in `~/code/myapp-upgrade`, e.g. `valet link myapp-upgrade && valet isolate php@8.5`. Set `APP_URL` in its `.env` for that address, together with any other host setting your app reads (a custom `APP_DOMAIN`, a session domain), and **put them back before running Lockstep again**: the baseline was recorded with them, and links and redirects to another address would show up as differences.
+
+**Or with PHP's own server**, on the address Lockstep uses, with the PHP the copy is on now; stop it before `upgrade`, `baseline:compare` or `verify`, which serve the copy themselves:
 
 ```bash
 cd ~/code/myapp-upgrade
 php artisan serve --port=60330   # the port in the copy's APP_URL
 ```
 
-Leave `APP_URL` as it is: the baseline was recorded with it, and links and redirects to another address would show up as differences. Mail and queues stay off. Built front-end assets are the project's; rebuild them (`npm run build`) if the upgrade moved front-end packages.
+**Differences that are not the upgrade's.** On any address: the outside service keys `init` blanked (maps, payments, push… listed by `init`) and mail going to the log. To try those pages, put a **test** key in the copy's `.env`, never one that charges or sends for real. On `127.0.0.1` also: http instead of https (services and browser features that require https are blocked), and settings of the app that are not standard Laravel, such as a domain read from a variable other than `APP_URL`. Lockstep does not change those: check them before blaming the upgrade.
+
+Built front-end assets are the project's; rebuild them (`npm run build`) if the upgrade moved front-end packages.

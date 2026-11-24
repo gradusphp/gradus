@@ -102,11 +102,17 @@ Leggi il branch commit per commit, come la pull request di un collega. Poi porta
 
 ## Aprire la copia nel browser
 
-Lockstep serve la copia solo mentre registra o verifica, sulla porta del suo `APP_URL` (`init` la stampa), poi la spegne: aperto in altri momenti, quell'indirizzo non risponde. Per guardare la copia, servila su quella stessa porta con il PHP su cui è adesso, e fermala prima di `upgrade`, `baseline:compare` o `verify`, che la servono da sé:
+Lockstep serve la copia solo mentre registra o verifica, sull'indirizzo del suo `APP_URL` (`http://127.0.0.1:<porta>`, stampato da `init`), poi la spegne: negli altri momenti quell'indirizzo non risponde. `init` e `upgrade` finiscono dicendo come aprire la copia.
+
+**Meglio: come fai girare l'app ogni giorno** (Valet, Herd, Docker…). La copia è una normale app Laravel in `~/code/myapp-upgrade`, per esempio `valet link myapp-upgrade && valet isolate php@8.5`. Imposta `APP_URL` nel suo `.env` per quell'indirizzo, insieme a ogni altra impostazione di host che la tua app legge (un `APP_DOMAIN` personalizzato, il dominio della sessione), e **rimettili com'erano prima di rilanciare Lockstep**: la baseline è stata registrata con quelli, e link e redirect verso un altro indirizzo risulterebbero differenze.
+
+**Oppure con il server di PHP**, sull'indirizzo che usa Lockstep, con il PHP su cui è adesso la copia; fermalo prima di `upgrade`, `baseline:compare` o `verify`, che servono la copia da sé:
 
 ```bash
 cd ~/code/myapp-upgrade
 php artisan serve --port=60330   # la porta dell'APP_URL della copia
 ```
 
-Lascia `APP_URL` com'è: la baseline è stata registrata con quello, e link e redirect verso un altro indirizzo risulterebbero differenze. Mail e code restano spente. Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.
+**Differenze che non dipendono dall'upgrade.** Su qualsiasi indirizzo: le chiavi dei servizi esterni che `init` ha svuotato (mappe, pagamenti, push… elencate da `init`) e la mail che finisce nel log. Per provare quelle pagine metti nel `.env` della copia una chiave **di test**, mai una che addebita o invia davvero. Su `127.0.0.1` in più: http invece di https (i servizi e le funzioni del browser che richiedono https vengono bloccati), e le impostazioni dell'app che non sono Laravel standard, come un dominio letto da una variabile diversa da `APP_URL`. Lockstep non le cambia: controllale prima di dare la colpa all'upgrade.
+
+Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.

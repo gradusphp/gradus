@@ -42,7 +42,19 @@ const list = (v) => (Array.isArray(v) ? v : Object.values(v ?? {}));
 const L = {
   en: {
     commandsTitle: 'Commands', commandsDesc: 'Every command and option of the lockstep CLI, what it does and when to use it.',
-    commandsIntro: 'Every command and option, generated from the CLI itself. **When to use it** notes are ours, for the options where the choice matters. Global options (`-n`, `-v`, `--help`…) work on every command.',
+    commandsIntro: 'Every command and option, generated from the CLI itself. **When to use it** notes are ours, for the options where the choice matters. The global options (`-v`, `-vv`, `-n`…) are listed at the end.',
+    globalTitle: 'Global options',
+    globalIntro: 'They work on every command.',
+    globalRows: [
+      ['-v', 'Also lists every program Lockstep runs (Composer, PHPUnit, artisan, Rector, your agent), with its duration and exit code.'],
+      ['-vv', 'As -v, and shows their output line by line. Never the output of the test user helper, which can hold its password. Use it when a step seems stuck or fails without a clear reason.'],
+      ['-q, --quiet', 'Prints only errors; no progress line.'],
+      ['-n, --no-interaction', 'Never asks: questions take their default, offers (installing PHP, running migrations) are skipped unless their own option says yes (--install-php, --migrate).'],
+      ['--no-ansi', 'No colours and no progress line, for logs.'],
+      ['-h, --help', 'The options of a command: lockstep upgrade --help.'],
+      ['-V, --version', 'The installed version of Lockstep.'],
+    ],
+    globalNote: 'While a command works, a line at the bottom of the terminal says what runs, for how long and, when known, how far it is (tests, Composer, pages, packages). It is drawn only in a terminal, on stderr: in CI, in a pipe and in `audit -f json` it never appears.',
     usage: 'Usage', args: 'Arguments', opts: 'Options', option: 'Option', what: 'What it does', when: 'When to use it', def: 'default', repeat: 'can be repeated',
     versionsTitle: 'Supported versions', versionsDesc: 'The Laravel and PHP versions lockstep knows, with their support dates.',
     versionsIntro: (d) => `From \`data/versions.json\`, refreshed with \`lockstep data:sync\` from [endoflife.date](https://endoflife.date) (last refresh: ${d}). Lockstep plans with these dates: a version past its security date is never a place to stop.`,
@@ -59,7 +71,19 @@ const L = {
   },
   it: {
     commandsTitle: 'Comandi', commandsDesc: 'Tutti i comandi e le opzioni della CLI di lockstep: cosa fanno e quando usarli.',
-    commandsIntro: 'Tutti i comandi e le opzioni, generati dalla CLI stessa. Le note **Quando usarla** sono nostre, per le opzioni in cui la scelta conta. Le opzioni globali (`-n`, `-v`, `--help`…) valgono per ogni comando.',
+    commandsIntro: 'Tutti i comandi e le opzioni, generati dalla CLI stessa. Le note **Quando usarla** sono nostre, per le opzioni in cui la scelta conta. Le opzioni globali (`-v`, `-vv`, `-n`…) sono in fondo.',
+    globalTitle: 'Opzioni globali',
+    globalIntro: 'Valgono per ogni comando.',
+    globalRows: [
+      ['-v', 'Elenca anche ogni programma che Lockstep lancia (Composer, PHPUnit, artisan, Rector, il tuo agente), con durata ed exit code.'],
+      ['-vv', 'Come -v, e ne mostra l\'output riga per riga. Mai l\'output dell\'helper dell\'utente di test, che può contenere la sua password. Usalo quando un passo sembra fermo o fallisce senza un motivo chiaro.'],
+      ['-q, --quiet', 'Stampa solo gli errori; nessuna riga di avanzamento.'],
+      ['-n, --no-interaction', 'Non chiede mai: le domande prendono la risposta predefinita, le proposte (installare PHP, eseguire le migration) vengono saltate, a meno che la loro opzione non dica sì (--install-php, --migrate).'],
+      ['--no-ansi', 'Niente colori e niente riga di avanzamento, per i log.'],
+      ['-h, --help', 'Le opzioni di un comando: lockstep upgrade --help.'],
+      ['-V, --version', 'La versione di Lockstep installata.'],
+    ],
+    globalNote: 'Mentre un comando lavora, una riga in fondo al terminale dice cosa sta girando, da quanto e, quando si sa, a che punto è (test, Composer, pagine, pacchetti). Viene disegnata solo in un terminale, su stderr: in CI, in una pipe e in `audit -f json` non compare mai.',
     usage: 'Uso', args: 'Argomenti', opts: 'Opzioni', option: 'Opzione', what: 'Cosa fa', when: 'Quando usarla', def: 'predefinito', repeat: 'ripetibile',
     versionsTitle: 'Versioni supportate', versionsDesc: 'Le versioni di Laravel e PHP che lockstep conosce, con le date di supporto.',
     versionsIntro: (d) => `Da \`data/versions.json\`, aggiornato con \`lockstep data:sync\` da [endoflife.date](https://endoflife.date) (ultimo aggiornamento: ${d}). Lockstep pianifica con queste date: una versione senza più patch di sicurezza non è mai un punto di arrivo.`,
@@ -112,6 +136,9 @@ function commands(lang) {
       }
     }
   }
+  out += `## ${l.globalTitle}\n\n${l.globalIntro}\n\n| ${l.option} | ${l.what} |\n|---|---|\n`;
+  for (const [flag, what] of l.globalRows) out += `| \`${flag}\` | ${esc(what)} |\n`;
+  out += `\n${l.globalNote}\n`;
   return out;
 }
 

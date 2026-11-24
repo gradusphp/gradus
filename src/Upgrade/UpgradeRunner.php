@@ -1554,15 +1554,9 @@ final class UpgradeRunner
             $this->io->listing(array_values(array_unique($this->notes)));
         }
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
-        // How to look at the upgraded copy: on the port of its APP_URL, the address the baseline was recorded with.
-        $appUrl = (string) ((\Lockstep\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');
-        $port = (int) (parse_url($appUrl, PHP_URL_PORT) ?: 0);
-        if ($finalPhp !== null && $port > 0) {
-            $this->io->writeln([
-                'To try the upgraded copy in a browser:',
-                "  <info>cd {$this->path}</info>",
-                '  <info>' . $this->binaries->for($finalPhp) . " artisan serve --port={$port}</info>   <fg=gray># then {$appUrl}; stop it before running Lockstep again</>",
-            ]);
+        if ($finalPhp !== null) {
+            $appUrl = (string) ((\Lockstep\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');
+            $this->io->writeln(\Lockstep\Setup\TryInBrowser::lines($this->path, $finalPhp, $this->binaries->for($finalPhp), $appUrl));
         }
     }
 
