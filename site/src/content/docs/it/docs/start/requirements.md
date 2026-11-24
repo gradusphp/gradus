@@ -1,6 +1,6 @@
 ---
 title: Requisiti
-description: Cosa installare prima del primo upgrade, e come controllare tutto con doctor.
+description: Cosa serve per il primo upgrade, cosa controlla e installa init per te, e come ricontrollare tutto con doctor.
 sidebar:
   order: 2
 ---
@@ -16,6 +16,14 @@ sidebar:
 | Redis, se l'app lo usa | l'app ci si collega (la copia usa database Redis suoi) | se l'app lo usa |
 | La CLI di un agente, con login fatto: Claude Code, Codex, Gemini CLI o OpenCode | le correzioni di codice che le regole non sanno fare | consigliato |
 | Node e npm | per ricompilare gli asset front-end dopo l'upgrade | facoltativo |
+
+**In breve: [installa Lockstep](#installare-lockstep), poi lancia `init`.** Il resto non devi prepararlo a mano: `init` lo controlla e propone di installare le versioni di PHP e le estensioni che servono all'upgrade.
+
+```bash
+lockstep init ~/code/myapp --copy-database --php=8.1
+```
+
+Il resto di questa pagina è il dettaglio, per quando manca qualcosa o preferisci installarlo tu. Cosa fa `init` passo per passo è in [Il primo upgrade](/it/docs/start/first-upgrade/).
 
 ## Non servono Valet, Herd, Docker né un web server
 
@@ -89,12 +97,18 @@ winget install PHP.PHP.8.1
 
 Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redis, imagick…): su macOS con il `pecl install redis` di quel PHP, su Linux con il pacchetto `php8.1-redis` o equivalente. Chi usa Valet o Herd ha già le sue versioni di PHP: Lockstep le trova.
 
-## Controllare tutto
+## Partire, e controllare tutto
 
-`init` controlla git, Composer e gli strumenti del database prima di iniziare. Alla fine lancia `doctor`, che controlla, per **ogni PHP del piano**, che il binario esista e abbia le estensioni che servono all'app (quelle richieste dai pacchetti in `composer.lock`, il driver del database, phpredis quando Redis gestisce cache, sessioni o code), più Composer, il `.env` della copia, la connessione al database, i test e la baseline. Puoi rilanciarlo quando vuoi:
+`init` è il primo comando di ogni upgrade. Controlla git, Composer e gli strumenti del database prima di iniziare e, se manca il PHP su cui gira oggi la tua app, propone di installarlo:
+
+```bash
+lockstep init ~/code/myapp --copy-database --php=8.1
+```
+
+Alla fine lancia `doctor`, che controlla, per **ogni PHP del piano**, che il binario esista e abbia le estensioni che servono all'app (quelle richieste dai pacchetti in `composer.lock`, il driver del database, phpredis quando Redis gestisce cache, sessioni o code), più Composer, il `.env` della copia, la connessione al database, i test e la baseline. `doctor` non crea niente: puoi rilanciarlo quando vuoi, per esempio dopo aver installato qualcosa a mano:
 
 ```bash
 lockstep doctor ~/code/myapp-upgrade --php=8.1
 ```
 
-Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle; `--install-php` lo fa senza chiedere.
+Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle; `--install-php` lo fa senza chiedere. Poi: [Il primo upgrade](/it/docs/start/first-upgrade/).
