@@ -3,7 +3,7 @@ import '@fontsource/overpass/400.css';
 import '@fontsource/overpass/600.css';
 import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
-import { copy, apps, steps, demo, type Lang } from '../i18n/landing';
+import { copy, apps, steps, demo, decisionExample, type Lang } from '../i18n/landing';
 import LangMenu from './LangMenu.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import BackgroundField from './BackgroundField.astro';
@@ -57,6 +57,18 @@ const github = 'https://github.com/lockstep-php/lockstep';
         <a class="btn" href={t.hero.secondaryHref}>{t.hero.secondary}</a>
       </div>
 
+      <div class="install" aria-labelledby="install-title">
+        <h2 id="install-title" class="sr">{t.install.title}</h2>
+        <div class="install-tabs" role="tablist">
+          <button type="button" role="tab" id="tab-unix" aria-controls="cmd-unix" aria-selected="true">{t.install.tabs.unix}</button>
+          <button type="button" role="tab" id="tab-windows" aria-controls="cmd-windows" aria-selected="false" tabindex="-1">{t.install.tabs.windows}</button>
+        </div>
+        <div class="cmd" role="tabpanel" id="cmd-unix" aria-labelledby="tab-unix"><code><span class="prompt">$</span> {t.install.unix}</code><button type="button" class="copy" data-copy={t.install.unix} data-done={t.copied}>{t.copyLabel}</button></div>
+        <div class="cmd" role="tabpanel" id="cmd-windows" aria-labelledby="tab-windows" hidden><code><span class="prompt">&gt;</span> {t.install.windows}</code><button type="button" class="copy" data-copy={t.install.windows} data-done={t.copied}>{t.copyLabel}</button></div>
+        <p class="install-note">{t.install.note} <a href="/install.sh" class="read-unix">{t.install.read}</a></p>
+        <p class="versions"><strong>{t.install.versions}</strong></p>
+      </div>
+
       <figure class="track-figure">
         <div class="console" aria-hidden="true">
           <div class="console-bar"><span></span><span></span><span></span><button type="button" class="replay">{t.hero.replay}</button></div>
@@ -106,9 +118,38 @@ const github = 'https://github.com/lockstep-php/lockstep';
 
     <section class="checks wrap" aria-labelledby="checks-title">
       <h2 id="checks-title">{t.checks.title}</h2>
+      <div class="no-tests">
+        <h3>{t.noTests.title}</h3>
+        <p>{t.noTests.text}</p>
+      </div>
       <dl>
         {t.checks.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
       </dl>
+    </section>
+
+    <section class="decide wrap" aria-labelledby="decide-title">
+      <div class="decide-text">
+        <h2 id="decide-title">{t.decisions.title}</h2>
+        <p class="section-lead">{t.decisions.text}</p>
+        <ul>{t.decisions.items.map((i) => <li>{i}</li>)}</ul>
+      </div>
+      <div class="console decision" aria-label={t.decisions.title}>
+        <div class="console-bar"><span></span><span></span><span></span></div>
+        <pre class="console-body still"><code>{decisionExample.map((l) => <><span class={`ln ${l.c ?? ''}`}>{l.t}</span>{'\n'}</>)}</code></pre>
+      </div>
+    </section>
+
+    <section class="audit wrap" aria-labelledby="audit-title">
+      <h2 id="audit-title">{t.audit.title}</h2>
+      <div class="audit-grid">
+        {t.audit.items.map((a) => (
+          <div>
+            <h3>{a.title}</h3>
+            <p>{a.text}</p>
+            <div class="cmd"><code>{a.cmd}</code><button type="button" class="copy" data-copy={a.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+          </div>
+        ))}
+      </div>
     </section>
 
     <section class="trust wrap" aria-labelledby="trust-title">
@@ -142,6 +183,17 @@ const github = 'https://github.com/lockstep-php/lockstep';
       <h2 id="shift-title">{t.shift.title}</h2>
       <p>{t.shift.text}</p>
       <div class="cmd"><code>{t.shift.cmd}</code><button type="button" class="copy" data-copy={t.shift.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+    </section>
+    <section class="faq wrap" aria-labelledby="faq-title">
+      <h2 id="faq-title">{t.faq.title}</h2>
+      <div class="faq-list">
+        {t.faq.items.map(([q, a]) => (
+          <details>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
     </section>
   </main>
 
@@ -211,6 +263,29 @@ const github = 'https://github.com/lockstep-php/lockstep';
     } else {
       play();
     }
+
+    // Install tabs: macOS/Linux or Windows, Windows preselected on Windows. The "read the script" link follows.
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.install-tabs [role=tab]')];
+    const readLink = document.querySelector<HTMLAnchorElement>('.install-note a');
+    const select = (tab: HTMLButtonElement) => {
+      for (const other of tabs) {
+        const on = other === tab;
+        other.setAttribute('aria-selected', String(on));
+        other.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+        if (panel) panel.hidden = !on;
+      }
+      if (readLink) readLink.href = tab.id === 'tab-windows' ? '/install.ps1' : '/install.sh';
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(tab));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        select(next); next.focus();
+      });
+    });
+    if (/Win/.test(navigator.platform) && tabs[1]) select(tabs[1]);
 
     for (const b of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
       b.addEventListener('click', async () => {
@@ -363,7 +438,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
 
   /* Sections */
   section + section { border-top: 1px solid var(--line); }
-  .proof, .run, .checks, .trust, .shift { padding-block: clamp(3rem, 7vw, 5rem); }
+  .proof, .run, .checks, .trust, .shift, .decide, .audit, .faq { padding-block: clamp(3rem, 7vw, 5rem); }
   .section-lead { max-width: 62ch; margin: 1rem 0 2rem; }
 
   /* The proof, set like a departures board */
@@ -415,6 +490,52 @@ const github = 'https://github.com/lockstep-php/lockstep';
   /* Shift */
   .shift p { max-width: 60ch; margin: 1rem 0 1.25rem; }
   .shift .cmd { max-width: 34rem; }
+
+  /* Install, in the hero */
+  .install { margin-top: 2.25rem; max-width: 40rem; }
+  .install-tabs { display: flex; gap: 0.25rem; margin-bottom: -1px; }
+  .install-tabs button { font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--muted); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; padding: 0.45rem 0.8rem 0.35rem; cursor: pointer; }
+  .install-tabs button[aria-selected='true'] { color: var(--code-ink); background: var(--code-bg); border-color: var(--line); }
+  .install-tabs button:hover { color: var(--ink); }
+  .install-tabs button[aria-selected='true']:hover { color: var(--code-ink); }
+  .install .cmd[hidden] { display: none; }
+  .install .cmd { border: 1px solid var(--line); border-top-left-radius: 0; padding-block: 0.85rem 0.75rem; }
+  .install .cmd code { font-size: 0.95rem; }
+  .prompt { color: #7d8894; user-select: none; margin-right: 0.4rem; }
+  .install-note { color: var(--muted); font-size: 0.95rem; margin: 0.9rem 0 0; max-width: 62ch; }
+  .versions { margin: 0.6rem 0 0; font-size: 0.98rem; }
+  .versions strong { font-weight: 600; }
+
+  /* No tests: the strongest promise for old apps, set apart inside the checks */
+  .no-tests { margin-top: 2rem; padding: 1.25rem 1.4rem 1.1rem; border-left: 4px solid var(--ok); background: var(--paper-2); border-radius: 0 4px 4px 0; max-width: 62rem; }
+  .no-tests h3 { font-size: clamp(1.25rem, 2.2vw, 1.5rem); font-weight: 800; }
+  .no-tests p { margin: 0.5rem 0 0; max-width: 70ch; }
+
+  /* Decisions */
+  .decide { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 2.5rem; align-items: start; }
+  .decide ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.8rem; }
+  .decide li { padding-left: 1.6rem; position: relative; }
+  .decide li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.8rem; height: 4px; background: var(--warn); border-radius: 2px; }
+  .decision { margin: 0; }
+  .decision .console-body { height: auto; max-height: none; font-size: 0.8rem; }
+  .decision .console-body :global(.ln:last-child::after) { content: none; }
+  @media (max-width: 60rem) { .decide { grid-template-columns: 1fr; } }
+
+  /* Audit and client report */
+  .audit-grid { margin-top: 2.25rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 3rem; }
+  .audit-grid > div { border-top: 4px solid var(--laravel); padding-top: 1rem; min-width: 0; }
+  .audit-grid p { margin: 0.5rem 0 1rem; max-width: 56ch; }
+  @media (max-width: 48rem) { .audit-grid { grid-template-columns: 1fr; } }
+
+  /* FAQ */
+  .faq-list { margin-top: 2rem; border-top: 3px solid var(--ink); max-width: 52rem; }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; list-style: none; padding: 1rem 2rem 0.9rem 0; font-weight: 600; font-size: 1.08rem; position: relative; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; position: absolute; right: 0.25rem; top: 0.85rem; font-weight: 400; font-size: 1.35rem; line-height: 1; color: var(--php); transition: transform 0.2s; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { margin: 0 0 1.1rem; max-width: 68ch; }
+  @media (prefers-reduced-motion: reduce) { .faq summary::after { transition: none; } }
 
   /* Footer */
   .foot { border-top: 3px solid var(--ink); padding-block: 2rem 3rem; color: var(--muted); font-size: 0.92rem; }

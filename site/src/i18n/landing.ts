@@ -38,6 +38,48 @@ export const copy = {
       checked: 'tests and pages checked',
       done: '750 tests pass. Every page compared.',
     },
+    install: {
+      title: 'Install',
+      tabs: { unix: 'macOS and Linux', windows: 'Windows' },
+      unix: 'curl -fsSL https://lockstep.tech/install.sh | sh',
+      windows: 'irm https://lockstep.tech/install.ps1 | iex',
+      note: 'Needs PHP 8.3 or newer, git and Composer: the installer checks them and offers to install what is missing. No Valet, Docker or web server: init prepares the working copy and offers to install the PHP versions the upgrade needs.',
+      versions: 'From Laravel 8 on PHP 7.3 to Laravel 13 on PHP 8.5.',
+      read: 'Read the script first',
+    },
+    noTests: {
+      title: 'Works even if your app has no tests',
+      text: 'Before the first step, Lockstep signs in as a test user and records how every page of the app behaves. After every step it opens them all again and compares. Tests add more checks; without them the upgrade is still verified page by page.',
+    },
+    decisions: {
+      title: 'When the choice is yours, it asks',
+      text: 'Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third. Lockstep does not pick for you.',
+      items: [
+        'It explains what it found and what each option changes for the app, its users and its security.',
+        'It recommends one and says why: security first, then maintained packages, then fewer visible changes, then less code to change.',
+        'You answer in the terminal, or in advance with --decide, so an unattended run does not stop. Every answer is written in the step\'s commit.',
+      ],
+    },
+    audit: {
+      title: 'Know the risk before you start',
+      items: [
+        { title: 'Security audit', text: 'Read-only: the Laravel majors to cross, when PHP moves, every package checked against the target, the known vulnerabilities and the versions past their end of life, with a risk score.', cmd: 'lockstep audit ~/code/shop --php=8.1' },
+        { title: 'A report for your client', text: 'A PDF for people who do not read code: how urgent it is and why, the proposed steps, an effort estimate and, with your hourly rate, the amounts. Your name and logo in the header, in English or Italian.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --prepared-by="Your agency" --rate=80' },
+      ],
+    },
+    faq: {
+      title: 'Questions',
+      items: [
+        ['Is it free?', 'Yes. Lockstep is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients. Each version becomes Apache 2.0 after two years.'],
+        ['Does my code leave my machine?', 'Lockstep sends nothing anywhere: no account, no upload, no telemetry. Package data comes from Packagist. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
+        ['Which AI agent do I need?', 'Claude Code, Codex, Gemini CLI or OpenCode, signed in with your plan or API key. The agent is optional: rules do the mechanical work, and where code needs changing Lockstep stops and tells you exactly what failed.'],
+        ['Does it touch my project or my database?', 'No. Your project is only read: Lockstep works on a copy with its own database copy, a .env with mail, queues and external keys turned off, and a test user it creates. It never pushes and never deploys.'],
+        ['What if it stops halfway?', 'Every change is a commit on its own branch. Fix what it reported, or answer its question, and run the same command with --resume: it verifies your fix and goes on from there.'],
+        ['What does my machine need?', 'PHP 8.3+, git and Composer, on macOS or Linux (on Windows, WSL 2 is the tested route). MySQL, MariaDB, PostgreSQL or SQLite for the app. The PHP versions the upgrade passes through can be installed by Lockstep, after asking.'],
+        ['Which versions does it support?', 'Laravel 8 to 13, and PHP 7.3 to 8.5. Each step lands on versions that still get security fixes, and the code works on both the PHP your servers run and the next one.'],
+        ['I already upgraded with another tool.', 'Run lockstep verify on that branch: the same tests, pages and removed-API checks, whoever made the change.'],
+      ],
+    },
     proof: {
       title: 'Four open-source apps, from Laravel 8 to 13',
       lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let Lockstep take it to Laravel 13 and PHP 8.5. Where rules were not enough, an AI agent fixed the code, and Lockstep verified every change.',
@@ -69,7 +111,6 @@ export const copy = {
         'No account, no upload, no telemetry. Package data comes from Packagist.',
         'Your own agent, on your plan or API key: Claude Code, Codex, Gemini CLI or OpenCode. Lockstep never sees your credentials.',
         'The agent only edits files, and its work is verified like any other change.',
-        'When a choice is yours, it stops, explains the options, and recommends one.',
       ],
     },
     shift: {
@@ -107,6 +148,48 @@ export const copy = {
       checked: 'test e pagine controllati',
       done: '750 test passano. Ogni pagina confrontata.',
     },
+    install: {
+      title: 'Installa',
+      tabs: { unix: 'macOS e Linux', windows: 'Windows' },
+      unix: 'curl -fsSL https://lockstep.tech/install.sh | sh',
+      windows: 'irm https://lockstep.tech/install.ps1 | iex',
+      note: 'Serve PHP 8.3 o superiore, git e Composer: l\'installer li controlla e propone di installare ciò che manca. Niente Valet, Docker o server web: init prepara la copia di lavoro e propone di installare le versioni di PHP che servono all\'upgrade.',
+      versions: 'Da Laravel 8 su PHP 7.3 a Laravel 13 su PHP 8.5.',
+      read: 'Leggi prima lo script',
+    },
+    noTests: {
+      title: 'Funziona anche se la tua app non ha test',
+      text: 'Prima del primo passo, Lockstep entra con un utente di test e registra come si comporta ogni pagina dell\'app. Dopo ogni passo le riapre tutte e le confronta. I test aggiungono controlli; senza test l\'upgrade viene comunque verificato pagina per pagina.',
+    },
+    decisions: {
+      title: 'Quando la scelta è tua, te la chiede',
+      text: 'Alcuni upgrade non hanno un\'unica risposta giusta: un pacchetto senza release per il nuovo Laravel, due pacchetti che vogliono major diverse di un terzo. Lockstep non sceglie al posto tuo.',
+      items: [
+        'Spiega cosa ha trovato e cosa cambia ogni opzione per l\'app, per i suoi utenti e per la sicurezza.',
+        'Ne consiglia una e dice perché: prima la sicurezza, poi i pacchetti mantenuti, poi meno cambiamenti visibili, poi meno codice da cambiare.',
+        'Rispondi nel terminale, oppure in anticipo con --decide, così un\'esecuzione senza presidio non si ferma. Ogni risposta finisce nel commit del passo.',
+      ],
+    },
+    audit: {
+      title: 'Conosci il rischio prima di iniziare',
+      items: [
+        { title: 'Audit di sicurezza', text: 'In sola lettura: le major di Laravel da attraversare, quando si sposta PHP, ogni pacchetto controllato rispetto al target, le vulnerabilità note e le versioni a fine vita, con un punteggio di rischio.', cmd: 'lockstep audit ~/code/shop --php=8.1' },
+        { title: 'Un report per il tuo cliente', text: 'Un PDF per chi non legge codice: quanto è urgente e perché, i passi proposti, una stima dell\'impegno e, con la tua tariffa oraria, gli importi. Il tuo nome e il tuo logo nell\'intestazione, in italiano o in inglese.', cmd: 'lockstep audit ~/code/shop --php=8.1 -f pdf -o report.pdf --lang=it --prepared-by="La tua agenzia" --rate=80' },
+      ],
+    },
+    faq: {
+      title: 'Domande',
+      items: [
+        ['È gratis?', 'Sì. Lockstep è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti. Ogni versione diventa Apache 2.0 dopo due anni.'],
+        ['Il mio codice esce dal computer?', 'Lockstep non invia niente a nessuno: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
+        ['Quale agente AI mi serve?', 'Claude Code, Codex, Gemini CLI o OpenCode, con il tuo piano o la tua chiave API. L\'agente è facoltativo: le regole fanno il lavoro meccanico e, dove il codice va cambiato, Lockstep si ferma e ti dice esattamente cosa non va.'],
+        ['Tocca il mio progetto o il mio database?', 'No. Il tuo progetto viene solo letto: Lockstep lavora su una copia con la sua copia del database, un .env con mail, code e chiavi esterne spente, e un utente di test creato da lui. Non fa mai push e non fa mai deploy.'],
+        ['E se si ferma a metà?', 'Ogni modifica è un commit sul suo branch. Correggi ciò che ha segnalato, o rispondi alla sua domanda, e rilancia lo stesso comando con --resume: verifica la tua correzione e riparte da lì.'],
+        ['Cosa serve sul mio computer?', 'PHP 8.3+, git e Composer, su macOS o Linux (su Windows la strada testata è WSL 2). MySQL, MariaDB, PostgreSQL o SQLite per l\'app. Le versioni di PHP attraversate dall\'upgrade può installarle Lockstep, dopo averti chiesto il permesso.'],
+        ['Quali versioni supporta?', 'Da Laravel 8 a 13, e da PHP 7.3 a 8.5. Ogni passo arriva su versioni che ricevono ancora correzioni di sicurezza, e il codice funziona sia sul PHP dei tuoi server sia sul successivo.'],
+        ['Ho già aggiornato con un altro strumento.', 'Lancia lockstep verify su quel branch: gli stessi controlli su test, pagine e API rimosse, chiunque abbia fatto la modifica.'],
+      ],
+    },
     proof: {
       title: 'Quattro app open source, da Laravel 8 a 13',
       lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e Lockstep l\'ha portata a Laravel 13 e PHP 8.5. Dove le regole non bastavano, un agente AI ha corretto il codice e Lockstep ha verificato ogni modifica.',
@@ -138,7 +221,6 @@ export const copy = {
         'Niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist.',
         'Il tuo agente, sul tuo piano o sulla tua chiave API: Claude Code, Codex, Gemini CLI o OpenCode. Lockstep non vede mai le tue credenziali.',
         'L\'agente modifica solo file, e il suo lavoro viene verificato come qualsiasi altra modifica.',
-        'Quando la scelta è tua si ferma, spiega le opzioni e ne consiglia una.',
       ],
     },
     shift: {
@@ -202,3 +284,20 @@ export const demo: { command: string; agents: string[]; lines: DemoLine[] } = {
     { t: '  … 8 commits on lockstep/laravel-13, ready to review.', c: 'sha' },
   ],
 };
+
+// The decisions section's console: how a real decision prints (BookStack's intervention/image case), English like the CLI.
+export const decisionExample: DemoLine[] = [
+  { t: 'Decision needed: intervention/image 2 (no release since May 2022) or its current major', c: 'h' },
+  { t: '' },
+  { t: 'The packages for the new Laravel (laravolt/avatar) need intervention/image ^4.0; the app is on 2.x …', c: 'dim' },
+  { t: '' },
+  { t: 'Options:' },
+  { t: '  * upgrade: Move to intervention/image ^4.0 and adapt the code that uses it', c: 'ok' },
+  { t: '      · The app\'s Image:: calls are rewritten for the new API (by the coding agent, verified)', c: 'dim' },
+  { t: '      · Generated images can differ in bytes: the baseline will show those pages', c: 'dim' },
+  { t: '  - stay: Stay on intervention/image 2, the packages that need a newer one kept as local forks' },
+  { t: '      · intervention/image 2 gets no more fixes, and it decodes the images users upload', c: 'dim' },
+  { t: '' },
+  { t: 'Recommended: upgrade — security first: version 2 no longer gets fixes and it decodes files users upload.', c: 'warn' },
+  { t: 'Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade', c: 'dim' },
+];
