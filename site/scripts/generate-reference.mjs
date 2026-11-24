@@ -27,7 +27,7 @@ const GROUPS = [
   { en: 'Plan', it: 'Pianificare', commands: ['audit'] },
   { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify'] },
   { en: 'Baseline and test user', it: 'Baseline e utente di test', commands: ['baseline:record', 'baseline:compare', 'page', 'test-user:create', 'test-user:remove'] },
-  { en: 'Other', it: 'Altro', commands: ['agents', 'data:sync'] },
+  { en: 'Other', it: 'Altro', commands: ['self-update', 'agents', 'data:sync'] },
 ];
 
 const t = (lang, text) => {

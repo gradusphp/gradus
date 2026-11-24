@@ -304,6 +304,22 @@ lockstep test-user:remove [path] [options]
 
 ## Other
 
+### `self-update`
+
+Update Lockstep itself to the latest release (or --to a given one), checking its SHA-256; --rollback goes back
+
+> **When to use it:** Lockstep never checks for updates on its own: run this when you want a new release. The previous version is kept, so --rollback is always one command away.
+
+```bash
+lockstep self-update [options]
+```
+
+| Option | What it does |
+|---|---|
+| `--check` | Only say whether a newer release exists |
+| `--to=…` | Install this release instead of the latest (e.g. 0.2.0), also an older one |
+| `--rollback` | Go back to the version used before the last update |
+
 ### `agents`
 
 List the AI coding agents found on this machine, optionally sending one a test prompt.
