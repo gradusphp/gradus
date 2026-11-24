@@ -32,6 +32,7 @@ final class PageCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        \Lockstep\Setup\WorkingCopies::redirect($input, $output, 'path', option: true);
         $path = rtrim((string) (realpath((string) $input->getOption('path')) ?: $input->getOption('path')), '/');
         $dir = "{$path}/.lockstep/baseline";
         if (!is_file("{$dir}/baseline.json")) {

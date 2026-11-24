@@ -9,6 +9,8 @@ sidebar:
 
 `init` clona il progetto con git; ogni modifica avviene nella copia. Il push dalla copia è disattivato, e Lockstep non fa mai push, pull né accede ai remote. `.env`, i file di deploy degli editor (`sftp-config.json`) e i file non tracciati non vengono copiati.
 
+I comandi lanciati per sbaglio sul progetto lavorano invece sulla sua copia, e lo dicono; `upgrade` rifiuta qualsiasi cartella che non sia una copia fatta da `init`.
+
 ## La copia non può raggiungere il mondo esterno
 
 Il `.env` della copia manda le mail nel log, esegue le code nel processo, usa database Redis suoi e ha vuote tutte le chiavi, i segreti e i token dei servizi esterni: non può addebitare una carta, mandare un messaggio o sincronizzare niente. Il database è una copia; quello del progetto viene solo letto, e un database esistente non viene mai sovrascritto. I valori del `.env` non vengono mai stampati.

@@ -56,6 +56,7 @@ final class UpgradeCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
 
         $binaries = [];
@@ -99,6 +100,12 @@ final class UpgradeCommand extends Command
         }
 
         $path = (string) $input->getArgument('path');
+        if (is_dir($path) && !\Lockstep\Setup\WorkingCopies::isCopy($path) && !$input->getOption('dry-run')) {
+            $real = rtrim((string) realpath($path), '/');
+            $io->error("{$real} is not a working copy made by lockstep init. Lockstep never upgrades a project in place: make a copy first, with lockstep init {$real}. (A copy you prepared yourself counts once its baseline is recorded: lockstep baseline:record.)");
+
+            return self::INVALID;
+        }
         $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep/baseline';
 
         $scope = (string) $input->getOption('baseline');

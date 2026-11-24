@@ -53,6 +53,7 @@ final class AuditCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $format = (string) $input->getOption('format');
         if (!in_array($format, ['console', 'json', 'markdown', 'pdf', 'html'], true)) {

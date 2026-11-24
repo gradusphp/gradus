@@ -13,6 +13,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -24,6 +25,12 @@ abstract class BaselineCommand extends Command
 
     /** The password used to sign in during this run (kept in memory only, for re-checks). */
     protected ?string $sessionPassword = null;
+
+    /** Run on the real project, the baseline commands work on its copy (see WorkingCopies). */
+    protected function initialize(InputInterface $input, OutputInterface $output): void
+    {
+        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+    }
 
     protected function configure(): void
     {

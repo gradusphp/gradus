@@ -56,6 +56,9 @@ final class PhpInstallCommand extends Command
             }
         }
         $extensions = [];
+        if ($input->getOption('for') !== null) {
+            \Lockstep\Setup\WorkingCopies::redirect($input, $output, 'for', option: true);
+        }
         if (($for = $input->getOption('for')) !== null) {
             if (!is_file("{$for}/composer.json")) {
                 $io->error("{$for} is not a PHP project (no composer.json).");

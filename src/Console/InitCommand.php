@@ -83,6 +83,8 @@ final class InitCommand extends Command
             $io->section('Copy');
             $target = (new WorkingCopy($shell))->create($source, $target);
             $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
+            $rememberCopy = static fn (string $php) => \Lockstep\Setup\WorkingCopies::remember($source, $target, $php);
+            $rememberCopy((string) ($input->getOption('php') ?? ''));
 
             // 2. PHP.
             $binaries = [];
@@ -105,6 +107,7 @@ final class InitCommand extends Command
                 $bin = (new PhpBinaries($shell, $binaries))->for($php);
             }
             $io->writeln("PHP {$php}: {$bin}");
+            $rememberCopy($php);
 
             // 3. Database and .env.
             $io->section('Database and .env');
@@ -146,7 +149,14 @@ final class InitCommand extends Command
         $io->section('Checks');
         $this->getApplication()?->find('doctor')->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
 
-        $io->success("The working copy is ready. Next:\n  lockstep audit {$target} --php={$php}\n  lockstep upgrade {$target} --php={$php} --agent=claude");
+        $io->success("The working copy is ready: {$target}\nFrom now on, work in the copy, not in the project:");
+        $io->writeln([
+            "  <info>cd {$target}</info>",
+            "  <info>lockstep audit --php={$php}</info>",
+            "  <info>lockstep upgrade --php={$php} --agent=claude</info>   <fg=gray># or codex, gemini, opencode; without --agent, rules only</>",
+            '',
+            "Run from the project by mistake, Lockstep notices and works on this copy anyway.",
+        ]);
 
         return self::SUCCESS;
     }

@@ -32,7 +32,7 @@ lockstep doctor ~/code/myapp-upgrade --php=8.1
 lockstep init ~/code/myapp --copy-database --php=8.1
 ```
 
-**`--php` is the PHP version that runs in production today** (`php -v` on the server: `8.1` for 8.1.27), not the one to reach: Lockstep picks the target (`--target-php` to stop earlier). Optional but recommended: without it Lockstep assumes the lowest version `composer.json` allows. Use the same value with `audit` and `upgrade`. From inside the project's folder the path can be left out (`cd ~/code/myapp && lockstep init --copy-database --php=8.1`); the copy is still made next to it, in `~/code/myapp-upgrade`, and the next commands run on the copy. `init` only **reads** `~/code/myapp`, and does this:
+**`--php` is the PHP version that runs in production today** (`php -v` on the server: `8.1` for 8.1.27), not the one to reach: Lockstep picks the target (`--target-php` to stop earlier). Optional but recommended: without it Lockstep assumes the lowest version `composer.json` allows. Use the same value with `audit` and `upgrade`. From inside the project's folder the path can be left out (`cd ~/code/myapp && lockstep init --copy-database --php=8.1`); the copy is still made next to it, in `~/code/myapp-upgrade`, and the next commands run on the copy (`init` ends with `cd` to it). Run from the project by mistake, they work on its copy and say so; `upgrade` refuses a folder that is not a copy made by `init`. `init` only **reads** `~/code/myapp`, and does this:
 
 | Step | What happens |
 |---|---|

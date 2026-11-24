@@ -24,7 +24,9 @@ cd ~/code/myapp
 lockstep init --copy-database --php=8.1
 ```
 
-The copy is still made next to the project, in `~/code/myapp-upgrade`: the next commands (`audit`, `upgrade`) run on the copy, with its path or from inside its folder.
+The copy is still made next to the project, in `~/code/myapp-upgrade`. **From then on you work in the copy**: at the end `init` prints the commands to run, starting with `cd ~/code/myapp-upgrade`.
+
+If you run a command from the project's folder by mistake, Lockstep notices: it says that is the real project and works on its copy. `upgrade` never starts in a folder that is not a copy made by `init`. Lockstep remembers its copies in `.lockstep/copy.json` inside the copy and in `~/.config/lockstep/copies.json`, never in the project.
 
 `init` only **reads** `~/code/myapp`, and does this:
 

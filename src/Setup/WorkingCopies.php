@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lockstep\Setup;
+
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * Which folders are working copies made by init, and which project each one copies. A shell cannot be moved into the
+ * copy when init ends, so the commands that follow guard against the real project instead: run on a project that has
+ * a copy, they work on the copy and say so; upgrade refuses a folder that is not a copy at all.
+ *
+ * Kept in the copy (.lockstep/copy.json) and in the user's config (~/.config/lockstep/copies.json), never in the
+ * project, which init only reads.
+ */
+final class WorkingCopies
+{
+    /** Records a copy made by init. */
+    public static function remember(string $source, string $copy, string $php, ?string $registry = null): void
+    {
+        $entry = ['source' => self::real($source), 'copy' => self::real($copy), 'php' => $php, 'created' => date(DATE_ATOM)];
+        @mkdir("{$entry['copy']}/.lockstep", 0700, true);
+        \Lockstep\Baseline\TestUser::keepOutOfGit($entry['copy']);
+        file_put_contents("{$entry['copy']}/.lockstep/copy.json", json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+
+        $registry ??= self::registryFile();
+        if ($registry === null) {
+            return;
+        }
+        $all = array_values(array_filter(self::load($registry), static fn (array $e) => ($e['copy'] ?? '') !== $entry['copy']));
+        $all[] = $entry;
+        @mkdir(dirname($registry), 0700, true);
+        file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** A folder Lockstep works in: made by init, or one with a recorded baseline (a copy prepared by hand). */
+    public static function isCopy(string $path): bool
+    {
+        $path = self::real($path);
+
+        return is_file("{$path}/.lockstep/copy.json") || is_file("{$path}/.lockstep/baseline/baseline.json");
+    }
+
+    /** The newest existing copy of a project, or null. */
+    public static function copyOf(string $source, ?string $registry = null): ?string
+    {
+        $source = self::real($source);
+        $registry ??= self::registryFile();
+        $found = array_filter($registry !== null ? self::load($registry) : [], static fn (array $e) => ($e['source'] ?? '') === $source && is_file(($e['copy'] ?? '') . '/.lockstep/copy.json'));
+        usort($found, static fn (array $a, array $b) => strcmp((string) $b['created'], (string) $a['created']));
+        if ($found !== []) {
+            return (string) $found[0]['copy'];
+        }
+        // The default place, for a copy whose registry entry is gone (another HOME, a cleaned config).
+        $default = "{$source}-upgrade/.lockstep/copy.json";
+        if (is_file($default) && (json_decode((string) file_get_contents($default), true)['source'] ?? null) === $source) {
+            return "{$source}-upgrade";
+        }
+
+        return null;
+    }
+
+    /**
+     * Run on a project that has a working copy, a command works on the copy instead, and says so. Called first by the
+     * commands that take the copy's path ($argument, or the option of that name).
+     */
+    public static function redirect(InputInterface $input, OutputInterface $output, string $argument = 'path', bool $option = false): void
+    {
+        $given = (string) ($option ? $input->getOption($argument) : $input->getArgument($argument));
+        if ($given === '' || !is_dir($given) || self::isCopy($given)) {
+            return;
+        }
+        $copy = self::copyOf($given);
+        if ($copy === null) {
+            return;
+        }
+        $option ? $input->setOption($argument, $copy) : $input->setArgument($argument, $copy);
+        $output->writeln("<comment>" . self::real($given) . " is the real project, which Lockstep only reads: working on its copy, {$copy}</comment>");
+        $output->writeln('');
+    }
+
+    /** ~/.config/lockstep/copies.json (or the platform's equivalent); null without a home folder. */
+    public static function registryFile(): ?string
+    {
+        $base = getenv('XDG_CONFIG_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.config' : (getenv('APPDATA') ?: null));
+
+        return $base !== null ? "{$base}/lockstep/copies.json" : null;
+    }
+
+    /** @return list<array<string, string>> */
+    private static function load(string $registry): array
+    {
+        $data = is_file($registry) ? json_decode((string) file_get_contents($registry), true) : [];
+
+        return is_array($data) ? array_values(array_filter($data, 'is_array')) : [];
+    }
+
+    private static function real(string $path): string
+    {
+        return rtrim((string) (realpath($path) ?: $path), '/');
+    }
+}

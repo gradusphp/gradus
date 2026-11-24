@@ -31,6 +31,7 @@ final class TestUserCreateCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
         if ($input->getOption('url') === null || $input->getOption('login-url') === null) {
