@@ -77,8 +77,10 @@ final class WorkingCopies
             return;
         }
         $option ? $input->setOption($argument, $copy) : $input->setArgument($argument, $copy);
-        $output->writeln("<comment>" . self::real($given) . " is the real project, which Lockstep only reads: working on its copy, {$copy}</comment>");
-        $output->writeln('');
+        // On stderr: a report printed to stdout (audit -f json) stays valid.
+        $notice = $output instanceof \Symfony\Component\Console\Output\ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+        $notice->writeln("<comment>" . self::real($given) . " is the real project, which Lockstep only reads: working on its copy, {$copy}</comment>");
+        $notice->writeln('');
     }
 
     /** ~/.config/lockstep/copies.json (or the platform's equivalent); null without a home folder. */
