@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Gradus\Upgrade;
 
-use Symfony\Component\Process\ExecutableFinder;
-
 /**
  * Composer, run with the PHP binary of the step. --no-security-blocking only for an intermediate major
  * the user explicitly asked to stop on (--allow-insecure-intermediate): it is never deployed.
@@ -16,8 +14,8 @@ final class Composer
 
     public function __construct(private readonly string $path, private readonly Shell $shell, ?string $composer = null)
     {
-        $this->composer = $composer ?? (new ExecutableFinder())->find('composer')
-            ?? throw new UpgradeFailed('Composer not found in PATH; pass --composer=/path/to/composer.');
+        // Gradus's own Composer, at the tested version (data/composer.json), unless one is given.
+        $this->composer = ComposerBinary::resolve($composer);
     }
 
     /**

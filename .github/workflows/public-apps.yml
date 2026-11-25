@@ -1,0 +1,41 @@
+name: public apps
+
+# Gradus on real public apps, from scratch, on a fresh Ubuntu: each app set up as a developer would have it, then
+# install.sh, init, php:install, doctor and upgrade without an agent (tests/e2e/public-app.php). It passes when the
+# upgrade ends where tests/e2e/public-apps.json expects and the project was only read. Weekly, and by hand.
+on:
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [bookstack, koel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: '8.3'
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - name: Build the phar and install it as a user would
+        run: |
+          php -d phar.readonly=0 bin/build-phar
+          (cd build && sha256sum gradus.phar > gradus.phar.sha256)
+          GRADUS_DOWNLOAD_URL="file://$PWD/build" GRADUS_YES=1 sh install/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Upgrade ${{ matrix.app }}
+        run: php tests/e2e/public-app.php ${{ matrix.app }}
+      - name: Keep Gradus's notes of the run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-gradus
+          path: ~/code/${{ matrix.app }}-upgrade/.gradus/
+          if-no-files-found: ignore

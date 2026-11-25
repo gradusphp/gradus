@@ -1,7 +1,8 @@
 name: data-sync
 
-# Every Monday: new Laravel and PHP releases and support dates (endoflife.date) into data/versions.json, as a pull
-# request when something changed. A new major also needs its upgrade rules: the pull request says so.
+# Every Monday: new Laravel and PHP releases and support dates (endoflife.date) into data/versions.json, and the
+# newest Composer (at least 14 days old) into data/composer.json, as a pull request when something changed. A new
+# major also needs its upgrade rules: the pull request says so. Run the public apps workflow on the branch before merging.
 on:
   schedule:
     - cron: '17 6 * * 1'
@@ -22,14 +23,17 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress
       - run: bin/gradus data:sync
+      - run: php bin/sync-composer
       - run: vendor/bin/phpunit
       - uses: peter-evans/create-pull-request@v7
         with:
           branch: data-sync
-          commit-message: 'data: Laravel and PHP releases from endoflife.date'
-          title: 'data: Laravel and PHP releases from endoflife.date'
+          commit-message: 'data: Laravel, PHP and Composer releases'
+          title: 'data: Laravel, PHP and Composer releases'
           body: |
-            `bin/gradus data:sync` found changes in data/versions.json. Tests pass with them.
+            `bin/gradus data:sync` and `bin/sync-composer` found changes in data/versions.json or data/composer.json.
+            Unit tests pass with them. A new Composer changes how every upgrade resolves dependencies: run the
+            "public apps" workflow on this branch before merging.
 
             If a new Laravel or PHP major appeared, it also needs its upgrade rules before a release: data/rector.json
             (rector-laravel sets), data/migrations.json and the learned notes.

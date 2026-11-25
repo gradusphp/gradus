@@ -33,7 +33,7 @@ final class VerifyCommand extends Command
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP the base runs on. Default: the lowest allowed by its composer.json')
             ->addOption('php-after', null, InputOption::VALUE_REQUIRED, 'PHP the change runs on. Default: the lowest allowed by its composer.json')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
-            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
+            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Another Composer instead of Gradus\'s own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org')
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.gradus/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')

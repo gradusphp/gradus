@@ -37,7 +37,7 @@ gradus init [project] [options]
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
 | `--without-git` | The project has no git: copy its files (no vendor, .env, dumps, archives, keys or deployment settings) and start git in the copy only. Asked in a terminal<br/>**When to use it:** For an old project that was never put in git. Gradus explains why git is worth having first (and how to set it up in a minute); if you go on, it copies the code without packages, .env files, dumps, backups, keys, uploads or deployment settings, and lists what it left out. At the end, gradus export gives you the result. |
-| `--composer=…` | Path to the composer binary |
+| `--composer=…` | Another Composer instead of Gradus's own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
@@ -157,7 +157,7 @@ gradus upgrade [path] [options]
 | `--fork-unmaintained` | Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)<br/>**When to use it:** For unattended runs on apps with many old packages: every package without a release is forked instead of asked about. Review the forks afterwards. |
 | `--allow-insecure-intermediate` | Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)<br/>**When to use it:** On a large app where you want to verify every major on its own. Sandbox only: never deploy an intermediate state. |
 | `--php-binary=…` | PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5 (can be repeated) |
-| `--composer=…` | Path to Composer. Default: composer in PATH |
+| `--composer=…` | Another Composer instead of Gradus's own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org |
 | `--branch=…` | Branch to create. Default: gradus/laravel-&lt;target&gt; |
 | `--baseline-dir=…` | Baseline to verify against. Default: &lt;path&gt;/.gradus/baseline |
 | `--skip-tests` | Do not run the app's test suite (the baseline still verifies each step) |
@@ -193,7 +193,7 @@ gradus verify [path] [options]
 | `--php=…` | PHP the base runs on. Default: the lowest allowed by its composer.json |
 | `--php-after=…` | PHP the change runs on. Default: the lowest allowed by its composer.json |
 | `--php-binary=…` | PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5 (can be repeated) |
-| `--composer=…` | Path to Composer. Default: composer in PATH |
+| `--composer=…` | Another Composer instead of Gradus's own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org |
 | `--baseline-dir=…` | Baseline recorded on the base. Default: &lt;path&gt;/.gradus/baseline |
 | `--skip-tests` | Do not run the app's test suite |
 | `--test-db-is-disposable` | Allow tests that wipe the database (RefreshDatabase) to run against the database in .env |

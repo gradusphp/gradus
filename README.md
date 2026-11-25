@@ -14,9 +14,9 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 ## Install
 
-Requires PHP 8.3+, Composer 2.9+ and git. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+ and git. Composer is not needed: Gradus runs its own, at the version it was tested with (`data/composer.json`, downloaded once and checked against its SHA-256), so every machine resolves dependencies the same way; `--composer=/path` uses another one. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**One command (recommended).** It checks PHP 8.3+, git and Composer 2.9+ (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
+**One command (recommended).** It checks PHP 8.3+ and git (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
 
 ```bash
 curl -fsSL https://getgradus.dev/install.sh | sh        # macOS, Linux
@@ -25,7 +25,7 @@ irm https://getgradus.dev/install.ps1 | iex             # Windows PowerShell (ne
 
 The scripts are in [`install/`](install/). By hand: download `gradus.phar` and `gradus.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
 
-**What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), GitHub (only `self-update`) and your package manager (only `php:install`, after asking); Rector is installed once into `~/.cache/gradus/rector/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
+**What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), getcomposer.org (its own Composer, once), GitHub (only `self-update`, and `propose-rule` when you send a proposal) and your package manager (only `php:install`, after asking); Composer and Rector are kept in `~/.cache/gradus/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
 
 **Updating.** `gradus self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Gradus never checks for updates on its own.
 
@@ -254,7 +254,7 @@ The rules written in code are described one by one in `data/code-rules.json` (a 
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports. Release data lives in `data/versions.json` and is refreshed with `data:sync`.
 
-Intermediate majors that no longer have any release free of known vulnerabilities (checked against Packagist's security advisories) are crossed in the same step as the next major, e.g. `Laravel 10 → 12 (via 11)`: Composer 2.9+ refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. On a large app where you want to verify every major on its own, pass `--allow-insecure-intermediate`: the plan keeps each major as a step and tells you which ones need `composer update --no-security-blocking`. Do that only in a sandbox copy, and never deploy an intermediate state.
+Intermediate majors that no longer have any release free of known vulnerabilities (checked against Packagist's security advisories) are crossed in the same step as the next major, e.g. `Laravel 10 → 12 (via 11)`: Composer refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. On a large app where you want to verify every major on its own, pass `--allow-insecure-intermediate`: the plan keeps each major as a step and tells you which ones need `composer update --no-security-blocking`. Do that only in a sandbox copy, and never deploy an intermediate state.
 
 By default PHP ends on the newest version the target Laravel supports. `--target-php=8.4` ends on another one instead, as long as the target supports it and it still receives security fixes: useful when hosting only offers some versions, or when a package (e.g. PhpSpreadsheet 1.x) is not ready for the newest PHP yet. PHP steps along the way never go past the chosen version.
 
@@ -293,6 +293,8 @@ Before the first step, the baseline is recorded again on the current version: th
 ## Regression suite (developers)
 
 Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `gradus/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
+
+Public apps run in CI too, from scratch on a fresh Ubuntu, every week (`.github/workflows/public-apps.yml`): each app of `tests/e2e/public-apps.json` (an old public release, from its Laravel 8 days) is set up as a developer would have it, then Gradus is installed with `install.sh` and runs `init`, `php:install`, `doctor` and `upgrade` without an agent. It passes when the upgrade stops where the spec expects and the project was only read. `tests/e2e/public-app.php <app>` runs the same in a container; it refuses to run elsewhere, since it installs packages and creates databases.
 
 ## Roadmap
 

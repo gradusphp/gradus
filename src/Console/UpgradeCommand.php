@@ -40,7 +40,7 @@ final class UpgradeCommand extends Command
             ->addOption('fork-unmaintained', null, InputOption::VALUE_NONE, 'Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)')
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
-            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
+            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Another Composer instead of Gradus\'s own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org')
             ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: gradus/laravel-<target>')
             ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.gradus/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')

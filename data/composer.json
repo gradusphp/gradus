@@ -1,0 +1,7 @@
+{
+    "_comment": "The Composer Gradus runs, at one version for every user: the dependency resolution and the blocking of releases with known vulnerabilities are those this version was tested with. Downloaded once from getcomposer.org into ~/.cache/gradus/composer/<version>/, checked against this SHA-256 (published at <url>.sha256sum). --composer=/path uses another one. The weekly data-sync job proposes a newer version; CI and the public apps try it before it is merged.",
+    "version": "2.11.3",
+    "sha256": "04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec",
+    "url": "https://getcomposer.org/download/2.11.3/composer.phar",
+    "min_php": "7.2.5"
+}

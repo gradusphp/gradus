@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Gradus\Upgrade;
 
-use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector (the versions of
@@ -184,7 +183,7 @@ final class RectorRunner
         // Copied out of Gradus's folder (it may be inside the .phar): Composer works in the cache only.
         file_put_contents("{$dir}/composer.json", $json);
         file_put_contents("{$dir}/composer.lock", $lock);
-        $composer = $this->composer ?? (new ExecutableFinder())->find('composer') ?? throw new UpgradeFailed('Composer not found in PATH: it is needed to install Rector.');
+        $composer = ComposerBinary::resolve($this->composer);
         $install = $this->shell->run([$php, $composer, 'install', '--no-dev', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--working-dir', $dir], $dir, 600);
         if (!$install->ok() || !is_file($bin)) {
             throw new UpgradeFailed("Rector could not be installed into {$dir}:\n" . $install->tail());

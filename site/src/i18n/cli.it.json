@@ -32,7 +32,6 @@
  "Page with the login form, if not /login": "Pagina con il modulo di login, se non è /login",
  "Record the baseline without signing in (only public pages)": "Registra la baseline senza fare login (solo pagine pubbliche)",
  "Do not record the baseline (tests only will verify the upgrade)": "Non registra la baseline (a verificare l'upgrade saranno solo i test)",
- "Path to the composer binary": "Percorso del binario di composer",
  "The project to upgrade (only read, never changed). Default: the current folder": "Il progetto da aggiornare (solo letto, mai modificato). Predefinito: la cartella corrente",
  "Show one page of the copy as the baseline's test user: status now and before the upgrade, its text, the errors it logged (read-only)": "Mostra una pagina della copia come la vede l'utente di test della baseline: lo stato ora e prima dell'upgrade, il testo, gli errori registrati (sola lettura)",
  "The working copy": "La copia di lavoro",
@@ -46,7 +45,6 @@
  "Keep a package that has no release for the new Laravel major as a local fork in packages/, with its Laravel constraint widened (tests and baseline then verify it still works)": "Tiene un pacchetto senza release per la nuova major di Laravel come fork locale in packages/, con il vincolo su Laravel allargato (test e baseline verificano poi che funzioni ancora)",
  "Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)": "Si ferma su ogni major di Laravel, anche quelle che Composer blocca per vulnerabilità note (le installa con --no-security-blocking; solo in sandbox)",
  "PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5": "Binario PHP per una versione, quando non viene trovato: --php-binary=8.5=/usr/bin/php8.5",
- "Path to Composer. Default: composer in PATH": "Percorso di Composer. Predefinito: composer nel PATH",
  "Branch to create. Default: gradus/laravel-<target>": "Branch da creare. Predefinito: gradus/laravel-<arrivo>",
  "Baseline to verify against. Default: <path>/.gradus/baseline": "Baseline con cui verificare. Predefinita: <path>/.gradus/baseline",
  "Do not run the app's test suite (the baseline still verifies each step)": "Non esegue i test dell'app (la baseline verifica comunque ogni passo)",
@@ -125,5 +123,6 @@
  "Send Gradus a rule your agent found (a fix every app on those versions would need), after you read it. Nothing is sent without your yes": "Invia a Gradus una regola trovata dal tuo agente (una correzione che servirebbe a ogni app su quelle versioni), dopo che l'hai letta. Senza il tuo sì non parte niente",
  "Write a new, empty proposal to fill in: a fix the agent made without proposing it, or one of your own": "Scrive una proposta nuova, vuota, da compilare: una correzione che l'agente ha fatto senza proporla, o una tua",
  "Show each proposal and the link to send it in the browser; send nothing": "Mostra ogni proposta e il link per inviarla dal browser; non invia niente",
- "Send the proposals not sent yet without asking (with the GitHub CLI; refused when one looks private)": "Invia senza chiedere le proposte non ancora inviate (con la GitHub CLI; rifiutato se una sembra contenere dati privati)"
+ "Send the proposals not sent yet without asking (with the GitHub CLI; refused when one looks private)": "Invia senza chiedere le proposte non ancora inviate (con la GitHub CLI; rifiutato se una sembra contenere dati privati)",
+ "Another Composer instead of Gradus's own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org": "Un altro Composer al posto di quello di Gradus (la versione con cui è stato testato, scaricata al primo uso): per una rete che non raggiunge getcomposer.org"
 }

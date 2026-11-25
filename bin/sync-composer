@@ -1,0 +1,51 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Moves data/composer.json to the newest stable Composer 2 (getcomposer.org/versions), with its published SHA-256,
+ * when that release is at least 14 days old: a brand-new release waits for its first fixes. For the weekly data-sync
+ * job, which opens a pull request; CI and the public apps then try it before it is merged. Not shipped in the phar.
+ */
+$file = dirname(__DIR__) . '/data/composer.json';
+$pin = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+$get = static function (string $url): string {
+    $content = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 60, 'header' => "User-Agent: gradus-data-sync\r\n"]]));
+    if ($content === false) {
+        fwrite(STDERR, "Could not read {$url}\n");
+        exit(1);
+    }
+
+    return $content;
+};
+$stable = json_decode($get('https://getcomposer.org/versions'), true)['stable'][0] ?? null;
+if (!is_array($stable) || !preg_match('/^2\.\d+\.\d+$/', (string) ($stable['version'] ?? ''))) {
+    fwrite(STDERR, "No stable Composer 2 release found.\n");
+    exit(1);
+}
+$version = $stable['version'];
+if (version_compare($version, $pin['version'], '<=')) {
+    echo "Composer {$pin['version']} is the newest stable release.\n";
+    exit(0);
+}
+$phar = $get("https://getcomposer.org/download/{$version}/composer.phar");
+$published = strtok($get("https://getcomposer.org/download/{$version}/composer.phar.sha256sum"), " \n");
+if (hash('sha256', $phar) !== $published) {
+    fwrite(STDERR, "Composer {$version} does not match its published SHA-256: not pinned.\n");
+    exit(1);
+}
+// The release date is in `--version`'s output ("Composer version 2.11.3 2026-11-24 10:14:18").
+$tmp = tempnam(sys_get_temp_dir(), 'composer-') . '.phar';
+file_put_contents($tmp, $phar);
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tmp) . ' --version --no-ansi 2>/dev/null', $out);
+@unlink($tmp);
+$released = preg_match('/(\d{4}-\d{2}-\d{2})/', implode(' ', $out), $m) ? $m[1] : null;
+if ($released === null || strtotime($released) > strtotime('-14 days')) {
+    echo "Composer {$version} (released {$released}) is newer, but less than 14 days old: it waits.\n";
+    exit(0);
+}
+$minPhp = isset($stable['min-php']) ? sprintf('%d.%d.%d', intdiv($stable['min-php'], 10000), intdiv($stable['min-php'] % 10000, 100), $stable['min-php'] % 100) : $pin['min_php'];
+$pin = ['_comment' => $pin['_comment'], 'version' => $version, 'sha256' => $published, 'url' => "https://getcomposer.org/download/{$version}/composer.phar", 'min_php' => $minPhp];
+file_put_contents($file, json_encode($pin, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+echo "data/composer.json: Composer {$version} (released {$released}, PHP {$minPhp}+).\n";

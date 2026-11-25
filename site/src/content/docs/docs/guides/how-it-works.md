@@ -9,7 +9,7 @@ sidebar:
 
 One Laravel major at a time. PHP is raised only when the next major requires it, to the highest version both majors support, so every intermediate state is a supported combination. At the end PHP goes to the newest version the target supports, or to `--target-php` if you choose one (it must still receive security fixes). Release dates come from [Supported versions](/docs/reference/versions/).
 
-Intermediate majors that have no release free of known vulnerabilities are crossed in the same step as the next one, for example `Laravel 8 → 12 (via 9, 10, 11)`: Composer 2.9+ refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. To verify every major on its own, in a sandbox, pass `--allow-insecure-intermediate`.
+Intermediate majors that have no release free of known vulnerabilities are crossed in the same step as the next one, for example `Laravel 8 → 12 (via 9, 10, 11)`: Composer refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. To verify every major on its own, in a sandbox, pass `--allow-insecure-intermediate`.
 
 Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target framework release. Clashes that only appear when the whole tree resolves are caught by a Composer dry run.
 

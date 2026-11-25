@@ -3,9 +3,9 @@
 #   irm https://getgradus.dev/install.ps1 | iex
 #
 # Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it in
-# %LOCALAPPDATA%\Gradus with a `gradus` command on your user PATH (no administrator rights). If PHP 8.3+, git or
-# Composer are missing it says how to install them (winget for PHP and git, getcomposer.org for Composer), and can do it
-# for you after asking.
+# %LOCALAPPDATA%\Gradus with a `gradus` command on your user PATH (no administrator rights). If PHP 8.3+ or git are
+# missing it says how to install them (winget), and can do it for you after asking. Composer is not needed: Gradus runs
+# its own, at the version it was tested with, downloaded on first use.
 #
 # Options (environment variables): GRADUS_VERSION, GRADUS_INSTALL_DIR, GRADUS_DOWNLOAD_URL, GRADUS_YES=1.
 $ErrorActionPreference = 'Stop'
@@ -52,28 +52,6 @@ function Ensure($name, $wingetId, $check) {
 Write-Host 'Gradus installer'
 Ensure 'PHP 8.3 or newer' 'PHP.PHP.8.4' { php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' }
 Ensure 'git' 'Git.Git' { git --version }
-# Composer 2.9+: it refuses releases with known vulnerabilities, which the upgrade plan relies on.
-function Test-Composer {
-  $line = (& composer --version --no-ansi 2>$null | Select-Object -First 1)
-  if ($line -match 'Composer (?:version )?(\d+)\.(\d+)') { return ([version]"$($Matches[1]).$($Matches[2])" -ge [version]'2.9') }
-  return $false
-}
-if (-not (Test-Composer)) {
-  # Composer has no winget package: its official composer.phar, checked against its published SHA-256, next to gradus.
-  Write-Host ''
-  if (Test-Command { composer --version }) { Write-Host "Composer 2.9 or newer is needed; found $(composer --version --no-ansi 2>$null | Select-Object -First 1)." }
-  else { Write-Host 'Composer 2.9 or newer is needed and was not found.' }
-  if (-not (Ask "Download Composer (getcomposer.org) into $InstallDir?")) { Fail 'install Composer 2.9+ (https://getcomposer.org/download/), then run this installer again.' }
-  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  $ProgressPreference = 'SilentlyContinue'
-  Invoke-WebRequest 'https://getcomposer.org/download/latest-stable/composer.phar' -OutFile "$InstallDir\composer.phar" -UseBasicParsing
-  $sum = ((Invoke-WebRequest 'https://getcomposer.org/download/latest-stable/composer.phar.sha256' -UseBasicParsing).Content -split '\s+')[0].ToLower()
-  if ($sum -ne (Get-FileHash "$InstallDir\composer.phar" -Algorithm SHA256).Hash.ToLower()) { Remove-Item "$InstallDir\composer.phar"; Fail 'Composer did not match its published SHA-256: not installed.' }
-  Set-Content -Path "$InstallDir\composer.cmd" -Encoding ASCII -Value "@php `"%~dp0composer.phar`" %*"
-  # First, so it wins over an older composer elsewhere on the PATH for the rest of this installer.
-  $env:Path = "$InstallDir;$env:Path"
-  if (-not (Test-Composer)) { Fail 'Composer 2.9+ is still not found after the installation: open a new terminal and run this installer again.' }
-}
 
 foreach ($ext in 'phar', 'mbstring', 'openssl') {
   if (-not (Test-Command { php -r "exit(extension_loaded('$ext') ? 0 : 1);" })) {

@@ -4,9 +4,9 @@
 #   curl -fsSL https://getgradus.dev/install.sh | sh
 #
 # Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it
-# as ~/.local/bin/gradus (no sudo). If PHP 8.3+, git or Composer 2.9+ are missing it says how to install them, and can
-# do it for you after asking (on Linux, Composer is the official composer.phar, put next to gradus). Nothing else on
-# the machine is changed.
+# as ~/.local/bin/gradus (no sudo). If PHP 8.3+ or git are missing it says how to install them, and can do it for you
+# after asking. Composer is not needed: Gradus runs its own, at the version it was tested with, downloaded on first use.
+# Nothing else on the machine is changed.
 #
 # Options (environment variables):
 #   GRADUS_VERSION=v0.1.0        a specific release instead of the latest
@@ -41,13 +41,12 @@ ask() {
 OS="$(uname -s)"
 # The command that installs what is missing, for this system's package manager. Printed first, run only if you agree.
 install_command() {
-  # $1: php | git | composer
+  # $1: php | git
   case "$OS" in
     Darwin)
       command -v brew >/dev/null 2>&1 || { say "Homebrew is needed first: https://brew.sh"; return 1; }
       case "$1" in
         php) echo "brew install shivammathur/php/php@8.5 && brew link --overwrite --force shivammathur/php/php@8.5" ;;
-        composer) echo "brew upgrade composer 2>/dev/null || brew install composer" ;;
         *) echo "brew install $1" ;;
       esac ;;
     Linux)
@@ -103,57 +102,6 @@ say "Gradus installer"
 ensure "PHP 8.3 or newer" php 'php -r "exit(PHP_VERSION_ID >= 80300 ? 0 : 1);"'
 ensure "git" git 'git --version'
 
-# Composer 2.9+: it refuses releases with known vulnerabilities, which the upgrade plan relies on (and older ones
-# fail on some old lock files). The system's package (apt ships 2.7) is often older.
-composer_ok() {
-  v="$(composer --version --no-ansi 2>/dev/null | sed -n 's/^Composer \(version \)\{0,1\}\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\2 \3/p' | head -n 1)"
-  [ -n "$v" ] || return 1
-  set -- $v
-  [ "$1" -gt 2 ] || { [ "$1" -eq 2 ] && [ "$2" -ge 9 ]; }
-}
-# The official composer.phar, checked against its published SHA-256, as $INSTALL_DIR/composer (no sudo).
-install_composer_phar() {
-  d="$(mktemp -d)"
-  curl -fsSL https://getcomposer.org/download/latest-stable/composer.phar -o "$d/composer.phar" \
-    && curl -fsSL https://getcomposer.org/download/latest-stable/composer.phar.sha256 -o "$d/composer.phar.sha256" \
-    || { rm -rf "$d"; fail "Composer could not be downloaded from getcomposer.org."; }
-  want="$(cut -d' ' -f1 < "$d/composer.phar.sha256")"
-  if command -v sha256sum >/dev/null 2>&1; then got="$(sha256sum "$d/composer.phar" | cut -d' ' -f1)"; else got="$(shasum -a 256 "$d/composer.phar" | cut -d' ' -f1)"; fi
-  [ -n "$want" ] && [ "$want" = "$got" ] || { rm -rf "$d"; fail "Composer did not match its published SHA-256: not installed."; }
-  mkdir -p "$INSTALL_DIR" && mv "$d/composer.phar" "$INSTALL_DIR/composer" && chmod 755 "$INSTALL_DIR/composer"
-  rm -rf "$d"
-}
-ORIGINAL_PATH="$PATH"
-if ! composer_ok; then
-  say ""
-  if command -v composer >/dev/null 2>&1; then
-    say "Composer 2.9 or newer is needed; found $(composer --version --no-ansi 2>/dev/null | head -n 1)."
-  else
-    say "Composer 2.9 or newer is needed and was not found."
-  fi
-  if [ "$OS" = Darwin ]; then
-    cmd="$(install_command composer)" || fail "install Composer 2.9+ (https://getcomposer.org/download/), then run this installer again."
-    say "It can be installed with:"
-    say "  $cmd"
-    ask "Run this command now?" || fail "install Composer 2.9+ (https://getcomposer.org/download/), then run this installer again."
-    sh -c "$cmd" || fail "the installation of Composer failed: install it by hand, then run this installer again."
-  else
-    say "Gradus can download the official composer.phar from getcomposer.org, check its SHA-256 and put it in $INSTALL_DIR (no sudo)."
-    ask "Download it now?" || fail "install Composer 2.9+ (https://getcomposer.org/download/), then run this installer again."
-    install_composer_phar
-    PATH="$INSTALL_DIR:$PATH"
-    export PATH
-  fi
-  composer_ok || fail "Composer 2.9+ is still not found after the installation: open a new terminal and run this installer again."
-  say "Composer: $(command -v composer) ($(composer --version --no-ansi 2>/dev/null | head -n 1))"
-  # An older composer first in the PATH would still be the one Gradus runs.
-  first="$(PATH="$ORIGINAL_PATH" command -v composer 2>/dev/null || true)"
-  case ":$ORIGINAL_PATH:" in *":$INSTALL_DIR:"*) in_path=1 ;; *) in_path=0 ;; esac
-  if [ "$in_path" = 1 ] && [ -n "$first" ] && [ "$first" != "$INSTALL_DIR/composer" ] && [ -x "$INSTALL_DIR/composer" ]; then
-    say "Note: $first comes before $INSTALL_DIR in your PATH and is older. Remove it (e.g. sudo apt remove composer) or put $INSTALL_DIR first."
-  fi
-fi
-
 for ext in phar mbstring json; do
   php -r "exit(extension_loaded('$ext') ? 0 : 1);" || fail "PHP's $ext extension is missing: install it for $(php -r 'echo PHP_BINARY;')"
 done
@@ -184,7 +132,7 @@ chmod 755 "$INSTALL_DIR/gradus"
 "$INSTALL_DIR/gradus" --version >/dev/null || fail "gradus was installed in $INSTALL_DIR but does not run: see the error above."
 say "Installed: $INSTALL_DIR/gradus ($("$INSTALL_DIR/gradus" --version))"
 
-case ":$ORIGINAL_PATH:" in
+case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *)
     case "${SHELL:-}" in

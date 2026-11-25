@@ -1,0 +1,29 @@
+{
+    "_comment": "Public apps Gradus is tried on from scratch, on a fresh Linux (tests/e2e/public-app.php; CI: .github/workflows/public-apps.yml). Each one is an old release from its Laravel 8 days, set up as a developer would have it, then: gradus init, php:install, upgrade without an agent. expect is the step it stops at without an agent (code only an agent or a person can fix), as in the local regression suite. The projects are not affiliated with Gradus.",
+    "bookstack": {
+        "repo": "https://github.com/BookStackApp/BookStack.git",
+        "tag": "v21.12",
+        "php": "8.1",
+        "extensions": ["mbstring", "xml", "curl", "zip", "gd", "mysql", "intl", "bcmath", "tidy"],
+        "database": "mysql",
+        "env": {"APP_URL": "http://localhost", "DB_HOST": "127.0.0.1", "DB_DATABASE": "bookstack", "DB_USERNAME": "bookstack", "DB_PASSWORD": "e2e-only"},
+        "composer": [["config", "--no-plugins", "allow-plugins.composer/package-versions-deprecated", "true"]],
+        "setup": [["artisan", "key:generate", "--force"], ["artisan", "migrate", "--force", "-q"]],
+        "init": [],
+        "upgrade": [],
+        "expect": "Laravel 8 → 12 (via 9, 10, 11)"
+    },
+    "koel": {
+        "repo": "https://github.com/koel/koel.git",
+        "tag": "v5.1.0",
+        "php": "7.4",
+        "extensions": ["mbstring", "xml", "curl", "zip", "gd", "sqlite3", "bcmath", "exif"],
+        "database": "sqlite",
+        "env": {"APP_ENV": "local", "DB_CONNECTION": "sqlite", "DB_DATABASE": "@database/database.sqlite", "MAIL_DRIVER": "log"},
+        "composer": [["config", "--no-plugins", "allow-plugins.dealerdirect/phpcodesniffer-composer-installer", "true"]],
+        "setup": [["artisan", "key:generate", "--force"], ["artisan", "migrate", "--force", "-q"]],
+        "init": ["--no-baseline"],
+        "upgrade": [],
+        "expect": "Laravel 8 → 12 (via 9, 10, 11)"
+    }
+}

@@ -10,7 +10,7 @@ sidebar:
 | **PHP 8.3+** | runs Gradus | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
-| **Composer 2.9+** and **git** | dependencies, and one commit per change (the project itself need not be in git: [see here](/docs/start/first-upgrade/#a-project-without-git)) | required |
+| **git** | one commit per change (the project itself need not be in git: [see here](/docs/start/first-upgrade/#a-project-without-git)). Composer is not needed: Gradus runs its own, at the version it was tested with | required |
 | **The app's database server, locally** (MySQL/MariaDB, PostgreSQL or SQLite) | the copy runs on its own copy of the database | required |
 | `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | to copy the database |
 | Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |
@@ -36,6 +36,7 @@ Everything runs on your machine. Gradus sends no telemetry and never uploads you
 | What | When | Where it lives |
 |---|---|---|
 | Its own libraries (Symfony Console, Process and HTTP client, nikic/php-parser, composer/semver, Dompdf for PDF reports) | inside `gradus.phar` | unpacked once into `~/.cache/gradus/` |
+| [Composer](https://getcomposer.org) 2.11.3, the version each Gradus release was tested with (`data/composer.json`), checked against its SHA-256 | the first time Gradus needs it (`init`, `doctor`, `audit`, `upgrade`) | `~/.cache/gradus/composer/` |
 | [Rector](https://getrector.com) and [rector-laravel](https://github.com/driftingly/rector-laravel), at the exact versions each Gradus release was tested with | the first time an upgrade runs them, with Composer | `~/.cache/gradus/rector/`, never in the app |
 | The app's packages, at the new versions | during `upgrade`, by Composer, as `composer update` would | the copy's `vendor/` |
 
@@ -43,7 +44,7 @@ Everything runs on your machine. Gradus sends no telemetry and never uploads you
 |---|---|
 | Packagist (`repo.packagist.org`, `packagist.org`) | package versions, PHP and Laravel compatibility, known vulnerabilities (`audit`, `doctor`, `upgrade`) |
 | GitHub | `self-update` only, when you run it; `propose-rule`, when you send a proposal |
-| getcomposer.org | the installer, only if Composer is missing or too old |
+| getcomposer.org | Gradus's own Composer, downloaded once (`--composer=/path` uses yours instead, for a network without access to it) |
 | Your package manager (Homebrew, apt, dnf, winget) | `php:install`, after showing you the commands |
 | Your AI agent's own service | what the agent reads in the copy goes to its provider, under your account and its terms. Gradus never sees your credentials |
 
@@ -51,7 +52,7 @@ Behind a proxy or a firewall, these are the hosts to allow. Composer's own setti
 
 ## Installing Gradus
 
-One command. It checks that PHP 8.3+, git and Composer 2.9+ are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256, and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases. On Linux, a missing or older Composer is replaced by the official `composer.phar` from getcomposer.org, put next to `gradus` (the version apt ships is too old).
+One command. It checks that PHP 8.3+ and git are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256, and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases. On Linux, a missing or older Composer is replaced by the official `composer.phar` from getcomposer.org, put next to `gradus` (the version apt ships is too old).
 
 **macOS and Linux**
 

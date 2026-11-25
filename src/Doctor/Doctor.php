@@ -193,15 +193,22 @@ final class Doctor
             ? Check::ok(self::COMPOSER, 'vendor/ is installed')
             : Check::fail(self::COMPOSER, 'vendor/ is missing', 'Run `composer install` with the PHP the app runs on today.');
 
-        $version = $this->shell->run(['composer', '--version', '--no-ansi'], $path, 30);
-        if (!$version->ok()) {
-            $checks[] = Check::fail(self::COMPOSER, 'Composer not found', 'Install Composer 2.9 or newer (https://getcomposer.org/download/) and put it on PATH.');
-        } elseif (preg_match('/Composer (?:version )?(\d+)\.(\d+)/', $version->output, $m)) {
-            // 2.9 refuses releases with known vulnerabilities, which the plan relies on; older ones also fail on some
-            // old lock files. System packages are often older (Ubuntu 24.04's apt has 2.7).
-            $checks[] = version_compare("{$m[1]}.{$m[2]}", '2.9', '>=')
-                ? Check::ok(self::COMPOSER, "Composer {$m[1]}.{$m[2]}")
-                : Check::fail(self::COMPOSER, "Composer {$m[1]}.{$m[2]} is too old", 'Composer 2.9 or newer is needed: `composer self-update`, or, for the one of your system\'s packages (apt), the official one from https://getcomposer.org/download/ (the Gradus installer can put it in ~/.local/bin).');
+        // Gradus runs its own Composer, at the version it was tested with: checked (and downloaded) here, so a
+        // network without access to getcomposer.org shows up now, not in the middle of a step.
+        try {
+            $composer = \Gradus\Upgrade\ComposerBinary::resolve();
+            $pinned = (new \Gradus\Upgrade\ComposerBinary())->version();
+            if (\Gradus\Upgrade\ComposerBinary::isOwn($composer)) {
+                $checks[] = Check::ok(self::COMPOSER, "Composer {$pinned}, Gradus's own (the version it was tested with)");
+            } else {
+                $version = $this->shell->run([PHP_BINARY, $composer, '--version', '--no-ansi'], $path, 30);
+                $found = preg_match('/Composer (?:version )?(\d+\.\d+\.\d+)/', $version->output, $m) ? $m[1] : 'of unknown version';
+                $checks[] = $found === $pinned
+                    ? Check::ok(self::COMPOSER, "Composer {$found} ({$composer})")
+                    : Check::warn(self::COMPOSER, "Composer {$found} instead of {$pinned} ({$composer})", "Gradus was tested with Composer {$pinned}: another version can resolve dependencies differently. Unset GRADUS_COMPOSER to use Gradus's own.");
+            }
+        } catch (\Gradus\Upgrade\UpgradeFailed $e) {
+            $checks[] = Check::fail(self::COMPOSER, 'Composer could not be prepared', $e->getMessage());
         }
 
         return $checks;

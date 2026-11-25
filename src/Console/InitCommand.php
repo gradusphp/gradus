@@ -49,7 +49,7 @@ final class InitCommand extends Command
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
             ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
             ->addOption('without-git', null, InputOption::VALUE_NONE, 'The project has no git: copy its files (no vendor, .env, dumps, archives, keys or deployment settings) and start git in the copy only. Asked in a terminal')
-            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to the composer binary');
+            ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Another Composer instead of Gradus\'s own (the version it was tested with, downloaded on first use): for a network without access to getcomposer.org');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -75,7 +75,8 @@ final class InitCommand extends Command
 
         // What init needs, checked before anything is made (doctor checks the rest at the end).
         $finder = new \Symfony\Component\Process\ExecutableFinder();
-        $tools = ['git' => 'git', 'composer' => $input->getOption('composer') ?? 'composer'];
+        // Composer is Gradus's own (downloaded on first use), unless --composer names another one.
+        $tools = ['git' => 'git', ...($input->getOption('composer') !== null ? ['composer' => $input->getOption('composer')] : [])];
         $sourceVars = CopyEnvironment::read("{$source}/.env");
         if ($input->getOption('copy-database') && in_array($sourceVars['DB_CONNECTION'] ?? 'mysql', ['mysql', 'mariadb'], true)) {
             $tools += ['mysqldump' => 'mysqldump', 'mysql' => 'mysql'];

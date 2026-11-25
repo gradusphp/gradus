@@ -15,7 +15,7 @@ final class SecurityScanner
 {
     public const SEVERITIES = ['critical', 'high', 'medium', 'low', 'unknown'];
 
-    public function __construct(private readonly string $composerBinary = 'composer')
+    public function __construct(private readonly ?string $composerBinary = null)
     {
     }
 
@@ -23,7 +23,8 @@ final class SecurityScanner
     {
         $process = new Process(
             // --no-plugins/--no-scripts: never execute code from the audited project.
-            [$this->composerBinary, 'audit', '--locked', '--format=json', '--no-interaction', '--no-plugins', '--no-scripts'],
+            // Gradus's own Composer (the tested version), run by Gradus's own PHP.
+            [PHP_BINARY, $this->composerBinary ?? \Gradus\Upgrade\ComposerBinary::resolve(), 'audit', '--locked', '--format=json', '--no-interaction', '--no-plugins', '--no-scripts'],
             $projectPath,
             timeout: 120,
         );

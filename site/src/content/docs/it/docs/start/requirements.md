@@ -10,7 +10,7 @@ sidebar:
 | **PHP 8.3+** | esegue Gradus | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
-| **Composer 2.9+** e **git** | dipendenze, e un commit per ogni modifica (il progetto può anche non essere in git: [vedi qui](/it/docs/start/first-upgrade/#un-progetto-senza-git)) | obbligatorio |
+| **git** | un commit per ogni modifica (il progetto può anche non essere in git: [vedi qui](/it/docs/start/first-upgrade/#un-progetto-senza-git)). Composer non serve: Gradus usa il suo, alla versione con cui è stato testato | obbligatorio |
 | **Il server di database dell'app, in locale** (MySQL/MariaDB, PostgreSQL o SQLite) | la copia gira sulla sua copia del database | obbligatorio |
 | `mysqldump` e `mysql` | `init --copy-database` su MySQL/MariaDB | per copiare il database |
 | Redis, se l'app lo usa | l'app ci si collega (la copia usa database Redis suoi) | se l'app lo usa |
@@ -36,6 +36,7 @@ Tutto gira sul tuo computer. Gradus non invia telemetria e non carica mai da nes
 | Cosa | Quando | Dove finisce |
 |---|---|---|
 | Le sue librerie (Symfony Console, Process e client HTTP, nikic/php-parser, composer/semver, Dompdf per i report PDF) | dentro `gradus.phar` | estratte una volta in `~/.cache/gradus/` |
+| [Composer](https://getcomposer.org) 2.11.3, la versione con cui è stata testata ogni release di Gradus (`data/composer.json`), verificata con il suo SHA-256 | la prima volta che serve a Gradus (`init`, `doctor`, `audit`, `upgrade`) | `~/.cache/gradus/composer/` |
 | [Rector](https://getrector.com) e [rector-laravel](https://github.com/driftingly/rector-laravel), alle versioni esatte con cui è stata testata ogni release di Gradus | la prima volta che un upgrade li usa, con Composer | `~/.cache/gradus/rector/`, mai nell'app |
 | I pacchetti dell'app, alle versioni nuove | durante `upgrade`, da Composer, come farebbe `composer update` | la `vendor/` della copia |
 
@@ -43,7 +44,7 @@ Tutto gira sul tuo computer. Gradus non invia telemetria e non carica mai da nes
 |---|---|
 | Packagist (`repo.packagist.org`, `packagist.org`) | versioni dei pacchetti, compatibilità con PHP e Laravel, vulnerabilità note (`audit`, `doctor`, `upgrade`) |
 | GitHub | solo `self-update`, quando lo lanci; `propose-rule`, quando invii una proposta |
-| getcomposer.org | l'installer, solo se Composer manca o è troppo vecchio |
+| getcomposer.org | il Composer di Gradus, scaricato una volta (`--composer=/percorso` usa il tuo, per una rete che non lo raggiunge) |
 | Il tuo gestore di pacchetti (Homebrew, apt, dnf, winget) | `php:install`, dopo averti mostrato i comandi |
 | Il servizio del tuo agente AI | quello che l'agente legge nella copia va al suo fornitore, con il tuo account e alle sue condizioni. Gradus non vede mai le tue credenziali |
 
@@ -51,7 +52,7 @@ Dietro un proxy o un firewall, sono questi gli host da consentire. Le impostazio
 
 ## Installare Gradus
 
-Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer 2.9+ (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie. Su Linux, se Composer manca o è più vecchio, lo sostituisce con il `composer.phar` ufficiale di getcomposer.org, messo accanto a `gradus` (quello distribuito da apt è troppo vecchio).
+Un solo comando. Controlla che ci siano PHP 8.3+ e git (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie. Su Linux, se Composer manca o è più vecchio, lo sostituisce con il `composer.phar` ufficiale di getcomposer.org, messo accanto a `gradus` (quello distribuito da apt è troppo vecchio).
 
 **macOS e Linux**
 
