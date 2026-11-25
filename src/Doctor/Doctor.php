@@ -47,6 +47,9 @@ final class Doctor
     /** @var array<string, list<string>> minor => extensions the app needs that this PHP lacks, after check() */
     public array $missingExtensions = [];
 
+    /** @var list<string> extensions the app needs on every PHP of the plan, after check() (a PHP not installed yet needs them too) */
+    public array $neededExtensions = [];
+
     /** Pending migrations found by the last check(). */
     public int $pendingMigrations = 0;
 
@@ -58,7 +61,24 @@ final class Doctor
         private readonly VersionCatalog $catalog,
         private readonly Shell $shell = new Shell(),
         private readonly array $phpBinaries = [],
+        private readonly ?\Gradus\Audit\SecureReleaseChecker $secureReleases = null,
     ) {
+    }
+
+    /**
+     * What php:install should add, after check(): the extensions each installed PHP lacks, and for a PHP not installed
+     * yet every extension the app needs (apt and dnf split them into packages; the planner skips those a platform
+     * builds in).
+     * @return array<string, list<string>>
+     */
+    public function extensionsToInstall(): array
+    {
+        $extensions = $this->missingExtensions;
+        foreach ($this->missingPhp as $v) {
+            $extensions[$v] = array_values(array_unique([...($extensions[$v] ?? []), ...$this->neededExtensions]));
+        }
+
+        return $extensions;
     }
 
     /** @return list<Check> */
@@ -68,19 +88,33 @@ final class Doctor
         $this->pendingMigrations = 0;
         $this->appBinary = null;
         $this->missingExtensions = [];
+        $this->neededExtensions = [];
         $checks = [...$this->git($path)];
         $project = (new ProjectInspector())->inspect($path);
         $checks = [...$checks, ...$this->composer($path)];
 
         $planner = new UpgradePlanner($this->catalog);
-        $currentPhp ??= $planner->assumedPhp($project->phpConstraint);
+        // The PHP given to init, recorded in the copy, before the lowest composer.json allows.
+        $recorded = (string) (\Gradus\Setup\WorkingCopies::entry($path)['php'] ?? '');
+        $currentPhp ??= preg_match('/^\d+\.\d+$/', $recorded) ? $recorded : $planner->assumedPhp($project->phpConstraint);
         $binary = null;
         $found = [];
         if ($currentPhp === null) {
             $checks[] = Check::fail(self::PHP, "Cannot tell which PHP the app runs on from '{$project->phpConstraint}'", 'Pass --php=8.x.');
         } else {
             $target ??= $this->catalog->latestLaravelMajor();
-            $steps = $planner->plan($project->laravelMajor, $currentPhp, max($target, $project->laravelMajor), targetPhp: $targetPhp);
+            $target = max($target, $project->laravelMajor);
+            // The same plan upgrade will follow: majors without a secure release are crossed together, which changes
+            // the PHP versions on the way (Laravel 8 to 12 at once needs 8.2, not the 8.0 and 8.1 of each major).
+            $insecure = [];
+            if ($this->secureReleases !== null && $target > $project->laravelMajor + 1) {
+                try {
+                    $insecure = $this->secureReleases->majorsWithoutSecureRelease(range($project->laravelMajor + 1, $target - 1));
+                } catch (\Throwable) {
+                    $insecure = [];
+                }
+            }
+            $steps = $planner->plan($project->laravelMajor, $currentPhp, $target, $insecure, targetPhp: $targetPhp);
             [$phpChecks, $binary, $found] = $this->php($currentPhp, $steps);
             $checks = [...$checks, ...$phpChecks];
         }
@@ -241,6 +275,7 @@ final class Doctor
         if ($redisUsed && strtolower($env['REDIS_CLIENT'] ?? 'phpredis') === 'phpredis') {
             $needed['redis'] = 'Redis with REDIS_CLIENT=phpredis';
         }
+        $this->neededExtensions = array_keys($needed);
         if ($needed === [] || $binaries === []) {
             return [];
         }

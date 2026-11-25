@@ -30,7 +30,7 @@ final class PhpInstallCommand extends Command
             ->addArgument('versions', InputArgument::IS_ARRAY, 'PHP versions to install, e.g. 8.1 8.5')
             ->addOption('ext', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extensions to install on those versions: --ext=redis --ext=imagick')
             ->addOption('for', null, InputOption::VALUE_REQUIRED, 'A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'With --for: the PHP the app runs on today. Default: the lowest composer.json allows')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'With --for: the PHP the app runs on today. Default: the one given to init for the copy, else the lowest composer.json allows')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'With --for: the final PHP, if not the newest the target supports')
             ->addOption('yes', 'y', InputOption::VALUE_NONE, 'Run the commands without asking')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only show the commands');
@@ -65,10 +65,10 @@ final class PhpInstallCommand extends Command
 
                 return self::INVALID;
             }
-            $doctor = new Doctor(VersionCatalog::default());
+            $doctor = new Doctor(VersionCatalog::default(), secureReleases: new \Gradus\Audit\SecureReleaseChecker(\Symfony\Component\HttpClient\HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30])));
             $doctor->check((string) $for, $input->getOption('php'), null, $input->getOption('target-php'), runApp: false);
             $versions = [...$versions, ...$doctor->missingPhp];
-            $extensions = $doctor->missingExtensions;
+            $extensions = $doctor->extensionsToInstall();
         }
         foreach ((array) $input->getOption('ext') as $ext) {
             foreach ($versions as $v) {

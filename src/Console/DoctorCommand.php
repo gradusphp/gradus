@@ -29,7 +29,7 @@ final class DoctorCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the copy of the Laravel project', '.')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Default: the one given to init for this copy, else the lowest composer.json allows')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
@@ -71,7 +71,7 @@ final class DoctorCommand extends Command
 
         try {
             $agent = $input->getOption('agent') !== null ? AgentRegistry::default()->get((string) $input->getOption('agent')) : null;
-            $doctor = new Doctor(VersionCatalog::default(), phpBinaries: $binaries);
+            $doctor = new Doctor(VersionCatalog::default(), phpBinaries: $binaries, secureReleases: new \Gradus\Audit\SecureReleaseChecker(\Symfony\Component\HttpClient\HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30])));
             $checks = $doctor->check(
                 $path,
                 $input->getOption('php'),
@@ -117,7 +117,7 @@ final class DoctorCommand extends Command
         if (($doctor->missingPhp !== [] || $doctor->missingExtensions !== []) && !$this->installed && ($input->isInteractive() || $input->getOption('install-php'))) {
             $io->section('Install what is missing');
             $installer = new \Gradus\Setup\PhpInstaller();
-            if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan($doctor->missingPhp, $doctor->missingExtensions), (bool) $input->getOption('install-php'))) {
+            if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan($doctor->missingPhp, $doctor->extensionsToInstall()), (bool) $input->getOption('install-php'))) {
                 $this->installed = true;
                 $io->writeln('Checking again…');
 

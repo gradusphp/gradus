@@ -99,7 +99,6 @@
  "Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first": "Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo gestore di pacchetti (Homebrew, apt, dnf, winget). Mostra i comandi e chiede prima",
  "Extensions to install on those versions: --ext=redis --ext=imagick": "Estensioni da installare su quelle versioni: --ext=redis --ext=imagick",
  "A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)": "Una copia di lavoro: installa ciò che serve al suo piano di upgrade (le versioni di PHP mancanti e le estensioni che usa l'app)",
- "With --for: the PHP the app runs on today. Default: the lowest composer.json allows": "Con --for: il PHP su cui gira oggi l'app. Predefinito: il più basso ammesso da composer.json",
  "With --for: the final PHP, if not the newest the target supports": "Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo",
  "Run the commands without asking": "Esegue i comandi senza chiedere",
  "Only show the commands": "Mostra soltanto i comandi",
@@ -116,5 +115,7 @@
  "Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project": "Rimuove una copia di lavoro creata da init, e il database che init ha creato per lei, quando il suo branch di upgrade è nel progetto",
  "The working copy (or the project: its copy is found)": "La copia di lavoro (o il progetto: la sua copia viene trovata)",
  "Remove the folder only, not the database init created": "Rimuove solo la cartella, non il database creato da init",
- "Also remove work that is not in the project (commits, changes): it is lost. Asks you to type the folder name": "Rimuove anche il lavoro che non è nel progetto (commit, modifiche): va perso. Chiede di scrivere il nome della cartella"
+ "Also remove work that is not in the project (commits, changes): it is lost. Asks you to type the folder name": "Rimuove anche il lavoro che non è nel progetto (commit, modifiche): va perso. Chiede di scrivere il nome della cartella",
+ "The PHP version production runs today (e.g. 8.1), not the one to reach. Default: the one given to init for this copy, else the lowest composer.json allows": "La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Predefinita: quella data a init per questa copia, altrimenti la più bassa ammessa da composer.json",
+ "With --for: the PHP the app runs on today. Default: the one given to init for the copy, else the lowest composer.json allows": "Con --for: il PHP su cui gira oggi l'app. Predefinito: quello dato a init per la copia, altrimenti il più basso ammesso da composer.json"
 }

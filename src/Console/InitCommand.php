@@ -164,12 +164,18 @@ final class InitCommand extends Command
         if ($doctor instanceof DoctorCommand) {
             $doctor->offerMigrations = false;
         }
-        $doctor?->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
+        $ready = $doctor?->run(new ArrayInput(['path' => $target, '--php' => $php, ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
 
         $latest = VersionCatalog::default()->latestLaravelMajor();
-        $io->success("The working copy is ready: {$target}\nFrom now on, work in the copy, not in the project:");
+        if (($ready ?? 0) === 0) {
+            $io->success("The working copy is ready: {$target}\nFrom now on, work in the copy, not in the project:");
+        } else {
+            // Doctor's list above says what to fix: the copy exists, but the upgrade would stop on it.
+            $io->warning("The working copy is made, but not ready yet: {$target}\nFix what the checks above list (php:install does the PHP part), check again with doctor, then upgrade. From now on, work in the copy, not in the project:");
+        }
         $io->writeln([
             "  <info>cd {$target}</info>",
+            ...(($ready ?? 0) === 0 ? [] : ["  <info>gradus doctor --php={$php}</info>"]),
             "  <info>gradus audit --php={$php}</info>",
             "  <info>gradus upgrade --php={$php} --agent=claude</info>   <fg=gray># or codex, gemini, opencode; without --agent, rules only</>",
             '',

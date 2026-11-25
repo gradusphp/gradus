@@ -61,7 +61,7 @@ Scarica la release da GitHub, ne verifica lo SHA-256, la avvia una volta e solo 
 
 ## Installare le versioni di PHP che servono all'app
 
-`audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer, con le estensioni che servono all'app su ognuna.
+`audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer, con le estensioni che servono all'app su ognuna. Entrambi seguono il piano che eseguirà `upgrade` (le major di Laravel senza una release sicura vengono attraversate insieme, e questo cambia le versioni di PHP lungo la strada) e, su una copia fatta da `init`, partono dal PHP che gli hai indicato.
 
 ### Lasciale installare a Gradus
 
@@ -70,7 +70,7 @@ gradus php:install --for=~/code/myapp-upgrade      # ciò che serve al piano del
 gradus php:install 8.1 8.5 --ext=redis              # oppure indicale tu
 ```
 
-Gradus prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Su Linux usano `sudo`, che chiede la password da solo: Gradus non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
+Gradus prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Una versione di PHP installata così arriva con le estensioni che servono all'app. Su Linux usano `sudo`, che chiede la password da solo: Gradus non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
 
 Di rado serve lanciarlo a mano: quando `init` o `doctor` trovano mancante una versione di PHP o un'estensione, propongono la stessa cosa lì per lì. Ciò che non ha un pacchetto (PHP 7.4 su Windows, un'estensione che nessun repository distribuisce) viene elencato da fare a mano.
 

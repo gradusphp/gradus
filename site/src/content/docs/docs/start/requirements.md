@@ -61,7 +61,7 @@ It downloads the release from GitHub, checks its SHA-256, runs it once and only 
 
 ## Installing the PHP versions your app needs
 
-`audit` shows which PHP versions the upgrade goes through, and `doctor` says which ones are missing on this machine, with the extensions the app needs on each.
+`audit` shows which PHP versions the upgrade goes through, and `doctor` says which ones are missing on this machine, with the extensions the app needs on each. Both follow the plan `upgrade` will run (Laravel majors with no secure release are crossed together, which changes the PHP versions on the way), and on a copy made by `init` they start from the PHP you gave it.
 
 ### Let Gradus install them
 
@@ -70,7 +70,7 @@ gradus php:install --for=~/code/myapp-upgrade      # what the copy's plan needs:
 gradus php:install 8.1 8.5 --ext=redis              # or name them
 ```
 
-Gradus works out the commands for your system's package manager (Homebrew on macOS, apt with Ondřej Surý's packages on Ubuntu and Debian, dnf with Remi's on Fedora and RHEL, winget on Windows), **shows them, and runs them only if you say yes**. On Linux they use `sudo`, which asks for your password itself: Gradus never sees it. Add `--dry-run` to only see them, `--yes` for scripts.
+Gradus works out the commands for your system's package manager (Homebrew on macOS, apt with Ondřej Surý's packages on Ubuntu and Debian, dnf with Remi's on Fedora and RHEL, winget on Windows), **shows them, and runs them only if you say yes**. A PHP version installed this way comes with the extensions the app needs. On Linux they use `sudo`, which asks for your password itself: Gradus never sees it. Add `--dry-run` to only see them, `--yes` for scripts.
 
 You rarely need to call it: when `init` or `doctor` find a PHP version or an extension missing, they offer the same thing right there. What has no package (PHP 7.4 on Windows, an extension no repository ships) is listed to do by hand.
 

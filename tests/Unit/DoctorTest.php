@@ -67,6 +67,40 @@ final class DoctorTest extends TestCase
         self::assertContains('No composer.lock', $failed);
     }
 
+    public function testFollowsUpgradesPlanAndThePhpInitRecorded(): void
+    {
+        // A Laravel 8 copy made with init --php=8.1, while composer.json still allows 7.3.
+        file_put_contents("{$this->dir}/composer.json", json_encode(['require' => ['php' => '^7.3|^8.0', 'laravel/framework' => '^8.0']]));
+        file_put_contents("{$this->dir}/composer.lock", json_encode(['packages' => [['name' => 'laravel/framework', 'version' => 'v8.83.0']]]));
+        mkdir("{$this->dir}/.gradus");
+        file_put_contents("{$this->dir}/.gradus/copy.json", json_encode(['source' => '/elsewhere/shop', 'copy' => $this->dir, 'php' => '8.1']));
+        // Packagist: Laravel 9, 10 and 11 have no release without a known advisory, so upgrade crosses 8 → 12 at once.
+        $versions = ['v8.83.0', 'v9.52.0', 'v10.48.0', 'v11.44.0', 'v12.0.0', 'v13.0.0'];
+        $http = new \Symfony\Component\HttpClient\MockHttpClient([
+            new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['packages' => ['laravel/framework' => array_map(static fn ($v) => ['version' => $v], $versions)]])),
+            new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['advisories' => ['laravel/framework' => [['affectedVersions' => '>=9.0.0,<12.0.0']]]])),
+        ]);
+
+        $doctor = new Doctor(VersionCatalog::default(), secureReleases: new \Gradus\Audit\SecureReleaseChecker($http));
+        $titles = implode("\n", array_map(static fn (Check $c) => $c->title, $doctor->check($this->dir, null, 13, runApp: false)));
+
+        self::assertStringNotContainsString('PHP 7.3', $titles, 'the PHP recorded by init, not the lowest composer.json allows');
+        self::assertMatchesRegularExpression('/PHP 8\.1[: ]/', $titles);
+        // Laravel 12 needs PHP 8.2: the version upgrade will ask for, not the 8.3 a major-by-major plan would.
+        self::assertMatchesRegularExpression('/PHP 8\.2[: ]/', $titles);
+        self::assertDoesNotMatchRegularExpression('/PHP 8\.3[: ]/', $titles);
+    }
+
+    public function testAPhpNotInstalledYetGetsTheExtensionsTheAppNeeds(): void
+    {
+        $doctor = new Doctor(VersionCatalog::default());
+        $doctor->missingPhp = ['8.5'];
+        $doctor->missingExtensions = ['8.3' => ['gd']];
+        $doctor->neededExtensions = ['gd', 'pdo_mysql'];
+
+        self::assertSame(['8.3' => ['gd'], '8.5' => ['gd', 'pdo_mysql']], $doctor->extensionsToInstall());
+    }
+
     /** @return list<Check> */
     private function checks(): array
     {
