@@ -22,7 +22,7 @@ final class WorkingCopy
     {
         $source = rtrim((string) (realpath($source) ?: $source), '/');
         if (!is_dir("{$source}/.git")) {
-            throw new UpgradeFailed("{$source} is not a git repository: init copies a project with git (commit it first, even locally).");
+            throw new UpgradeFailed("{$source} is not a git repository: init clones a project with git; without git, init --without-git copies its files.");
         }
         if (is_dir($target) && (glob(rtrim($target, '/') . '/{,.}[!.]*', GLOB_BRACE) ?: []) !== []) {
             throw new UpgradeFailed("{$target} exists and is not empty: choose another folder with --into.");

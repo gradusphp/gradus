@@ -111,12 +111,20 @@
     "en": "Off by default: a report is often shown to a client before a quote is agreed. --rate and --estimate-config turn it on too.",
     "it": "Spenta di default: spesso il report si mostra al cliente prima di concordare un preventivo. Anche --rate ed --estimate-config la accendono."
   },
+  "export": {
+    "en": "When the project has no git (init --without-git), to keep the upgrade: the upgraded app in a new folder, its full diff, and a summary listing the commits and the files added, changed and deleted (copying a folder over the server's does not delete files). Also handy for a deploy by upload. The copy and the project are not changed.",
+    "it": "Quando il progetto non è in git (init --without-git), per tenere l'upgrade: l'app aggiornata in una cartella nuova, il diff completo e un riepilogo con i commit e i file aggiunti, cambiati e cancellati (copiare una cartella sopra quella del server non cancella i file). Utile anche per un deploy caricando i file. La copia e il progetto non vengono modificati."
+  },
   "cleanup": {
-    "en": "After the upgrade's branch is in the project (git fetch from the copy, shown at the end of upgrade). It refuses while the copy holds commits, changes or stashes the project does not have, and always asks first.",
-    "it": "Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade). Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto non ha, e chiede sempre prima."
+    "en": "After the upgrade's branch is in the project (git fetch from the copy, shown at the end of upgrade), or after export for a project without git. It refuses while the copy holds commits, changes or stashes the project (or the last export) does not have, and always asks first.",
+    "it": "Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade), o dopo export per un progetto senza git. Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto (o l'ultimo export) non ha, e chiede sempre prima."
   },
   "cleanup --discard-upgrade": {
     "en": "Only to give up on an upgrade on purpose: what exists only in the copy is lost.",
     "it": "Solo per rinunciare apposta a un upgrade: ciò che esiste solo nella copia va perso."
+  },
+  "init --without-git": {
+    "en": "For an old project that was never put in git. Gradus explains why git is worth having first (and how to set it up in a minute); if you go on, it copies the code without packages, .env files, dumps, backups, keys, uploads or deployment settings, and lists what it left out. At the end, gradus export gives you the result.",
+    "it": "Per un progetto vecchio mai messo in git. Gradus spiega prima perché git conviene (e come crearlo in un minuto); se vai avanti, copia il codice senza pacchetti, file .env, dump, backup, chiavi, upload né impostazioni di deploy, ed elenca cosa ha lasciato fuori. Alla fine, gradus export ti dà il risultato."
   }
 }

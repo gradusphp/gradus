@@ -10,7 +10,7 @@ sidebar:
 | **PHP 8.3+** | esegue Gradus | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
-| **Composer 2.9+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |
+| **Composer 2.9+** e **git** | dipendenze, e un commit per ogni modifica (il progetto può anche non essere in git: [vedi qui](/it/docs/start/first-upgrade/#un-progetto-senza-git)) | obbligatorio |
 | **Il server di database dell'app, in locale** (MySQL/MariaDB, PostgreSQL o SQLite) | la copia gira sulla sua copia del database | obbligatorio |
 | `mysqldump` e `mysql` | `init --copy-database` su MySQL/MariaDB | per copiare il database |
 | Redis, se l'app lo usa | l'app ci si collega (la copia usa database Redis suoi) | se l'app lo usa |
@@ -28,6 +28,26 @@ Il resto di questa pagina è il dettaglio, per quando manca qualcosa o preferisc
 ## Non servono Valet, Herd, Docker né un web server
 
 Per registrare la baseline e controllarla dopo ogni passo, Gradus serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
+
+## Cosa scarica Gradus, e a cosa si collega
+
+Tutto gira sul tuo computer. Gradus non invia telemetria e non carica mai da nessuna parte il tuo codice o il tuo database.
+
+| Cosa | Quando | Dove finisce |
+|---|---|---|
+| Le sue librerie (Symfony Console, Process e client HTTP, nikic/php-parser, composer/semver, Dompdf per i report PDF) | dentro `gradus.phar` | estratte una volta in `~/.cache/gradus/` |
+| [Rector](https://getrector.com) e [rector-laravel](https://github.com/driftingly/rector-laravel), alle versioni esatte con cui è stata testata ogni release di Gradus | la prima volta che un upgrade li usa, con Composer | `~/.cache/gradus/rector/`, mai nell'app |
+| I pacchetti dell'app, alle versioni nuove | durante `upgrade`, da Composer, come farebbe `composer update` | la `vendor/` della copia |
+
+| Servizio | A cosa serve |
+|---|---|
+| Packagist (`repo.packagist.org`, `packagist.org`) | versioni dei pacchetti, compatibilità con PHP e Laravel, vulnerabilità note (`audit`, `doctor`, `upgrade`) |
+| GitHub | solo `self-update`, quando lo lanci |
+| getcomposer.org | l'installer, solo se Composer manca o è troppo vecchio |
+| Il tuo gestore di pacchetti (Homebrew, apt, dnf, winget) | `php:install`, dopo averti mostrato i comandi |
+| Il servizio del tuo agente AI | quello che l'agente legge nella copia va al suo fornitore, con il tuo account e alle sue condizioni. Gradus non vede mai le tue credenziali |
+
+Dietro un proxy o un firewall, sono questi gli host da consentire. Le impostazioni di Composer (`COMPOSER_AUTH`, repository privati, mirror) vengono usate così come sono. La baseline e i test parlano solo con `127.0.0.1`.
 
 ## Installare Gradus
 

@@ -14,7 +14,7 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 ## Install
 
-Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+, Composer 2.9+ and git. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
 **One command (recommended).** It checks PHP 8.3+, git and Composer 2.9+ (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
 
@@ -24,6 +24,8 @@ irm https://getgradus.dev/install.ps1 | iex             # Windows PowerShell (ne
 ```
 
 The scripts are in [`install/`](install/). By hand: download `gradus.phar` and `gradus.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
+
+**What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), GitHub (only `self-update`) and your package manager (only `php:install`, after asking); Rector is installed once into `~/.cache/gradus/rector/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
 
 **Updating.** `gradus self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Gradus never checks for updates on its own.
 
@@ -206,7 +208,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 9 | `fideloper/proxy` and `fruitcake/laravel-cors` removed: `TrustProxies` and the HTTP kernel point to the framework's middleware, `HEADER_X_FORWARDED_ALL` becomes the skeleton's header list |
 | Any step | `intervention/imagecache` (abandoned) removed: `Image::cache(function ($image) { … })` becomes a direct `intervention/image` call returning the same image data |
 | Any step | A dev package that holds PHPUnit below what the new major's dev tools need (`dms/phpunit-arraysubset-asserts` vs Collision 8) is removed; the tests that used it are fixed like any failing test |
-| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/gradus`, never into the app |
+| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/gradus`, never into the app, at the exact versions of `data/rector/composer.lock` (CI runs every rule on them; Dependabot proposes updates) |
 | Laravel steps | Removed and renamed Laravel APIs fixed with [rector-laravel](https://github.com/driftingly/rector-laravel), curated (`data/rector.json`): Swift → Symfony mail methods (9), `assertDeleted()` (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), `expectsJobs()`/`withoutEvents()` → fakes (10), spatial columns (11), `VerifyCsrfToken` → `PreventRequestForgery` (13). Its optional modernizations are left out, and so is its `dispatch_now()` → `dispatch_sync()`: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process. `Request::get()` → `input()` is only proposed (`input()` also reads JSON bodies) |
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
 | Laravel 11 | Doctrine DBAL removed: code still on `getDoctrineSchemaManager()` and friends is found and migrated to the `Schema` facade (by the agent, with the instructions) |

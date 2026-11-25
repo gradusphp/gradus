@@ -20,7 +20,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Removes a working copy made by init (its folder, and the database init created for it), once nothing in it would
  * be lost: every branch's commits are in the project, nothing uncommitted, no stash. The project is only read.
  */
-#[AsCommand(name: 'cleanup', description: 'Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project')]
+#[AsCommand(name: 'cleanup', description: 'Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project (or written out with export)')]
 final class CleanupCommand extends Command
 {
     protected function configure(): void
@@ -47,7 +47,7 @@ final class CleanupCommand extends Command
         }
         $source = $cleanup->source;
         $io->writeln("Working copy: <info>{$path}</info>");
-        $io->writeln('Project:      ' . ($source !== null ? "<info>{$source}</info> (only read)" : '<comment>not found</comment>, so nothing in the copy can be checked as saved'));
+        $io->writeln('Project:      ' . ($source !== null ? "<info>{$source}</info> (only read" . ($cleanup->projectGit ? ')' : '; no git: an upgrade is kept with gradus export)') : '<comment>not found</comment>, so nothing in the copy can be checked as saved'));
 
         // 1. What would be lost.
         if (!$cleanup->safe()) {
@@ -63,7 +63,12 @@ final class CleanupCommand extends Command
             }
             if (!$input->getOption('discard-upgrade')) {
                 $io->newLine();
-                if ($cleanup->unsaved !== [] && $source !== null) {
+                if ($cleanup->unsaved !== [] && $source !== null && !$cleanup->projectGit) {
+                    $io->writeln('To keep the upgrade, write it out of the copy (a new folder; the project is not touched), then run cleanup again:');
+                    foreach ($cleanup->unsaved as $command) {
+                        $io->writeln("  <info>{$command}</info>");
+                    }
+                } elseif ($cleanup->unsaved !== [] && $source !== null) {
                     $io->writeln('To keep the upgrade, bring its branch into the project (this only adds the branch: your files and other branches are not touched), then run cleanup again:');
                     $io->writeln("  <info>cd {$source}</info>");
                     foreach ($cleanup->unsaved as $command) {

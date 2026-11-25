@@ -48,6 +48,7 @@ final class InitCommand extends Command
             ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
             ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
+            ->addOption('without-git', null, InputOption::VALUE_NONE, 'The project has no git: copy its files (no vendor, .env, dumps, archives, keys or deployment settings) and start git in the copy only. Asked in a terminal')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to the composer binary');
     }
 
@@ -66,6 +67,12 @@ final class InitCommand extends Command
         $io->writeln("Project (only read): <info>{$source}</info>");
         $io->writeln("Working copy:        <info>{$target}</info>");
 
+        // A project without git: its files can be copied, with git in the copy only. Said why git is worth it first.
+        $withGit = is_dir("{$source}/.git");
+        if (!$withGit && !$this->agreeWithoutGit($input, $io, $source)) {
+            return self::INVALID;
+        }
+
         // What init needs, checked before anything is made (doctor checks the rest at the end).
         $finder = new \Symfony\Component\Process\ExecutableFinder();
         $tools = ['git' => 'git', 'composer' => $input->getOption('composer') ?? 'composer'];
@@ -83,10 +90,24 @@ final class InitCommand extends Command
         try {
             // 1. The copy.
             $io->section('Copy');
-            $target = (new WorkingCopy($shell))->create($source, $target);
-            $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
+            if ($withGit) {
+                $target = (new WorkingCopy($shell))->create($source, $target);
+                $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
+            } else {
+                $files = new \Gradus\Setup\FileCopy($shell);
+                $target = $files->create($source, $target);
+                $io->writeln("Copied {$files->copied} file(s); git started in the copy only, with one commit of the project as it was. The project is not changed.");
+                $this->listLeftOut($io, $files->left);
+            }
             $rememberCopy = static fn (string $php) => \Gradus\Setup\WorkingCopies::remember($source, $target, $php);
             $rememberCopy((string) ($input->getOption('php') ?? ''));
+            if ($withGit) {
+                // Where the upgrade starts from: export diffs against it.
+                \Gradus\Setup\WorkingCopies::recordStartBranch($target, trim($shell->run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], $target, 30)->output));
+            } else {
+                \Gradus\Setup\WorkingCopies::recordWithoutGit($target);
+                file_put_contents("{$target}/.gradus/left-out.txt", implode('', array_map(static fn ($p, $w) => "{$p}: {$w}\n", array_keys($files->left), $files->left)));
+            }
 
             // 2. PHP.
             $binaries = [];
@@ -186,6 +207,48 @@ final class InitCommand extends Command
         ]);
 
         return self::SUCCESS;
+    }
+
+    /** Explains why git is worth having and asks (or reads --without-git) whether to copy the files instead. */
+    private function agreeWithoutGit(InputInterface $input, SymfonyStyle $io, string $source): bool
+    {
+        $io->section('The project has no git');
+        $io->writeln([
+            'Gradus works with git: every change of the upgrade is its own commit, so you can read each one, undo one, and',
+            'see exactly what changed. Having the project in git is worth it anyway (history, safe deploys). To do it now:',
+            "  <info>cd {$source}</info>",
+            '  <info>git init && git add -A && git commit -m "Before the upgrade"</info>   <fg=gray># first put .env, dumps and backups in .gitignore</>',
+            '',
+            'Or Gradus copies the files and starts git in the copy only: the project stays as it is. Left out of the copy:',
+            'vendor, node_modules, .env files, database dumps, archives and backups, keys, logs and caches, uploads in',
+            'storage/app, editor and deployment settings (sftp-config.json…). At the end, gradus export gives you the',
+            'upgraded app as a folder, with the list of changed and deleted files.',
+        ]);
+        if ($input->getOption('without-git')) {
+            return true;
+        }
+        if (!$input->isInteractive()) {
+            $io->error("{$source} has no git: put it in git (above), or pass --without-git to copy its files.");
+
+            return false;
+        }
+
+        return $io->confirm('Copy the files and start git in the copy only?', true);
+    }
+
+    /** @param array<string, string> $left path => why */
+    private function listLeftOut(SymfonyStyle $io, array $left): void
+    {
+        if ($left === []) {
+            return;
+        }
+        $io->writeln('Left out (' . count($left) . '):');
+        foreach (array_slice($left, 0, 12, true) as $path => $why) {
+            $io->writeln("  - {$path}: {$why}");
+        }
+        if (count($left) > 12) {
+            $io->writeln('  - and ' . (count($left) - 12) . ' more (the full list is in .gradus/left-out.txt)');
+        }
     }
 
     /** The copy's database: copied, or an existing copy named with --db-database; never the project's own. @param array<string, string> $env */

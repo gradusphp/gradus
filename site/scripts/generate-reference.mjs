@@ -25,7 +25,7 @@ const STANDARD = new Set(['help', 'quiet', 'verbose', 'version', 'ansi', 'no-ans
 const GROUPS = [
   { en: 'Prepare', it: 'Preparare', commands: ['init', 'doctor', 'php:install'] },
   { en: 'Plan', it: 'Pianificare', commands: ['audit'] },
-  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify', 'cleanup'] },
+  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify', 'export', 'cleanup'] },
   { en: 'Baseline and test user', it: 'Baseline e utente di test', commands: ['baseline:record', 'baseline:compare', 'page', 'test-user:create', 'test-user:remove'] },
   { en: 'Other', it: 'Altro', commands: ['self-update', 'agents', 'data:sync'] },
 ];

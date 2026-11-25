@@ -32,7 +32,7 @@ Se per sbaglio lanci un comando dalla cartella del progetto, Gradus se ne accorg
 
 | Passo | Cosa succede |
 |---|---|
-| Copia | `git clone` in `~/code/myapp-upgrade` (`--into` per scegliere), sul branch su cui è il progetto. Il push dalla copia è disattivato. `.env`, `sftp-config.json` e i file non tracciati **non** vengono copiati; `composer.lock` e gli asset front-end compilati (`public/build`, `public/mix-manifest.json`) sì. |
+| Copia | `git clone` in `~/code/myapp-upgrade` (`--into` per scegliere), sul branch su cui è il progetto. Il push dalla copia è disattivato. `.env`, `sftp-config.json` e i file non tracciati **non** vengono copiati; `composer.lock` e gli asset front-end compilati (`public/build`, `public/mix-manifest.json`) sì. Un progetto senza git: [vengono copiati i suoi file](#un-progetto-senza-git). |
 | `.env` | Scritto per la copia: il suo database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, i database Redis 14/15 con un prefisso proprio, `APP_URL` su una porta locale. Chiavi, segreti e token dei servizi esterni (Stripe, AWS, Pusher, Sentry…) sono **vuoti**, così la copia non può addebitare, inviare o sincronizzare niente. `APP_KEY` resta: i dati cifrati devono restare leggibili. I valori non vengono mai stampati. |
 | Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
 | Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-gradus)). |
@@ -112,7 +112,32 @@ gradus cleanup   # nella copia, o nel progetto: trova la copia
 
 Rimuove la cartella della copia, il database che `init` ha creato per lei (mai quello del progetto, né uno passato con `--db-database`; `--keep-database` lo tiene) e la voce della copia in `~/.config/gradus/copies.json`. Elenca tutto e chiede prima.
 
-**Si rifiuta** finché la copia contiene lavoro che il progetto non ha: un branch il cui ultimo commit non è su nessun branch o tag del progetto, modifiche non committate, uno stash. In quel caso stampa il `git fetch` da lanciare e non rimuove niente. Per rinunciare apposta a un upgrade, `gradus cleanup --discard-upgrade` chiede di scrivere il nome della cartella. Con `-n` non rimuove mai niente.
+**Si rifiuta** finché la copia contiene lavoro che il progetto non ha: un branch il cui ultimo commit non è su nessun branch o tag del progetto, modifiche non committate, uno stash. In quel caso stampa il `git fetch` da lanciare (per un progetto senza git, `gradus export`) e non rimuove niente. Per rinunciare apposta a un upgrade, `gradus cleanup --discard-upgrade` chiede di scrivere il nome della cartella. Con `-n` non rimuove mai niente.
+
+## Un progetto senza git
+
+Le app vecchie spesso non sono mai state messe in git. **Mettere prima il progetto in git è la strada migliore**: un minuto di lavoro, e da lì in poi hai lo storico, un branch da unire e deploy sicuri. Controlla che `.gitignore` tenga fuori `.env`, i dump del database e i backup, poi:
+
+```bash
+cd ~/code/myapp
+git init && git add -A && git commit -m "Prima dell'upgrade"
+```
+
+**Oppure lascia che Gradus copi i file.** `init` dice che il progetto non è in git, spiega quanto sopra e chiede se copiare i file e creare git solo nella copia (`--without-git` risponde sì negli script):
+
+```bash
+gradus init ~/code/myapp --copy-database --php=7.4 --without-git
+```
+
+Il progetto resta com'è. Restano fuori dalla copia, ed elencati dopo: `vendor` e `node_modules`, i file `.env` (i modelli come `.env.example` restano), i dump del database e i file SQLite, archivi e backup, chiavi e certificati, `storage/` (upload, log, cache: le cartelle vengono ricreate), le impostazioni di editor e di deploy (`.idea`, `.vscode`, `sftp-config.json`, `auth.json`), i link simbolici e i file oltre i 50 MB. La lista completa è in `.gradus/left-out.txt` nella copia. Da lì tutto funziona come con un progetto clonato: un commit per modifica, `--resume`, gli stessi controlli.
+
+**Alla fine, esporta l'upgrade** invece di fare fetch del branch:
+
+```bash
+gradus export   # nella copia, o nel progetto: trova la copia
+```
+
+Scrive i file del branch di upgrade in `~/code/myapp-upgraded` (`--to` per sceglierla; non sovrascrive mai), senza `vendor/` né `.env`, e accanto `myapp-upgraded.diff` (il diff completo dal progetto com'era) e `myapp-upgraded.md`: i commit, e i file aggiunti, cambiati, rinominati e **cancellati**. Copiare una cartella sopra quella del server non cancella niente, quindi rimuovi anche lì quei file, poi lancia `composer install --no-dev` e le migration nuove. `cleanup` considera poi l'export come salvato; un commit fatto dopo no, finché non esporti di nuovo. `export` funziona anche sulla copia di un progetto con git, per un deploy caricando i file.
 
 ## Aprire la copia nel browser
 

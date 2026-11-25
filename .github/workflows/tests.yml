@@ -18,3 +18,20 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
+
+  # The locked Rector (data/rector/composer.lock), really installed and run with every rule of data/rector.json,
+  # on the lowest and the newest PHP Gradus supports. This is what checks a Dependabot update of Rector.
+  rector:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit --testsuite Tools

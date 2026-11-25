@@ -1,0 +1,36 @@
+name: data-sync
+
+# Every Monday: new Laravel and PHP releases and support dates (endoflife.date) into data/versions.json, as a pull
+# request when something changed. A new major also needs its upgrade rules: the pull request says so.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: bin/gradus data:sync
+      - run: vendor/bin/phpunit
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data-sync
+          commit-message: 'data: Laravel and PHP releases from endoflife.date'
+          title: 'data: Laravel and PHP releases from endoflife.date'
+          body: |
+            `bin/gradus data:sync` found changes in data/versions.json. Tests pass with them.
+
+            If a new Laravel or PHP major appeared, it also needs its upgrade rules before a release: data/rector.json
+            (rector-laravel sets), data/migrations.json and the learned notes.
+          labels: data

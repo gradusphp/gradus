@@ -33,6 +33,7 @@ final class Application extends SymfonyApplication
             new TestUserRemoveCommand(),
             new AgentsCommand(),
             new DataSyncCommand(),
+            new ExportCommand(),
             new CleanupCommand(),
             new SelfUpdateCommand(),
         ]);

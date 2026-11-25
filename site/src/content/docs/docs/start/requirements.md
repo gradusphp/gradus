@@ -10,7 +10,7 @@ sidebar:
 | **PHP 8.3+** | runs Gradus | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
-| **Composer 2.9+** and **git** | dependencies, and one commit per change | required |
+| **Composer 2.9+** and **git** | dependencies, and one commit per change (the project itself need not be in git: [see here](/docs/start/first-upgrade/#a-project-without-git)) | required |
 | **The app's database server, locally** (MySQL/MariaDB, PostgreSQL or SQLite) | the copy runs on its own copy of the database | required |
 | `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | to copy the database |
 | Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |
@@ -28,6 +28,26 @@ The rest of this page is the detail, for when something is missing or you prefer
 ## You do not need Valet, Herd, Docker or a web server
 
 To record the baseline and check it after every step, Gradus serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. Valet or Herd are only useful to open the copy in your browser.
+
+## What Gradus downloads, and what it connects to
+
+Everything runs on your machine. Gradus sends no telemetry and never uploads your code or your database.
+
+| What | When | Where it lives |
+|---|---|---|
+| Its own libraries (Symfony Console, Process and HTTP client, nikic/php-parser, composer/semver, Dompdf for PDF reports) | inside `gradus.phar` | unpacked once into `~/.cache/gradus/` |
+| [Rector](https://getrector.com) and [rector-laravel](https://github.com/driftingly/rector-laravel), at the exact versions each Gradus release was tested with | the first time an upgrade runs them, with Composer | `~/.cache/gradus/rector/`, never in the app |
+| The app's packages, at the new versions | during `upgrade`, by Composer, as `composer update` would | the copy's `vendor/` |
+
+| Service | What for |
+|---|---|
+| Packagist (`repo.packagist.org`, `packagist.org`) | package versions, PHP and Laravel compatibility, known vulnerabilities (`audit`, `doctor`, `upgrade`) |
+| GitHub | `self-update` only, when you run it |
+| getcomposer.org | the installer, only if Composer is missing or too old |
+| Your package manager (Homebrew, apt, dnf, winget) | `php:install`, after showing you the commands |
+| Your AI agent's own service | what the agent reads in the copy goes to its provider, under your account and its terms. Gradus never sees your credentials |
+
+Behind a proxy or a firewall, these are the hosts to allow. Composer's own settings (`COMPOSER_AUTH`, private repositories, mirrors) are used as they are. The baseline and the tests only talk to `127.0.0.1`.
 
 ## Installing Gradus
 

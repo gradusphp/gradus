@@ -57,6 +57,46 @@ final class WorkingCopies
         file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
+    /** The project has no git: the copy's files were copied and its git is its own (cleanup and upgrade say export). */
+    public static function recordWithoutGit(string $copy): void
+    {
+        $entry = self::entry($copy);
+        if ($entry === null) {
+            return;
+        }
+        $entry['projectGit'] = false;
+        $entry['startBranch'] = 'main';
+        file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** The branch the copy was made from (the upgrade starts there). */
+    public static function recordStartBranch(string $copy, string $branch): void
+    {
+        $entry = self::entry($copy);
+        if ($entry === null || $branch === '' || $branch === 'HEAD') {
+            return;
+        }
+        $entry['startBranch'] = $branch;
+        file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** gradus export wrote $commit of $branch into $folder: cleanup takes it as kept. */
+    public static function recordExport(string $copy, string $branch, string $commit, string $folder): void
+    {
+        $entry = self::entry($copy);
+        if ($entry === null) {
+            return;
+        }
+        $entry['exported'] = ['branch' => $branch, 'commit' => $commit, 'folder' => $folder, 'at' => date(DATE_ATOM)];
+        file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /** Whether the copy's project has git (copies made before this was recorded: yes). */
+    public static function projectHasGit(string $copy): bool
+    {
+        return (self::entry($copy)['projectGit'] ?? true) !== false;
+    }
+
     /** Removes a copy from the user's registry (cleanup). */
     public static function forget(string $copy, ?string $registry = null): void
     {

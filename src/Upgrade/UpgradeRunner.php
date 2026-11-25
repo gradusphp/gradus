@@ -1434,6 +1434,33 @@ final class UpgradeRunner
     }
 
     /**
+     * New failures that pass when run again on their own are not the upgrade's: a deadlock or a lock timeout on the
+     * test database (another process using it), a timing-dependent test. They are noted, not blamed, and an agent
+     * attempt is not taken back for them. Only a few are run again, to keep it quick.
+     *
+     * @param array<string, string> $new test => failure
+     * @return array<string, string>
+     */
+    private function withoutFlaky(string $bin, array $new): array
+    {
+        if ($new === [] || count($new) > 30 || $this->tests === null) {
+            return $new;
+        }
+        try {
+            $again = $this->tests->runOnly($bin, array_keys($new));
+        } catch (UpgradeFailed) {
+            return $new;
+        }
+        $passed = array_values(array_filter(array_keys($new), static fn (string $t) => in_array($t, $again->names, true) && !isset($again->failed[$t])));
+        if ($passed !== []) {
+            $this->io->writeln(sprintf('  %d new failure(s) passed when run again (flaky, not blamed on the upgrade): %s', count($passed), implode(', ', array_slice($passed, 0, 3)) . (count($passed) > 3 ? '…' : '')));
+            $this->notes[] = count($passed) . ' test(s) failed once and passed when run again, so they were not blamed on the upgrade (a deadlock on the test database, or a test that depends on timing): ' . implode(', ', array_slice($passed, 0, 10)) . '.';
+        }
+
+        return array_diff_key($new, array_flip($passed));
+    }
+
+    /**
      * Tests (by name), the baseline, and code left on an API the step removed. Everything broken is reported at once,
      * with what is needed to fix it: diffs, the app's log, the places to migrate.
      *
@@ -1471,9 +1498,11 @@ final class UpgradeRunner
         if ($this->tests !== null && $this->before !== null && $after !== null) {
             $new = $after->newFailuresSince($this->before);
             $missing = $after->missingSince($this->before);
+            $new = $this->withoutFlaky($bin, $new);
             [$failures, $missingTests] = [$new, $missing];
             if ($new !== [] || $missing !== []) {
-                $lines = array_map(static fn ($n, $m) => "{$n}: {$m}", array_keys($new), $new);
+                // One line each: a failure can quote a whole SQL statement or response.
+                $lines = array_map(static fn ($n, $m) => mb_strimwidth("{$n}: " . trim((string) strtok(trim($m), "\n")), 0, 300, '…'), array_keys($new), $new);
                 if ($missing !== []) {
                     $lines[] = count($missing) . ' test(s) no longer run, e.g. ' . implode(', ', array_slice($missing, 0, 3));
                 }
@@ -1599,7 +1628,8 @@ final class UpgradeRunner
             $this->io->section('Good to know');
             $this->io->listing(array_values(array_unique($this->notes)));
         }
-        $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then merge into {$startBranch}. Deploy the code before switching the server's PHP.");
+        $projectGit = \Gradus\Setup\WorkingCopies::projectHasGit($this->path);
+        $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then " . ($projectGit ? "merge into {$startBranch}" : 'export it (the project has no git)') . ". Deploy the code before switching the server's PHP.");
         if ($finalPhp !== null) {
             $this->io->section('1. Try it');
             $appUrl = (string) ((\Gradus\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');
@@ -1607,6 +1637,22 @@ final class UpgradeRunner
         }
         // The upgrade lives only in this folder until its branch is in the project: say how, before any cleanup.
         $source = (string) (\Gradus\Setup\WorkingCopies::entry($this->path)['source'] ?? '');
+        if (!$projectGit) {
+            $this->io->section('2. Keep it: export the upgraded app');
+            $this->io->writeln([
+                'The project has no git, so the upgrade exists only in this copy. This writes it into a new folder next to the',
+                'project, with the list of changed and deleted files and the full diff; the project is not touched:',
+                "  <info>gradus export</info>   <fg=gray># {$branch} → " . ($source !== '' ? "{$source}-upgraded" : '<project>-upgraded') . '</>',
+                'Worth doing now too: put the project in git (git init, then commit), so the next upgrade is a branch you merge.',
+            ]);
+            $this->io->section('3. Clean up');
+            $this->io->writeln([
+                'Once exported, remove the copy (and the database init created for it):',
+                '  <info>gradus cleanup</info>   <fg=gray># refuses while the copy holds commits not exported</>',
+            ]);
+
+            return;
+        }
         $this->io->section('2. Keep it: bring the branch into your project');
         $this->io->writeln([
             'Until then the upgrade exists only in this copy. This adds the branch to the project; your files and ' . $startBranch . ' are not touched:',

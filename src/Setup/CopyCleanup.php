@@ -10,8 +10,9 @@ use Symfony\Component\Process\Process;
 
 /**
  * What removing a working copy would lose, and the removal itself. The copy is the only place an upgrade lives until
- * its branch is fetched into the project, so nothing is removed while a commit of the copy is missing from the
- * project, a change is not committed, or a stash is kept, unless the owner says to discard it.
+ * its branch is fetched into the project (or, for a project without git, written out by gradus export), so nothing is
+ * removed while a commit of the copy is missing from both, a change is not committed, or a stash is kept, unless the
+ * owner says to discard it.
  */
 final class CopyCleanup
 {
@@ -28,6 +29,9 @@ final class CopyCleanup
 
     public ?string $source = null;
 
+    /** Whether the project has git (else an upgrade is kept with gradus export). */
+    public bool $projectGit = false;
+
     public function __construct(public readonly string $copy, private readonly Shell $shell = new Shell())
     {
     }
@@ -39,7 +43,9 @@ final class CopyCleanup
         if ($entry === null || !is_dir("{$this->copy}/.git")) {
             throw new UpgradeFailed("{$this->copy} is not a working copy made by gradus init: cleanup only removes those.");
         }
-        $this->source = is_string($entry['source'] ?? null) && is_dir($entry['source'] . '/.git') ? (string) $entry['source'] : null;
+        $this->source = is_string($entry['source'] ?? null) && is_dir((string) $entry['source']) ? (string) $entry['source'] : null;
+        $this->projectGit = $this->source !== null && is_dir("{$this->source}/.git");
+        $exported = is_array($entry['exported'] ?? null) ? $entry['exported'] : [];
         self::assertRemovable($this->copy, $this->source);
 
         $git = fn (array $args, string $dir) => $this->shell->run(['git', ...$args], $dir, 60);
@@ -50,8 +56,13 @@ final class CopyCleanup
 
         foreach (array_filter(explode("\n", trim($git(['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'], $this->copy)->output))) as $line) {
             [$branch, $sha] = explode(' ', $line, 2);
-            if (!$this->projectHas($sha)) {
-                $this->unsaved[$branch] = "git fetch {$this->copy} {$branch}:{$branch}";
+            // Without git in the project, its start branch is the project as it was (one commit), which it still has.
+            if (!$this->projectGit && $branch === ($entry['startBranch'] ?? null) && trim($git(['rev-list', '--count', $sha], $this->copy)->output) === '1') {
+                continue;
+            }
+            // Kept in the project, or written out by gradus export at this very commit.
+            if (!$this->projectHas($sha) && !(($exported['branch'] ?? null) === $branch && ($exported['commit'] ?? null) === $sha)) {
+                $this->unsaved[$branch] = $this->projectGit ? "git fetch {$this->copy} {$branch}:{$branch}" : "gradus export {$this->copy} --branch={$branch}";
             }
         }
 
@@ -118,7 +129,7 @@ final class CopyCleanup
 
     private function projectHas(string $sha): bool
     {
-        if ($this->source === null) {
+        if ($this->source === null || !$this->projectGit) {
             return false;
         }
         if (!$this->shell->run(['git', 'cat-file', '-e', "{$sha}^{commit}"], $this->source, 30)->ok()) {

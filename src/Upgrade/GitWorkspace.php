@@ -18,7 +18,7 @@ final class GitWorkspace
     public function assertReady(): void
     {
         if (!$this->git(['rev-parse', '--is-inside-work-tree'])->ok()) {
-            throw new UpgradeFailed("{$this->path} is not a git repository. Commit the project first: every upgrade step becomes a commit you can review or revert.");
+            throw new UpgradeFailed("{$this->path} is not a git repository: every upgrade step becomes a commit you can review or revert. Make a working copy with gradus init (--without-git copies a project that has no git).");
         }
         $dirty = array_filter(
             preg_split('/\R/', trim($this->git(['status', '--porcelain', '--untracked-files=no'])->output)) ?: [],
