@@ -127,6 +127,8 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
     if ($git(['status', '--porcelain', '--untracked-files=no']) !== '') {
         return [false, 'the copy has uncommitted changes: commit or stash them first', null];
     }
+    // Copies made before the rename keep .lockstep/: moved the way Gradus itself moves them.
+    \Gradus\Setup\WorkingCopies::migrateLegacy($path);
     $baselineDir = "{$path}/.gradus/baseline";
     // "baseline": false — an app the baseline cannot sign in to (an SPA with token login): verified by its tests only.
     if (!is_file("{$baselineDir}/baseline.json") && ($app['baseline'] ?? true) !== false) {

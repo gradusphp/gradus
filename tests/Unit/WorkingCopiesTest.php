@@ -73,4 +73,18 @@ final class WorkingCopiesTest extends TestCase
         self::assertSame("{$this->dir}/elsewhere/shop-copy", $input->getArgument('path'));
         self::assertSame('', $output->fetch());
     }
+
+    public function testACopyMadeBeforeTheRenameMovesWithItsBaselineUser(): void
+    {
+        $copy = sys_get_temp_dir() . '/gradus-legacy-' . bin2hex(random_bytes(4));
+        mkdir("{$copy}/.lockstep/baseline", 0777, true);
+        file_put_contents("{$copy}/.lockstep/baseline/baseline.json", json_encode(['schema' => 1, 'login' => ['path' => '/login', 'username' => 'lockstep@sandbox.invalid', 'alternate_username' => 'lockstep']]));
+        try {
+            WorkingCopies::migrateLegacy($copy);
+            $data = json_decode((string) file_get_contents("{$copy}/.gradus/baseline/baseline.json"), true);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($copy));
+        }
+        self::assertSame(['path' => '/login', 'username' => 'gradus@sandbox.invalid', 'alternate_username' => 'gradus'], $data['login']);
+    }
 }

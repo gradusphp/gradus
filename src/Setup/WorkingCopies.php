@@ -180,6 +180,7 @@ final class WorkingCopies
     public static function migrateLegacy(string $path): void
     {
         $path = self::real($path);
+        self::migrateLegacyBaselineUser($path);
         if (file_exists("{$path}/.gradus") || !(is_file("{$path}/.lockstep/copy.json") || is_file("{$path}/.lockstep/baseline/baseline.json"))) {
             return;
         }
@@ -190,6 +191,22 @@ final class WorkingCopies
             @rename("{$path}/.lockstep-brief", "{$path}/.gradus-brief");
         }
         \Gradus\Baseline\TestUser::keepOutOfGit($path);
+    }
+
+    /** A baseline recorded under the old name signs in as the old test user: it is the same user, under Gradus's name. */
+    private static function migrateLegacyBaselineUser(string $path): void
+    {
+        foreach (["{$path}/.gradus/baseline/baseline.json", "{$path}/.lockstep/baseline/baseline.json"] as $file) {
+            $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+            if (!is_array($data) || ($data['login']['username'] ?? null) !== 'lockstep@sandbox.invalid') {
+                continue;
+            }
+            $data['login']['username'] = \Gradus\Baseline\TestUser::EMAIL;
+            if (($data['login']['alternate_username'] ?? null) === 'lockstep') {
+                $data['login']['alternate_username'] = \Gradus\Baseline\TestUser::USERNAME;
+            }
+            file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        }
     }
 
     /** The user's config folder from before the rename (~/.config/lockstep) becomes ~/.config/gradus, once. */
