@@ -50,14 +50,22 @@ install_command() {
       esac ;;
     Linux)
       if command -v apt-get >/dev/null 2>&1; then
+        # Retries: package mirrors (the Ubuntu PHP PPA above all) answer 503 now and then.
+        apt="sudo apt-get -o Acquire::Retries=5"
+        # The release's own PHP when it is 8.3 or newer (Ubuntu 24.04+, Debian 13+): no extra repository needed.
+        distro_id="$(. /etc/os-release 2>/dev/null && echo "${ID:-}")"
+        distro_major="$(. /etc/os-release 2>/dev/null && echo "${VERSION_ID:-0}" | cut -d. -f1)"
+        case "$distro_major" in ''|*[!0-9]*) distro_major=0 ;; esac
         case "$1" in
-          php) if grep -qi ubuntu /etc/os-release 2>/dev/null; then
-                 echo "sudo apt-get update && sudo apt-get install -y software-properties-common && sudo add-apt-repository -y ppa:ondrej/php && sudo apt-get update && sudo apt-get install -y php8.5-cli php8.5-mbstring php8.5-xml php8.5-curl php8.5-zip php8.5-intl"
+          php) if { [ "$distro_id" = ubuntu ] && [ "$distro_major" -ge 24 ]; } || { [ "$distro_id" = debian ] && [ "$distro_major" -ge 13 ]; }; then
+                 echo "$apt update && $apt install -y php-cli php-mbstring php-xml php-curl php-zip php-intl"
+               elif [ "$distro_id" = ubuntu ]; then
+                 echo "$apt update && $apt install -y software-properties-common && sudo add-apt-repository -y ppa:ondrej/php && $apt update && $apt install -y php8.5-cli php8.5-mbstring php8.5-xml php8.5-curl php8.5-zip php8.5-intl"
                else
-                 echo "sudo apt-get update && sudo apt-get install -y php-cli php-mbstring php-xml php-curl php-zip php-intl   # Debian: for PHP 8.3+ on older releases add https://packages.sury.org/php first"
+                 echo "$apt update && $apt install -y php-cli php-mbstring php-xml php-curl php-zip php-intl   # Debian 12 and older: add https://packages.sury.org/php first for PHP 8.3+"
                fi ;;
-          composer) echo "sudo apt-get install -y composer" ;;
-          *) echo "sudo apt-get install -y $1" ;;
+          composer) echo "$apt install -y composer" ;;
+          *) echo "$apt install -y $1" ;;
         esac
       elif command -v dnf >/dev/null 2>&1; then
         case "$1" in

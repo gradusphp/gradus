@@ -31,7 +31,7 @@ Per registrare la baseline e controllarla dopo ogni passo, Gradus serve la copia
 
 ## Installare Gradus
 
-Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore.
+Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie.
 
 **macOS e Linux**
 

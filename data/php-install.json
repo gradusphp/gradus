@@ -20,14 +20,14 @@
             "missing_when": "Candidate: (none)",
             "missing_when_empty": true,
             "setup": [
-                ["sudo", "apt-get", "update"],
-                ["sudo", "apt-get", "install", "-y", "software-properties-common"],
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "update"],
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "software-properties-common"],
                 ["sudo", "add-apt-repository", "-y", "ppa:ondrej/php"],
-                ["sudo", "apt-get", "update"]
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "update"]
             ]
         },
-        "php": [["sudo", "apt-get", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
-        "extension": [["sudo", "apt-get", "install", "-y", "php{v}-{pkg}"]],
+        "php": [["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
+        "extension": [["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "php{v}-{pkg}"]],
         "extensions": "debian"
     },
     "apt-debian": {
@@ -37,16 +37,16 @@
             "missing_when": "Candidate: (none)",
             "missing_when_empty": true,
             "setup": [
-                ["sudo", "apt-get", "update"],
-                ["sudo", "apt-get", "install", "-y", "lsb-release", "ca-certificates", "curl"],
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "update"],
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "lsb-release", "ca-certificates", "curl"],
                 ["sudo", "curl", "-sSLo", "/tmp/debsuryorg-archive-keyring.deb", "https://packages.sury.org/debsuryorg-archive-keyring.deb"],
                 ["sudo", "dpkg", "-i", "/tmp/debsuryorg-archive-keyring.deb"],
                 ["sudo", "sh", "-c", "echo \"deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main\" > /etc/apt/sources.list.d/php.list"],
-                ["sudo", "apt-get", "update"]
+                ["sudo", "apt-get", "-o", "Acquire::Retries=5", "update"]
             ]
         },
-        "php": [["sudo", "apt-get", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
-        "extension": [["sudo", "apt-get", "install", "-y", "php{v}-{pkg}"]],
+        "php": [["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "php{v}-cli", "php{v}-common", "php{v}-mbstring", "php{v}-xml", "php{v}-curl", "php{v}-zip", "php{v}-intl", "php{v}-bcmath"]],
+        "extension": [["sudo", "apt-get", "-o", "Acquire::Retries=5", "install", "-y", "php{v}-{pkg}"]],
         "extensions": "debian"
     },
     "dnf-remi": {

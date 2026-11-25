@@ -31,7 +31,7 @@ To record the baseline and check it after every step, Gradus serves the copy its
 
 ## Installing Gradus
 
-One command. It checks that PHP 8.3+, git and Composer are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256, and puts a `gradus` command on your PATH. No administrator rights.
+One command. It checks that PHP 8.3+, git and Composer are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256, and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases.
 
 **macOS and Linux**
 

@@ -29,13 +29,13 @@ final class PhpInstallerTest extends TestCase
         $plan = (new PhpInstaller('apt-ubuntu', ['id' => 'ubuntu'], probe: \Closure::fromCallable($probe)))->plan(['8.1', '8.3'], ['8.1' => ['pdo_mysql', 'mysqli', 'redis', 'json']]);
         $commands = $plan->commands();
 
-        self::assertSame('sudo apt-get update', $commands[0]);
+        self::assertSame('sudo apt-get -o Acquire::Retries=5 update', $commands[0]);
         self::assertContains('sudo add-apt-repository -y ppa:ondrej/php', $commands);
-        self::assertSame(1, count(array_filter($commands, static fn ($c) => $c === 'sudo apt-get update')), 'the repeated update runs once');
-        self::assertContains('sudo apt-get install -y php8.3-cli php8.3-common php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip php8.3-intl php8.3-bcmath', $commands);
+        self::assertSame(1, count(array_filter($commands, static fn ($c) => $c === 'sudo apt-get -o Acquire::Retries=5 update')), 'the repeated update runs once');
+        self::assertContains('sudo apt-get -o Acquire::Retries=5 install -y php8.3-cli php8.3-common php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip php8.3-intl php8.3-bcmath', $commands);
         // pdo_mysql and mysqli are one package; json is built in.
-        self::assertContains('sudo apt-get install -y php8.1-mysql', $commands);
-        self::assertContains('sudo apt-get install -y php8.1-redis', $commands);
+        self::assertContains('sudo apt-get -o Acquire::Retries=5 install -y php8.1-mysql', $commands);
+        self::assertContains('sudo apt-get -o Acquire::Retries=5 install -y php8.1-redis', $commands);
         self::assertSame([], $plan->manual);
     }
 
