@@ -62,6 +62,8 @@ cd ~/code/myapp && git fetch ~/code/myapp-upgrade gradus/laravel-13:gradus/larav
 gradus cleanup
 ```
 
+**A project without git?** Putting it in git first is the better way (`git init && git add -A && git commit`, with `.env` and dumps in `.gitignore`). Otherwise `init --without-git` copies its files, leaving out packages, `.env` files, dumps, archives, keys, `storage/` and deployment settings (and lists them), and starts git in the copy only. At the end, `gradus export` writes the upgraded app into a new folder, with the full diff and the list of files added, changed and **deleted**; `cleanup` then takes the export as kept. Details: [first upgrade, a project without git](https://getgradus.dev/docs/start/first-upgrade/#a-project-without-git).
+
 When it finishes, review the branch commit by commit (`.gradus/review/` has the page diffs to look at), merge it, deploy the code with the new migrations the summary lists, and only then switch the server's PHP. `cleanup` removes the copy only once every branch's last commit is on a branch or tag of the project, nothing is uncommitted and there is no stash; `--discard-upgrade` throws an upgrade away on purpose, after you type the folder name.
 
 ## Commands
@@ -69,6 +71,10 @@ When it finishes, review the branch commit by commit (`.gradus/review/` has the 
 ```bash
 # A working copy of a project, which is only read (see docs/first-run.md)
 gradus init /path/to/app --copy-database --php=8.1
+gradus init /path/to/app --copy-database --php=7.4 --without-git   # a project without git: its files are copied
+
+# The upgraded app in a new folder, with the diff and the changed and deleted files (projects without git, deploys by upload)
+gradus export /path/to/copy --to=/path/to/app-upgraded
 
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
 gradus audit /path/to/app --php=8.3            # --php = what production runs today

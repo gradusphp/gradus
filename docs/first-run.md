@@ -9,7 +9,7 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 | **PHP 8.3+** | runs Gradus | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
-| **Composer 2.9+** and **git** | dependencies, and one commit per change | required |
+| **Composer 2.9+** and **git** | dependencies, and one commit per change (the project itself need not be in git: [see below](#a-project-without-git)) | required |
 | **The app's database server, locally** (MySQL/MariaDB, PostgreSQL, or SQLite) | the copy runs on its own copy of the database | required |
 | `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | for the database copy |
 | Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |
@@ -38,7 +38,7 @@ gradus init ~/code/myapp --copy-database --php=8.1
 
 | Step | What happens |
 |---|---|
-| Copy | `git clone` into `~/code/myapp-upgrade` (`--into` to choose), on the branch the project is on. Pushing from the copy is disabled. `.env`, `sftp-config.json` and untracked files are **not** copied; `composer.lock` and the built front-end assets (`public/build`, `public/mix-manifest.json`) are. |
+| Copy | `git clone` into `~/code/myapp-upgrade` (`--into` to choose), on the branch the project is on. Pushing from the copy is disabled. `.env`, `sftp-config.json` and untracked files are **not** copied; `composer.lock` and the built front-end assets (`public/build`, `public/mix-manifest.json`) are. A project without git: [its files are copied](#a-project-without-git). |
 | `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `APP_KEY` is kept: encrypted data must still read. Values are never printed. |
 | Database | With `--copy-database`, the project's database is dumped and loaded into `<database>_upgrade` (`--db-database` to name it). The project's database is only read; an existing database is never overwritten. Without the option, pass `--db-database=<an existing copy>`: the copy never uses the project's own database. |
 | Dependencies | `composer install` from the project's lock, with the PHP you gave (offered for installation first if it is missing). |
@@ -114,7 +114,32 @@ gradus cleanup   # in the copy, or in the project: it finds the copy
 
 It removes the copy's folder, the database `init` created for it (never the project's own, nor one you passed with `--db-database`; `--keep-database` keeps it) and the copy's entry in `~/.config/gradus/copies.json`. It lists all of it and asks first.
 
-**It refuses** while the copy holds work the project does not have: a branch whose last commit is on no branch or tag of the project, changes not committed, a stash. It then prints the `git fetch` to run and removes nothing. To give up on an upgrade on purpose, `gradus cleanup --discard-upgrade` asks you to type the folder's name. With `-n` it never removes anything.
+**It refuses** while the copy holds work the project does not have: a branch whose last commit is on no branch or tag of the project, changes not committed, a stash. It then prints the `git fetch` to run (for a project without git, `gradus export`) and removes nothing. To give up on an upgrade on purpose, `gradus cleanup --discard-upgrade` asks you to type the folder's name. With `-n` it never removes anything.
+
+## A project without git
+
+Old apps often were never put in git. **Putting the project in git first is the better way**: a minute's work, and from then on you have history, a branch to merge, and safe deploys. Check that `.gitignore` keeps out `.env`, database dumps and backups, then:
+
+```bash
+cd ~/code/myapp
+git init && git add -A && git commit -m "Before the upgrade"
+```
+
+**Or let Gradus copy the files.** `init` says the project has no git, explains the above, and asks whether to copy the files and start git in the copy only (`--without-git` says yes in scripts):
+
+```bash
+gradus init ~/code/myapp --copy-database --php=7.4 --without-git
+```
+
+The project stays as it is. Left out of the copy, and listed after it: `vendor` and `node_modules`, `.env` files (templates like `.env.example` are kept), database dumps and SQLite files, archives and backups, keys and certificates, `storage/` (uploads, logs, caches: the folders are made again), editor and deployment settings (`.idea`, `.vscode`, `sftp-config.json`, `auth.json`), symbolic links and files over 50 MB. The full list is in the copy's `.gradus/left-out.txt`. From there everything works as with a cloned project: one commit per change, `--resume`, the same checks.
+
+**At the end, export the upgrade** instead of fetching the branch:
+
+```bash
+gradus export   # in the copy, or in the project: it finds the copy
+```
+
+It writes the upgrade branch's files into `~/code/myapp-upgraded` (`--to` to choose; it never overwrites), without `vendor/` or `.env`, and next to it `myapp-upgraded.diff` (the full diff from the project as it was) and `myapp-upgraded.md`: the commits, and the files added, changed, renamed and **deleted**. Copying a folder over the server's does not delete anything, so remove those files there too, then run `composer install --no-dev` and the new migrations. `cleanup` then takes the export as kept; a commit made after it is not, until you export again. `export` also works on a copy of a project with git, for a deploy by upload.
 
 ## Trying the upgraded copy in a browser
 

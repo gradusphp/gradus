@@ -36,6 +36,7 @@ gradus init [project] [options]
 | `--no-login` | Record the baseline without signing in (only public pages)<br/>**When to use it:** For apps whose login has a captcha or two-factor authentication: only the public pages go in the baseline. |
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
+| `--without-git` | The project has no git: copy its files (no vendor, .env, dumps, archives, keys or deployment settings) and start git in the copy only. Asked in a terminal<br/>**When to use it:** For an old project that was never put in git. Gradus explains why git is worth having first (and how to set it up in a minute); if you go on, it copies the code without packages, .env files, dumps, backups, keys, uploads or deployment settings, and lists what it left out. At the end, gradus export gives you the result. |
 | `--composer=…` | Path to the composer binary |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
@@ -201,11 +202,32 @@ gradus verify [path] [options]
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
+### `export`
+
+Write the upgraded app into a new folder (the upgrade branch's files, no vendor or .env), with the diff and the list of changed and deleted files. For projects without git, or a deploy by upload
+
+> **When to use it:** When the project has no git (init --without-git), to keep the upgrade: the upgraded app in a new folder, its full diff, and a summary listing the commits and the files added, changed and deleted (copying a folder over the server's does not delete files). Also handy for a deploy by upload. The copy and the project are not changed.
+
+```bash
+gradus export [path] [options]
+```
+
+**Arguments**
+
+- `path`: The working copy (or the project: its copy is found)
+
+| Option | What it does |
+|---|---|
+| `--to=…` | The new folder. Default: &lt;project&gt;-upgraded next to the project |
+| `--branch=…` | The branch to export. Default: the upgrade branch (gradus/laravel-N) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ### `cleanup`
 
-Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project
+Remove a working copy made by init, and the database init created for it, once its upgrade branch is in the project (or written out with export)
 
-> **When to use it:** After the upgrade's branch is in the project (git fetch from the copy, shown at the end of upgrade). It refuses while the copy holds commits, changes or stashes the project does not have, and always asks first.
+> **When to use it:** After the upgrade's branch is in the project (git fetch from the copy, shown at the end of upgrade), or after export for a project without git. It refuses while the copy holds commits, changes or stashes the project (or the last export) does not have, and always asks first.
 
 ```bash
 gradus cleanup [path] [options]

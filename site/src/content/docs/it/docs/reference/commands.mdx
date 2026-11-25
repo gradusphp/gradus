@@ -36,6 +36,7 @@ gradus init [project] [options]
 | `--no-login` | Registra la baseline senza fare login (solo pagine pubbliche)<br/>**Quando usarla:** Per le app con captcha o autenticazione a due fattori sul login: nella baseline vanno solo le pagine pubbliche. |
 | `--no-baseline` | Non registra la baseline (a verificare l'upgrade saranno solo i test) |
 | `--migrate` | Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale) |
+| `--without-git` | Il progetto non è in git: copia i suoi file (senza vendor, .env, dump, archivi, chiavi né impostazioni di deploy) e crea git solo nella copia. In un terminale viene chiesto<br/>**Quando usarla:** Per un progetto vecchio mai messo in git. Gradus spiega prima perché git conviene (e come crearlo in un minuto); se vai avanti, copia il codice senza pacchetti, file .env, dump, backup, chiavi, upload né impostazioni di deploy, ed elenca cosa ha lasciato fuori. Alla fine, gradus export ti dà il risultato. |
 | `--composer=…` | Percorso del binario di composer |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
@@ -201,11 +202,32 @@ gradus verify [path] [options]
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
+### `export`
+
+Scrive l'app aggiornata in una cartella nuova (i file del branch di upgrade, senza vendor né .env), con il diff e la lista dei file cambiati e cancellati. Per i progetti senza git, o per un deploy caricando i file
+
+> **Quando usarla:** Quando il progetto non è in git (init --without-git), per tenere l'upgrade: l'app aggiornata in una cartella nuova, il diff completo e un riepilogo con i commit e i file aggiunti, cambiati e cancellati (copiare una cartella sopra quella del server non cancella i file). Utile anche per un deploy caricando i file. La copia e il progetto non vengono modificati.
+
+```bash
+gradus export [path] [options]
+```
+
+**Argomenti**
+
+- `path`: La copia di lavoro (o il progetto: la sua copia viene trovata)
+
+| Opzione | Cosa fa |
+|---|---|
+| `--to=…` | La cartella nuova. Default: &lt;progetto&gt;-upgraded accanto al progetto |
+| `--branch=…` | Il branch da esportare. Default: il branch di upgrade (gradus/laravel-N) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ### `cleanup`
 
-Rimuove una copia di lavoro creata da init, e il database che init ha creato per lei, quando il suo branch di upgrade è nel progetto
+Rimuove una copia di lavoro creata da init, e il database che init ha creato per lei, quando il suo branch di upgrade è nel progetto (o è stato esportato con export)
 
-> **Quando usarla:** Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade). Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto non ha, e chiede sempre prima.
+> **Quando usarla:** Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade), o dopo export per un progetto senza git. Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto (o l'ultimo export) non ha, e chiede sempre prima.
 
 ```bash
 gradus cleanup [path] [options]
