@@ -926,6 +926,7 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
+        $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $newDecisions = array_slice($this->decided, $decidedBefore);
         $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')'
             . ($newDecisions !== [] ? "\n\nDecided by the owner:\n" . implode("\n", array_map(static fn (string $d) => "- {$d}", $newDecisions)) : '')
@@ -1102,6 +1103,12 @@ final class UpgradeRunner
                 $this->restoreComposerFiles();
                 throw new MergePhpStep("The newest Laravel {$frameworkBefore} release for PHP {$step->to} needs dependencies blocked for vulnerabilities:\n" . $latest->tail(15));
             }
+            // A development branch is no release: with minimum-stability dev, Composer 2.9 falls back on 8.x-dev when every
+            // 8.x release is blocked for vulnerabilities (seen on BookStack). Treated like the block itself.
+            if ($latest->ok() && $frameworkNow !== null && self::isDevelopment($frameworkNow) && !self::isDevelopment((string) $frameworkBefore)) {
+                $this->restoreComposerFiles();
+                throw new MergePhpStep("The newest Laravel {$frameworkBefore} for PHP {$step->to} would be the development branch {$frameworkNow}: its releases are blocked for vulnerabilities.");
+            }
             // A failed update writes nothing: the step goes on with the lock as it is.
             if ($latest->ok() && $frameworkNow !== $frameworkBefore) {
                 $this->io->writeln("  laravel/framework {$frameworkBefore} → {$frameworkNow}: the newest release of its major, for PHP {$step->to} support.");
@@ -1149,6 +1156,7 @@ final class UpgradeRunner
         if ($old !== []) {
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
+        $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $this->commit("{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
         $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_starts_with($n, 'composer.json config.platform.php is ')));
         $this->notes[] = 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
@@ -2092,6 +2100,33 @@ final class UpgradeRunner
     }
 
     /** @return array<string, string> locked package versions, without the leading v */
+    /** A version from a branch, not a release: dev-main, 8.x-dev, 2.1.x-dev. */
+    public static function isDevelopment(string $version): bool
+    {
+        return str_starts_with($version, 'dev-') || str_ends_with($version, '-dev');
+    }
+
+    /**
+     * Packages the step moved from a release onto a development branch (an app with minimum-stability dev, whose
+     * releases are blocked or missing): it installs today, but changes under you. Listed for review.
+     *
+     * @param array<string, string> $before
+     * @param array<string, string> $after
+     */
+    private function reviewDevelopmentBranches(array $before, array $after): void
+    {
+        $moved = [];
+        foreach ($after as $package => $version) {
+            if (self::isDevelopment($version) && !self::isDevelopment($before[$package] ?? '')) {
+                $moved[] = "{$package} {$version}";
+            }
+        }
+        if ($moved !== []) {
+            $this->toReview[] = 'Now on a development branch, not a release (composer.json allows minimum-stability dev): ' . implode(', ', $moved)
+                . '. It changes whenever its branch does: require a release instead once there is one Composer allows.';
+        }
+    }
+
     public static function locked(string $path): array
     {
         $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
