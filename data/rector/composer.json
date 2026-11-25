@@ -1,0 +1,16 @@
+{
+    "name": "gradusphp/rector-tools",
+    "description": "The Rector Gradus runs, at the exact versions of composer.lock (tested in CI; Dependabot proposes updates). Installed on first use into the user's cache, never into the app.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "driftingly/rector-laravel": "^2.7",
+        "rector/rector": "^2.8"
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    }
+}

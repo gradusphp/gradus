@@ -64,4 +64,16 @@ final class BreakageTest extends TestCase
         self::assertArrayHasKey('page:/bills/1', $after->movedSince($before));
         self::assertSame([], $before->movedSince($before));
     }
+
+    public function testASuiteStoppingOnAnotherErrorMovedOn(): void
+    {
+        // Seen on BookStack 8 → 12: the agent fixed TestCase::createTestResponse(), the suite then stopped on a provider.
+        $first = new Breakage(suiteError: "The test suite did not run:\nPHP Fatal error:  Declaration of Tests\\TestCase::createTestResponse(\$response) must be compatible with ...\n");
+        $next = new Breakage(suiteError: "The test suite did not run:\n\n  In ExternalBaseUserProvider.php line 9:\n\n    Class BookStack\\Auth\\Access\\ExternalBaseUserProvider contains 1 abstract method\n\nPHP Fatal error:  Class BookStack\\Auth\\Access\\ExternalBaseUserProvider contains 1 abstract method and must therefore be declared abstract in /x/app/A.php on line 9\n");
+
+        self::assertSame([], $next->newSince($first));
+        self::assertArrayHasKey('suite:the whole suite', $next->movedSince($first));
+        self::assertSame([], $first->movedSince($first), 'the same error again is no move');
+        self::assertStringStartsWith('The test suite no longer starts: PHP Fatal error:  Class BookStack', $next->causes()[0]['cause'], 'the agent is told the error itself, not PHPUnit\'s heading');
+    }
 }

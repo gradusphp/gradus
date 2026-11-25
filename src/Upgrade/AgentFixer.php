@@ -163,6 +163,15 @@ final class AgentFixer
         $this->testCommand = $this->agent->allowTestCommand($command) ? $command : null;
     }
 
+    /** @var list<string>|null the step's `php -l`, when the agent may run it (it only checks syntax) */
+    private ?array $lintCommand = null;
+
+    /** @param list<string> $command */
+    public function allowLint(array $command): void
+    {
+        $this->lintCommand = $this->agent->allowTestCommand($command) ? $command : null;
+    }
+
     /** @var list<string>|null Gradus's read-only page view, when the agent may run it */
     private ?array $pageCommand = null;
 
@@ -188,7 +197,12 @@ final class AgentFixer
             ? "\n- To see a page the report lists (its error, its status before the upgrade), as the app's test user: `" . implode(' ', $this->pageCommand) . ' /the/page`.'
             : '';
 
-        return "\n- You may run the app's tests to check your work: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow).{$pages} Any other command is refused.";
+        $lint = $this->lintCommand !== null ? "\n- To check a file's syntax: `" . implode(' ', $this->lintCommand) . ' path/to/File.php`.' : '';
+
+        // --list-tests loads every test class without running one: a test file that stops the whole suite shows there,
+        // while --filter on one test would not see it.
+        return "\n- You may run the app's tests to check your work: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow). "
+            . "To check that the whole suite loads, without running it: `{$command} --list-tests`.{$lint}{$pages} Any other command is refused.";
     }
 
     private function task(string $stepLabel, string $goal, string $problem, array $context): string

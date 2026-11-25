@@ -82,6 +82,10 @@ final class Breakage
     public function movedSince(self $before): array
     {
         $moved = [];
+        // A suite that still does not start, but now on another error: the first one is fixed, PHP got further.
+        if ($this->suiteError !== null && $before->suiteError !== null && self::normalize(self::suiteCause($before->suiteError)) !== self::normalize(self::suiteCause($this->suiteError))) {
+            $moved['suite:the whole suite'] = [self::suiteCause($before->suiteError), self::suiteCause($this->suiteError)];
+        }
         foreach ([['test:', $this->failures, $before->failures], ['page:', $this->pages, $before->pages]] as [$prefix, $now, $was]) {
             foreach ($now as $key => $message) {
                 if (isset($was[$key]) && self::normalize($was[$key]) !== self::normalize($message)) {
@@ -108,7 +112,7 @@ final class Breakage
     public function causes(): array
     {
         if ($this->suiteError !== null) {
-            return [['cause' => 'The test suite no longer starts: ' . self::firstLine($this->suiteError), 'items' => ['the whole suite']]];
+            return [['cause' => 'The test suite no longer starts: ' . self::suiteCause($this->suiteError), 'items' => ['the whole suite']]];
         }
         $groups = [];
         foreach ($this->failures as $test => $message) {
@@ -132,6 +136,23 @@ final class Breakage
         }
 
         return $causes;
+    }
+
+    /**
+     * The error that stops the suite, out of PHPUnit's output: the first line that is not a heading ("The test suite
+     * did not run:", Symfony's "In File.php line 9:") or blank. The fatal error PHP prints is preferred.
+     */
+    public static function suiteCause(string $error): string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $error)), static fn (string $l) => $l !== ''
+            && !preg_match('/^(The test suite did not run:?|In \S+ line \d+:|PHPUnit \S+ by .*|Runtime:.*|Configuration:.*)$/', $l)));
+        foreach ($lines as $line) {
+            if (preg_match('/^(PHP )?(Fatal error|Parse error|Uncaught)\b/', $line)) {
+                return mb_strimwidth($line, 0, 400, '…');
+            }
+        }
+
+        return mb_strimwidth($lines[0] ?? self::firstLine($error), 0, 400, '…');
     }
 
     private static function normalize(string $message): string

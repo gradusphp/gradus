@@ -1,6 +1,5 @@
 {
-    "_comment": "Rector rules for PHP steps: compatibility only (code PHP deprecates or removes), never optional modernization. php: the version that deprecates the code; needs: the lowest PHP the changed code runs on (a PHP step's code must also run on the PHP it leaves, until the servers switch); a rule runs on every PHP step reaching it, so deprecations left from earlier versions go too. auto: true applies it (one commit, verified with tests and baseline like any rule); false only proposes it (the diff is listed for review), because it can change behavior. Rector is downloaded on first use into the user's cache, never into the app.",
-    "rector": "^2.8",
+    "_comment": "Rector rules for PHP steps: compatibility only (code PHP deprecates or removes), never optional modernization. php: the version that deprecates the code; needs: the lowest PHP the changed code runs on (a PHP step's code must also run on the PHP it leaves, until the servers switch); a rule runs on every PHP step reaching it, so deprecations left from earlier versions go too. auto: true applies it (one commit, verified with tests and baseline like any rule); false only proposes it (the diff is listed for review), because it can change behavior. Rector itself (exact versions in data/rector/composer.lock) is installed on first use into the user's cache, never into the app.",
     "rules": [
         {
             "rule": "Rector\\Php82\\Rector\\Encapsed\\VariableInStringInterpolationFixerRector",
@@ -122,7 +121,6 @@
             "needs": "7.1"
         }
     ],
-    "rector_laravel": "^2.7",
     "_comment_laravel": "laravel: rules of driftingly/rector-laravel for the Laravel major that removes or renames the code, run on the step that crosses it. Only removals and renames: its optional modernizations are left out, and its dispatch_now() → dispatch_sync() is replaced by the tool's own rule (dispatch_sync() serializes ShouldQueue jobs through the sync queue; dispatch_now() ran them in the process). Kinds: rule (a Rector class), rename_method [class, old, new], rename_property [class, old, new], rename_class {old: new}, public_method [class, method].",
     "laravel": [
         {

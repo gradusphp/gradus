@@ -468,6 +468,7 @@ final class UpgradeRunner
         if ($this->fixer !== null && $this->tests !== null) {
             $this->fixer->allowTests([$bin, 'vendor/bin/phpunit']);
         }
+        $this->fixer?->allowLint([$bin, '-l']);
         if ($this->fixer !== null && $this->verifier->available()) {
             $this->fixer->allowPages([PHP_BINARY, self::toolEntry(), 'page', "--php={$bin}"]);
         }
@@ -531,8 +532,9 @@ final class UpgradeRunner
                         $stalled = 0;
                     } elseif ($now->newSince($best) === [] && $now->size($testCount) === $best->size($testCount) && ($moved = $now->movedSince($best)) !== []) {
                         // Past the first error, onto the next: kept (the next attempt starts from there), but it is
-                        // not fewer problems, so it counts toward the patience.
-                        $stalled++;
+                        // not fewer problems, so it counts toward the patience. Except a suite that stops on a new
+                        // error: the one before is fixed, and each such error hides the whole suite.
+                        $stalled = isset($moved['suite:the whole suite']) ? 0 : $stalled + 1;
                         foreach (array_slice($moved, 0, 3, true) as $key => [$was, $is]) {
                             $this->io->writeln('  ' . substr($key, (int) strpos($key, ':') + 1) . ': now ' . mb_strimwidth(trim((string) strtok($is, "\n")), 0, 150, '…'));
                         }

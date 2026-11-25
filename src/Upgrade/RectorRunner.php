@@ -7,16 +7,17 @@ namespace Gradus\Upgrade;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
- * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector is installed on first use
- * into the user's cache (~/.cache/gradus/rector), never into the app or Gradus's folder; its
+ * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector (the versions of
+ * data/rector/composer.lock) is installed on first use into the user's cache (~/.cache/gradus/rector), never into the
+ * app or Gradus's folder; its
  * configuration is written to a temporary file, outside the app.
  */
 final class RectorRunner
 {
-    /** @var array{rector: string, rector_laravel?: string, rules: list<array<string, mixed>>, laravel?: list<array<string, mixed>>} */
+    /** @var array{rules: list<array<string, mixed>>, laravel?: list<array<string, mixed>>} */
     private array $data;
 
-    public function __construct(private readonly Shell $shell = new Shell(), ?string $file = null, private readonly ?string $composer = null)
+    public function __construct(private readonly Shell $shell = new Shell(), ?string $file = null, private readonly ?string $composer = null, private readonly ?string $tools = null)
     {
         $json = json_decode((string) file_get_contents($file ?? dirname(__DIR__, 2) . '/data/rector.json'), true);
         unset($json['_comment'], $json['_comment_laravel'], $json['_comment_packages']);
@@ -164,23 +165,27 @@ final class RectorRunner
         return rtrim($config);
     }
 
-    /** Rector's entry script, installed into the cache on first use. */
+    /**
+     * Rector's entry script, installed into the cache on first use from data/rector/composer.lock: the exact versions
+     * CI tested, the same for everyone. A new lock (a Gradus release with a newer Rector) installs into a new folder.
+     */
     private function install(string $php): string
     {
+        $tools = $this->tools ?? dirname(__DIR__, 2) . '/data/rector';
+        $json = (string) file_get_contents("{$tools}/composer.json");
+        $lock = (string) file_get_contents("{$tools}/composer.lock");
         $base = getenv('XDG_CACHE_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
-        $versions = $this->data['rector'] . (isset($this->data['rector_laravel']) ? '-laravel' . $this->data['rector_laravel'] : '');
-        $dir = rtrim($base, '/') . '/gradus/rector/' . preg_replace('/[^0-9a-z.-]+/i', '_', $versions);
+        $dir = rtrim($base, '/') . '/gradus/rector/' . substr(hash('sha256', $json . $lock), 0, 12);
         $bin = "{$dir}/vendor/bin/rector";
         if (is_file($bin)) {
             return $bin;
         }
         @mkdir($dir, 0755, true);
-        if (!is_file("{$dir}/composer.json")) {
-            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'gradus/rector-cache', 'description' => 'Rector, installed by Gradus', 'require' => new \stdClass()]) . "\n");
-        }
+        // Copied out of Gradus's folder (it may be inside the .phar): Composer works in the cache only.
+        file_put_contents("{$dir}/composer.json", $json);
+        file_put_contents("{$dir}/composer.lock", $lock);
         $composer = $this->composer ?? (new ExecutableFinder())->find('composer') ?? throw new UpgradeFailed('Composer not found in PATH: it is needed to install Rector.');
-        $packages = ["rector/rector:{$this->data['rector']}", ...(isset($this->data['rector_laravel']) ? ["driftingly/rector-laravel:{$this->data['rector_laravel']}"] : [])];
-        $install = $this->shell->run([$php, $composer, 'require', ...$packages, '--no-interaction', '--no-progress', '--working-dir', $dir], $dir, 600);
+        $install = $this->shell->run([$php, $composer, 'install', '--no-dev', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--working-dir', $dir], $dir, 600);
         if (!$install->ok() || !is_file($bin)) {
             throw new UpgradeFailed("Rector could not be installed into {$dir}:\n" . $install->tail());
         }
