@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Setup\PhpInstaller;
+use Gradus\Setup\PhpInstaller;
 use PHPUnit\Framework\TestCase;
 
 final class PhpInstallerTest extends TestCase

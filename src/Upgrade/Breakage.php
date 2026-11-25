@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * What is broken after a step, item by item: new test failures, tests that no longer run, pages that broke, code left

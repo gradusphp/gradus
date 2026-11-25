@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 use Symfony\Component\Process\ExecutableFinder;
 

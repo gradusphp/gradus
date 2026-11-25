@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
-use Lockstep\Project\Dependency;
+use Gradus\Project\Dependency;
 
 final class PackageVerdict
 {

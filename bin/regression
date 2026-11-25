@@ -5,9 +5,9 @@ declare(strict_types=1);
 
 /*
  * Regression suite: runs `upgrade` from scratch on real apps kept as sandbox copies, and checks each one ends
- * the way it is expected to (finished, or stopped at a known step). For Lockstep's developers, not shipped as a command.
+ * the way it is expected to (finished, or stopped at a known step). For Gradus's developers, not shipped as a command.
  *
- *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=build/lockstep.phar]
+ *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=build/gradus.phar]
  *
  * The config lives next to the copies, outside this repository (the apps are private):
  * {
@@ -25,26 +25,26 @@ declare(strict_types=1);
  * }
  *
  * Every copy must be a git working copy with no remote (a sandbox, never a real project) and no uncommitted change.
- * The upgrade runs on branch lockstep/regression, recreated each time; the copy goes back to its branch afterwards
- * (--keep leaves it on the regression branch). The baseline in <copy>/.lockstep/baseline is reused;
+ * The upgrade runs on branch gradus/regression, recreated each time; the copy goes back to its branch afterwards
+ * (--keep leaves it on the regression branch). The baseline in <copy>/.gradus/baseline is reused;
  * upgrade creates the test user again for the run, and the suite removes it after a stop. Logs: <config folder>/regression-logs/.
  */
 
-use Lockstep\Baseline\TestUser;
-use Lockstep\Upgrade\PhpBinaries;
-use Lockstep\Upgrade\Shell;
+use Gradus\Baseline\TestUser;
+use Gradus\Upgrade\PhpBinaries;
+use Gradus\Upgrade\Shell;
 use Symfony\Component\Process\Process;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-const BRANCH = 'lockstep/regression';
+const BRANCH = 'gradus/regression';
 
 $args = array_slice($argv, 1);
 $flags = array_values(array_filter($args, static fn (string $a) => str_starts_with($a, '--')));
 $positional = array_values(array_filter($args, static fn (string $a) => !str_starts_with($a, '--')));
 $unknown = array_filter(array_diff($flags, ['--parallel', '--with-agent', '--keep']), static fn (string $f) => !str_starts_with($f, '--tool='));
 $toolFlag = array_values(array_filter($flags, static fn (string $f) => str_starts_with($f, '--tool=')))[0] ?? null;
-$tool = $toolFlag !== null ? realpath(substr($toolFlag, 7)) : dirname(__DIR__) . '/bin/lockstep';
+$tool = $toolFlag !== null ? realpath(substr($toolFlag, 7)) : dirname(__DIR__) . '/bin/gradus';
 if ($tool === false) {
     fwrite(STDERR, "Tool not found: {$toolFlag}\n");
     exit(2);
@@ -127,10 +127,10 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
     if ($git(['status', '--porcelain', '--untracked-files=no']) !== '') {
         return [false, 'the copy has uncommitted changes: commit or stash them first', null];
     }
-    $baselineDir = "{$path}/.lockstep/baseline";
+    $baselineDir = "{$path}/.gradus/baseline";
     // "baseline": false — an app the baseline cannot sign in to (an SPA with token login): verified by its tests only.
     if (!is_file("{$baselineDir}/baseline.json") && ($app['baseline'] ?? true) !== false) {
-        return [false, 'no baseline in .lockstep/baseline: record one on the start version first', null];
+        return [false, 'no baseline in .gradus/baseline: record one on the start version first', null];
     }
     $mode = $withAgent && isset($app['agent']) ? $app['agent'] : $app;
     $expect = $mode['expect'] ?? 'complete';
@@ -179,7 +179,7 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         if (TestUser::load($path) !== null && !$keep) {
             fwrite(STDERR, "{$name}: the test user could not be removed: run test-user:remove on {$path}\n");
         }
-        @unlink("{$path}/.lockstep/upgrade-state.json");
+        @unlink("{$path}/.gradus/upgrade-state.json");
         if (!$keep) {
             if ($placedLock && $git(['ls-files', 'composer.lock']) === '') {
                 @unlink("{$path}/composer.lock");

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\BaselineRecorder;
-use Lockstep\Baseline\FormLogin;
-use Lockstep\Baseline\LoginConfig;
-use Lockstep\Baseline\ResponseNormalizer;
-use Lockstep\Baseline\TestUser;
+use Gradus\Baseline\BaselineRecorder;
+use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LoginConfig;
+use Gradus\Baseline\ResponseNormalizer;
+use Gradus\Baseline\TestUser;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,7 +21,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /** Options shared by baseline:record and baseline:compare. */
 abstract class BaselineCommand extends Command
 {
-    public const PASSWORD_ENV = 'LOCKSTEP_LOGIN_PASSWORD';
+    public const PASSWORD_ENV = 'GRADUS_LOGIN_PASSWORD';
 
     /** The password used to sign in during this run (kept in memory only, for re-checks). */
     protected ?string $sessionPassword = null;
@@ -29,7 +29,7 @@ abstract class BaselineCommand extends Command
     /** Run on the real project, the baseline commands work on its copy (see WorkingCopies). */
     protected function initialize(InputInterface $input, OutputInterface $output): void
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
     }
 
     protected function configure(): void
@@ -37,7 +37,7 @@ abstract class BaselineCommand extends Command
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project (the working copy being upgraded)', '.')
             ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of a running local or staging instance (never production)')
-            ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.lockstep/baseline')
+            ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.gradus/baseline')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary used to run artisan', 'php')
             ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a required route parameter: --param=id=1')
             ->addOption('header', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra request header: --header="Name: value"')
@@ -53,12 +53,12 @@ abstract class BaselineCommand extends Command
     {
         $path = rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/');
 
-        return (string) ($input->getOption('dir') ?? "{$path}/.lockstep/baseline");
+        return (string) ($input->getOption('dir') ?? "{$path}/.gradus/baseline");
     }
 
     protected function http(): HttpClientInterface
     {
-        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep/' . Application::VERSION]]);
+        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus/' . Application::VERSION]]);
     }
 
     /** Login settings from the command line, else the ones saved with the baseline. */
@@ -84,7 +84,7 @@ abstract class BaselineCommand extends Command
         }
 
         $password = getenv(self::PASSWORD_ENV);
-        // Lockstep's own test user: its password is stored with the baseline, nobody has to type it.
+        // Gradus's own test user: its password is stored with the baseline, nobody has to type it.
         $testUser = TestUser::load(rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/'));
         if ($testUser !== null && $login->username === $testUser->email) {
             $password = $testUser->password;

@@ -5,28 +5,28 @@ sidebar:
   order: 3
 ---
 
-Per un'app tipica conta un'ora o due; per la maggior parte del tempo Lockstep lavora da solo.
+Per un'app tipica conta un'ora o due; per la maggior parte del tempo Gradus lavora da solo.
 
 ## 1. Crea la copia di lavoro
 
 ```bash
-lockstep init ~/code/myapp --copy-database --php=8.1
+gradus init ~/code/myapp --copy-database --php=8.1
 ```
 
-**In `--php` devi dichiarare la versione di PHP che gira attualmente in produzione** (`php -v` sul server: per PHP 8.1.27 scrivi `8.1`). Non è la versione a cui vuoi arrivare: quella la sceglie Lockstep, ed è la più recente supportata dal Laravel di arrivo; se vuoi fermarti prima, la indichi con `--target-php` su `audit` e `upgrade`.
+**In `--php` devi dichiarare la versione di PHP che gira attualmente in produzione** (`php -v` sul server: per PHP 8.1.27 scrivi `8.1`). Non è la versione a cui vuoi arrivare: quella la sceglie Gradus, ed è la più recente supportata dal Laravel di arrivo; se vuoi fermarti prima, la indichi con `--target-php` su `audit` e `upgrade`.
 
-`--php` è **facoltativo ma consigliato**. Senza, Lockstep usa la versione più bassa che il `composer.json` dell'app ammette: se in produzione hai una versione più alta, il piano partirebbe da un PHP che i tuoi server non usano. Usa lo stesso valore anche in `audit` e `upgrade`.
+`--php` è **facoltativo ma consigliato**. Senza, Gradus usa la versione più bassa che il `composer.json` dell'app ammette: se in produzione hai una versione più alta, il piano partirebbe da un PHP che i tuoi server non usano. Usa lo stesso valore anche in `audit` e `upgrade`.
 
 Puoi anche lanciarlo dalla cartella del progetto, senza percorso:
 
 ```bash
 cd ~/code/myapp
-lockstep init --copy-database --php=8.1
+gradus init --copy-database --php=8.1
 ```
 
 La copia viene creata comunque accanto al progetto, in `~/code/myapp-upgrade`. **Da qui in poi si lavora nella copia**: alla fine `init` stampa i comandi da lanciare, a partire da `cd ~/code/myapp-upgrade`.
 
-Se per sbaglio lanci un comando dalla cartella del progetto, Lockstep se ne accorge: avvisa che quello è il progetto reale e lavora sulla sua copia. `upgrade` non parte mai su una cartella che non è una copia fatta da `init`. Lockstep ricorda le copie in `.lockstep/copy.json` dentro la copia e in `~/.config/lockstep/copies.json`, mai nel progetto.
+Se per sbaglio lanci un comando dalla cartella del progetto, Gradus se ne accorge: avvisa che quello è il progetto reale e lavora sulla sua copia. `upgrade` non parte mai su una cartella che non è una copia fatta da `init`. Gradus ricorda le copie in `.gradus/copy.json` dentro la copia e in `~/.config/gradus/copies.json`, mai nel progetto.
 
 `init` **legge soltanto** `~/code/myapp`, e fa questo:
 
@@ -35,9 +35,9 @@ Se per sbaglio lanci un comando dalla cartella del progetto, Lockstep se ne acco
 | Copia | `git clone` in `~/code/myapp-upgrade` (`--into` per scegliere), sul branch su cui è il progetto. Il push dalla copia è disattivato. `.env`, `sftp-config.json` e i file non tracciati **non** vengono copiati; `composer.lock` e gli asset front-end compilati (`public/build`, `public/mix-manifest.json`) sì. |
 | `.env` | Scritto per la copia: il suo database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, i database Redis 14/15 con un prefisso proprio, `APP_URL` su una porta locale. Chiavi, segreti e token dei servizi esterni (Stripe, AWS, Pusher, Sentry…) sono **vuoti**, così la copia non può addebitare, inviare o sincronizzare niente. `APP_KEY` resta: i dati cifrati devono restare leggibili. I valori non vengono mai stampati. |
 | Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
-| Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-lockstep)). |
+| Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-gradus)). |
 | Migrazioni | Se il database copiato ha migration non ancora eseguite, `init` propone di lanciarle sul database della copia (`--migrate` le lancia senza chiedere). Altrimenti le pagine che usano quelle tabelle falliscono nella baseline e non vengono mai verificate. Il database del progetto non viene toccato. |
-| Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`lockstep@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.lockstep/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
+| Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`gradus@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.gradus/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
 | Controlli | Parte `doctor`, che propone di installare le versioni di PHP e le estensioni che servono ancora al piano. Sistema ciò che segna con ✗ prima dell'upgrade. |
 
 La copia resta sul branch del progetto (`main`, `master`…) senza commit nuovi: la baseline registra l'app com'è **prima** dell'upgrade. Il branch dell'upgrade lo crea `upgrade`, al passo 3.
@@ -49,7 +49,7 @@ Se un passo fallisce, `init` dice perché e tiene ciò che ha fatto; sistema la 
 ## 2. Guarda il piano
 
 ```bash
-lockstep audit ~/code/myapp-upgrade --php=8.1
+gradus audit ~/code/myapp-upgrade --php=8.1
 ```
 
 Sola lettura. Mostra i passi, i pacchetti che bloccano, le vulnerabilità note e le **decisioni** che vede già. Puoi rispondere subito: l'audit stampa le opzioni `--decide`.
@@ -57,10 +57,10 @@ Sola lettura. Mostra i passi, i pacchetti che bloccano, le vulnerabilità note e
 ## 3. Aggiorna
 
 ```bash
-lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
+gradus upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 ```
 
-Su un nuovo branch, `lockstep/laravel-<arrivo>`: `<arrivo>` è la major di Laravel a cui arrivi (`--target`, di default l'ultima), quindi da Laravel 10 a 12 nasce `lockstep/laravel-12`. C'è **un solo branch per tutta l'esecuzione**, non uno per major: le major intermedie (10 → 11 → 12) sono passi su quel branch, ognuno con i suoi commit. `--branch` gli dà un altro nome. Il branch su cui era la copia resta com'è.
+Su un nuovo branch, `gradus/laravel-<arrivo>`: `<arrivo>` è la major di Laravel a cui arrivi (`--target`, di default l'ultima), quindi da Laravel 10 a 12 nasce `gradus/laravel-12`. C'è **un solo branch per tutta l'esecuzione**, non uno per major: le major intermedie (10 → 11 → 12) sono passi su quel branch, ognuno con i suoi commit. `--branch` gli dà un altro nome. Il branch su cui era la copia resta com'è.
 
 Un commit per ogni modifica. Per ogni passo:
 
@@ -73,14 +73,14 @@ Senza `--agent`, l'esecuzione si ferma dove il codice va cambiato e dice cosa; l
 
 ### Mentre lavora
 
-Una riga in fondo al terminale dice cosa sta girando (`Step 3/6 · Running the tests 41% · 32s`), con la percentuale quando si conosce (test, Composer, pagine, pacchetti) e l'ultima riga scritta dal programma. `-v` elenca anche ogni programma che Lockstep lancia, con la sua durata; `-vv` ne mostra anche l'output (mai la password dell'utente di test). Lo stesso vale per `init`, `doctor` e `audit`. In CI o in una pipe non viene disegnato niente.
+Una riga in fondo al terminale dice cosa sta girando (`Step 3/6 · Running the tests 41% · 32s`), con la percentuale quando si conosce (test, Composer, pagine, pacchetti) e l'ultima riga scritta dal programma. `-v` elenca anche ogni programma che Gradus lancia, con la sua durata; `-vv` ne mostra anche l'output (mai la password dell'utente di test). Lo stesso vale per `init`, `doctor` e `audit`. In CI o in una pipe non viene disegnato niente.
 
 ### Quando si ferma per una decisione
 
-Alcune scelte spettano a te. Lockstep spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
+Alcune scelte spettano a te. Gradus spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna e ne consiglia una. In un terminale chiede lì per lì; altrimenti rispondi e riprendi:
 
 ```bash
-lockstep upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
+gradus upgrade ~/code/myapp-upgrade --resume --decide=intervention-image=upgrade
 ```
 
 Vedi [Decisioni](/it/docs/guides/decisions/).
@@ -91,15 +91,15 @@ Dice perché, e ogni commit fatto fin lì resta sul branch. Vedi [Stop e ripresa
 
 ## 4. Rivedi e portalo nel tuo progetto
 
-Alla fine il riepilogo elenca i commit, poi cosa rivedere prima del merge (in giallo): le decisioni prese, i pacchetti in fork, i commit dell'agente, le modifiche proposte ma non applicate, le differenze delle pagine (`.lockstep/review/`), le migration nuove da eseguire in produzione. Poi **Good to know**: cosa ha fatto Lockstep da solo e cosa tenere a mente più avanti (le deprecazioni rimaste per il prossimo PHP, quando alzare `config.platform.php`), niente che sia fallito. In fondo, tre passi: provalo, tienilo, fai pulizia.
+Alla fine il riepilogo elenca i commit, poi cosa rivedere prima del merge (in giallo): le decisioni prese, i pacchetti in fork, i commit dell'agente, le modifiche proposte ma non applicate, le differenze delle pagine (`.gradus/review/`), le migration nuove da eseguire in produzione. Poi **Good to know**: cosa ha fatto Gradus da solo e cosa tenere a mente più avanti (le deprecazioni rimaste per il prossimo PHP, quando alzare `config.platform.php`), niente che sia fallito. In fondo, tre passi: provalo, tienilo, fai pulizia.
 
 **Finché il suo branch non è nel tuo progetto, l'upgrade esiste solo nella copia.** La copia è un clone del progetto, quindi il branch si porta con git, senza copiare file. Dal progetto:
 
 ```bash
 cd ~/code/myapp
-git fetch ~/code/myapp-upgrade lockstep/laravel-12:lockstep/laravel-12   # aggiunge il branch; i tuoi file e main non vengono toccati
-git log --oneline main..lockstep/laravel-12                              # leggilo commit per commit, come la pull request di un collega
-git merge lockstep/laravel-12                                            # oppure fai push e apri una pull request
+git fetch ~/code/myapp-upgrade gradus/laravel-12:gradus/laravel-12   # aggiunge il branch; i tuoi file e main non vengono toccati
+git log --oneline main..gradus/laravel-12                              # leggilo commit per commit, come la pull request di un collega
+git merge gradus/laravel-12                                            # oppure fai push e apri una pull request
 ```
 
 Scrivi il nome del branch due volte (`nome:nome`): senza, git tiene i commit solo fino alla sua prossima pulizia, e `cleanup` non li considera salvati. Poi fai il deploy del codice, esegui le migration nuove indicate dal riepilogo (`php artisan migrate`) e cambia il PHP dei server con quel deploy, come indica il riepilogo.
@@ -107,26 +107,26 @@ Scrivi il nome del branch due volte (`nome:nome`): senza, git tiene i commit sol
 ## 5. Fai pulizia
 
 ```bash
-lockstep cleanup   # nella copia, o nel progetto: trova la copia
+gradus cleanup   # nella copia, o nel progetto: trova la copia
 ```
 
-Rimuove la cartella della copia, il database che `init` ha creato per lei (mai quello del progetto, né uno passato con `--db-database`; `--keep-database` lo tiene) e la voce della copia in `~/.config/lockstep/copies.json`. Elenca tutto e chiede prima.
+Rimuove la cartella della copia, il database che `init` ha creato per lei (mai quello del progetto, né uno passato con `--db-database`; `--keep-database` lo tiene) e la voce della copia in `~/.config/gradus/copies.json`. Elenca tutto e chiede prima.
 
-**Si rifiuta** finché la copia contiene lavoro che il progetto non ha: un branch il cui ultimo commit non è su nessun branch o tag del progetto, modifiche non committate, uno stash. In quel caso stampa il `git fetch` da lanciare e non rimuove niente. Per rinunciare apposta a un upgrade, `lockstep cleanup --discard-upgrade` chiede di scrivere il nome della cartella. Con `-n` non rimuove mai niente.
+**Si rifiuta** finché la copia contiene lavoro che il progetto non ha: un branch il cui ultimo commit non è su nessun branch o tag del progetto, modifiche non committate, uno stash. In quel caso stampa il `git fetch` da lanciare e non rimuove niente. Per rinunciare apposta a un upgrade, `gradus cleanup --discard-upgrade` chiede di scrivere il nome della cartella. Con `-n` non rimuove mai niente.
 
 ## Aprire la copia nel browser
 
-Lockstep serve la copia solo mentre registra o verifica, sull'indirizzo del suo `APP_URL` (`http://127.0.0.1:<porta>`, stampato da `init`), poi la spegne: negli altri momenti quell'indirizzo non risponde. `init` e `upgrade` finiscono dicendo come aprire la copia.
+Gradus serve la copia solo mentre registra o verifica, sull'indirizzo del suo `APP_URL` (`http://127.0.0.1:<porta>`, stampato da `init`), poi la spegne: negli altri momenti quell'indirizzo non risponde. `init` e `upgrade` finiscono dicendo come aprire la copia.
 
-**Meglio: come fai girare l'app ogni giorno** (Valet, Herd, Docker…). La copia è una normale app Laravel in `~/code/myapp-upgrade`, per esempio `valet link myapp-upgrade && valet isolate php@8.5`. Imposta `APP_URL` nel suo `.env` per quell'indirizzo, insieme a ogni altra impostazione di host che la tua app legge (un `APP_DOMAIN` personalizzato, il dominio della sessione), e **rimettili com'erano prima di rilanciare Lockstep**: la baseline è stata registrata con quelli, e link e redirect verso un altro indirizzo risulterebbero differenze.
+**Meglio: come fai girare l'app ogni giorno** (Valet, Herd, Docker…). La copia è una normale app Laravel in `~/code/myapp-upgrade`, per esempio `valet link myapp-upgrade && valet isolate php@8.5`. Imposta `APP_URL` nel suo `.env` per quell'indirizzo, insieme a ogni altra impostazione di host che la tua app legge (un `APP_DOMAIN` personalizzato, il dominio della sessione), e **rimettili com'erano prima di rilanciare Gradus**: la baseline è stata registrata con quelli, e link e redirect verso un altro indirizzo risulterebbero differenze.
 
-**Oppure con il server di PHP**, sull'indirizzo che usa Lockstep, con il PHP su cui è adesso la copia; fermalo prima di `upgrade`, `baseline:compare` o `verify`, che servono la copia da sé:
+**Oppure con il server di PHP**, sull'indirizzo che usa Gradus, con il PHP su cui è adesso la copia; fermalo prima di `upgrade`, `baseline:compare` o `verify`, che servono la copia da sé:
 
 ```bash
 cd ~/code/myapp-upgrade
 php artisan serve --port=60330   # la porta dell'APP_URL della copia
 ```
 
-**Differenze che non dipendono dall'upgrade.** Su qualsiasi indirizzo: le chiavi dei servizi esterni che `init` ha svuotato (mappe, pagamenti, push… elencate da `init`) e la mail che finisce nel log. Per provare quelle pagine metti nel `.env` della copia una chiave **di test**, mai una che addebita o invia davvero. Su `127.0.0.1` in più: http invece di https (i servizi e le funzioni del browser che richiedono https vengono bloccati), e le impostazioni dell'app che non sono Laravel standard, come un dominio letto da una variabile diversa da `APP_URL`. Lockstep non le cambia: controllale prima di dare la colpa all'upgrade.
+**Differenze che non dipendono dall'upgrade.** Su qualsiasi indirizzo: le chiavi dei servizi esterni che `init` ha svuotato (mappe, pagamenti, push… elencate da `init`) e la mail che finisce nel log. Per provare quelle pagine metti nel `.env` della copia una chiave **di test**, mai una che addebita o invia davvero. Su `127.0.0.1` in più: http invece di https (i servizi e le funzioni del browser che richiedono https vengono bloccati), e le impostazioni dell'app che non sono Laravel standard, come un dominio letto da una variabile diversa da `APP_URL`. Gradus non le cambia: controllale prima di dare la colpa all'upgrade.
 
 Gli asset front-end compilati sono quelli del progetto; ricompilali (`npm run build`) se l'upgrade ha spostato pacchetti front-end.

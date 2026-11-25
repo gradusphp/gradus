@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
-use Lockstep\Baseline\Route;
+use Gradus\Baseline\Route;
 
 /**
  * Values for the required parameters of the app's GET routes, so the baseline records /contacts/{contact} too: the

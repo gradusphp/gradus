@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\BaselineComparer;
-use Lockstep\Baseline\Difference;
-use Lockstep\Baseline\ResponseNormalizer;
-use Lockstep\Baseline\RouteDiscovery;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\BaselineComparer;
+use Gradus\Baseline\Difference;
+use Gradus\Baseline\ResponseNormalizer;
+use Gradus\Baseline\RouteDiscovery;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;

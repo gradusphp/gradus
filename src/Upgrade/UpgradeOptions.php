@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
-use Lockstep\Agent\AgentAdapter;
+use Gradus\Agent\AgentAdapter;
 
 final class UpgradeOptions
 {
@@ -23,14 +23,14 @@ final class UpgradeOptions
         public readonly bool $testDbIsDisposable = false,
         public readonly ?string $baselineDir = null,
         public readonly ?string $loginPassword = null,
-        /** Remove Lockstep's test user once the whole upgrade succeeded. */
+        /** Remove Gradus's test user once the whole upgrade succeeded. */
         public readonly bool $removeTestUser = true,
         /** The user's own coding agent, for what rules cannot fix (null: stop and report instead). */
         public readonly ?AgentAdapter $agent = null,
         /** Agent attempts per step at most. */
         public readonly int $agentAttempts = 10,
         public readonly int $agentTimeout = 1800,
-        /** Continue a stopped run from .lockstep/upgrade-state.json. */
+        /** Continue a stopped run from .gradus/upgrade-state.json. */
         public readonly bool $resume = false,
         /** A package with no release for the new major is kept as a local fork (packages/), its Laravel constraint widened. */
         public readonly bool $forkUnmaintained = false,

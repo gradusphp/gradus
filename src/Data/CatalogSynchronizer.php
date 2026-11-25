@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Data;
+namespace Gradus\Data;
 
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -15,7 +15,7 @@ final class CatalogSynchronizer
     private const LARAVEL_URL = 'https://endoflife.date/api/laravel.json';
     private const PHP_URL = 'https://endoflife.date/api/php.json';
 
-    /** Oldest cycles worth tracking: anything older is out of scope for Lockstep. */
+    /** Oldest cycles worth tracking: anything older is out of scope for Gradus. */
     private const MIN_LARAVEL_MAJOR = 8;
     private const MIN_PHP = '7.3';
 

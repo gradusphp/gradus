@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Data\VersionCatalog;
+use Gradus\Data\VersionCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class VersionCatalogFileTest extends TestCase
@@ -28,7 +28,7 @@ final class VersionCatalogFileTest extends TestCase
     public function testARefreshedCatalogInTheUserFolderIsUsedOnlyWhileNewer(): void
     {
         $bundled = VersionCatalog::fromFile(VersionCatalog::bundledFile());
-        mkdir("{$this->dir}/lockstep", 0777, true);
+        mkdir("{$this->dir}/gradus", 0777, true);
         $data = json_decode((string) file_get_contents(VersionCatalog::bundledFile()), true);
 
         $data['generated_at'] = '2999-01-01T00:00:00+00:00';

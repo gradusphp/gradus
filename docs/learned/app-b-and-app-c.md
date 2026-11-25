@@ -38,4 +38,4 @@ Both are typical freelance apps: no real tests (two skeleton example tests each)
 17. **A Laravel step after a PHP step must keep the lock's PHP floor**: it used to set `config.platform.php` to the new PHP (8.5), so the final lock no longer installed on 8.3. It now keeps the lower end of the last PHP step, unless the new major needs more.
 18. **Resume works across a stop**: the run stopped in dependencies (item 16), was fixed in the tool, and `upgrade --resume` continued from that step on the same branch. The test user was removed at the end.
 19. **The baseline ages**: a baseline recorded with a test user that was later removed shows that user's id in user lists, and "since N days" counters move. The run now checks the current version before creating the branch, so a stale baseline leaves nothing behind. A new test user takes the id of the previous one when it is free.
-20. Changed pages are listed once, at the step where they first changed; their diffs are saved per step in `.lockstep/review/`.
+20. Changed pages are listed once, at the step where they first changed; their diffs are saved per step in `.gradus/review/`.

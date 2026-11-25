@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
 /** What PhpInstaller would run: commands with the reason for each, and what must be installed by hand. */
 final class InstallPlan

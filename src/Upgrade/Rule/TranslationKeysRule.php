@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
-use Lockstep\Upgrade\StepContext;
+use Gradus\Upgrade\StepContext;
 
 /**
  * Framework strings are their own translation keys: when Laravel rewords one ("Reset Password Notification" became

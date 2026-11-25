@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * The upgrade notes packages ship (vendor/<package>/UPGRADE.md and the like), cut to the sections between the major

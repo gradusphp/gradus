@@ -1,6 +1,6 @@
 ---
 title: La baseline
-description: Come Lockstep registra cosa mostra oggi la tua app, e confronta ogni pagina dopo ogni passo.
+description: Come Gradus registra cosa mostra oggi la tua app, e confronta ogni pagina dopo ogni passo.
 sidebar:
   order: 4
 ---
@@ -9,9 +9,9 @@ La maggior parte delle app vecchie ha pochi test. La baseline è la rete di sicu
 
 ## Cosa viene registrato
 
-La registra già `init`. Lockstep elenca le rotte con `artisan route:list`, richiede ogni rotta GET che si può chiamare senza rischi e salva le risposte normalizzate in `.lockstep/baseline`. Le rotte di logout, cancellazione e debug vengono saltate. Le rotte con parametri (`/invoices/{invoice}`) prendono la prima riga della loro tabella, oppure `--param=invoice=31`.
+La registra già `init`. Gradus elenca le rotte con `artisan route:list`, richiede ogni rotta GET che si può chiamare senza rischi e salva le risposte normalizzate in `.gradus/baseline`. Le rotte di logout, cancellazione e debug vengono saltate. Le rotte con parametri (`/invoices/{invoice}`) prendono la prima riga della loro tabella, oppure `--param=invoice=31`.
 
-**Con il login, come utente di test.** Lockstep copia un utente attivo esistente con il massimo dei permessi, così la copia eredita ruoli e flag su cui l'app si basa. Riceve un'identità standard (`lockstep@sandbox.invalid`), una password **casuale** salvata in `.lockstep/test-user.json` (permessi 0600, fuori da git), nessun dato personale e nessun segreto per l'autenticazione a due fattori. Viene rimosso quando l'upgrade finisce. Una password predefinita pubblicata sarebbe un login da amministratore aperto ovunque un utente di test restasse in giro: per questo non c'è.
+**Con il login, come utente di test.** Gradus copia un utente attivo esistente con il massimo dei permessi, così la copia eredita ruoli e flag su cui l'app si basa. Riceve un'identità standard (`gradus@sandbox.invalid`), una password **casuale** salvata in `.gradus/test-user.json` (permessi 0600, fuori da git), nessun dato personale e nessun segreto per l'autenticazione a due fattori. Viene rimosso quando l'upgrade finisce. Una password predefinita pubblicata sarebbe un login da amministratore aperto ovunque un utente di test restasse in giro: per questo non c'è.
 
 Gli export di fogli di calcolo (`.xlsx`) vengono registrati cella per cella. Gli altri file (PDF, immagini) vengono controllati solo nel tipo, perché contengono la data in cui sono stati creati.
 
@@ -21,13 +21,13 @@ Per default (`--baseline=full`) ogni pagina deve mostrare quello che mostrava pr
 
 Ciò che cambia da solo viene ignorato: token CSRF, nonce, hash degli asset, orologi, tempi relativi ("3 minuti fa"), date ricavate da oggi (il lunedì di questa settimana, il primo del mese), contatori di giorni, e pagine che differiscono tra due letture consecutive. Le liste che tornano in un altro ordine vengono segnalate come avviso, non come errore.
 
-**Registrata di nuovo prima del primo passo.** Una baseline registrata giorni prima oggi differisce ovunque la data o i dati si siano spostati, senza nessuna modifica al codice. Per questo Lockstep la registra di nuovo sulla versione attuale, un minuto prima di cambiare qualsiasi cosa. `--recorded-baseline` confronta invece con quella precedente.
+**Registrata di nuovo prima del primo passo.** Una baseline registrata giorni prima oggi differisce ovunque la data o i dati si siano spostati, senza nessuna modifica al codice. Per questo Gradus la registra di nuovo sulla versione attuale, un minuto prima di cambiare qualsiasi cosa. `--recorded-baseline` confronta invece con quella precedente.
 
 `--baseline=status` confronta solo codici di stato, redirect ed errori: meno rumore per le app piene di contenuti che si muovono da soli, ma i cambiamenti silenziosi non si vedono. Usalo solo quando il confronto completo non si riesce a rendere stabile.
 
 ## Risultati
 
-Dopo ogni passo, rotte rimosse, nuovi errori del server e cambi di stato sono errori; il contenuto cambiato è una differenza da rivedere, con un diff per righe in `.lockstep/review/`. `lockstep page /la/pagina` mostra qualsiasi pagina come la vede l'utente di test, con gli errori che ha registrato.
+Dopo ogni passo, rotte rimosse, nuovi errori del server e cambi di stato sono errori; il contenuto cambiato è una differenza da rivedere, con un diff per righe in `.gradus/review/`. `gradus page /la/pagina` mostra qualsiasi pagina come la vede l'utente di test, con gli errori che ha registrato.
 
 ## Prima di registrare: i dati reali possono raggiungere persone reali
 

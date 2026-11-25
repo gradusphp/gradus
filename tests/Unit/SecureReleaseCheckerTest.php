@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Audit\SecureReleaseChecker;
+use Gradus\Audit\SecureReleaseChecker;
 use PHPUnit\Framework\TestCase;
 
 final class SecureReleaseCheckerTest extends TestCase

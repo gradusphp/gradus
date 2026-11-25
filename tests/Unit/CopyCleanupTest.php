@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Setup\CopyCleanup;
-use Lockstep\Setup\WorkingCopies;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Setup\CopyCleanup;
+use Gradus\Setup\WorkingCopies;
+use Gradus\Upgrade\UpgradeFailed;
 use PHPUnit\Framework\TestCase;
 
 final class CopyCleanupTest extends TestCase
@@ -21,7 +21,7 @@ final class CopyCleanupTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = realpath(sys_get_temp_dir()) . '/lockstep-cleanup-' . bin2hex(random_bytes(4));
+        $this->dir = realpath(sys_get_temp_dir()) . '/gradus-cleanup-' . bin2hex(random_bytes(4));
         $this->project = "{$this->dir}/shop";
         $this->copy = "{$this->dir}/shop-upgrade";
         mkdir($this->project, 0777, true);
@@ -58,10 +58,10 @@ final class CopyCleanupTest extends TestCase
         $this->upgradeCommit();
         $cleanup = (new CopyCleanup($this->copy))->inspect();
         self::assertFalse($cleanup->safe());
-        self::assertSame(["git fetch {$this->copy} lockstep/laravel-13:lockstep/laravel-13"], array_values($cleanup->unsaved));
+        self::assertSame(["git fetch {$this->copy} gradus/laravel-13:gradus/laravel-13"], array_values($cleanup->unsaved));
 
         // What cleanup tells the user to run, in the project.
-        $this->git($this->project, 'fetch', '-q', $this->copy, 'lockstep/laravel-13:lockstep/laravel-13');
+        $this->git($this->project, 'fetch', '-q', $this->copy, 'gradus/laravel-13:gradus/laravel-13');
         self::assertTrue((new CopyCleanup($this->copy))->inspect()->safe());
     }
 
@@ -69,7 +69,7 @@ final class CopyCleanupTest extends TestCase
     {
         $this->upgradeCommit();
         // Fetched without a branch to hold it (FETCH_HEAD only): gc may drop it, so it does not count.
-        $this->git($this->project, 'fetch', '-q', $this->copy, 'lockstep/laravel-13');
+        $this->git($this->project, 'fetch', '-q', $this->copy, 'gradus/laravel-13');
 
         self::assertFalse((new CopyCleanup($this->copy))->inspect()->safe());
     }
@@ -113,9 +113,23 @@ final class CopyCleanupTest extends TestCase
         self::assertNull(WorkingCopies::copyOf($this->project));
     }
 
+    public function testACopyMadeBeforeTheRenameMovesToItsNewFolder(): void
+    {
+        rename("{$this->copy}/.gradus", "{$this->copy}/.lockstep");
+        mkdir("{$this->project}/.lockstep");
+
+        self::assertSame($this->copy, WorkingCopies::copyOf($this->project));
+        self::assertFileExists("{$this->copy}/.gradus/copy.json");
+        self::assertDirectoryDoesNotExist("{$this->copy}/.lockstep");
+        self::assertStringContainsString('/.gradus/', (string) file_get_contents("{$this->copy}/.git/info/exclude"));
+        // A project is never touched, whatever folder it holds.
+        self::assertDirectoryExists("{$this->project}/.lockstep");
+        self::assertDirectoryDoesNotExist("{$this->project}/.gradus");
+    }
+
     private function upgradeCommit(): void
     {
-        $this->git($this->copy, 'checkout', '-q', '-b', 'lockstep/laravel-13');
+        $this->git($this->copy, 'checkout', '-q', '-b', 'gradus/laravel-13');
         file_put_contents("{$this->copy}/composer.json", '{"require":{"laravel/framework":"^13.0"}}');
         $this->git($this->copy, 'commit', '-q', '-am', 'Laravel 13');
     }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
 final class RuleOutcome
 {

@@ -1,13 +1,13 @@
 ---
 title: Sicurezza e privacy
-description: Cosa legge Lockstep, cosa non tocca mai, e cosa esce dal tuo computer.
+description: Cosa legge Gradus, cosa non tocca mai, e cosa esce dal tuo computer.
 sidebar:
   order: 8
 ---
 
 ## Il tuo progetto viene solo letto
 
-`init` clona il progetto con git; ogni modifica avviene nella copia. Il push dalla copia è disattivato, e Lockstep non fa mai push, pull né accede ai remote. `.env`, i file di deploy degli editor (`sftp-config.json`) e i file non tracciati non vengono copiati.
+`init` clona il progetto con git; ogni modifica avviene nella copia. Il push dalla copia è disattivato, e Gradus non fa mai push, pull né accede ai remote. `.env`, i file di deploy degli editor (`sftp-config.json`) e i file non tracciati non vengono copiati.
 
 I comandi lanciati per sbaglio sul progetto lavorano invece sulla sua copia, e lo dicono; `upgrade` rifiuta qualsiasi cartella che non sia una copia fatta da `init`.
 
@@ -19,14 +19,14 @@ Il `.env` della copia manda le mail nel log, esegue le code nel processo, usa da
 
 - **I metadati dei pacchetti**: Packagist e i suoi advisory di sicurezza, per controllare pacchetti e vulnerabilità.
 - **Le date di rilascio**, da endoflife.date, solo con `data:sync`.
-- **Ciò che il tuo agente manda al suo fornitore**, se usi `--agent`: l'agente lavora sulla copia come farebbe per te, con il tuo piano e alle condizioni del suo fornitore. Lockstep non legge, non salva e non inoltra mai le tue credenziali AI.
+- **Ciò che il tuo agente manda al suo fornitore**, se usi `--agent`: l'agente lavora sulla copia come farebbe per te, con il tuo piano e alle condizioni del suo fornitore. Gradus non legge, non salva e non inoltra mai le tue credenziali AI.
 
 Nient'altro. Niente telemetria, niente account.
 
 ## L'utente di test
 
-Una copia di un utente con privilegi, con una password casuale salvata con permessi 0600 e fuori da git, mai stampata e mai data all'agente. Viene rimosso quando l'upgrade finisce. Lockstep si rifiuta di crearlo quando `APP_ENV=production`.
+Una copia di un utente con privilegi, con una password casuale salvata con permessi 0600 e fuori da git, mai stampata e mai data all'agente. Viene rimosso quando l'upgrade finisce. Gradus si rifiuta di crearlo quando `APP_ENV=production`.
 
 ## Cosa può toccare l'agente
 
-Solo i file dell'app. Le modifiche a `composer.json`, `composer.lock`, `.env`, `vendor/` e alla cartella di Lockstep vengono ripristinate. Dove la CLI dell'agente lo consente, gli è vietato leggere `.env` e la cartella di Lockstep. Ogni modifica viene verificata prima del commit.
+Solo i file dell'app. Le modifiche a `composer.json`, `composer.lock`, `.env`, `vendor/` e alla cartella di Gradus vengono ripristinate. Dove la CLI dell'agente lo consente, gli è vietato leggere `.env` e la cartella di Gradus. Ogni modifica viene verificata prima del commit.

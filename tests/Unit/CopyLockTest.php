@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\CopyLock;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\CopyLock;
+use Gradus\Upgrade\UpgradeFailed;
 use PHPUnit\Framework\TestCase;
 
 final class CopyLockTest extends TestCase
@@ -20,7 +20,7 @@ final class CopyLockTest extends TestCase
             (new CopyLock($dir))->acquire();
             self::fail('a second run must be refused');
         } catch (UpgradeFailed $e) {
-            self::assertStringContainsString('Another lockstep run', $e->getMessage());
+            self::assertStringContainsString('Another gradus run', $e->getMessage());
         }
         $first->release();
         (new CopyLock($dir))->acquire();

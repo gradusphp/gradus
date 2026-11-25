@@ -1,6 +1,6 @@
 ---
 title: How an upgrade works
-description: How the plan is built, what happens in every step, and the rules Lockstep applies on its own.
+description: How the plan is built, what happens in every step, and the rules Gradus applies on its own.
 sidebar:
   order: 1
 ---
@@ -24,12 +24,12 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 The run stops at the first regression it cannot fix and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
 
-## What Lockstep changes on its own
+## What Gradus changes on its own
 
 Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app.
 
 - **PHP deprecations with [Rector](https://getrector.com)**, compatibility rules only: implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backticks (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior are only proposed, as a diff.
-- **Removed Laravel APIs with [rector-laravel](https://github.com/driftingly/rector-laravel)**, curated: Swift → Symfony mail (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), spatial columns (11)… Its `dispatch_now()` → `dispatch_sync()` is left out on purpose: `dispatch_sync()` serializes queued jobs, Lockstep's own rule keeps them in the process.
+- **Removed Laravel APIs with [rector-laravel](https://github.com/driftingly/rector-laravel)**, curated: Swift → Symfony mail (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), spatial columns (11)… Its `dispatch_now()` → `dispatch_sync()` is left out on purpose: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process.
 - **Carbon 3**: `diffIn*()` now returns signed floats; calls are wrapped to keep Carbon 2's results.
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.

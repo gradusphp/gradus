@@ -62,7 +62,7 @@ Laravel 10.48 / PHP 8.3, 80 known vulnerabilities → Laravel 13.43 / PHP 8.5, 0
 
 ## The `upgrade` command on the same app (end to end, from Laravel 10)
 
-`bin/lockstep upgrade <copy> --php=8.3` redid the whole path unattended: 9 commits, tests (269) and baseline verified after every step, exit 0. What the first runs taught:
+`bin/gradus upgrade <copy> --php=8.3` redid the whole path unattended: 9 commits, tests (269) and baseline verified after every step, exit 0. What the first runs taught:
 
 23. **A second duplicate route name**, missed by hand: two POST routes in `routes/api.php` named `admin.company.update-status`. On Laravel 10 the name led to `/api/billing/update-status`; on Laravel 12 it would lead to `/api/update-status`, another controller. Found by asking the booted app which route each name resolves to, instead of reading route files.
 24. Removing `->name()` from the routes a name did not resolve to (instead of deleting them, as done by hand) keeps every URL reachable: the baseline shows 3 cosmetic changes (the sidebar highlights by route name) instead of 6 errors.

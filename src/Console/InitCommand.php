@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Audit\UpgradePlanner;
-use Lockstep\Baseline\RouteDiscovery;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Project\ProjectInspector;
-use Lockstep\Setup\CopyEnvironment;
-use Lockstep\Setup\DatabaseCopy;
-use Lockstep\Setup\Migrations;
-use Lockstep\Setup\RouteParameters;
-use Lockstep\Setup\WorkingCopy;
-use Lockstep\Upgrade\AppServer;
-use Lockstep\Upgrade\Composer;
-use Lockstep\Upgrade\PhpBinaries;
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Audit\UpgradePlanner;
+use Gradus\Baseline\RouteDiscovery;
+use Gradus\Data\VersionCatalog;
+use Gradus\Project\ProjectInspector;
+use Gradus\Setup\CopyEnvironment;
+use Gradus\Setup\DatabaseCopy;
+use Gradus\Setup\Migrations;
+use Gradus\Setup\RouteParameters;
+use Gradus\Setup\WorkingCopy;
+use Gradus\Upgrade\AppServer;
+use Gradus\Upgrade\Composer;
+use Gradus\Upgrade\PhpBinaries;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\UpgradeFailed;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -62,7 +62,7 @@ final class InitCommand extends Command
             return self::INVALID;
         }
         $target = (string) ($input->getOption('into') ?? $source . '-upgrade');
-        $io->title('Lockstep — init');
+        $io->title('Gradus — init');
         $io->writeln("Project (only read): <info>{$source}</info>");
         $io->writeln("Working copy:        <info>{$target}</info>");
 
@@ -85,7 +85,7 @@ final class InitCommand extends Command
             $io->section('Copy');
             $target = (new WorkingCopy($shell))->create($source, $target);
             $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
-            $rememberCopy = static fn (string $php) => \Lockstep\Setup\WorkingCopies::remember($source, $target, $php);
+            $rememberCopy = static fn (string $php) => \Gradus\Setup\WorkingCopies::remember($source, $target, $php);
             $rememberCopy((string) ($input->getOption('php') ?? ''));
 
             // 2. PHP.
@@ -102,7 +102,7 @@ final class InitCommand extends Command
             } catch (UpgradeFailed $e) {
                 // The PHP the app runs on today is needed for composer install and the baseline: offer to install it.
                 $io->writeln("PHP {$php} is not installed on this machine: the app runs on it today, so the copy needs it.");
-                $installer = new \Lockstep\Setup\PhpInstaller();
+                $installer = new \Gradus\Setup\PhpInstaller();
                 if (!PhpInstallCommand::offer($io, $input, $installer, $installer->plan([$php]), false)) {
                     throw $e;
                 }
@@ -119,7 +119,7 @@ final class InitCommand extends Command
             $url = "http://127.0.0.1:{$port}";
             $prefix = substr((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(basename($target))), 0, 30);
             $blanked = CopyEnvironment::write("{$source}/.env", "{$target}/.env", ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix));
-            $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url} (served by Lockstep only while it records and verifies).");
+            $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url} (served by Gradus only while it records and verifies).");
             if ($blanked !== []) {
                 $io->writeln('Blanked (external services the copy must not reach): ' . implode(', ', $blanked) . '.');
             }
@@ -170,13 +170,13 @@ final class InitCommand extends Command
         $io->success("The working copy is ready: {$target}\nFrom now on, work in the copy, not in the project:");
         $io->writeln([
             "  <info>cd {$target}</info>",
-            "  <info>lockstep audit --php={$php}</info>",
-            "  <info>lockstep upgrade --php={$php} --agent=claude</info>   <fg=gray># or codex, gemini, opencode; without --agent, rules only</>",
+            "  <info>gradus audit --php={$php}</info>",
+            "  <info>gradus upgrade --php={$php} --agent=claude</info>   <fg=gray># or codex, gemini, opencode; without --agent, rules only</>",
             '',
-            "upgrade works on a new branch, lockstep/laravel-{$latest}: one for the whole run (every major on the way to Laravel {$latest}), a commit per change. The branch the copy is on now stays as it is.",
-            "Run from the project by mistake, Lockstep notices and works on this copy anyway.",
+            "upgrade works on a new branch, gradus/laravel-{$latest}: one for the whole run (every major on the way to Laravel {$latest}), a commit per change. The branch the copy is on now stays as it is.",
+            "Run from the project by mistake, Gradus notices and works on this copy anyway.",
             '',
-            ...\Lockstep\Setup\TryInBrowser::lines($target, $php, $bin, $url),
+            ...\Gradus\Setup\TryInBrowser::lines($target, $php, $bin, $url),
         ]);
 
         return self::SUCCESS;
@@ -208,7 +208,7 @@ final class InitCommand extends Command
             // copy is a file in the folder).
             $driver = strtolower((string) ($env['DB_CONNECTION'] ?? 'mysql'));
             if (in_array($driver, ['mysql', 'mariadb'], true)) {
-                \Lockstep\Setup\WorkingCopies::recordDatabase($target, $driver, $name);
+                \Gradus\Setup\WorkingCopies::recordDatabase($target, $driver, $name);
             }
         }
 
@@ -248,7 +248,7 @@ final class InitCommand extends Command
             $record->setInteractive(false);
             $code = $this->getApplication()?->find('baseline:record')->run($record, $output);
             if ($code !== 0) {
-                throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run lockstep baseline:record on the copy.');
+                throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run gradus baseline:record on the copy.');
             }
         } finally {
             $server->stop();

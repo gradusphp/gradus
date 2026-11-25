@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 /** One recorded response. The normalized body is stored next to the baseline file. */
 final class Snapshot

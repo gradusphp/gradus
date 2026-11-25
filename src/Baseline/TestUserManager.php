@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Creates and removes Lockstep's test user through the app itself (see test-user-helper.php): the user is a copy of
+ * Creates and removes Gradus's test user through the app itself (see test-user-helper.php): the user is a copy of
  * an existing, privileged and active user, so it inherits whatever columns, flags and roles the app relies on,
  * with its own identity, a random password and no personal data. Candidates are tried until signing in works.
  */
@@ -81,7 +81,7 @@ final class TestUserManager
         }
         try {
             $process = new Process([$this->phpBinary, $helper, $this->projectPath, $file], $this->projectPath, null, null, 120);
-            \Lockstep\Console\Activity::run($process, 'Preparing the test user', private: true);
+            \Gradus\Console\Activity::run($process, 'Preparing the test user', private: true);
         } finally {
             @unlink($file);
             if (isset($copy)) {

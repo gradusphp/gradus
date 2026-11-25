@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /** A package an upgrade replaces or removes (data/replacements.json). */
 final class PackageReplacement

@@ -4,9 +4,9 @@
 declare(strict_types=1);
 
 /*
- * Builds build/lockstep.phar: one file with Lockstep and its production dependencies.
+ * Builds build/gradus.phar: one file with Gradus and its production dependencies.
  *   php -d phar.readonly=0 bin/build-phar [version]
- * The version is shown by `lockstep --version` and compared by `self-update`. Application::VERSION holds the next
+ * The version is shown by `gradus --version` and compared by `self-update`. Application::VERSION holds the next
  * release with -dev (0.1.0-dev). A release build gets the tag (v0.1.0 → 0.1.0), which must match it; any other build
  * is that version plus the commit: 0.1.0-dev+6d0d9dc, with .dirty when files were not committed.
  */
@@ -32,7 +32,7 @@ if (isset($argv[1])) {
 }
 $build = "{$root}/build";
 $stage = "{$build}/stage";
-$phar = "{$build}/lockstep.phar";
+$phar = "{$build}/gradus.phar";
 
 $run = static function (array $command, string $cwd): void {
     $line = implode(' ', array_map('escapeshellarg', $command));
@@ -45,7 +45,7 @@ $run = static function (array $command, string $cwd): void {
 
 $run(['rm', '-rf', $stage, $phar], $root);
 @mkdir($stage, 0755, true);
-foreach (['src', 'data', 'bin/lockstep', 'composer.json', 'composer.lock', 'LICENSE.md'] as $item) {
+foreach (['src', 'data', 'bin/gradus', 'composer.json', 'composer.lock', 'LICENSE.md'] as $item) {
     @mkdir(dirname("{$stage}/{$item}"), 0755, true);
     $run(['cp', '-R', "{$root}/{$item}", "{$stage}/{$item}"], $root);
 }
@@ -59,27 +59,27 @@ $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stage, Fi
 $skip = '#/(tests?|docs?|\.github|examples?)/|\.(md|dist|neon)$|/composer\.(json|lock)$#i';
 foreach ($files as $file) {
     $relative = substr($file->getPathname(), strlen($stage) + 1);
-    // Keep Lockstep's own composer.json and licenses; vendor docs and tests are dead weight.
+    // Keep Gradus's own composer.json and licenses; vendor docs and tests are dead weight.
     if (str_starts_with($relative, 'vendor/') && preg_match($skip, '/' . $relative) && !preg_match('#LICEN[CS]E#i', $relative)) {
         continue;
     }
     $archive->addFile($file->getPathname(), $relative);
 }
-$bin = (string) file_get_contents("{$stage}/bin/lockstep");
-$archive->addFromString('bin/lockstep', preg_replace('/^#!.*\n/', '', $bin));
+$bin = (string) file_get_contents("{$stage}/bin/gradus");
+$archive->addFromString('bin/gradus', preg_replace('/^#!.*\n/', '', $bin));
 // Dependencies such as Dompdf use realpath(), which does not work inside a phar: the stub unpacks the phar once per
-// build into the user's cache (~/.cache/lockstep/<hash>) and runs from there.
+// build into the user's cache (~/.cache/gradus/<hash>) and runs from there.
 $archive->setStub(<<<'STUB'
 #!/usr/bin/env php
 <?php
 if (PHP_VERSION_ID < 80300) {
-    fwrite(STDERR, 'Lockstep needs PHP 8.3 or newer to run (this is PHP ' . PHP_VERSION . '). The apps it upgrades can be on older PHP versions.' . PHP_EOL);
+    fwrite(STDERR, 'Gradus needs PHP 8.3 or newer to run (this is PHP ' . PHP_VERSION . '). The apps it upgrades can be on older PHP versions.' . PHP_EOL);
     exit(1);
 }
-Phar::mapPhar('lockstep.phar');
-define('LOCKSTEP_PHAR', __FILE__);
+Phar::mapPhar('gradus.phar');
+define('GRADUS_PHAR', __FILE__);
 $base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
-$dir = $base . '/lockstep/' . substr(hash_file('sha256', __FILE__), 0, 16);
+$dir = $base . '/gradus/' . substr(hash_file('sha256', __FILE__), 0, 16);
 if (!is_file($dir . '/.complete')) {
     @mkdir(dirname($dir), 0700, true);
     $tmp = $dir . '.' . getmypid();
@@ -95,7 +95,7 @@ if (!is_file($dir . '/.complete')) {
         }
     }
 }
-require $dir . '/bin/lockstep';
+require $dir . '/bin/gradus';
 __HALT_COMPILER();
 STUB);
 $archive->compressFiles(Phar::GZ);

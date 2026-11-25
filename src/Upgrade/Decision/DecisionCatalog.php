@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Decision;
+namespace Gradus\Upgrade\Decision;
 
 /**
  * Builds the decisions an upgrade can stop on: the known ones (data/decisions.json, matched on Composer's failure)
@@ -209,14 +209,14 @@ final class DecisionCatalog
         foreach ($found['options'] as $i => $text) {
             $n = $i + 1;
             [$label, $effect] = array_map('trim', preg_split('/\s+[—–]\s+/u', $text, 2) + [1 => '']);
-            // Packages an option adds are installed by Lockstep (the agent cannot run Composer).
+            // Packages an option adds are installed by Gradus (the agent cannot run Composer).
             $actions = [];
             if (preg_match_all('/\brequire\s+`?([a-z0-9_.-]+\/[a-z0-9_.-]+)`?/i', $text, $req)) {
                 foreach (array_unique($req[1]) as $package) {
                     $actions[] = ['require', strtolower($package), '{latest}'];
                 }
             }
-            $actions[] = ['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice" . ($actions !== [] && count($actions) > 0 ? ' (Lockstep has installed the package(s) it names).' : '.')];
+            $actions[] = ['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice" . ($actions !== [] && count($actions) > 0 ? ' (Gradus has installed the package(s) it names).' : '.')];
             $options[] = new DecisionOption((string) $n, $label, $effect !== '' ? [$effect] : [], $actions);
         }
 

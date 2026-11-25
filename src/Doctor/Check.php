@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Doctor;
+namespace Gradus\Doctor;
 
 /** One thing `doctor` looked at. */
 final class Check

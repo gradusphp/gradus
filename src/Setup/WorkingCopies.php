@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * copy when init ends, so the commands that follow guard against the real project instead: run on a project that has
  * a copy, they work on the copy and say so; upgrade refuses a folder that is not a copy at all.
  *
- * Kept in the copy (.lockstep/copy.json) and in the user's config (~/.config/lockstep/copies.json), never in the
+ * Kept in the copy (.gradus/copy.json) and in the user's config (~/.config/gradus/copies.json), never in the
  * project, which init only reads.
  */
 final class WorkingCopies
@@ -23,9 +23,9 @@ final class WorkingCopies
         $entry = ['source' => self::real($source), 'copy' => self::real($copy), 'php' => $php, 'created' => date(DATE_ATOM)];
         // Called again as init goes on: what an earlier call recorded (the database it created) is kept.
         $entry += array_diff_key(self::entry($copy) ?? [], $entry);
-        @mkdir("{$entry['copy']}/.lockstep", 0700, true);
-        \Lockstep\Baseline\TestUser::keepOutOfGit($entry['copy']);
-        file_put_contents("{$entry['copy']}/.lockstep/copy.json", json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        @mkdir("{$entry['copy']}/.gradus", 0700, true);
+        \Gradus\Baseline\TestUser::keepOutOfGit($entry['copy']);
+        file_put_contents("{$entry['copy']}/.gradus/copy.json", json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 
         $registry ??= self::registryFile();
         if ($registry === null) {
@@ -37,10 +37,10 @@ final class WorkingCopies
         file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
-    /** What init recorded in the copy (.lockstep/copy.json), or null for a folder init did not make. @return array<string, mixed>|null */
+    /** What init recorded in the copy (.gradus/copy.json), or null for a folder init did not make. @return array<string, mixed>|null */
     public static function entry(string $copy): ?array
     {
-        $file = self::real($copy) . '/.lockstep/copy.json';
+        $file = self::real($copy) . '/.gradus/copy.json';
         $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
 
         return is_array($data) ? $data : null;
@@ -54,7 +54,7 @@ final class WorkingCopies
             return;
         }
         $entry['database'] = ['driver' => $driver, 'name' => $name, 'createdByInit' => true];
-        file_put_contents(self::real($copy) . '/.lockstep/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
     /** Removes a copy from the user's registry (cleanup). */
@@ -69,12 +69,13 @@ final class WorkingCopies
         file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
-    /** A folder Lockstep works in: made by init, or one with a recorded baseline (a copy prepared by hand). */
+    /** A folder Gradus works in: made by init, or one with a recorded baseline (a copy prepared by hand). */
     public static function isCopy(string $path): bool
     {
         $path = self::real($path);
+        self::migrateLegacy($path);
 
-        return is_file("{$path}/.lockstep/copy.json") || is_file("{$path}/.lockstep/baseline/baseline.json");
+        return is_file("{$path}/.gradus/copy.json") || is_file("{$path}/.gradus/baseline/baseline.json");
     }
 
     /** The newest existing copy of a project, or null. */
@@ -82,13 +83,20 @@ final class WorkingCopies
     {
         $source = self::real($source);
         $registry ??= self::registryFile();
-        $found = array_filter($registry !== null ? self::load($registry) : [], static fn (array $e) => ($e['source'] ?? '') === $source && is_file(($e['copy'] ?? '') . '/.lockstep/copy.json'));
+        $entries = $registry !== null ? self::load($registry) : [];
+        foreach ($entries as $e) {
+            if (($e['source'] ?? '') === $source && is_string($e['copy'] ?? null)) {
+                self::migrateLegacy($e['copy']);
+            }
+        }
+        self::migrateLegacy("{$source}-upgrade");
+        $found = array_filter($entries, static fn (array $e) => ($e['source'] ?? '') === $source && is_file(($e['copy'] ?? '') . '/.gradus/copy.json'));
         usort($found, static fn (array $a, array $b) => strcmp((string) $b['created'], (string) $a['created']));
         if ($found !== []) {
             return (string) $found[0]['copy'];
         }
         // The default place, for a copy whose registry entry is gone (another HOME, a cleaned config).
-        $default = "{$source}-upgrade/.lockstep/copy.json";
+        $default = "{$source}-upgrade/.gradus/copy.json";
         if (is_file($default) && (json_decode((string) file_get_contents($default), true)['source'] ?? null) === $source) {
             return "{$source}-upgrade";
         }
@@ -113,16 +121,44 @@ final class WorkingCopies
         $option ? $input->setOption($argument, $copy) : $input->setArgument($argument, $copy);
         // On stderr: a report printed to stdout (audit -f json) stays valid.
         $notice = $output instanceof \Symfony\Component\Console\Output\ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-        $notice->writeln("<comment>" . self::real($given) . " is the real project, which Lockstep only reads: working on its copy, {$copy}</comment>");
+        $notice->writeln("<comment>" . self::real($given) . " is the real project, which Gradus only reads: working on its copy, {$copy}</comment>");
         $notice->writeln('');
     }
 
-    /** ~/.config/lockstep/copies.json (or the platform's equivalent); null without a home folder. */
+    /** ~/.config/gradus/copies.json (or the platform's equivalent); null without a home folder. */
     public static function registryFile(): ?string
     {
         $base = getenv('XDG_CONFIG_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.config' : (getenv('APPDATA') ?: null));
 
-        return $base !== null ? "{$base}/lockstep/copies.json" : null;
+        return $base !== null ? "{$base}/gradus/copies.json" : null;
+    }
+
+    /**
+     * Gradus was called Lockstep before its first release: a working copy made then keeps its files in .lockstep/.
+     * They move once to .gradus/, only in a folder that was a working copy (copy.json or a baseline), never in a project.
+     */
+    public static function migrateLegacy(string $path): void
+    {
+        $path = self::real($path);
+        if (file_exists("{$path}/.gradus") || !(is_file("{$path}/.lockstep/copy.json") || is_file("{$path}/.lockstep/baseline/baseline.json"))) {
+            return;
+        }
+        if (!@rename("{$path}/.lockstep", "{$path}/.gradus")) {
+            return;
+        }
+        if (is_dir("{$path}/.lockstep-brief") && !file_exists("{$path}/.gradus-brief")) {
+            @rename("{$path}/.lockstep-brief", "{$path}/.gradus-brief");
+        }
+        \Gradus\Baseline\TestUser::keepOutOfGit($path);
+    }
+
+    /** The user's config folder from before the rename (~/.config/lockstep) becomes ~/.config/gradus, once. */
+    public static function migrateLegacyConfig(): void
+    {
+        $base = getenv('XDG_CONFIG_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.config' : (getenv('APPDATA') ?: null));
+        if ($base !== null && is_dir("{$base}/lockstep") && !file_exists("{$base}/gradus")) {
+            @rename("{$base}/lockstep", "{$base}/gradus");
+        }
     }
 
     /** @return list<array<string, string>> */

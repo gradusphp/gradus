@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
-use Lockstep\Audit\UpgradeStep;
+use Gradus\Audit\UpgradeStep;
 
 /**
  * Where an upgrade run is, so a stopped run can resume (upgrade --resume) after the problem was fixed:
- * <path>/.lockstep/upgrade-state.json, never committed.
+ * <path>/.gradus/upgrade-state.json, never committed.
  */
 final class UpgradeState
 {
@@ -42,7 +42,7 @@ final class UpgradeState
 
     public static function file(string $path): string
     {
-        return "{$path}/.lockstep/upgrade-state.json";
+        return "{$path}/.gradus/upgrade-state.json";
     }
 
     public static function load(string $path): ?self
@@ -59,7 +59,7 @@ final class UpgradeState
 
     public function save(string $path): void
     {
-        \Lockstep\Baseline\TestUser::keepOutOfGit($path);
+        \Gradus\Baseline\TestUser::keepOutOfGit($path);
         @mkdir(dirname(self::file($path)), 0700, true);
         file_put_contents(self::file($path), json_encode([
             'version' => 1,

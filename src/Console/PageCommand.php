@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Upgrade\BaselineVerifier;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\TestUser;
+use Gradus\Upgrade\BaselineVerifier;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -32,9 +32,9 @@ final class PageCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output, 'path', option: true);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output, 'path', option: true);
         $path = rtrim((string) (realpath((string) $input->getOption('path')) ?: $input->getOption('path')), '/');
-        $dir = "{$path}/.lockstep/baseline";
+        $dir = "{$path}/.gradus/baseline";
         if (!is_file("{$dir}/baseline.json")) {
             $output->writeln('No baseline in this copy: nothing to compare the page with.');
 

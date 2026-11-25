@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Setup\WorkingCopies;
+use Gradus\Setup\WorkingCopies;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
@@ -19,7 +19,7 @@ final class WorkingCopiesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = realpath(sys_get_temp_dir()) . '/lockstep-copies-' . bin2hex(random_bytes(4));
+        $this->dir = realpath(sys_get_temp_dir()) . '/gradus-copies-' . bin2hex(random_bytes(4));
         mkdir("{$this->dir}/shop", 0777, true);
         mkdir("{$this->dir}/elsewhere/shop-copy", 0777, true);
         $this->config = getenv('XDG_CONFIG_HOME');
@@ -40,7 +40,7 @@ final class WorkingCopiesTest extends TestCase
         self::assertSame("{$this->dir}/elsewhere/shop-copy", WorkingCopies::copyOf("{$this->dir}/shop"));
         self::assertTrue(WorkingCopies::isCopy("{$this->dir}/elsewhere/shop-copy"));
         self::assertFalse(WorkingCopies::isCopy("{$this->dir}/shop"));
-        self::assertFileDoesNotExist("{$this->dir}/shop/.lockstep", 'the project is only read');
+        self::assertFileDoesNotExist("{$this->dir}/shop/.gradus", 'the project is only read');
     }
 
     public function testFindsTheDefaultCopyWithoutTheRegistry(): void

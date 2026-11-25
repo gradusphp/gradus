@@ -5,17 +5,17 @@ import starlight from '@astrojs/starlight';
 // The landing pages (/ and /it/) are plain Astro pages; the documentation lives under /docs/ and /it/docs/.
 // Reference pages (commands, versions, rules) are generated from the CLI and data/*.json: npm run generate.
 export default defineConfig({
-  site: 'https://lockstep.tech',
+  site: 'https://getgradus.dev',
   integrations: [
     starlight({
-      title: 'Lockstep',
+      title: 'Gradus PHP',
       description: 'Upgrade Laravel and PHP together, one verified step at a time, on your machine.',
       defaultLocale: 'root',
       locales: {
         root: { label: 'English', lang: 'en' },
         it: { label: 'Italiano', lang: 'it' },
       },
-      logo: { src: './src/assets/mark.svg', alt: 'Lockstep' },
+      logo: { light: './src/assets/mark-light.svg', dark: './src/assets/mark-dark.svg', alt: 'Gradus' },
       favicon: '/favicon.svg',
       components: {
         ThemeProvider: './src/components/ThemeProvider.astro',
@@ -23,7 +23,7 @@ export default defineConfig({
         LanguageSelect: './src/components/DocsLanguageSelect.astro',
       },
       customCss: ['@fontsource/overpass/400.css', '@fontsource/overpass/600.css', '@fontsource/overpass/800.css', '@fontsource/overpass-mono/400.css', './src/styles/docs.css'],
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/lockstep-php/lockstep' }],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/gradusphp/gradus' }],
       sidebar: [
         { label: 'Start here', translations: { it: 'Per iniziare' }, items: [{ autogenerate: { directory: 'docs/start' } }] },
         { label: 'Guides', translations: { it: 'Guide' }, items: [{ autogenerate: { directory: 'docs/guides' } }] },

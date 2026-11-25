@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\Decision\DecisionCatalog;
-use Lockstep\Upgrade\Decision\NeedsDecision;
+use Gradus\Upgrade\Decision\DecisionCatalog;
+use Gradus\Upgrade\Decision\NeedsDecision;
 use PHPUnit\Framework\TestCase;
 
 final class DecisionTest extends TestCase
@@ -125,7 +125,7 @@ final class DecisionTest extends TestCase
             2. Rewrite CountriesHelper on symfony/intl — maintained, but some country names change
             **Recommended: 1** — users see the same names; replace it later.
             MD;
-        $found = \Lockstep\Upgrade\AgentFixer::decisionIn($reply);
+        $found = \Gradus\Upgrade\AgentFixer::decisionIn($reply);
         self::assertNotNull($found);
         self::assertCount(2, $found['options']);
         self::assertSame(1, $found['recommended']);
@@ -139,6 +139,6 @@ final class DecisionTest extends TestCase
         self::assertSame(['some country names change'], array_slice(explode(', but ', $d->option('2')->consequences[0]), 1));
         self::assertSame('agent', $d->option('2')->actions[0][0]);
         self::assertStringContainsString('Implement this choice', $d->option('2')->actions[0][1]);
-        self::assertNull(\Lockstep\Upgrade\AgentFixer::decisionIn('Fixed 3 files.'));
+        self::assertNull(\Gradus\Upgrade\AgentFixer::decisionIn('Fixed 3 files.'));
     }
 }

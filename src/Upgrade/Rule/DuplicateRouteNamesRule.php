@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\StepContext;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\StepContext;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -150,7 +150,7 @@ final class DuplicateRouteNamesRule implements CodeRule
         $marker = strrpos($result->output, '@@ROUTES@@');
         $routes = $marker !== false ? json_decode(substr($result->output, $marker + strlen('@@ROUTES@@')), true) : null;
         if (!is_array($routes)) {
-            throw new \Lockstep\Upgrade\UpgradeFailed("Could not list the app's routes:\n" . $result->tail());
+            throw new \Gradus\Upgrade\UpgradeFailed("Could not list the app's routes:\n" . $result->tail());
         }
 
         return $routes;

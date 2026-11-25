@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Audit\UpgradeStep;
-use Lockstep\Upgrade\PackageReplacement;
-use Lockstep\Upgrade\Rule\CarbonDiffInRule;
-use Lockstep\Upgrade\Rule\LaravelExcel4Rule;
-use Lockstep\Upgrade\Rule\InterventionImageCacheRule;
-use Lockstep\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
-use Lockstep\Upgrade\Rule\DispatchNowRule;
-use Lockstep\Upgrade\Rule\PackageNamespaceRule;
-use Lockstep\Upgrade\Rule\PassportMigrationsRule;
-use Lockstep\Upgrade\Rule\RawExpressionQueriesRule;
-use Lockstep\Upgrade\Rule\PdoMysqlConstantsRule;
-use Lockstep\Upgrade\Rule\PhpUnitAttributesRule;
-use Lockstep\Upgrade\Rule\TranslationKeysRule;
-use Lockstep\Upgrade\Rule\VendorReturnTypesRule;
-use Lockstep\Upgrade\StepContext;
-use Lockstep\Upgrade\TestRun;
+use Gradus\Audit\UpgradeStep;
+use Gradus\Upgrade\PackageReplacement;
+use Gradus\Upgrade\Rule\CarbonDiffInRule;
+use Gradus\Upgrade\Rule\LaravelExcel4Rule;
+use Gradus\Upgrade\Rule\InterventionImageCacheRule;
+use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use Gradus\Upgrade\Rule\DispatchNowRule;
+use Gradus\Upgrade\Rule\PackageNamespaceRule;
+use Gradus\Upgrade\Rule\PassportMigrationsRule;
+use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
+use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
+use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
+use Gradus\Upgrade\Rule\TranslationKeysRule;
+use Gradus\Upgrade\Rule\VendorReturnTypesRule;
+use Gradus\Upgrade\StepContext;
+use Gradus\Upgrade\TestRun;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradeRulesTest extends TestCase
@@ -86,7 +86,7 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('$nested = (int) abs(\Carbon\Carbon::parse($c->start)->diffInDays(\Carbon\Carbon::now()));', $code);
         self::assertStringContainsString('$label = "{$a->diffInDays($b)} days";', $code, 'inside a string a cast is not valid PHP: left alone');
         self::assertStringContainsString('inside a string', implode("\n", $outcome->notes));
-        self::assertNotNull(\Lockstep\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
 
         // Idempotent: a second run changes nothing.
         self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles);
@@ -269,7 +269,7 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("    #[\\PHPUnit\\Framework\\Attributes\\Test]\n    public function one_liner", $code);
         self::assertStringContainsString("#[\\PHPUnit\\Framework\\Attributes\\DataProviderExternal(\\Tests\\Data::class, 'dates')]", $code);
         self::assertStringNotContainsString('@dataProvider', $code);
-        self::assertNotNull(\Lockstep\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($code), 'still valid PHP');
     }
 
     public function testPdoMysqlConstantsAreGuarded(): void
@@ -336,7 +336,7 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame(1, substr_count($code, 'headings(): array'), 'already typed: unchanged');
         self::assertStringContainsString("public function styles(Worksheet \$sheet): ?array", $code);
         self::assertStringContainsString("        });\n\n        return null;\n    }", $code, 'a return inside a closure does not count');
-        self::assertNotNull(\Lockstep\Upgrade\Rule\SourceEdits::parse($code));
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($code));
     }
 
     public function testTestRunComparisonCatchesSilentlyDroppedTests(): void
@@ -354,7 +354,7 @@ final class UpgradeRulesTest extends TestCase
     }
     public function testRouteDefinitionsAreMatchedToTheMostSpecificUri(): void
     {
-        $best = new \ReflectionMethod(\Lockstep\Upgrade\Rule\DuplicateRouteNamesRule::class, 'bestDefinition');
+        $best = new \ReflectionMethod(\Gradus\Upgrade\Rule\DuplicateRouteNamesRule::class, 'bestDefinition');
         $definitions = [
             ['uri' => '', 'verb' => 'get'],                       // Route::get('/') in a prefix group
             ['uri' => 'update-status', 'verb' => 'post'],

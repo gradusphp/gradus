@@ -7,7 +7,7 @@ sidebar:
 
 | | A cosa serve | |
 |---|---|---|
-| **PHP 8.3+** | esegue Lockstep | obbligatorio |
+| **PHP 8.3+** | esegue Gradus | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
 | **Composer 2.2+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |
@@ -17,64 +17,64 @@ sidebar:
 | La CLI di un agente, con login fatto: Claude Code, Codex, Gemini CLI o OpenCode | le correzioni di codice che le regole non sanno fare | consigliato |
 | Node e npm | per ricompilare gli asset front-end dopo l'upgrade | facoltativo |
 
-**In breve: [installa Lockstep](#installare-lockstep), poi lancia `init`.** Il resto non devi prepararlo a mano: `init` lo controlla e propone di installare le versioni di PHP e le estensioni che servono all'upgrade.
+**In breve: [installa Gradus](#installare-gradus), poi lancia `init`.** Il resto non devi prepararlo a mano: `init` lo controlla e propone di installare le versioni di PHP e le estensioni che servono all'upgrade.
 
 ```bash
-lockstep init ~/code/myapp --copy-database --php=8.1   # --php: la versione di PHP attualmente in produzione
+gradus init ~/code/myapp --copy-database --php=8.1   # --php: la versione di PHP attualmente in produzione
 ```
 
 Il resto di questa pagina è il dettaglio, per quando manca qualcosa o preferisci installarlo tu. Cosa fa `init` passo per passo è in [Il primo upgrade](/it/docs/start/first-upgrade/).
 
 ## Non servono Valet, Herd, Docker né un web server
 
-Per registrare la baseline e controllarla dopo ogni passo, Lockstep serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
+Per registrare la baseline e controllarla dopo ogni passo, Gradus serve la copia da solo con il server integrato di PHP (`php -S` su una porta locale libera, con il PHP del passo), un processo alla volta, fermato quando il controllo finisce. I test girano con `vendor/bin/phpunit`, anche loro sul PHP del passo. Valet o Herd servono solo per aprire la copia nel tuo browser.
 
-## Installare Lockstep
+## Installare Gradus
 
-Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `lockstep.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `lockstep` nel PATH. Non servono permessi di amministratore.
+Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore.
 
 **macOS e Linux**
 
 ```bash
-curl -fsSL https://lockstep.tech/install.sh | sh
+curl -fsSL https://getgradus.dev/install.sh | sh
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-irm https://lockstep.tech/install.ps1 | iex
+irm https://getgradus.dev/install.ps1 | iex
 ```
 
 Il supporto per Windows è nuovo: per ora la strada provata è [WSL 2](https://learn.microsoft.com/it-it/windows/wsl/install) con il comando per Linux.
 
-Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://lockstep.tech/install.sh), [install.ps1](https://lockstep.tech/install.ps1). Per installare a mano, scarica `lockstep.phar` e il suo `.sha256` dall'ultima release, controlla il checksum e metti il file nel PATH come `lockstep`. Al primo avvio si estrae una volta sola in `~/.cache/lockstep/`.
+Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). Per installare a mano, scarica `gradus.phar` e il suo `.sha256` dall'ultima release, controlla il checksum e metti il file nel PATH come `gradus`. Al primo avvio si estrae una volta sola in `~/.cache/gradus/`.
 
-## Aggiornare Lockstep
+## Aggiornare Gradus
 
 ```bash
-lockstep self-update            # l'ultima release
-lockstep self-update --check    # dice solo se ce n'è una nuova
-lockstep self-update --rollback # torna alla versione di prima
+gradus self-update            # l'ultima release
+gradus self-update --check    # dice solo se ce n'è una nuova
+gradus self-update --rollback # torna alla versione di prima
 ```
 
-Scarica la release da GitHub, ne verifica lo SHA-256, la avvia una volta e solo allora la mette al posto del file vecchio, che viene conservato per `--rollback`. `--to=0.2.0` installa una release precisa, anche più vecchia. Lockstep non controlla mai da solo se ci sono aggiornamenti: va online per questo solo quando lanci il comando. `lockstep --version` mostra la versione che hai.
+Scarica la release da GitHub, ne verifica lo SHA-256, la avvia una volta e solo allora la mette al posto del file vecchio, che viene conservato per `--rollback`. `--to=0.2.0` installa una release precisa, anche più vecchia. Gradus non controlla mai da solo se ci sono aggiornamenti: va online per questo solo quando lanci il comando. `gradus --version` mostra la versione che hai.
 
 ## Installare le versioni di PHP che servono all'app
 
 `audit` mostra da quali versioni di PHP passa l'upgrade, e `doctor` dice quali mancano su questo computer, con le estensioni che servono all'app su ognuna.
 
-### Lasciale installare a Lockstep
+### Lasciale installare a Gradus
 
 ```bash
-lockstep php:install --for=~/code/myapp-upgrade      # ciò che serve al piano della copia: versioni di PHP ed estensioni
-lockstep php:install 8.1 8.5 --ext=redis              # oppure indicale tu
+gradus php:install --for=~/code/myapp-upgrade      # ciò che serve al piano della copia: versioni di PHP ed estensioni
+gradus php:install 8.1 8.5 --ext=redis              # oppure indicale tu
 ```
 
-Lockstep prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Su Linux usano `sudo`, che chiede la password da solo: Lockstep non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
+Gradus prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Su Linux usano `sudo`, che chiede la password da solo: Gradus non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
 
 Di rado serve lanciarlo a mano: quando `init` o `doctor` trovano mancante una versione di PHP o un'estensione, propongono la stessa cosa lì per lì. Ciò che non ha un pacchetto (PHP 7.4 su Windows, un'estensione che nessun repository distribuisce) viene elencato da fare a mano.
 
-Lockstep trova da solo le versioni installate (Homebrew, Herd, Valet, `php8.x` su Debian/Ubuntu, `/opt/remi` di Remi); altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
+Gradus trova da solo le versioni installate (Homebrew, Herd, Valet, `php8.x` su Debian/Ubuntu, `/opt/remi` di Remi); altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
 
 ### Oppure installale tu
 
@@ -105,20 +105,20 @@ sudo dnf install php81-php-cli php81-php-mysqlnd php81-php-mbstring php81-php-xm
 winget install PHP.PHP.8.1
 ```
 
-Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redis, imagick…): su macOS con il `pecl install redis` di quel PHP, su Linux con il pacchetto `php8.1-redis` o equivalente. Chi usa Valet o Herd ha già le sue versioni di PHP: Lockstep le trova.
+Ripeti per ogni versione del piano, e aggiungi le estensioni che usa l'app (redis, imagick…): su macOS con il `pecl install redis` di quel PHP, su Linux con il pacchetto `php8.1-redis` o equivalente. Chi usa Valet o Herd ha già le sue versioni di PHP: Gradus le trova.
 
 ## Partire, e controllare tutto
 
 `init` è il primo comando di ogni upgrade. Controlla git, Composer e gli strumenti del database prima di iniziare e, se manca il PHP su cui gira oggi la tua app, propone di installarlo:
 
 ```bash
-lockstep init ~/code/myapp --copy-database --php=8.1
+gradus init ~/code/myapp --copy-database --php=8.1
 ```
 
 Alla fine lancia `doctor`, che controlla, per **ogni PHP del piano**, che il binario esista e abbia le estensioni che servono all'app (quelle richieste dai pacchetti in `composer.lock`, il driver del database, phpredis quando Redis gestisce cache, sessioni o code), più Composer, il `.env` della copia, la connessione al database, i test e la baseline. `doctor` non cambia niente senza chiedere: puoi rilanciarlo quando vuoi, per esempio dopo aver installato qualcosa a mano:
 
 ```bash
-lockstep doctor ~/code/myapp-upgrade --php=8.1
+gradus doctor ~/code/myapp-upgrade --php=8.1
 ```
 
 Una ✗ va sistemata prima dell'upgrade; un avviso è qualcosa da sapere. In un terminale, per le versioni di PHP e le estensioni mancanti propone anche di installarle (`--install-php` lo fa senza chiedere), e per le migration non ancora eseguite sul database della copia propone di lanciarle (`--migrate` senza chiedere; `upgrade` registra poi di nuovo la baseline prima di cambiare qualsiasi cosa). Poi: [Il primo upgrade](/it/docs/start/first-upgrade/).

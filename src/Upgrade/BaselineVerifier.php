@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\BaselineComparer;
-use Lockstep\Baseline\BaselineRecorder;
-use Lockstep\Baseline\Difference;
-use Lockstep\Baseline\FormLogin;
-use Lockstep\Baseline\LoginFailed;
-use Lockstep\Baseline\ResponseNormalizer;
-use Lockstep\Baseline\RouteDiscovery;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Baseline\TestUserManager;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\BaselineComparer;
+use Gradus\Baseline\BaselineRecorder;
+use Gradus\Baseline\Difference;
+use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LoginFailed;
+use Gradus\Baseline\ResponseNormalizer;
+use Gradus\Baseline\RouteDiscovery;
+use Gradus\Baseline\TestUser;
+use Gradus\Baseline\TestUserManager;
 use Symfony\Component\HttpClient\HttpClient;
 
 /**
@@ -35,7 +35,7 @@ final class BaselineVerifier
     }
 
     /**
-     * The baseline signs in as Lockstep's test user, removed after the last upgrade: create it again (it takes the id
+     * The baseline signs in as Gradus's test user, removed after the last upgrade: create it again (it takes the id
      * the baseline was recorded with), so that the upgrade can sign in. Returns the new user's email, or null.
      */
     public function ensureTestUser(string $php): ?string
@@ -49,12 +49,12 @@ final class BaselineVerifier
         }
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
             $url = $server->start($http);
             try {
                 $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
             } catch (LoginFailed $e) {
-                throw new UpgradeFailed('The baseline signs in as Lockstep\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
+                throw new UpgradeFailed('The baseline signs in as Gradus\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
             }
             $this->loginPassword = $user->password;
 
@@ -77,7 +77,7 @@ final class BaselineVerifier
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         $log = new AppLog($this->path);
         try {
-            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'lockstep']]);
+            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'gradus']]);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
@@ -124,12 +124,12 @@ final class BaselineVerifier
         }
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null) {
                 if ($this->loginPassword === null || $this->loginPassword === '') {
-                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LOCKSTEP_LOGIN_PASSWORD so it can be recorded again.');
+                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so it can be recorded again.');
                 }
                 $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
             }
@@ -149,7 +149,7 @@ final class BaselineVerifier
      * (or kills it) would fail every page after it, so the server starts again for the others.
      *
      * @param array<string, string> $session
-     * @return array{array<string, \Lockstep\Baseline\Snapshot>, array<string, string>}
+     * @return array{array<string, \Gradus\Baseline\Snapshot>, array<string, string>}
      */
     private function capturePages(AppServer $server, \Symfony\Contracts\HttpClient\HttpClientInterface $http, string &$url, array $session, Baseline $baseline): array
     {
@@ -158,7 +158,7 @@ final class BaselineVerifier
         $bodies = [];
         $done = 0;
         foreach (array_keys($baseline->snapshots) as $requestPath) {
-            \Lockstep\Console\Activity::progress('Opening the baseline\'s pages', ++$done, count($baseline->snapshots));
+            \Gradus\Console\Activity::progress('Opening the baseline\'s pages', ++$done, count($baseline->snapshots));
             [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
             $error = (string) ($snapshots[$requestPath]->error ?? '');
             if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
@@ -175,7 +175,7 @@ final class BaselineVerifier
             }
         }
 
-        \Lockstep\Console\Activity::done();
+        \Gradus\Console\Activity::done();
 
         return [$snapshots, $bodies];
     }
@@ -186,13 +186,13 @@ final class BaselineVerifier
         $baseline = Baseline::load($this->baselineDir);
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'lockstep']]);
+            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
             $url = $server->start($http);
 
             $session = [];
             if ($baseline->login !== null) {
                 if ($this->loginPassword === null || $this->loginPassword === '') {
-                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $LOCKSTEP_LOGIN_PASSWORD so the upgrade can sign in too.');
+                    throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so the upgrade can sign in too.');
                 }
                 try {
                     $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];

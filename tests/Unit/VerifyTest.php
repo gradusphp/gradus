@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Baseline\Difference;
-use Lockstep\Verify\ChangeVerifier;
-use Lockstep\Verify\VerifyResult;
+use Gradus\Baseline\Difference;
+use Gradus\Verify\ChangeVerifier;
+use Gradus\Verify\VerifyResult;
 use PHPUnit\Framework\TestCase;
 
 final class VerifyTest extends TestCase

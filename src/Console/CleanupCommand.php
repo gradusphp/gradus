@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\TestUser;
-use Lockstep\Setup\CopyCleanup;
-use Lockstep\Setup\WorkingCopies;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Baseline\TestUser;
+use Gradus\Setup\CopyCleanup;
+use Gradus\Setup\WorkingCopies;
+use Gradus\Upgrade\UpgradeFailed;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -36,7 +36,7 @@ final class CleanupCommand extends Command
         WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
-        $io->title('Lockstep — cleanup');
+        $io->title('Gradus — cleanup');
 
         try {
             $cleanup = (new CopyCleanup($path))->inspect();
@@ -73,7 +73,7 @@ final class CleanupCommand extends Command
                 if ($cleanup->uncommitted !== [] || $cleanup->stashed) {
                     $io->writeln("Commit what is in the copy first (or throw it away with git there), then run cleanup again.");
                 }
-                $io->error('Nothing was removed: the copy holds work the project does not have. To throw it away on purpose: lockstep cleanup --discard-upgrade');
+                $io->error('Nothing was removed: the copy holds work the project does not have. To throw it away on purpose: gradus cleanup --discard-upgrade');
 
                 return self::FAILURE;
             }
@@ -88,7 +88,7 @@ final class CleanupCommand extends Command
         } else {
             $io->writeln(' - no database' . ($cleanup->database !== null ? " ({$cleanup->database} is kept: --keep-database)" : ' (init did not create one, or it is a file inside the folder)'));
         }
-        $io->writeln(' - the copy\'s entry in ' . (WorkingCopies::registryFile() ?? 'Lockstep\'s config'));
+        $io->writeln(' - the copy\'s entry in ' . (WorkingCopies::registryFile() ?? 'Gradus\'s config'));
         if (!$cleanup->safe()) {
             $io->writeln(' - <fg=red>the work listed above, which is not in the project: it is lost</>');
         }
@@ -118,11 +118,11 @@ final class CleanupCommand extends Command
                 // The test user lives in a database that stays: it goes, so no account with a known password is left.
                 try {
                     $php = (string) (WorkingCopies::entry($path)['php'] ?? '');
-                    $bin = (new \Lockstep\Upgrade\PhpBinaries(new \Lockstep\Upgrade\Shell()))->for($php !== '' ? $php : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
-                    (new \Lockstep\Baseline\TestUserManager($path, $bin))->remove();
+                    $bin = (new \Gradus\Upgrade\PhpBinaries(new \Gradus\Upgrade\Shell()))->for($php !== '' ? $php : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
+                    (new \Gradus\Baseline\TestUserManager($path, $bin))->remove();
                     $io->writeln('Test user ' . TestUser::EMAIL . ' removed from the kept database.');
                 } catch (\Throwable $e) {
-                    $io->error('The test user ' . TestUser::EMAIL . ' could not be removed from the kept database (' . $e->getMessage() . '): nothing was removed. Run lockstep test-user:remove in the copy, then cleanup again.');
+                    $io->error('The test user ' . TestUser::EMAIL . ' could not be removed from the kept database (' . $e->getMessage() . '): nothing was removed. Run gradus test-user:remove in the copy, then cleanup again.');
 
                     return self::FAILURE;
                 }

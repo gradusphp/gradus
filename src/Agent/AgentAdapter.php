@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Agent;
+namespace Gradus\Agent;
 
 /**
  * A coding agent the user already has installed and signed in to.
  *
- * Lockstep never handles the user's credentials: it runs the agent's own
+ * Gradus never handles the user's credentials: it runs the agent's own
  * official CLI, which uses whatever login (subscription or API key) the user
  * configured for it. AI usage is billed to the user's own account.
  */
@@ -33,7 +33,7 @@ interface AgentAdapter
     public function run(string $prompt, string $workingDirectory, bool $allowEdits = false, int $timeoutSeconds = 900): AgentResult;
 
     /**
-     * Lets the agent run this command (the app's tests, Lockstep's read-only page view), and nothing else in a shell,
+     * Lets the agent run this command (the app's tests, Gradus's read-only page view), and nothing else in a shell,
      * during edit runs. Each call adds one.
      *
      * @param list<string> $command e.g. ['/usr/bin/php8.3', 'vendor/bin/phpunit']

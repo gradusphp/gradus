@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * One run at a time on a copy: two upgrades (or an upgrade and a verify) on the same folder switch vendor/ and
- * branches under each other's tests. The lock is an flock on <path>/.lockstep/run.lock, released by the
+ * branches under each other's tests. The lock is an flock on <path>/.gradus/run.lock, released by the
  * operating system when the process ends, however it ends.
  */
 final class CopyLock
@@ -20,7 +20,7 @@ final class CopyLock
 
     public function acquire(): void
     {
-        $dir = rtrim($this->path, '/') . '/.lockstep';
+        $dir = rtrim($this->path, '/') . '/.gradus';
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
             return;
         }
@@ -30,7 +30,7 @@ final class CopyLock
         }
         if (!flock($handle, LOCK_EX | LOCK_NB)) {
             fclose($handle);
-            throw new UpgradeFailed("Another lockstep run is working on {$this->path}: wait for it to finish (two runs on one copy switch vendor/ and branches under each other).");
+            throw new UpgradeFailed("Another gradus run is working on {$this->path}: wait for it to finish (two runs on one copy switch vendor/ and branches under each other).");
         }
         $this->handle = $handle;
     }

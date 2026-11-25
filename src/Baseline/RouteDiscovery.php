@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 use Symfony\Component\Process\Process;
 
@@ -22,7 +22,7 @@ final class RouteDiscovery
     {
         // PHP's own warnings (an old package's deprecations on a newer PHP) go to stderr, not into the JSON.
         $process = new Process([$this->phpBinary, '-d', 'display_errors=stderr', 'artisan', 'route:list', '--json', '--no-interaction'], $projectPath, timeout: 120);
-        \Lockstep\Console\Activity::run($process, 'Listing the routes');
+        \Gradus\Console\Activity::run($process, 'Listing the routes');
 
         $output = $process->getOutput();
         $routes = json_decode($output, true);

@@ -1,24 +1,24 @@
 #!/bin/sh
-# Lockstep installer for macOS and Linux.
+# Gradus installer for macOS and Linux.
 #
-#   curl -fsSL https://lockstep.tech/install.sh | sh
+#   curl -fsSL https://getgradus.dev/install.sh | sh
 #
-# Downloads lockstep.phar from the latest GitHub release, checks it against its published SHA-256, and installs it
-# as ~/.local/bin/lockstep (no sudo). If PHP 8.3+, git or Composer are missing it says how to install them, and can
+# Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it
+# as ~/.local/bin/gradus (no sudo). If PHP 8.3+, git or Composer are missing it says how to install them, and can
 # run that command for you after asking. Nothing else on the machine is changed.
 #
 # Options (environment variables):
-#   LOCKSTEP_VERSION=v0.1.0        a specific release instead of the latest
-#   LOCKSTEP_INSTALL_DIR=/path     where to put the lockstep command (default: ~/.local/bin)
-#   LOCKSTEP_DOWNLOAD_URL=https://…  base URL of the release files (mirrors, testing)
-#   LOCKSTEP_YES=1                 answer yes to every question (unattended installs)
+#   GRADUS_VERSION=v0.1.0        a specific release instead of the latest
+#   GRADUS_INSTALL_DIR=/path     where to put the gradus command (default: ~/.local/bin)
+#   GRADUS_DOWNLOAD_URL=https://…  base URL of the release files (mirrors, testing)
+#   GRADUS_YES=1                 answer yes to every question (unattended installs)
 set -eu
 
-REPO="${LOCKSTEP_REPO:-lockstep-php/lockstep}"
-VERSION="${LOCKSTEP_VERSION:-latest}"
-INSTALL_DIR="${LOCKSTEP_INSTALL_DIR:-$HOME/.local/bin}"
-if [ -n "${LOCKSTEP_DOWNLOAD_URL:-}" ]; then
-  BASE="$LOCKSTEP_DOWNLOAD_URL"
+REPO="${GRADUS_REPO:-gradusphp/gradus}"
+VERSION="${GRADUS_VERSION:-latest}"
+INSTALL_DIR="${GRADUS_INSTALL_DIR:-$HOME/.local/bin}"
+if [ -n "${GRADUS_DOWNLOAD_URL:-}" ]; then
+  BASE="$GRADUS_DOWNLOAD_URL"
 elif [ "$VERSION" = latest ]; then
   BASE="https://github.com/$REPO/releases/latest/download"
 else
@@ -26,11 +26,11 @@ else
 fi
 
 say() { printf '%s\n' "$*"; }
-fail() { printf 'lockstep install: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'gradus install: %s\n' "$*" >&2; exit 1; }
 
 # Questions are read from the terminal, so they work with `curl … | sh` too. Without a terminal the answer is no.
 ask() {
-  if [ "${LOCKSTEP_YES:-}" = 1 ]; then return 0; fi
+  if [ "${GRADUS_YES:-}" = 1 ]; then return 0; fi
   { : < /dev/tty; } 2>/dev/null || return 1
   printf '%s [y/N] ' "$1" > /dev/tty
   read -r answer < /dev/tty 2>/dev/null || return 1
@@ -87,10 +87,10 @@ ensure() {
       return 0
     fi
   fi
-  fail "install $1, then run this installer again (see https://lockstep.tech/docs/start/requirements/)."
+  fail "install $1, then run this installer again (see https://getgradus.dev/docs/start/requirements/)."
 }
 
-say "Lockstep installer"
+say "Gradus installer"
 ensure "PHP 8.3 or newer" php 'php -r "exit(PHP_VERSION_ID >= 80300 ? 0 : 1);"'
 ensure "git" git 'git --version'
 ensure "Composer" composer 'composer --version'
@@ -101,29 +101,29 @@ done
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-say "Downloading lockstep.phar ($VERSION)…"
+say "Downloading gradus.phar ($VERSION)…"
 if command -v curl >/dev/null 2>&1; then
-  curl -fsSL "$BASE/lockstep.phar" -o "$TMP/lockstep.phar" || fail "download failed: $BASE/lockstep.phar"
-  curl -fsSL "$BASE/lockstep.phar.sha256" -o "$TMP/lockstep.phar.sha256" || fail "download failed: $BASE/lockstep.phar.sha256"
+  curl -fsSL "$BASE/gradus.phar" -o "$TMP/gradus.phar" || fail "download failed: $BASE/gradus.phar"
+  curl -fsSL "$BASE/gradus.phar.sha256" -o "$TMP/gradus.phar.sha256" || fail "download failed: $BASE/gradus.phar.sha256"
 else
-  wget -q "$BASE/lockstep.phar" -O "$TMP/lockstep.phar" || fail "download failed: $BASE/lockstep.phar"
-  wget -q "$BASE/lockstep.phar.sha256" -O "$TMP/lockstep.phar.sha256" || fail "download failed: $BASE/lockstep.phar.sha256"
+  wget -q "$BASE/gradus.phar" -O "$TMP/gradus.phar" || fail "download failed: $BASE/gradus.phar"
+  wget -q "$BASE/gradus.phar.sha256" -O "$TMP/gradus.phar.sha256" || fail "download failed: $BASE/gradus.phar.sha256"
 fi
 
-expected="$(cut -d' ' -f1 < "$TMP/lockstep.phar.sha256")"
+expected="$(cut -d' ' -f1 < "$TMP/gradus.phar.sha256")"
 if command -v sha256sum >/dev/null 2>&1; then
-  actual="$(sha256sum "$TMP/lockstep.phar" | cut -d' ' -f1)"
+  actual="$(sha256sum "$TMP/gradus.phar" | cut -d' ' -f1)"
 else
-  actual="$(shasum -a 256 "$TMP/lockstep.phar" | cut -d' ' -f1)"
+  actual="$(shasum -a 256 "$TMP/gradus.phar" | cut -d' ' -f1)"
 fi
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "the download does not match its published SHA-256: not installed."
 say "Checksum verified."
 
 mkdir -p "$INSTALL_DIR"
-mv "$TMP/lockstep.phar" "$INSTALL_DIR/lockstep"
-chmod 755 "$INSTALL_DIR/lockstep"
-"$INSTALL_DIR/lockstep" --version >/dev/null || fail "lockstep was installed in $INSTALL_DIR but does not run: see the error above."
-say "Installed: $INSTALL_DIR/lockstep ($("$INSTALL_DIR/lockstep" --version))"
+mv "$TMP/gradus.phar" "$INSTALL_DIR/gradus"
+chmod 755 "$INSTALL_DIR/gradus"
+"$INSTALL_DIR/gradus" --version >/dev/null || fail "gradus was installed in $INSTALL_DIR but does not run: see the error above."
+say "Installed: $INSTALL_DIR/gradus ($("$INSTALL_DIR/gradus" --version))"
 
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
@@ -137,7 +137,7 @@ case ":$PATH:" in
     say ""
     say "$INSTALL_DIR is not in your PATH."
     if ask "Add it to $profile?"; then
-      printf '\n# Lockstep\n%s\n' "$line" >> "$profile"
+      printf '\n# Gradus\n%s\n' "$line" >> "$profile"
       say "Added. Open a new terminal, or run: $line"
     else
       say "Add this line to your shell profile: $line"
@@ -145,5 +145,5 @@ case ":$PATH:" in
 esac
 
 say ""
-say "Next: lockstep init /path/to/your/app --copy-database --php=8.1"
-say "Guide: https://lockstep.tech/docs/start/first-upgrade/"
+say "Next: gradus init /path/to/your/app --copy-database --php=8.1"
+say "Guide: https://getgradus.dev/docs/start/first-upgrade/"

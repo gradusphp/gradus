@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * The app's own PHPUnit suite, compared by test name: only new failures, and tests that stopped

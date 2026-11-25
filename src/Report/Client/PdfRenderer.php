@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Report\Client;
+namespace Gradus\Report\Client;
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -17,7 +17,7 @@ final class PdfRenderer
         $options->setDefaultFont('DejaVu Sans');
         $options->setChroot([sys_get_temp_dir()]);
         // Dompdf's own folder is read-only inside the .phar and in global installs: its font cache goes to temp.
-        $cache = sys_get_temp_dir() . '/lockstep-dompdf';
+        $cache = sys_get_temp_dir() . '/gradus-dompdf';
         @mkdir($cache, 0700, true);
         $options->setFontCache($cache);
         $options->setTempDir($cache);

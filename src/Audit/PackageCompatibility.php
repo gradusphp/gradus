@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
 use Composer\MetadataMinifier\MetadataMinifier;
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
-use Lockstep\Project\Dependency;
+use Gradus\Project\Dependency;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -42,7 +42,7 @@ final class PackageCompatibility
             $responses[$name] = $this->http->request('GET', sprintf(self::METADATA_URL, $name));
         }
 
-        \Lockstep\Console\Activity::status('Checking packages on Packagist');
+        \Gradus\Console\Activity::status('Checking packages on Packagist');
         $frameworkRelease = self::latestStableOfMajor(
             MetadataMinifier::expand($framework->toArray()['packages']['laravel/framework'] ?? []),
             $targetLaravel,
@@ -51,7 +51,7 @@ final class PackageCompatibility
         $verdicts = [];
         $done = 0;
         foreach ($responses as $name => $response) {
-            \Lockstep\Console\Activity::progress('Checking packages on Packagist', ++$done, count($responses));
+            \Gradus\Console\Activity::progress('Checking packages on Packagist', ++$done, count($responses));
             $dependency = $dependencies[$name];
             try {
                 if ($response->getStatusCode() === 404) {
@@ -67,7 +67,7 @@ final class PackageCompatibility
             $verdicts[$name] = $this->judge($dependency, $versions, $targetLaravel, $targetPhp, $frameworkRelease);
         }
 
-        \Lockstep\Console\Activity::done();
+        \Gradus\Console\Activity::done();
 
         return $verdicts;
     }

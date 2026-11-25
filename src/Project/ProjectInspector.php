@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Project;
+namespace Gradus\Project;
 
 /**
  * Reads a Laravel project from disk without executing any of its code.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
 use Composer\MetadataMinifier\MetadataMinifier;
 use Composer\Semver\Semver;

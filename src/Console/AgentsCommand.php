@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Agent\AgentRegistry;
+use Gradus\Agent\AgentRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -36,7 +36,7 @@ final class AgentsCommand extends Command
             ];
         }
         $io->table(['Id', 'Agent', 'Status', 'How to set up'], $rows);
-        $io->writeln('AI usage runs on your own account: Lockstep never sees or stores your credentials.');
+        $io->writeln('AI usage runs on your own account: Gradus never sees or stores your credentials.');
 
         if ($id = $input->getOption('test')) {
             try {

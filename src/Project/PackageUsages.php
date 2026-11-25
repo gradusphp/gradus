@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Project;
+namespace Gradus\Project;
 
 /** Which of the app's files use an installed package: its PSR-4/PSR-0 namespaces and its Laravel facade aliases. Read-only. */
 final class PackageUsages

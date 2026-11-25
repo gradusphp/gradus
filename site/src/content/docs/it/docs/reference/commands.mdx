@@ -1,6 +1,6 @@
 ---
 title: "Comandi"
-description: "Tutti i comandi e le opzioni della CLI di lockstep: cosa fanno e quando usarli."
+description: "Tutti i comandi e le opzioni della CLI di gradus: cosa fanno e quando usarli."
 sidebar:
   order: 1
 ---
@@ -18,7 +18,7 @@ Prepara una copia di lavoro di un progetto per l'upgrade (il progetto viene solo
 > **Quando usarla:** Si parte da qui su un progetto nuovo. Il progetto viene solo letto: tutto avviene nella copia.
 
 ```bash
-lockstep init [project] [options]
+gradus init [project] [options]
 ```
 
 **Argomenti**
@@ -47,7 +47,7 @@ Controlla che una copia sia pronta per l'upgrade: git, lock, binari PHP, .env (m
 > **Quando usarla:** Prima di un upgrade, e ogni volta che qualcosa fallisce per motivi che sembrano di ambiente: un binario PHP, un'estensione, il database.
 
 ```bash
-lockstep doctor [path] [options]
+gradus doctor [path] [options]
 ```
 
 **Argomenti**
@@ -61,7 +61,7 @@ lockstep doctor [path] [options]
 | `--target-php=…` | Versione PHP finale, se non la più recente supportata dal Laravel di arrivo |
 | `--php-binary=…` | Binario PHP per una versione: --php-binary=8.5=/usr/bin/php8.5 (ripetibile) |
 | `--agent=…` | Controlla anche questo agente (claude, codex, gemini, opencode) |
-| `--baseline-dir=…` | Baseline da controllare. Predefinita: &lt;path&gt;/.lockstep/baseline |
+| `--baseline-dir=…` | Baseline da controllare. Predefinita: &lt;path&gt;/.gradus/baseline |
 | `--no-app` | Non avvia l'app (salta i controlli di database e migrazioni) |
 | `--json` | Output leggibile dalle macchine |
 | `--install-php` | Installa le versioni di PHP e le estensioni mancanti senza chiedere (altrimenti doctor chiede, in un terminale) |
@@ -76,7 +76,7 @@ Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo
 > **Quando usarla:** Quando doctor o init trovano mancante una versione di PHP o un'estensione (in un terminale lo propongono loro stessi). --for installa in una volta tutto ciò che serve al piano di una copia.
 
 ```bash
-lockstep php:install [versions] [options]
+gradus php:install [versions] [options]
 ```
 
 **Argomenti**
@@ -103,7 +103,7 @@ Analizza un progetto Laravel (sola lettura): piano di upgrade, compatibilità de
 > **Quando usarla:** Lancialo prima di fare un preventivo o pianificare il lavoro. Sola lettura, sicuro su qualsiasi copia.
 
 ```bash
-lockstep audit [path] [options]
+gradus audit [path] [options]
 ```
 
 **Argomenti**
@@ -138,7 +138,7 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 Applica il piano di upgrade su un nuovo branch git, un commit per modifica, verificando test e baseline dopo ogni passo
 
 ```bash
-lockstep upgrade [path] [options]
+gradus upgrade [path] [options]
 ```
 
 **Argomenti**
@@ -157,11 +157,11 @@ lockstep upgrade [path] [options]
 | `--allow-insecure-intermediate` | Si ferma su ogni major di Laravel, anche quelle che Composer blocca per vulnerabilità note (le installa con --no-security-blocking; solo in sandbox)<br/>**Quando usarla:** Su un'app grande, se vuoi verificare ogni major da sola. Solo in sandbox: uno stato intermedio non va mai in produzione. |
 | `--php-binary=…` | Binario PHP per una versione, quando non viene trovato: --php-binary=8.5=/usr/bin/php8.5 (ripetibile) |
 | `--composer=…` | Percorso di Composer. Predefinito: composer nel PATH |
-| `--branch=…` | Branch da creare. Predefinito: lockstep/laravel-&lt;arrivo&gt; |
-| `--baseline-dir=…` | Baseline con cui verificare. Predefinita: &lt;path&gt;/.lockstep/baseline |
+| `--branch=…` | Branch da creare. Predefinito: gradus/laravel-&lt;arrivo&gt; |
+| `--baseline-dir=…` | Baseline con cui verificare. Predefinita: &lt;path&gt;/.gradus/baseline |
 | `--skip-tests` | Non esegue i test dell'app (la baseline verifica comunque ogni passo) |
 | `--test-db-is-disposable` | Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env<br/>**Quando usarla:** Solo quando il .env punta a un database che puoi perdere: i test con RefreshDatabase lo svuotano. |
-| `--keep-test-user` | Tiene l'utente di test di Lockstep dopo un upgrade riuscito (predefinito: viene rimosso) |
+| `--keep-test-user` | Tiene l'utente di test di Gradus dopo un upgrade riuscito (predefinito: viene rimosso) |
 | `--agent=…` | Il tuo agente (claude, codex, gemini, opencode) corregge ciò che le regole non sanno fare: migrazioni note e ciò che si rompe dopo un passo. Usa il tuo piano o la tua chiave API; ogni correzione viene verificata<br/>**Quando usarla:** Usala sulla maggior parte delle app reali: le regole fanno la parte meccanica, l'agente quella specifica del tuo codice. Senza, l'esecuzione si ferma dove il codice va cambiato e lo correggi a mano. |
 | `--agent-attempts=…` | Tentativi massimi dell'agente per passo (predefinito: `10`) |
 | `--agent-patience=…` | Tentativi di fila dell'agente senza progressi (meno problemi, nessuno nuovo) prima di fermarsi (predefinito: `2`)<br/>**Quando usarla:** Alzala per un'app con molte rotture indipendenti; abbassala per risparmiare l'uso del tuo piano. |
@@ -178,7 +178,7 @@ Verifica una modifica fatta altrove (una pull request di Laravel Shift, il branc
 > **Quando usarla:** Quando l'upgrade l'ha fatto qualcun altro (Laravel Shift, un collega, un composer update a mano) e vuoi gli stessi controlli prima del merge.
 
 ```bash
-lockstep verify [path] [options]
+gradus verify [path] [options]
 ```
 
 **Argomenti**
@@ -193,10 +193,10 @@ lockstep verify [path] [options]
 | `--php-after=…` | PHP su cui gira la modifica. Predefinito: il più basso ammesso dal suo composer.json |
 | `--php-binary=…` | Binario PHP per una versione: --php-binary=8.5=/usr/bin/php8.5 (ripetibile) |
 | `--composer=…` | Percorso di Composer. Predefinito: composer nel PATH |
-| `--baseline-dir=…` | Baseline registrata sulla base. Predefinita: &lt;path&gt;/.lockstep/baseline |
+| `--baseline-dir=…` | Baseline registrata sulla base. Predefinita: &lt;path&gt;/.gradus/baseline |
 | `--skip-tests` | Non esegue i test dell'app |
 | `--test-db-is-disposable` | Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env |
-| `--keep-test-user` | Tiene l'utente di test di Lockstep se verify ha dovuto ricrearlo |
+| `--keep-test-user` | Tiene l'utente di test di Gradus se verify ha dovuto ricrearlo |
 | `-o, --output=…` | Scrive il report anche in Markdown (es. da incollare nella pull request) |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
@@ -208,7 +208,7 @@ Rimuove una copia di lavoro creata da init, e il database che init ha creato per
 > **Quando usarla:** Dopo che il branch dell'upgrade è nel progetto (git fetch dalla copia, indicato alla fine di upgrade). Si rifiuta finché la copia contiene commit, modifiche o stash che il progetto non ha, e chiede sempre prima.
 
 ```bash
-lockstep cleanup [path] [options]
+gradus cleanup [path] [options]
 ```
 
 **Argomenti**
@@ -231,7 +231,7 @@ Registra come si comporta oggi l'app (rotte e risposte GET), per confrontarla do
 > **Quando usarla:** La baseline la registra già init; lancialo tu solo per registrarla di nuovo (dopo aver sistemato i dati, o su staging).
 
 ```bash
-lockstep baseline:record [path] [options]
+gradus baseline:record [path] [options]
 ```
 
 **Argomenti**
@@ -241,17 +241,17 @@ lockstep baseline:record [path] [options]
 | Opzione | Cosa fa |
 |---|---|
 | `--url=…` | URL di base di un'istanza locale o di staging in esecuzione (mai la produzione) |
-| `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.lockstep/baseline |
+| `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.gradus/baseline |
 | `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: `php`) |
 | `--param=…` | Valore per un parametro obbligatorio di una rotta: --param=id=1 (ripetibile) |
 | `--header=…` | Header aggiuntivo per le richieste: --header="Nome: valore" (ripetibile) |
 | `--exclude=…` | Regex aggiuntiva degli URI di rotte da saltare (ripetibile) |
 | `--no-default-excludes` | Non salta per default le rotte di logout, cancellazione e debug |
 | `--login-url=…` | Pagina con il modulo di login, es. /login o /admin. Attiva il login prima di registrare |
-| `--login-user=…` | Username o email di un utente di TEST. La password viene chiesta (nascosta) o letta da $LOCKSTEP_LOGIN_PASSWORD |
+| `--login-user=…` | Username o email di un utente di TEST. La password viene chiesta (nascosta) o letta da $GRADUS_LOGIN_PASSWORD |
 | `--login-user-field=…` | Nome del campo username, se non si riesce a indovinarlo |
 | `--login-password-field=…` | Nome del campo password, se non si riesce a indovinarlo |
-| `--create-test-user` | Crea l'utente di test di Lockstep (lockstep@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
+| `--create-test-user` | Crea l'utente di test di Gradus (gradus@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
 | `--test-user-like=…` | Id dell'utente che l'utente di test copia (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
@@ -263,7 +263,7 @@ Confronta il comportamento attuale dell'app con la baseline registrata. Exit cod
 > **Quando usarla:** Per controllare una copia a mano in qualsiasi momento, per esempio dopo modifiche tue.
 
 ```bash
-lockstep baseline:compare [path] [options]
+gradus baseline:compare [path] [options]
 ```
 
 **Argomenti**
@@ -273,14 +273,14 @@ lockstep baseline:compare [path] [options]
 | Opzione | Cosa fa |
 |---|---|
 | `--url=…` | URL di base di un'istanza locale o di staging in esecuzione (mai la produzione) |
-| `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.lockstep/baseline |
+| `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.gradus/baseline |
 | `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: `php`) |
 | `--param=…` | Valore per un parametro obbligatorio di una rotta: --param=id=1 (ripetibile) |
 | `--header=…` | Header aggiuntivo per le richieste: --header="Nome: valore" (ripetibile) |
 | `--exclude=…` | Regex aggiuntiva degli URI di rotte da saltare (ripetibile) |
 | `--no-default-excludes` | Non salta per default le rotte di logout, cancellazione e debug |
 | `--login-url=…` | Pagina con il modulo di login, es. /login o /admin. Attiva il login prima di registrare |
-| `--login-user=…` | Username o email di un utente di TEST. La password viene chiesta (nascosta) o letta da $LOCKSTEP_LOGIN_PASSWORD |
+| `--login-user=…` | Username o email di un utente di TEST. La password viene chiesta (nascosta) o letta da $GRADUS_LOGIN_PASSWORD |
 | `--login-user-field=…` | Nome del campo username, se non si riesce a indovinarlo |
 | `--login-password-field=…` | Nome del campo password, se non si riesce a indovinarlo |
 | `--json` | Output leggibile dalle macchine (per CI e agenti) |
@@ -295,7 +295,7 @@ Mostra una pagina della copia come la vede l'utente di test della baseline: lo s
 > **Quando usarla:** Per guardare una pagina che cambia dopo un passo, come la vede l'utente di test, senza conoscerne la password.
 
 ```bash
-lockstep page <page> [options]
+gradus page <page> [options]
 ```
 
 **Argomenti**
@@ -311,10 +311,10 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 
 ### `test-user:create`
 
-Ricrea l'utente di test di Lockstep (lockstep@sandbox.invalid), es. per confrontare un upgrade finito con la sua baseline
+Ricrea l'utente di test di Gradus (gradus@sandbox.invalid), es. per confrontare un upgrade finito con la sua baseline
 
 ```bash
-lockstep test-user:create [path] [options]
+gradus test-user:create [path] [options]
 ```
 
 **Argomenti**
@@ -332,10 +332,10 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 
 ### `test-user:remove`
 
-Rimuove l'utente di test di Lockstep (lockstep@sandbox.invalid) e le righe che puntano a lui
+Rimuove l'utente di test di Gradus (gradus@sandbox.invalid) e le righe che puntano a lui
 
 ```bash
-lockstep test-user:remove [path] [options]
+gradus test-user:remove [path] [options]
 ```
 
 **Argomenti**
@@ -352,12 +352,12 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 
 ### `self-update`
 
-Aggiorna Lockstep stesso all'ultima release (o a una precisa con --to), verificandone lo SHA-256; --rollback torna indietro
+Aggiorna Gradus stesso all'ultima release (o a una precisa con --to), verificandone lo SHA-256; --rollback torna indietro
 
-> **Quando usarla:** Lockstep non controlla mai da solo se ci sono aggiornamenti: lancialo quando vuoi una nuova release. La versione precedente viene conservata, quindi --rollback è sempre a un comando di distanza.
+> **Quando usarla:** Gradus non controlla mai da solo se ci sono aggiornamenti: lancialo quando vuoi una nuova release. La versione precedente viene conservata, quindi --rollback è sempre a un comando di distanza.
 
 ```bash
-lockstep self-update [options]
+gradus self-update [options]
 ```
 
 | Opzione | Cosa fa |
@@ -373,7 +373,7 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 Elenca gli agenti AI per il codice trovati su questo computer; a richiesta manda a uno di loro un prompt di prova.
 
 ```bash
-lockstep agents [options]
+gradus agents [options]
 ```
 
 | Opzione | Cosa fa |
@@ -386,10 +386,10 @@ Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi ch
 
 Aggiorna data/versions.json (cicli di vita di Laravel e PHP) da endoflife.date.
 
-> **Quando usarla:** Quando esce una nuova release di Laravel o PHP e i dati di Lockstep sono più vecchi.
+> **Quando usarla:** Quando esce una nuova release di Laravel o PHP e i dati di Gradus sono più vecchi.
 
 ```bash
-lockstep data:sync [options]
+gradus data:sync [options]
 ```
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
@@ -400,12 +400,12 @@ Valgono per ogni comando.
 
 | Opzione | Cosa fa |
 |---|---|
-| `-v` | Elenca anche ogni programma che Lockstep lancia (Composer, PHPUnit, artisan, Rector, il tuo agente), con durata ed exit code. |
+| `-v` | Elenca anche ogni programma che Gradus lancia (Composer, PHPUnit, artisan, Rector, il tuo agente), con durata ed exit code. |
 | `-vv` | Come -v, e ne mostra l'output riga per riga. Mai l'output dell'helper dell'utente di test, che può contenere la sua password. Usalo quando un passo sembra fermo o fallisce senza un motivo chiaro. |
 | `-q, --quiet` | Stampa solo gli errori; nessuna riga di avanzamento. |
 | `-n, --no-interaction` | Non chiede mai: le domande prendono la risposta predefinita, le proposte (installare PHP, eseguire le migration) vengono saltate, a meno che la loro opzione non dica sì (--install-php, --migrate). |
 | `--no-ansi` | Niente colori e niente riga di avanzamento, per i log. |
-| `-h, --help` | Le opzioni di un comando: lockstep upgrade --help. |
-| `-V, --version` | La versione di Lockstep installata. |
+| `-h, --help` | Le opzioni di un comando: gradus upgrade --help. |
+| `-V, --version` | La versione di Gradus installata. |
 
 Mentre un comando lavora, una riga in fondo al terminale dice cosa sta girando, da quanto e, quando si sa, a che punto è (test, Composer, pagine, pacchetti). Viene disegnata solo in un terminale, su stderr: in CI, in una pipe e in `audit -f json` non compare mai.

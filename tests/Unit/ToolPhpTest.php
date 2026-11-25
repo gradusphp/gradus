@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 
 /**
- * Lockstep must itself run on a PHP that still gets security fixes. This test fails 90 days before the PHP that
+ * Gradus must itself run on a PHP that still gets security fixes. This test fails 90 days before the PHP that
  * composer.json requires reaches its end of life (data/versions.json, refreshed by data:sync): the reminder to raise
- * it in composer.json, bin/lockstep, bin/build-phar, the CI matrix and the docs.
+ * it in composer.json, bin/gradus, bin/build-phar, the CI matrix and the docs.
  */
 final class ToolPhpTest extends TestCase
 {
@@ -25,8 +25,8 @@ final class ToolPhpTest extends TestCase
         self::assertGreaterThan(
             new \DateTimeImmutable('+90 days'),
             $until,
-            "PHP {$minimum}, which Lockstep requires, gets security fixes only until {$until->format('Y-m-d')}: raise the requirement.",
+            "PHP {$minimum}, which Gradus requires, gets security fixes only until {$until->format('Y-m-d')}: raise the requirement.",
         );
-        self::assertStringContainsString('PHP_VERSION_ID < ' . str_replace('.', '0', $minimum) . '00', (string) file_get_contents("{$root}/bin/lockstep"));
+        self::assertStringContainsString('PHP_VERSION_ID < ' . str_replace('.', '0', $minimum) . '00', (string) file_get_contents("{$root}/bin/gradus"));
     }
 }

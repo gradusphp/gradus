@@ -1,11 +1,11 @@
 ---
 title: Decisions
-description: When Lockstep pauses to ask, what the options mean, and how to answer in advance.
+description: When Gradus pauses to ask, what the options mean, and how to answer in advance.
 sidebar:
   order: 3
 ---
 
-Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. Lockstep does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why.
+Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. Gradus does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why.
 
 ```text
 Decision needed: intervention/image 2 (no release since May 2022) or its current major
@@ -20,13 +20,13 @@ Options:
       · intervention/image 2 gets no more fixes, and it decodes the images users upload
 
 Recommended: upgrade — security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
-Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade
+Choose with: gradus upgrade --resume --decide=intervention-image=upgrade
 ```
 
 ## Answering
 
 - **In a terminal**, the question is asked right there, the recommended option as default.
-- **With `-n`, in CI or from an agent**, the run pauses and writes the same decision to `.lockstep/decision.json`. Answer with `--decide=<id>=<option>`, several at once when a step has several.
+- **With `-n`, in CI or from an agent**, the run pauses and writes the same decision to `.gradus/decision.json`. Answer with `--decide=<id>=<option>`, several at once when a step has several.
 - **In advance**: `audit` lists the decisions it can foresee, so an unattended run does not stop on them.
 
 Every answer is kept for `--resume`, written in the step's commit ("Decided by the owner"), and listed in the final summary next to what was recommended.

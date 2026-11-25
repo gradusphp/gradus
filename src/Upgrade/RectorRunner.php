@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Runs Rector with the compatibility rules of data/rector.json on a working copy. Rector is installed on first use
- * into the user's cache (~/.cache/lockstep/rector), never into the app or Lockstep's folder; its
+ * into the user's cache (~/.cache/gradus/rector), never into the app or Gradus's folder; its
  * configuration is written to a temporary file, outside the app.
  */
 final class RectorRunner
@@ -75,7 +75,7 @@ final class RectorRunner
         }
         $rector = $this->install($php);
         $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
-        file_put_contents($config, "<?php\n// Written by Lockstep: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
+        file_put_contents($config, "<?php\n// Written by Gradus: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
             . '    ->withPaths(' . var_export($paths, true) . ")\n"
             // No autoload of the app: its autoload "files" would run its own code; the rules here need none.
             // The target PHP, not the app's config.platform.php (the step's lower end): rules about deprecations of a
@@ -152,7 +152,7 @@ final class RectorRunner
                 $config .= "    ->withConfiguredRule({$rule}, [" . implode(', ', $items) . "])\n";
             }
         }
-        // rename_namespace is Lockstep's own rule (PackageNamespaceRule): Rector 2 has none for it.
+        // rename_namespace is Gradus's own rule (PackageNamespaceRule): Rector 2 has none for it.
         if ($classes !== []) {
             $config .= '    ->withConfiguredRule(\\Rector\\Renaming\\Rector\\Name\\RenameClassRector::class, ' . var_export($classes, true) . ")\n";
         }
@@ -165,14 +165,14 @@ final class RectorRunner
     {
         $base = getenv('XDG_CACHE_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.cache' : sys_get_temp_dir());
         $versions = $this->data['rector'] . (isset($this->data['rector_laravel']) ? '-laravel' . $this->data['rector_laravel'] : '');
-        $dir = rtrim($base, '/') . '/lockstep/rector/' . preg_replace('/[^0-9a-z.-]+/i', '_', $versions);
+        $dir = rtrim($base, '/') . '/gradus/rector/' . preg_replace('/[^0-9a-z.-]+/i', '_', $versions);
         $bin = "{$dir}/vendor/bin/rector";
         if (is_file($bin)) {
             return $bin;
         }
         @mkdir($dir, 0755, true);
         if (!is_file("{$dir}/composer.json")) {
-            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'lockstep/rector-cache', 'description' => 'Rector, installed by Lockstep', 'require' => new \stdClass()]) . "\n");
+            file_put_contents("{$dir}/composer.json", json_encode(['name' => 'gradus/rector-cache', 'description' => 'Rector, installed by Gradus', 'require' => new \stdClass()]) . "\n");
         }
         $composer = $this->composer ?? (new ExecutableFinder())->find('composer') ?? throw new UpgradeFailed('Composer not found in PATH: it is needed to install Rector.');
         $packages = ["rector/rector:{$this->data['rector']}", ...(isset($this->data['rector_laravel']) ? ["driftingly/rector-laravel:{$this->data['rector_laravel']}"] : [])];

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 /**
  * Minimal line diff (LCS) for showing what changed in a response body.

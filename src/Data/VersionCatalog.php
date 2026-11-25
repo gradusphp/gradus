@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Data;
+namespace Gradus\Data;
 
 /**
  * Read-only view over data/versions.json: Laravel majors, the PHP versions
@@ -27,21 +27,21 @@ final class VersionCatalog
             ? self::userFile() : self::bundledFile());
     }
 
-    /** Shipped with Lockstep (refreshed with data:sync in a development checkout). */
+    /** Shipped with Gradus (refreshed with data:sync in a development checkout). */
     public static function bundledFile(): string
     {
         return dirname(__DIR__, 2) . '/data/versions.json';
     }
 
     /**
-     * Where data:sync writes when Lockstep's own folder is read-only (the .phar, a global Composer install):
-     * ~/.config/lockstep/versions.json, used while it is newer than the shipped copy.
+     * Where data:sync writes when Gradus's own folder is read-only (the .phar, a global Composer install):
+     * ~/.config/gradus/versions.json, used while it is newer than the shipped copy.
      */
     public static function userFile(): ?string
     {
         $base = getenv('XDG_CONFIG_HOME') ?: ((getenv('HOME') ?: '') !== '' ? getenv('HOME') . '/.config' : null);
 
-        return $base !== null ? "{$base}/lockstep/versions.json" : null;
+        return $base !== null ? "{$base}/gradus/versions.json" : null;
     }
 
     /** Where data:sync should write. */
@@ -65,7 +65,7 @@ final class VersionCatalog
     public static function fromFile(string $path): self
     {
         if (!is_file($path)) {
-            throw new \RuntimeException("Version catalog not found: {$path}. Run `lockstep data:sync`.");
+            throw new \RuntimeException("Version catalog not found: {$path}. Run `gradus data:sync`.");
         }
 
         $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);

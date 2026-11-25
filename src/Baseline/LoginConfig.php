@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 /**
  * How to sign in before recording. Saved with the baseline so that

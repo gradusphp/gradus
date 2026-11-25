@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
 use Symfony\Component\Process\Process;
 
@@ -27,7 +27,7 @@ final class SecurityScanner
             $projectPath,
             timeout: 120,
         );
-        \Lockstep\Console\Activity::run($process, 'Checking known vulnerabilities (composer audit)');
+        \Gradus\Console\Activity::run($process, 'Checking known vulnerabilities (composer audit)');
 
         // composer audit exits non-zero when it finds advisories, so the exit code alone means nothing.
         $data = json_decode($process->getOutput(), true);

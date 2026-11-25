@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\BaselineComparer;
-use Lockstep\Baseline\BaselineRecorder;
-use Lockstep\Baseline\Difference;
-use Lockstep\Baseline\LineDiff;
-use Lockstep\Baseline\ResponseNormalizer;
-use Lockstep\Baseline\Route;
-use Lockstep\Baseline\Snapshot;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\BaselineComparer;
+use Gradus\Baseline\BaselineRecorder;
+use Gradus\Baseline\Difference;
+use Gradus\Baseline\LineDiff;
+use Gradus\Baseline\ResponseNormalizer;
+use Gradus\Baseline\Route;
+use Gradus\Baseline\Snapshot;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -345,25 +345,25 @@ final class BaselineTest extends TestCase
         $old = "<h2>Lista ritiri - Sab 21 Nov 2026</h2>\n<input type=\"date\" value=\"2026-11-21\" min=\"2026-11-22\">\n<td>21/11/2026</td>\n<small> da 402 giorni</small>\n<p>Invoice 2025-03-04, total 120</p>";
         $new = "<h2>Lista ritiri - Dom 22 Nov 2026</h2>\n<input type=\"date\" value=\"2026-11-22\" min=\"2026-11-23\">\n<td>22/11/2026</td>\n<small> da 403 giorni</small>\n<p>Invoice 2025-03-04, total 120</p>";
 
-        self::assertTrue(\Lockstep\Baseline\DateShift::equivalent($old, $new, $then, $now));
-        self::assertFalse(\Lockstep\Baseline\DateShift::equivalent($old, str_replace('total 120', 'total 121', $new), $then, $now), 'other numbers still count');
-        self::assertFalse(\Lockstep\Baseline\DateShift::equivalent($old, str_replace('403 giorni', '404 giorni', $new), $then, $now), 'a counter must move by the days elapsed');
-        self::assertFalse(\Lockstep\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
-        self::assertSame('{day} and {day-1}', \Lockstep\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
+        self::assertTrue(\Gradus\Baseline\DateShift::equivalent($old, $new, $then, $now));
+        self::assertFalse(\Gradus\Baseline\DateShift::equivalent($old, str_replace('total 120', 'total 121', $new), $then, $now), 'other numbers still count');
+        self::assertFalse(\Gradus\Baseline\DateShift::equivalent($old, str_replace('403 giorni', '404 giorni', $new), $then, $now), 'a counter must move by the days elapsed');
+        self::assertFalse(\Gradus\Baseline\DateShift::equivalent($old, $old, $then, $then), 'same day: nothing to shift');
+        self::assertSame('{day} and {day-1}', \Gradus\Baseline\DateShift::maskDays('November 21, 2026 and 20.11.2026', $then));
 
         // A week's or month's first day, derived from today, moves with it too (a new week began in between).
         $weekThen = new \DateTimeImmutable('2026-11-21T10:00:00Z');
         $weekNow = new \DateTimeImmutable('2026-11-23T10:00:00Z');
-        self::assertTrue(\Lockstep\Baseline\DateShift::equivalent('<input id="defaultWeekStart" value="2026-11-16" /> from 2026-11-01', '<input id="defaultWeekStart" value="2026-11-23" /> from 2026-11-01', $weekThen, $weekNow));
+        self::assertTrue(\Gradus\Baseline\DateShift::equivalent('<input id="defaultWeekStart" value="2026-11-16" /> from 2026-11-01', '<input id="defaultWeekStart" value="2026-11-23" /> from 2026-11-01', $weekThen, $weekNow));
 
-        self::assertTrue(\Lockstep\Baseline\DateShift::equivalent("Dal 16/11/2026\nal 22/11/2026", "Dal 23/11/2026\nal 29/11/2026", $weekThen, $weekNow), 'this week, Monday to Sunday');
+        self::assertTrue(\Gradus\Baseline\DateShift::equivalent("Dal 16/11/2026\nal 22/11/2026", "Dal 23/11/2026\nal 29/11/2026", $weekThen, $weekNow), 'this week, Monday to Sunday');
 
         // Dates computed from today move with it; fixed dates stay.
         $o = "dataDal: '2026-08-21', dataAl: '2026-12-21', fattura 2025-03-04, scade 20/12/2026";
         $n = "dataDal: '2026-08-22', dataAl: '2026-12-22', fattura 2025-03-04, scade 21/12/2026";
-        self::assertTrue(\Lockstep\Baseline\DateShift::equivalent($o, $n, $then, $now));
-        self::assertFalse(\Lockstep\Baseline\DateShift::equivalent($o, str_replace('2025-03-04', '2025-03-06', $n), $then, $now), 'a date that moved by other than the days elapsed is a change');
-        self::assertFalse(\Lockstep\Baseline\DateShift::equivalent($o, str_replace('2026-08-22', '2026-08-25', $n), $then, $now), 'only by the days elapsed');
+        self::assertTrue(\Gradus\Baseline\DateShift::equivalent($o, $n, $then, $now));
+        self::assertFalse(\Gradus\Baseline\DateShift::equivalent($o, str_replace('2025-03-04', '2025-03-06', $n), $then, $now), 'a date that moved by other than the days elapsed is a change');
+        self::assertFalse(\Gradus\Baseline\DateShift::equivalent($o, str_replace('2026-08-22', '2026-08-25', $n), $then, $now), 'only by the days elapsed');
     }
 
     public function testAGetThatCreatesARecordOnEveryVisitIsLeftOut(): void

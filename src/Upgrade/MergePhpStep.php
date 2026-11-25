@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * A PHP step that cannot be done on its own: on the current Laravel major, every set of dependencies that runs on the

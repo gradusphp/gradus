@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\UpgradeFailed;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -64,12 +64,12 @@ final class DatabaseCopy
         $file = tempnam(sys_get_temp_dir(), 'lu-dump-');
         try {
             $export = new Process([$dump, ...$connection, '--single-transaction', '--routines', '--triggers', '--no-tablespaces', "--result-file={$file}", $source], null, $secret, null, 3600);
-            \Lockstep\Console\Activity::run($export, "Exporting the database {$source}");
+            \Gradus\Console\Activity::run($export, "Exporting the database {$source}");
             if (!$export->isSuccessful()) {
                 throw new UpgradeFailed("The project's database could not be read: " . trim($export->getErrorOutput()));
             }
             $import = new Process([$client, ...$connection, $name], null, $secret, fopen($file, 'r'), 3600);
-            \Lockstep\Console\Activity::run($import, "Loading it into {$name}");
+            \Gradus\Console\Activity::run($import, "Loading it into {$name}");
             if (!$import->isSuccessful()) {
                 throw new UpgradeFailed("The copy could not be written to {$name}: " . trim($import->getErrorOutput()));
             }

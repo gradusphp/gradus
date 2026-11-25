@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
-use Lockstep\Upgrade\StepContext;
+use Gradus\Upgrade\StepContext;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 

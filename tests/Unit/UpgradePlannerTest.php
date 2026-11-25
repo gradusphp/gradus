@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Audit\UpgradePlanner;
-use Lockstep\Audit\UpgradeStep;
-use Lockstep\Data\VersionCatalog;
+use Gradus\Audit\UpgradePlanner;
+use Gradus\Audit\UpgradeStep;
+use Gradus\Data\VersionCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradePlannerTest extends TestCase

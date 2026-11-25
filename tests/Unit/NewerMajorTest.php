@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\UpgradeRunner;
+use Gradus\Upgrade\UpgradeRunner;
 use PHPUnit\Framework\TestCase;
 
 final class NewerMajorTest extends TestCase

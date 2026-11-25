@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
 use Symfony\Component\Console\Application as SymfonyApplication;
 use Symfony\Component\Console\Command\Command;
@@ -16,7 +16,8 @@ final class Application extends SymfonyApplication
 
     public function __construct()
     {
-        parent::__construct('lockstep', self::VERSION);
+        parent::__construct('gradus', self::VERSION);
+        \Gradus\Setup\WorkingCopies::migrateLegacyConfig();
 
         $this->addCommands([
             new AuditCommand(),

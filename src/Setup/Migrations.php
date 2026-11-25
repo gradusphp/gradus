@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\ShellResult;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\ShellResult;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 

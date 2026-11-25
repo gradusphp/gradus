@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * The app's own log (storage/logs/*.log): what it wrote while being verified explains a broken page

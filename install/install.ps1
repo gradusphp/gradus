@@ -1,26 +1,26 @@
-# Lockstep installer for Windows (PowerShell 5.1+).
+# Gradus installer for Windows (PowerShell 5.1+).
 #
-#   irm https://lockstep.tech/install.ps1 | iex
+#   irm https://getgradus.dev/install.ps1 | iex
 #
-# Downloads lockstep.phar from the latest GitHub release, checks it against its published SHA-256, and installs it in
-# %LOCALAPPDATA%\Lockstep with a `lockstep` command on your user PATH (no administrator rights). If PHP 8.3+, git or
+# Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it in
+# %LOCALAPPDATA%\Gradus with a `gradus` command on your user PATH (no administrator rights). If PHP 8.3+, git or
 # Composer are missing it says how to install them (winget for PHP and git, getcomposer.org for Composer), and can do it
 # for you after asking.
 #
-# Options (environment variables): LOCKSTEP_VERSION, LOCKSTEP_INSTALL_DIR, LOCKSTEP_DOWNLOAD_URL, LOCKSTEP_YES=1.
+# Options (environment variables): GRADUS_VERSION, GRADUS_INSTALL_DIR, GRADUS_DOWNLOAD_URL, GRADUS_YES=1.
 $ErrorActionPreference = 'Stop'
 
-$Repo = if ($env:LOCKSTEP_REPO) { $env:LOCKSTEP_REPO } else { 'lockstep-php/lockstep' }
-$Version = if ($env:LOCKSTEP_VERSION) { $env:LOCKSTEP_VERSION } else { 'latest' }
-$InstallDir = if ($env:LOCKSTEP_INSTALL_DIR) { $env:LOCKSTEP_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Lockstep' }
-$Base = if ($env:LOCKSTEP_DOWNLOAD_URL) { $env:LOCKSTEP_DOWNLOAD_URL }
+$Repo = if ($env:GRADUS_REPO) { $env:GRADUS_REPO } else { 'gradusphp/gradus' }
+$Version = if ($env:GRADUS_VERSION) { $env:GRADUS_VERSION } else { 'latest' }
+$InstallDir = if ($env:GRADUS_INSTALL_DIR) { $env:GRADUS_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Gradus' }
+$Base = if ($env:GRADUS_DOWNLOAD_URL) { $env:GRADUS_DOWNLOAD_URL }
         elseif ($Version -eq 'latest') { "https://github.com/$Repo/releases/latest/download" }
         else { "https://github.com/$Repo/releases/download/$Version" }
 
-function Fail($message) { Write-Host "lockstep install: $message" -ForegroundColor Red; exit 1 }
+function Fail($message) { Write-Host "gradus install: $message" -ForegroundColor Red; exit 1 }
 
 function Ask($question) {
-  if ($env:LOCKSTEP_YES -eq '1') { return $true }
+  if ($env:GRADUS_YES -eq '1') { return $true }
   try { $answer = Read-Host "$question [y/N]" } catch { return $false }
   return $answer -match '^(y|yes|s|si)$'
 }
@@ -46,14 +46,14 @@ function Ensure($name, $wingetId, $check) {
       Fail "$name is still not found after the installation: open a new terminal and run this installer again."
     }
   }
-  Fail "install $name, then run this installer again (see https://lockstep.tech/docs/start/requirements/)."
+  Fail "install $name, then run this installer again (see https://getgradus.dev/docs/start/requirements/)."
 }
 
-Write-Host 'Lockstep installer'
+Write-Host 'Gradus installer'
 Ensure 'PHP 8.3 or newer' 'PHP.PHP.8.4' { php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' }
 Ensure 'git' 'Git.Git' { git --version }
 if (-not (Test-Command { composer --version })) {
-  # Composer has no winget package: its official composer.phar, checked against its published SHA-256, next to lockstep.
+  # Composer has no winget package: its official composer.phar, checked against its published SHA-256, next to gradus.
   Write-Host ''
   Write-Host 'Composer is needed and was not found.'
   if (-not (Ask "Download Composer (getcomposer.org) into $InstallDir?")) { Fail 'install Composer (https://getcomposer.org/download/), then run this installer again.' }
@@ -72,21 +72,21 @@ foreach ($ext in 'phar', 'mbstring', 'openssl') {
   }
 }
 
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("lockstep-" + [Guid]::NewGuid())
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("gradus-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
-  Write-Host "Downloading lockstep.phar ($Version)..."
+  Write-Host "Downloading gradus.phar ($Version)..."
   $ProgressPreference = 'SilentlyContinue'
-  Invoke-WebRequest "$Base/lockstep.phar" -OutFile "$tmp\lockstep.phar" -UseBasicParsing
-  Invoke-WebRequest "$Base/lockstep.phar.sha256" -OutFile "$tmp\lockstep.phar.sha256" -UseBasicParsing
-  $expected = ((Get-Content "$tmp\lockstep.phar.sha256" -Raw) -split '\s+')[0].ToLower()
-  $actual = (Get-FileHash "$tmp\lockstep.phar" -Algorithm SHA256).Hash.ToLower()
+  Invoke-WebRequest "$Base/gradus.phar" -OutFile "$tmp\gradus.phar" -UseBasicParsing
+  Invoke-WebRequest "$Base/gradus.phar.sha256" -OutFile "$tmp\gradus.phar.sha256" -UseBasicParsing
+  $expected = ((Get-Content "$tmp\gradus.phar.sha256" -Raw) -split '\s+')[0].ToLower()
+  $actual = (Get-FileHash "$tmp\gradus.phar" -Algorithm SHA256).Hash.ToLower()
   if (-not $expected -or $expected -ne $actual) { Fail 'the download does not match its published SHA-256: not installed.' }
   Write-Host 'Checksum verified.'
 
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  Move-Item -Force "$tmp\lockstep.phar" "$InstallDir\lockstep.phar"
-  Set-Content -Path "$InstallDir\lockstep.cmd" -Encoding ASCII -Value "@php `"%~dp0lockstep.phar`" %*"
+  Move-Item -Force "$tmp\gradus.phar" "$InstallDir\gradus.phar"
+  Set-Content -Path "$InstallDir\gradus.cmd" -Encoding ASCII -Value "@php `"%~dp0gradus.phar`" %*"
 } finally {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
@@ -98,8 +98,8 @@ if (-not (($userPath -split ';') -contains $InstallDir)) {
   Write-Host "Added $InstallDir to your user PATH (new terminals pick it up)."
 }
 
-& "$InstallDir\lockstep.cmd" --version
-if ($LASTEXITCODE -ne 0) { Fail "lockstep was installed in $InstallDir but does not run: see the error above." }
+& "$InstallDir\gradus.cmd" --version
+if ($LASTEXITCODE -ne 0) { Fail "gradus was installed in $InstallDir but does not run: see the error above." }
 Write-Host ''
-Write-Host 'Next: lockstep init C:\path\to\your\app --copy-database --php=8.1'
-Write-Host 'Guide: https://lockstep.tech/docs/start/first-upgrade/'
+Write-Host 'Next: gradus init C:\path\to\your\app --copy-database --php=8.1'
+Write-Host 'Guide: https://getgradus.dev/docs/start/first-upgrade/'

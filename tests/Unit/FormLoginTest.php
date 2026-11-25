@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Baseline\FormLogin;
-use Lockstep\Baseline\LoginConfig;
-use Lockstep\Baseline\LoginFailed;
+use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LoginConfig;
+use Gradus\Baseline\LoginFailed;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -29,7 +29,7 @@ final class FormLoginTest extends TestCase
             return new \Symfony\Component\HttpClient\Response\MockResponse(str_ends_with($url, '/home') ? '<h1>Home</h1>' : $page, ['http_code' => 200, 'response_headers' => ['content-type: text/html']]);
         });
 
-        (new \Lockstep\Baseline\FormLogin($http))->login('http://app.test', new \Lockstep\Baseline\LoginConfig('/login', 'test@example.com'), 'secret');
+        (new \Gradus\Baseline\FormLogin($http))->login('http://app.test', new \Gradus\Baseline\LoginConfig('/login', 'test@example.com'), 'secret');
 
         self::assertSame('test@example.com', $posted['email'] ?? null);
         self::assertSame('secret', $posted['password'] ?? null);

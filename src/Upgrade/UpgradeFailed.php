@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /** The upgrade stopped: the branch keeps every commit made so far, and the message says why. */
 class UpgradeFailed extends \RuntimeException

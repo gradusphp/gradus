@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Doctor\Doctor;
-use Lockstep\Setup\InstallPlan;
-use Lockstep\Setup\PhpInstaller;
+use Gradus\Data\VersionCatalog;
+use Gradus\Doctor\Doctor;
+use Gradus\Setup\InstallPlan;
+use Gradus\Setup\PhpInstaller;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -50,14 +50,14 @@ final class PhpInstallCommand extends Command
         $known = VersionCatalog::default()->phpVersions();
         foreach ($versions as $v) {
             if (!in_array($v, $known, true)) {
-                $io->error("PHP {$v} is not a released version Lockstep knows (" . implode(', ', $known) . '). Refresh the list with data:sync if it is new.');
+                $io->error("PHP {$v} is not a released version Gradus knows (" . implode(', ', $known) . '). Refresh the list with data:sync if it is new.');
 
                 return self::INVALID;
             }
         }
         $extensions = [];
         if ($input->getOption('for') !== null) {
-            \Lockstep\Setup\WorkingCopies::redirect($input, $output, 'for', option: true);
+            \Gradus\Setup\WorkingCopies::redirect($input, $output, 'for', option: true);
         }
         if (($for = $input->getOption('for')) !== null) {
             if (!is_file("{$for}/composer.json")) {

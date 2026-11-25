@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\UpgradeFailed;
 use Symfony\Component\Process\Process;
 
 /**
@@ -37,13 +37,13 @@ final class CopyCleanup
     {
         $entry = WorkingCopies::entry($this->copy);
         if ($entry === null || !is_dir("{$this->copy}/.git")) {
-            throw new UpgradeFailed("{$this->copy} is not a working copy made by lockstep init: cleanup only removes those.");
+            throw new UpgradeFailed("{$this->copy} is not a working copy made by gradus init: cleanup only removes those.");
         }
         $this->source = is_string($entry['source'] ?? null) && is_dir($entry['source'] . '/.git') ? (string) $entry['source'] : null;
         self::assertRemovable($this->copy, $this->source);
 
         $git = fn (array $args, string $dir) => $this->shell->run(['git', ...$args], $dir, 60);
-        // Tracked changes and new files git would add (ignored ones, .env and .lockstep/, are the copy's own).
+        // Tracked changes and new files git would add (ignored ones, .env and .gradus/, are the copy's own).
         $status = $git(['status', '--porcelain', '--untracked-files=normal'], $this->copy)->output;
         $this->uncommitted = array_values(array_filter(array_map(static fn (string $l) => trim(substr($l, 3)), explode("\n", rtrim($status)))));
         $this->stashed = trim($git(['stash', 'list'], $this->copy)->output) !== '';
@@ -89,7 +89,7 @@ final class CopyCleanup
             null,
             120,
         );
-        \Lockstep\Console\Activity::run($process, "Dropping the database {$this->database}", private: true);
+        \Gradus\Console\Activity::run($process, "Dropping the database {$this->database}", private: true);
         if (!$process->isSuccessful()) {
             throw new UpgradeFailed("The database {$this->database} could not be dropped: " . trim($process->getErrorOutput()));
         }
@@ -108,11 +108,11 @@ final class CopyCleanup
     {
         $real = realpath($copy);
         $home = realpath((string) (getenv('HOME') ?: getenv('USERPROFILE') ?: '')) ?: null;
-        if ($real === false || !is_file("{$real}/.lockstep/copy.json")
+        if ($real === false || !is_file("{$real}/.gradus/copy.json")
             || substr_count(trim(str_replace('\\', '/', $real), '/'), '/') < 1
             || $real === $home
             || ($source !== null && (realpath($source) === $real || str_starts_with((realpath($source) ?: $source) . '/', $real . '/')))) {
-            throw new UpgradeFailed("Refusing to remove {$copy}: it is not a working copy made by lockstep init, or it holds the project.");
+            throw new UpgradeFailed("Refusing to remove {$copy}: it is not a working copy made by gradus init, or it holds the project.");
         }
     }
 

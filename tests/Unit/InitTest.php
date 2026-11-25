@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Baseline\Route;
-use Lockstep\Setup\CopyEnvironment;
-use Lockstep\Setup\RouteParameters;
+use Gradus\Baseline\Route;
+use Gradus\Setup\CopyEnvironment;
+use Gradus\Setup\RouteParameters;
 use PHPUnit\Framework\TestCase;
 
 final class InitTest extends TestCase

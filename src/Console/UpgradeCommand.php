@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Agent\AgentRegistry;
-use Lockstep\Audit\PackageCompatibility;
-use Lockstep\Audit\SecureReleaseChecker;
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Upgrade\CopyLock;
-use Lockstep\Upgrade\Decision\NeedsDecision;
-use Lockstep\Upgrade\UpgradeFailed;
-use Lockstep\Upgrade\UpgradeOptions;
-use Lockstep\Upgrade\UpgradeRunner;
+use Gradus\Agent\AgentRegistry;
+use Gradus\Audit\PackageCompatibility;
+use Gradus\Audit\SecureReleaseChecker;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\TestUser;
+use Gradus\Data\VersionCatalog;
+use Gradus\Upgrade\CopyLock;
+use Gradus\Upgrade\Decision\NeedsDecision;
+use Gradus\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\UpgradeOptions;
+use Gradus\Upgrade\UpgradeRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -41,11 +41,11 @@ final class UpgradeCommand extends Command
             ->addOption('allow-insecure-intermediate', null, InputOption::VALUE_NONE, 'Stop on every Laravel major, even those Composer blocks for known vulnerabilities (installs them with --no-security-blocking; sandbox only)')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version, when it cannot be found: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
-            ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: lockstep/laravel-<target>')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.lockstep/baseline')
+            ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch to create. Default: gradus/laravel-<target>')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to verify against. Default: <path>/.gradus/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
-            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Lockstep\'s test user after a successful upgrade (default: removed)')
+            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Gradus\'s test user after a successful upgrade (default: removed)')
             ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified')
             ->addOption('agent-attempts', null, InputOption::VALUE_REQUIRED, 'Agent attempts per step at most', '10')
             ->addOption('agent-patience', null, InputOption::VALUE_REQUIRED, 'Agent attempts in a row without progress (fewer problems, none new) before stopping', '2')
@@ -56,7 +56,7 @@ final class UpgradeCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
 
         $binaries = [];
@@ -100,13 +100,13 @@ final class UpgradeCommand extends Command
         }
 
         $path = (string) $input->getArgument('path');
-        if (is_dir($path) && !\Lockstep\Setup\WorkingCopies::isCopy($path) && !$input->getOption('dry-run')) {
+        if (is_dir($path) && !\Gradus\Setup\WorkingCopies::isCopy($path) && !$input->getOption('dry-run')) {
             $real = rtrim((string) realpath($path), '/');
-            $io->error("{$real} is not a working copy made by lockstep init. Lockstep never upgrades a project in place: make a copy first, with lockstep init {$real}. (A copy you prepared yourself counts once its baseline is recorded: lockstep baseline:record.)");
+            $io->error("{$real} is not a working copy made by gradus init. Gradus never upgrades a project in place: make a copy first, with gradus init {$real}. (A copy you prepared yourself counts once its baseline is recorded: gradus baseline:record.)");
 
             return self::INVALID;
         }
-        $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep/baseline';
+        $baselineDir = $input->getOption('baseline-dir') ?? rtrim((string) (realpath($path) ?: $path), '/') . '/.gradus/baseline';
 
         $scope = (string) $input->getOption('baseline');
         if (!in_array($scope, ['full', 'status'], true)) {
@@ -126,13 +126,13 @@ final class UpgradeCommand extends Command
         }
 
         $lock = new CopyLock($path);
-        @unlink(rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep/decision.json');
+        @unlink(rtrim((string) (realpath($path) ?: $path), '/') . '/.gradus/decision.json');
         try {
             if (is_dir($path)) {
                 $lock->acquire();
             }
             $password = $this->loginPassword($baselineDir, $input, $io);
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
             $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);
 
             return $runner->run(new UpgradeOptions(
@@ -165,11 +165,11 @@ final class UpgradeCommand extends Command
             // Not an error: the owner's choice. Shown as text, not squeezed into an error block.
             $io->warning('Upgrade paused: a decision is needed (the branch keeps every commit made so far).');
             $io->writeln($e->getMessage());
-            $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.lockstep';
+            $dir = rtrim((string) (realpath($path) ?: $path), '/') . '/.gradus';
             @mkdir($dir, 0700, true);
             @file_put_contents("{$dir}/decision.json", json_encode(array_map(static fn ($d) => $d->toArray(), $e->decisions), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
             $io->newLine();
-            $io->writeln('The same decision, for scripts and agents: .lockstep/decision.json');
+            $io->writeln('The same decision, for scripts and agents: .gradus/decision.json');
 
             return self::FAILURE;
         } catch (UpgradeFailed $e) {
@@ -178,7 +178,7 @@ final class UpgradeCommand extends Command
                 $io->writeln($e->details);
             }
             $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
-            $io->writeln('<fg=gray>To give up on this copy instead: lockstep cleanup --discard-upgrade (it asks you to type the folder name; the project is not touched).</>');
+            $io->writeln('<fg=gray>To give up on this copy instead: gradus cleanup --discard-upgrade (it asks you to type the folder name; the project is not touched).</>');
 
             return self::FAILURE;
         } catch (\InvalidArgumentException | \RuntimeException $e) {

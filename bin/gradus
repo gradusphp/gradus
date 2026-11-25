@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 // Keep in step with composer.json's require.php; ToolPhpTest fails when that PHP nears its end of life.
 if (PHP_VERSION_ID < 80300) {
-    fwrite(STDERR, 'Lockstep needs PHP 8.3 or newer to run (this is PHP ' . PHP_VERSION . '). The apps it upgrades can be on older PHP versions.' . PHP_EOL);
+    fwrite(STDERR, 'Gradus needs PHP 8.3 or newer to run (this is PHP ' . PHP_VERSION . '). The apps it upgrades can be on older PHP versions.' . PHP_EOL);
     exit(1);
 }
 
@@ -16,4 +16,4 @@ foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php
     }
 }
 
-exit((new Lockstep\Console\Application())->run());
+exit((new Gradus\Console\Application())->run());

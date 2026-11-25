@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\Breakage;
+use Gradus\Upgrade\Breakage;
 use PHPUnit\Framework\TestCase;
 
 final class BreakageTest extends TestCase

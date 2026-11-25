@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Replaces the running lockstep.phar with another release from GitHub: the latest, or a named one. The download is
+ * Replaces the running gradus.phar with another release from GitHub: the latest, or a named one. The download is
  * checked against the release's SHA-256 and run once (`--version`) before it takes the old file's place, and the old
- * file is kept for a rollback. Lockstep never checks for updates on its own: only this command goes online for it.
+ * file is kept for a rollback. Gradus never checks for updates on its own: only this command goes online for it.
  */
 final class SelfUpdater
 {
-    public const DEFAULT_REPO = 'lockstep-php/lockstep';
+    public const DEFAULT_REPO = 'gradusphp/gradus';
 
     private HttpClientInterface $http;
 
@@ -23,12 +23,12 @@ final class SelfUpdater
         private readonly ?string $downloadBase = null,
         ?HttpClientInterface $http = null,
     ) {
-        $this->http = $http ?? HttpClient::create(['timeout' => 120, 'headers' => ['User-Agent' => 'lockstep-self-update']]);
+        $this->http = $http ?? HttpClient::create(['timeout' => 120, 'headers' => ['User-Agent' => 'gradus-self-update']]);
     }
 
     public static function fromEnvironment(): self
     {
-        return new self(getenv('LOCKSTEP_REPO') ?: self::DEFAULT_REPO, getenv('LOCKSTEP_DOWNLOAD_URL') ?: null);
+        return new self(getenv('GRADUS_REPO') ?: self::DEFAULT_REPO, getenv('GRADUS_DOWNLOAD_URL') ?: null);
     }
 
     /** The newest published release, without the leading v (0.2.0). */
@@ -47,7 +47,7 @@ final class SelfUpdater
         return version_compare((string) $clean($candidate), (string) $clean($current), '>');
     }
 
-    /** Where a release's files are: the release on GitHub, or LOCKSTEP_DOWNLOAD_URL (mirrors, testing). */
+    /** Where a release's files are: the release on GitHub, or GRADUS_DOWNLOAD_URL (mirrors, testing). */
     public function baseUrl(?string $version): string
     {
         if ($this->downloadBase !== null) {
@@ -66,10 +66,10 @@ final class SelfUpdater
     public function download(?string $version, string $target): string
     {
         $base = $this->baseUrl($version);
-        $tmp = dirname($target) . '/.lockstep-update-' . getmypid() . '.phar';
+        $tmp = dirname($target) . '/.gradus-update-' . getmypid() . '.phar';
         try {
-            file_put_contents($tmp, $this->fetch("{$base}/lockstep.phar"));
-            $expected = strtolower(strtok(trim($this->fetch("{$base}/lockstep.phar.sha256")), " \t") ?: '');
+            file_put_contents($tmp, $this->fetch("{$base}/gradus.phar"));
+            $expected = strtolower(strtok(trim($this->fetch("{$base}/gradus.phar.sha256")), " \t") ?: '');
             if (!preg_match('/^[0-9a-f]{64}$/', $expected)) {
                 throw new \RuntimeException("The checksum file at {$base} is not a SHA-256.");
             }
@@ -95,7 +95,7 @@ final class SelfUpdater
         chmod($verified, 0755);
         if (!@rename($verified, $target)) {
             @unlink($verified);
-            throw new \RuntimeException("Could not replace {$target}" . (PHP_OS_FAMILY === 'Windows' ? ' (on Windows, close other Lockstep windows and try again)' : '') . ': nothing was changed.');
+            throw new \RuntimeException("Could not replace {$target}" . (PHP_OS_FAMILY === 'Windows' ? ' (on Windows, close other Gradus windows and try again)' : '') . ': nothing was changed.');
         }
     }
 
@@ -104,7 +104,7 @@ final class SelfUpdater
     {
         $base = getenv('XDG_CACHE_HOME') ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : (getenv('LOCALAPPDATA') ?: sys_get_temp_dir()));
 
-        return $base . '/lockstep/previous.phar';
+        return $base . '/gradus/previous.phar';
     }
 
     private function fetch(string $url): string

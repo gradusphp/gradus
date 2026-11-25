@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Report;
+namespace Gradus\Report;
 
-use Lockstep\Audit\AuditResult;
-use Lockstep\Estimate\Estimate;
+use Gradus\Audit\AuditResult;
+use Gradus\Estimate\Estimate;
 
-/** Stable machine-readable output: for CI, dashboards and AI agents driving Lockstep. */
+/** Stable machine-readable output: for CI, dashboards and AI agents driving Gradus. */
 final class JsonReport
 {
     public const SCHEMA_VERSION = 1;

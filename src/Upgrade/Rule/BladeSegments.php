@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
 /**
  * The PHP inside a Blade template, as parseable fragments: @php … @endphp blocks, {{ }} and {!! !!}

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Report\Client;
+namespace Gradus\Report\Client;
 
-use Lockstep\Audit\AuditResult;
-use Lockstep\Audit\PackageVerdict;
-use Lockstep\Audit\RiskAssessment;
-use Lockstep\Audit\SecurityScanner;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Estimate\Estimate;
+use Gradus\Audit\AuditResult;
+use Gradus\Audit\PackageVerdict;
+use Gradus\Audit\RiskAssessment;
+use Gradus\Audit\SecurityScanner;
+use Gradus\Data\VersionCatalog;
+use Gradus\Estimate\Estimate;
 
 /**
  * A report for non-technical readers (the app owner, a manager, a client):

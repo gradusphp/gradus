@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -10,11 +10,11 @@ use Symfony\Component\Console\Terminal;
 use Symfony\Component\Process\Process;
 
 /**
- * Shows that Lockstep is working while nothing else is printed: a spinner line on stderr with what runs, how long it
+ * Shows that Gradus is working while nothing else is printed: a spinner line on stderr with what runs, how long it
  * has run, its percentage when known (PHPUnit, Composer, pages, packages) and the last line the program wrote.
  * Only in a terminal; in a pipe or CI nothing is drawn, and stdout (audit -f json) is never touched.
  *
- * -v also prints each program Lockstep runs, with its duration; -vv streams their output.
+ * -v also prints each program Gradus runs, with its duration; -vv streams their output.
  */
 final class Activity
 {

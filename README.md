@@ -1,4 +1,4 @@
-# Lockstep
+# Gradus PHP
 
 Audit and upgrade legacy Laravel applications **and** their PHP version, one safe step at a time, using the AI coding agent you already have (Claude Code, Codex, Gemini CLI, OpenCode).
 
@@ -6,105 +6,105 @@ Audit and upgrade legacy Laravel applications **and** their PHP version, one saf
 
 ## Why
 
-Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. lockstep plans that path, checks every package against the target, lists known vulnerabilities, and runs each step with a behavioral check before moving on.
+Old Laravel apps are a security problem: Laravel 10 lost security fixes in February 2025, and every major also needs a newer PHP. Upgrading means crossing several majors, raising PHP in the right order, and replacing packages, usually on apps with no real tests. gradus plans that path, checks every package against the target, lists known vulnerabilities, and runs each step with a behavioral check before moving on.
 
 - **Runs locally.** Your code never leaves your machine, except what your own AI agent sends to its provider.
-- **Bring your own agent.** AI work runs on your Claude, ChatGPT or Gemini plan or API key. Lockstep never sees your credentials.
+- **Bring your own agent.** AI work runs on your Claude, ChatGPT or Gemini plan or API key. Gradus never sees your credentials.
 - **Deterministic first.** Composer, Packagist metadata and AST rules do the mechanical work; the agent handles what rules cannot, and its work is verified like any other change.
 
 ## Install
 
-Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: `lockstep php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Lockstep finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**One command (recommended).** It checks PHP 8.3+, git and Composer (offering to install what is missing), downloads `lockstep.phar` from the latest release, verifies its SHA-256 and puts `lockstep` on your PATH, without sudo:
+**One command (recommended).** It checks PHP 8.3+, git and Composer (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
 
 ```bash
-curl -fsSL https://lockstep.tech/install.sh | sh        # macOS, Linux
-irm https://lockstep.tech/install.ps1 | iex             # Windows PowerShell (new; WSL 2 is the tested way)
+curl -fsSL https://getgradus.dev/install.sh | sh        # macOS, Linux
+irm https://getgradus.dev/install.ps1 | iex             # Windows PowerShell (new; WSL 2 is the tested way)
 ```
 
-The scripts are in [`install/`](install/). By hand: download `lockstep.phar` and `lockstep.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `lockstep`. On first run it unpacks itself once into `~/.cache/lockstep/`.
+The scripts are in [`install/`](install/). By hand: download `gradus.phar` and `gradus.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
 
-**Updating.** `lockstep self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Lockstep never checks for updates on its own.
+**Updating.** `gradus self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Gradus never checks for updates on its own.
 
 **From source.**
 
 ```bash
-git clone <repo> lockstep && cd lockstep
+git clone <repo> gradus && cd gradus
 composer install
-bin/lockstep list                        # or build the phar: php -d phar.readonly=0 bin/build-phar
+bin/gradus list                        # or build the phar: php -d phar.readonly=0 bin/build-phar
 ```
 
 ## Quick start
 
-Lockstep works on a **copy** of the app, never on the project you develop in or on a server. `init` makes that copy and only reads the project. Step by step, with what to expect: [docs/first-run.md](docs/first-run.md).
+Gradus works on a **copy** of the app, never on the project you develop in or on a server. `init` makes that copy and only reads the project. Step by step, with what to expect: [docs/first-run.md](docs/first-run.md).
 
 ```bash
 # 1. A working copy: git clone (pushing disabled), a .env with mail/queues/external services off,
 #    a copy of the database, vendor/, a baseline of the pages signed in as a test user, and the checks
-lockstep init ~/code/myapp --copy-database --php=8.1   # --php: the PHP version production runs today; the path defaults to the current folder
+gradus init ~/code/myapp --copy-database --php=8.1   # --php: the PHP version production runs today; the path defaults to the current folder
 
 # 2. What it takes: plan, incompatible packages, vulnerabilities, decisions ahead (read-only)
-lockstep audit ~/code/myapp-upgrade --php=8.1
+gradus audit ~/code/myapp-upgrade --php=8.1
 
 # 3. Upgrade on a new branch, one commit per change, verified after every step
-lockstep upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
+gradus upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
 
 # 4. Paused for a decision, or stopped? Answer, or fix what it reports, then
-lockstep upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
+gradus upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
 
 # 5. Bring the branch into the project (the upgrade exists only in the copy until then), review it, merge it
-cd ~/code/myapp && git fetch ~/code/myapp-upgrade lockstep/laravel-13:lockstep/laravel-13
+cd ~/code/myapp && git fetch ~/code/myapp-upgrade gradus/laravel-13:gradus/laravel-13
 
 # 6. Remove the copy and the database init made for it (refuses while the copy holds work the project lacks)
-lockstep cleanup
+gradus cleanup
 ```
 
-When it finishes, review the branch commit by commit (`.lockstep/review/` has the page diffs to look at), merge it, deploy the code with the new migrations the summary lists, and only then switch the server's PHP. `cleanup` removes the copy only once every branch's last commit is on a branch or tag of the project, nothing is uncommitted and there is no stash; `--discard-upgrade` throws an upgrade away on purpose, after you type the folder name.
+When it finishes, review the branch commit by commit (`.gradus/review/` has the page diffs to look at), merge it, deploy the code with the new migrations the summary lists, and only then switch the server's PHP. `cleanup` removes the copy only once every branch's last commit is on a branch or tag of the project, nothing is uncommitted and there is no stash; `--discard-upgrade` throws an upgrade away on purpose, after you type the folder name.
 
 ## Commands
 
 ```bash
 # A working copy of a project, which is only read (see docs/first-run.md)
-lockstep init /path/to/app --copy-database --php=8.1
+gradus init /path/to/app --copy-database --php=8.1
 
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
-lockstep audit /path/to/app --php=8.3            # --php = what production runs today
-lockstep audit /path/to/app --target=12           # stop at a given Laravel major
-lockstep audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
-lockstep audit /path/to/app -f markdown -o audit.md
-lockstep audit /path/to/app -f json               # for CI and agents
+gradus audit /path/to/app --php=8.3            # --php = what production runs today
+gradus audit /path/to/app --target=12           # stop at a given Laravel major
+gradus audit /path/to/app --target-php=8.4        # end on a supported PHP that is not the newest
+gradus audit /path/to/app -f markdown -o audit.md
+gradus audit /path/to/app -f json               # for CI and agents
 
 # Client report (PDF/HTML): plain language, technical appendix; --estimate adds the hours, --rate the amounts
-lockstep audit /path/to/app -f pdf --lang=it \
+gradus audit /path/to/app -f pdf --lang=it \
     --prepared-by="Your Agency" --client="Client Ltd" --logo=logo.png --rate=50
 
 # Behavioral baseline, on a working copy served locally or on staging (never production)
-lockstep baseline:record /path/to/copy --url=http://myapp.test \
+gradus baseline:record /path/to/copy --url=http://myapp.test \
     --login-url=/login --login-user=test@example.com         # password asked, never saved
-lockstep baseline:record /path/to/copy --url=http://myapp.test \
-    --login-url=/login --create-test-user                    # Lockstep creates its own test user
-lockstep baseline:compare /path/to/copy           # exit code 1 if behavior broke
-lockstep test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
+gradus baseline:record /path/to/copy --url=http://myapp.test \
+    --login-url=/login --create-test-user                    # Gradus creates its own test user
+gradus baseline:compare /path/to/copy           # exit code 1 if behavior broke
+gradus test-user:remove /path/to/copy           # remove it (done automatically after upgrade)
 
 # Is the copy ready to upgrade? Exit code 1 when something must be fixed first (--json for agents)
-lockstep doctor /path/to/copy --php=8.3 --agent=claude
+gradus doctor /path/to/copy --php=8.3 --agent=claude
 
 # Verify a change made elsewhere (a Laravel Shift PR, a colleague's branch) against its base
-lockstep verify /path/to/copy --base=main -o verify.md
+gradus verify /path/to/copy --base=main -o verify.md
 
 # One page of the copy as the test user: status now and before the upgrade, the errors it logged
-lockstep page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
+gradus page /contacts/3 --path=/path/to/copy --php=/usr/bin/php8.5
 
 # Install the PHP versions and extensions a copy's plan needs (shows the commands for this system, asks first)
-lockstep php:install --for=/path/to/copy
+gradus php:install --for=/path/to/copy
 
 # AI agents found on this machine
-lockstep agents
-lockstep agents --test=claude
+gradus agents
+gradus agents --test=claude
 
 # Refresh Laravel/PHP release data from endoflife.date
-lockstep data:sync
+gradus data:sync
 ```
 
 The audit never modifies or executes the project: `composer audit` runs with `--no-plugins --no-scripts`. It contacts Packagist (package names and versions only).
@@ -112,28 +112,28 @@ The audit never modifies or executes the project: `composer audit` runs with `--
 ## Upgrade
 
 ```bash
-lockstep upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
-lockstep upgrade /path/to/copy --php=8.3               # apply it on a new branch
-lockstep upgrade /path/to/copy --php=8.3 -v            # also list every program it runs (-vv: their output)
-lockstep upgrade /path/to/copy --php=8.3 --target-php=8.4
+gradus upgrade /path/to/copy --php=8.3 --dry-run     # show the plan
+gradus upgrade /path/to/copy --php=8.3               # apply it on a new branch
+gradus upgrade /path/to/copy --php=8.3 -v            # also list every program it runs (-vv: their output)
+gradus upgrade /path/to/copy --php=8.3 --target-php=8.4
 ```
 
-Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `lockstep/laravel-<target>` (one for the whole run, with every major on the way as steps on it) and never pushes, pulls or touches remotes. Every change is its own commit:
+Run it on a git working copy (a clone or a sandbox, never production) with a clean tree. It creates a local branch `gradus/laravel-<target>` (one for the whole run, with every major on the way as steps on it) and never pushes, pulls or touches remotes. Every change is its own commit:
 
 1. **Before each Laravel step**, rules that need the old version (e.g. duplicate route names: the name keeps pointing to the route it resolves to today).
 2. **Dependencies**: `laravel/framework`, the packages the audit found incompatible, and the skeleton's tool versions (`data/skeleton.json`, so `phpunit` and `collision` agree), then one `composer update -W`. Composer never runs with `--no-security-blocking`, except for an intermediate major you explicitly asked to stop on.
 3. **Code rules** for each major crossed (Carbon 3 `diffIn*()`, PHPUnit 12 attributes, Laravel Excel 4 return types, PHP 8.5 `PDO::MYSQL_ATTR_*`). They edit the exact spots found through the PHP AST, so diffs stay minimal; what they find but cannot change safely is listed at the end.
 4. **PHP steps** resolve the lock for the lowest PHP of the step (`config.platform.php`) and check it installs on both versions, so the code can be deployed before the server switches PHP. A package that refuses the new PHP is unblocked by moving the direct requirement that pulls it in.
-5. **Verification after every step**: the app's tests, compared by name with the run before any change (only new failures count, and tests that silently stopped running are caught), and the baseline if one was recorded (Lockstep serves the app with the step's PHP and signs in with `$LOCKSTEP_LOGIN_PASSWORD`).
+5. **Verification after every step**: the app's tests, compared by name with the run before any change (only new failures count, and tests that silently stopped running are caught), and the baseline if one was recorded (Gradus serves the app with the step's PHP and signs in with `$GRADUS_LOGIN_PASSWORD`).
 
 The run stops at the first regression and leaves the branch with every commit so far. Tests that wipe the database (`RefreshDatabase`) only run against an in-memory database or with `--test-db-is-disposable`.
 
-Some package majors need code changes no version bump can make, such as Livewire 2 → 3 (`data/migrations.json`). Lockstep also checks for code still using the removed API, which breaks even where the baseline cannot see it (Livewire actions sent by POST, for example), and the step fails while any remains.
+Some package majors need code changes no version bump can make, such as Livewire 2 → 3 (`data/migrations.json`). Gradus also checks for code still using the removed API, which breaks even where the baseline cannot see it (Livewire actions sent by POST, for example), and the step fails while any remains.
 
 ### With your coding agent
 
 ```bash
-lockstep upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
+gradus upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
 ```
 
 With `--agent`, what rules cannot do goes to your own agent, through its official CLI, on your plan or API key:
@@ -141,39 +141,39 @@ With `--agent`, what rules cannot do goes to your own agent, through its officia
 - **Known migrations** the step crosses (Livewire 2 → 3): the agent gets the migration instructions and every place known to break.
 - **Regressions after a step**: the agent gets what broke, the page diffs, the errors the app logged, the failing tests and the packages that moved.
 
-Your AI agent only edits files; where its CLI lets Lockstep allow single commands, it may also run the app's tests (with the step's PHP) to check its own work, and `lockstep page /the/page` to see a page as the test user (its status now and before the upgrade, the errors it logged; the password stays with Lockstep), besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or Lockstep's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Where the agent's CLI supports it, reading `.env` and Lockstep's folder is denied too.
+Your AI agent only edits files; where its CLI lets Gradus allow single commands, it may also run the app's tests (with the step's PHP) to check its own work, and `gradus page /the/page` to see a page as the test user (its status now and before the upgrade, the errors it logged; the password stays with Gradus), besides the read-only commands it allows by itself. Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or Gradus's folder is put back, and its commits are undone. Changes to tests and migrations are listed for review. Where the agent's CLI supports it, reading `.env` and Gradus's folder is denied too.
 
 The agent's word is never taken: the step is verified again (tests, baseline, code left to migrate) after every attempt.
 
-- **One cause at a time.** Hundreds of broken tests usually come from a handful of causes. Lockstep groups the problems by cause (same error, numbers and paths left out) and gives the agent the biggest one first, with the others listed for context.
+- **One cause at a time.** Hundreds of broken tests usually come from a handful of causes. Gradus groups the problems by cause (same error, numbers and paths left out) and gives the agent the biggest one first, with the others listed for context.
 - **The packages' own upgrade notes.** For every package the step moved across a major, the sections of its `UPGRADE.md` between the old and the new major go with the task, so the agent follows the authors' list of breaking changes instead of guessing.
 - **Progress, not a fixed number of tries.** An attempt that leaves fewer problems and no new one is kept and committed ("progress: 140 → 60 problems left"), so a later attempt cannot spoil it. An attempt that does not is taken back, and the next one works on another cause. The run stops after `--agent-patience` attempts in a row without progress (default 2), or `--agent-attempts` in all (default 10). `--resume` picks up from the last progress.
 - **Quick checks.** After an attempt, the tests that failed run first; when none of them passes yet, the whole suite and the baseline are not run again for nothing.
-- **Lean on your plan.** Each attempt is one session of your agent, on your plan or API key, so Lockstep keeps it small: the task holds only the cause to fix and a line per other problem; the full report and the packages' notes are reference files (`.lockstep-brief/`) the agent opens only when it needs them. The agent runs without your MCP servers, plugins, hooks and slash commands where its CLI allows it (they more than doubled the context of every turn, measured), keeping the model you set. Every attempt prints its time and tokens, and the run ends with the total.
-- The model is your agent's own setting (Claude Code's `model`, Codex's config): Lockstep never chooses one.
-- Only the final, fully verified state ends the step, as a commit of its own. Tasks and answers are kept in `.lockstep/agent/`.
+- **Lean on your plan.** Each attempt is one session of your agent, on your plan or API key, so Gradus keeps it small: the task holds only the cause to fix and a line per other problem; the full report and the packages' notes are reference files (`.gradus-brief/`) the agent opens only when it needs them. The agent runs without your MCP servers, plugins, hooks and slash commands where its CLI allows it (they more than doubled the context of every turn, measured), keeping the model you set. Every attempt prints its time and tokens, and the run ends with the total.
+- The model is your agent's own setting (Claude Code's `model`, Codex's config): Gradus never chooses one.
+- Only the final, fully verified state ends the step, as a commit of its own. Tasks and answers are kept in `.gradus/agent/`.
 
 ### Verify a change made elsewhere
 
 ```bash
 git checkout shift-12345            # a Laravel Shift pull request, a colleague's upgrade branch, a manual composer update
-lockstep verify . --base=main -o verify.md
+gradus verify . --base=main -o verify.md
 ```
 
-`verify` checks a change Lockstep did not make, with the same checks as `upgrade`: it installs the base's lock and runs the tests there, then installs the change's lock and compares the tests by name (new failures, tests that stopped running), the baseline (recorded on the base; pages that already differ on the base are not blamed on the change), code still using an API the change's packages removed, and errors the app logged. It also catches a lock that does not install on the PHP the change claims to support. Nothing is committed; the copy ends on the branch it was on. `-o` writes the report as Markdown, ready to paste into the pull request.
+`verify` checks a change Gradus did not make, with the same checks as `upgrade`: it installs the base's lock and runs the tests there, then installs the change's lock and compares the tests by name (new failures, tests that stopped running), the baseline (recorded on the base; pages that already differ on the base are not blamed on the change), code still using an API the change's packages removed, and errors the app logged. It also catches a lock that does not install on the PHP the change claims to support. Nothing is committed; the copy ends on the branch it was on. `-o` writes the report as Markdown, ready to paste into the pull request.
 
 ### Resume after a stop
 
 ```bash
 # fix what was reported, committed or not, then:
-lockstep upgrade /path/to/copy --resume [--agent=claude]
+gradus upgrade /path/to/copy --resume [--agent=claude]
 ```
 
-The run's position is kept in `.lockstep/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
+The run's position is kept in `.gradus/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
 
-### Decisions: Lockstep never guesses on your product's choices
+### Decisions: Gradus never guesses on your product's choices
 
-Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. Lockstep does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why:
+Some upgrades have no single right answer: a package with no release for the new Laravel, two packages that need different majors of a third one, a secure release that needs a newer PHP than the step runs on. Gradus does not pick for you. It pauses, explains what it found, lists the options with what each one changes for the app, its users and its security, and recommends one, saying why:
 
 ```
 Decision needed: intervention/image 2 (no release since May 2022) or its current major
@@ -188,10 +188,10 @@ Options:
       · intervention/image 2 gets no more fixes, and it decodes the images users upload
 
 Recommended: upgrade — security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
-Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade (or another option).
+Choose with: gradus upgrade --resume --decide=intervention-image=upgrade (or another option).
 ```
 
-- In a terminal the question is asked right there, the recommended option as default. With `-n`, in CI or from an agent, the run pauses and writes the same decision to `.lockstep/decision.json`; answer with `--decide=<id>=<option>` (several at once when a step has several).
+- In a terminal the question is asked right there, the recommended option as default. With `-n`, in CI or from an agent, the run pauses and writes the same decision to `.gradus/decision.json`; answer with `--decide=<id>=<option>` (several at once when a step has several).
 - `audit` lists the decisions it can foresee, so you can answer them before the run starts.
 - Every answer is kept for `--resume`, written in the step's commit ("Decided by the owner") and in the final report, next to what was recommended.
 - Recommendations follow one order: security first (no unmaintained code that handles user input), then packages maintained by their authors over forks, then fewer changes users can see, then less code to change.
@@ -201,13 +201,13 @@ Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade (or a
 
 Rules make deterministic, behavior-preserving edits, each one its own commit; known migrations go to your agent with instructions and a check of what is left. Every rule was found on a real app.
 
-| When | What Lockstep does |
+| When | What Gradus does |
 |---|---|
 | Laravel 9 | `fideloper/proxy` and `fruitcake/laravel-cors` removed: `TrustProxies` and the HTTP kernel point to the framework's middleware, `HEADER_X_FORWARDED_ALL` becomes the skeleton's header list |
 | Any step | `intervention/imagecache` (abandoned) removed: `Image::cache(function ($image) { … })` becomes a direct `intervention/image` call returning the same image data |
 | Any step | A dev package that holds PHPUnit below what the new major's dev tools need (`dms/phpunit-arraysubset-asserts` vs Collision 8) is removed; the tests that used it are fixed like any failing test |
-| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/lockstep`, never into the app |
-| Laravel steps | Removed and renamed Laravel APIs fixed with [rector-laravel](https://github.com/driftingly/rector-laravel), curated (`data/rector.json`): Swift → Symfony mail methods (9), `assertDeleted()` (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), `expectsJobs()`/`withoutEvents()` → fakes (10), spatial columns (11), `VerifyCsrfToken` → `PreventRequestForgery` (13). Its optional modernizations are left out, and so is its `dispatch_now()` → `dispatch_sync()`: `dispatch_sync()` serializes queued jobs, Lockstep's own rule keeps them in the process. `Request::get()` → `input()` is only proposed (`input()` also reads JSON bodies) |
+| PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/gradus`, never into the app |
+| Laravel steps | Removed and renamed Laravel APIs fixed with [rector-laravel](https://github.com/driftingly/rector-laravel), curated (`data/rector.json`): Swift → Symfony mail methods (9), `assertDeleted()` (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), `expectsJobs()`/`withoutEvents()` → fakes (10), spatial columns (11), `VerifyCsrfToken` → `PreventRequestForgery` (13). Its optional modernizations are left out, and so is its `dispatch_now()` → `dispatch_sync()`: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process. `Request::get()` → `input()` is only proposed (`input()` also reads JSON bodies) |
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
 | Laravel 11 | Doctrine DBAL removed: code still on `getDoctrineSchemaManager()` and friends is found and migrated to the `Schema` facade (by the agent, with the instructions) |
 | Laravel 11 (Passport 12) | `Passport::ignoreMigrations()` removed; an app that ran Passport's migrations from `vendor/` gets them copied under the same names |
@@ -249,9 +249,9 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 ## Behavioral baseline
 
-`baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.lockstep/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. Lockstep finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$LOCKSTEP_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
+`baseline:record` lists routes with `artisan route:list` (this boots the app, so run it on the working copy), requests every GET route that is safe to call, and stores normalized responses in `<path>/.gradus/baseline` (add it to `.gitignore`). CSRF tokens, nonces and asset hashes are stripped so that identical behavior compares as identical. Logout, delete and debug routes are skipped by default; routes with required parameters need `--param=name=value`. To cover pages behind login, sign in with a **test user** on a local or staging database: `--login-url=/login --login-user=test@example.com`. Gradus finds the form with a password field (custom login pages work too), submits it with its CSRF token and keeps the session. The password is asked in a hidden prompt or read from `$GRADUS_LOGIN_PASSWORD`, and is never written to disk; `baseline:compare` signs in again the same way. Captchas and two-factor authentication are not supported.
 
-**Test user created by Lockstep** (`--create-test-user`): Lockstep copies an existing active user with the most permissions (Spatie roles, admin flags or levels; or the one given with `--test-user-like=<id>`), so the copy inherits whatever columns, flags and roles the app relies on. It gets a standard identity, `lockstep@sandbox.invalid` / username `lockstep`, a **random** password (never a fixed one: a published default password would be an open admin login wherever a test user survived), no personal data and no two-factor secret. Candidates are tried until signing in actually works. The password is stored in `.lockstep/test-user.json` (mode 0600; the folder is added to `.git/info/exclude`), so `baseline:compare` and `upgrade` sign in without asking. The user and every row pointing to it are removed when `upgrade` completes, kept when it stops (to verify again), and removable any time with `test-user:remove`. It refuses to run when `APP_ENV=production`.
+**Test user created by Gradus** (`--create-test-user`): Gradus copies an existing active user with the most permissions (Spatie roles, admin flags or levels; or the one given with `--test-user-like=<id>`), so the copy inherits whatever columns, flags and roles the app relies on. It gets a standard identity, `gradus@sandbox.invalid` / username `gradus`, a **random** password (never a fixed one: a published default password would be an open admin login wherever a test user survived), no personal data and no two-factor secret. Candidates are tried until signing in actually works. The password is stored in `.gradus/test-user.json` (mode 0600; the folder is added to `.git/info/exclude`), so `baseline:compare` and `upgrade` sign in without asking. The user and every row pointing to it are removed when `upgrade` completes, kept when it stops (to verify again), and removable any time with `test-user:remove`. It refuses to run when `APP_ENV=production`.
 
 The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database. Pending migrations in that copy are another common cause: run them on the copy before recording.
 
@@ -261,7 +261,7 @@ Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet,
 
 Pages that print today's date (headings, date pickers, `min` dates) or day counters ("since 402 days") do not make an older baseline fail: the recording day and today are treated as the same day, and counters followed by a word for days may grow by the days elapsed. Any other difference still counts.
 
-`upgrade` creates Lockstep's test user again when the baseline signs in with it and it was removed after the last run.
+`upgrade` creates Gradus's test user again when the baseline signs in with it and it was removed after the last run.
 
 `baseline:compare` re-requests the same paths and reports removed routes, lost middleware, new server errors and status changes as errors, and changed bodies or redirects as changes to review, with a line diff.
 
@@ -275,7 +275,7 @@ Before the first step, the baseline is recorded again on the current version: th
 
 ## Regression suite (developers)
 
-Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `lockstep/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
+Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps catch what unit tests do not, but they are private, so they run locally: `bin/regression <config.json> [app ...] [--parallel] [--with-agent]` upgrades each sandbox copy from scratch, on branch `gradus/regression`, and checks that it finishes, or stops at the step it is expected to stop at. The config lives next to the copies, outside the repository; its format is described at the top of `bin/regression`. Each copy needs a recorded baseline and no git remote (sandbox copies only); it goes back to its own branch afterwards, and the test user created for the run is removed. `--with-agent` also lets your coding agent fix what the rules cannot (it spends your agent plan).
 
 ## Roadmap
 
@@ -284,7 +284,7 @@ Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps
 3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
 4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
 5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
-6. MCP server so any agent can drive Lockstep (read and verify tools; changes still go through the upgrade runner)
+6. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
 7. ~~Unit tests in CI; local regression suite on real sandbox apps~~; public fixture apps (Laravel 9–13) in CI; weekly release-watch routine
 8. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
 9. Audit: dead routes (pointing to controller methods that no longer exist), `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)

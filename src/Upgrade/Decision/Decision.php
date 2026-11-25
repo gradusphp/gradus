@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Decision;
+namespace Gradus\Upgrade\Decision;
 
 /**
- * A choice the app's owner must make: the facts Lockstep found, the ways out, and the one it recommends with the
- * criterion that decided it. Lockstep never picks for the owner; --decide=<id>=<option> (or the interactive prompt)
+ * A choice the app's owner must make: the facts Gradus found, the ways out, and the one it recommends with the
+ * criterion that decided it. Gradus never picks for the owner; --decide=<id>=<option> (or the interactive prompt)
  * records the answer, and the choice ends up in the commits and the final report.
  *
  * Recommendations follow one order, stated in the report: security first (no unmaintained code that handles user
@@ -48,7 +48,7 @@ final class Decision
         }
         $lines[] = '';
         $lines[] = "Recommended: {$this->recommended} — {$this->why}";
-        $lines[] = "Choose with: lockstep upgrade --resume --decide={$this->id}={$this->recommended} (or another option).";
+        $lines[] = "Choose with: gradus upgrade --resume --decide={$this->id}={$this->recommended} (or another option).";
 
         return implode("\n", $lines);
     }

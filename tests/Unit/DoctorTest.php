@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Doctor\Check;
-use Lockstep\Doctor\Doctor;
-use Lockstep\Upgrade\Shell;
+use Gradus\Data\VersionCatalog;
+use Gradus\Doctor\Check;
+use Gradus\Doctor\Doctor;
+use Gradus\Upgrade\Shell;
 use PHPUnit\Framework\TestCase;
 
 final class DoctorTest extends TestCase
@@ -79,7 +79,7 @@ final class DoctorTest extends TestCase
         mkdir($dir);
         file_put_contents("{$dir}/composer.json", json_encode(['require' => ['php' => '^8.2', 'ext-json' => '*']]));
         file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'acme/fast', 'require' => ['ext-surely-missing-ext' => '*']]]]));
-        $doctor = new \Lockstep\Doctor\Doctor(\Lockstep\Data\VersionCatalog::default());
+        $doctor = new \Gradus\Doctor\Doctor(\Gradus\Data\VersionCatalog::default());
         $m = new \ReflectionMethod($doctor, 'extensions');
 
         $checks = $m->invoke($doctor, $dir, ['8.x' => PHP_BINARY], ['DB_CONNECTION' => 'sqlite', 'CACHE_STORE' => 'redis']);

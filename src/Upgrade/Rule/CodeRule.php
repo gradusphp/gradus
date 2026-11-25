@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade\Rule;
+namespace Gradus\Upgrade\Rule;
 
-use Lockstep\Upgrade\StepContext;
+use Gradus\Upgrade\StepContext;
 
 /**
  * A deterministic change that keeps the app's behavior across an upgrade. Each rule that changes

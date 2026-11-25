@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6f8dde68e6415b39782f4469802eef77",
+    "content-hash": "a346de0f144d5a29acf80fe483641788",
     "packages": [
         {
             "name": "composer/metadata-minifier",

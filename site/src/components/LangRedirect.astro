@@ -11,7 +11,7 @@ const config = JSON.stringify(locales.map((l) => [l.code, l.prefix]));
     const codes = all.map((l) => l[0]);
     const path = location.pathname;
     const here = (all.find((l) => l[1] && (path === l[1] || path.startsWith(l[1] + '/'))) || all.find((l) => !l[1]))[0];
-    let want = localStorage.getItem('lockstep-lang');
+    let want = localStorage.getItem('gradus-lang');
     if (!codes.includes(want)) {
       want = (navigator.languages || [navigator.language]).map((l) => String(l).toLowerCase().split('-')[0]).find((l) => codes.includes(l)) || 'en';
     }

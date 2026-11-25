@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Project;
+namespace Gradus\Project;
 
 final class Dependency
 {

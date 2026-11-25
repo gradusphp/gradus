@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Console\Activity;
-use Lockstep\Console\ProgressParser;
+use Gradus\Console\Activity;
+use Gradus\Console\ProgressParser;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -35,7 +35,7 @@ final class ActivityTest extends TestCase
     {
         $output = new BufferedOutput(OutputInterface::VERBOSITY_VERY_VERBOSE);
         Activity::configure($output);
-        Activity::run(new Process([PHP_BINARY, '-r', 'echo getenv("LOCKSTEP_TEST_SECRET"), "\n";'], null, ['LOCKSTEP_TEST_SECRET' => 'secret-password']), 'Preparing the test user', private: true);
+        Activity::run(new Process([PHP_BINARY, '-r', 'echo getenv("GRADUS_TEST_SECRET"), "\n";'], null, ['GRADUS_TEST_SECRET' => 'secret-password']), 'Preparing the test user', private: true);
         Activity::run(new Process([PHP_BINARY, '-r', 'echo "public line\n";']));
         $text = $output->fetch();
         Activity::configure(new \Symfony\Component\Console\Output\NullOutput());

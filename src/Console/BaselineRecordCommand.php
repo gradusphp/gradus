@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\FormLogin;
-use Lockstep\Baseline\LoginConfig;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Baseline\TestUserManager;
+use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LoginConfig;
+use Gradus\Baseline\TestUser;
+use Gradus\Baseline\TestUserManager;
 use Symfony\Component\Console\Input\InputOption;
-use Lockstep\Baseline\RouteDiscovery;
-use Lockstep\Baseline\Snapshot;
-use Lockstep\Project\ProjectInspector;
+use Gradus\Baseline\RouteDiscovery;
+use Gradus\Baseline\Snapshot;
+use Gradus\Project\ProjectInspector;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -25,7 +25,7 @@ final class BaselineRecordCommand extends BaselineCommand
      * page, sign in again, visit it, and check whether the session survived. Run on the same copy, so a page with
      * side effects is visited one more time.
      */
-    private function sessionKiller(\Lockstep\Baseline\Baseline $baseline, \Lockstep\Baseline\LoginConfig $login, string $url): ?string
+    private function sessionKiller(\Gradus\Baseline\Baseline $baseline, \Gradus\Baseline\LoginConfig $login, string $url): ?string
     {
         $password = $this->sessionPassword;
         if ($password === null || $password === '') {
@@ -33,7 +33,7 @@ final class BaselineRecordCommand extends BaselineCommand
         }
         $http = $this->http();
         $loginPath = '/' . ltrim($login->loginPath, '/');
-        $isLoginRedirect = static fn (\Lockstep\Baseline\Snapshot $s) => $s->status >= 300 && $s->status < 400
+        $isLoginRedirect = static fn (\Gradus\Baseline\Snapshot $s) => $s->status >= 300 && $s->status < 400
             && in_array(rtrim((string) parse_url((string) $s->location, PHP_URL_PATH), '/'), ['/login', rtrim($loginPath, '/')], true);
         $signedIn = static function (string $cookie) use ($http, $url, $loginPath): bool {
             // A signed-in user asking for the login form is sent away (guest middleware); a guest gets the form.
@@ -69,7 +69,7 @@ final class BaselineRecordCommand extends BaselineCommand
     {
         parent::configure();
         $this
-            ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create Lockstep\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
+            ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create Gradus\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
             ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user the test user copies (default: the most privileged active users, tried in order)');
     }
 
@@ -86,7 +86,7 @@ final class BaselineRecordCommand extends BaselineCommand
             static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}"),
         );
         $user->rememberIdForBaseline($path);
-        $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .lockstep/test-user.json, removed when the upgrade completes.");
+        $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .gradus/test-user.json, removed when the upgrade completes.");
 
         return TestUserManager::loginConfig((string) $loginPath);
     }

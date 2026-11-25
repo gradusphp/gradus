@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Verify;
+namespace Gradus\Verify;
 
-use Lockstep\Baseline\Difference;
-use Lockstep\Baseline\LoginFailed;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Baseline\TestUserManager;
-use Lockstep\Upgrade\AppLog;
-use Lockstep\Upgrade\BaselineVerifier;
-use Lockstep\Upgrade\Composer;
-use Lockstep\Upgrade\GitWorkspace;
-use Lockstep\Upgrade\Migration;
-use Lockstep\Upgrade\PhpBinaries;
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\TestSuite;
-use Lockstep\Upgrade\UpgradeFailed;
-use Lockstep\Upgrade\UpgradeRunner;
+use Gradus\Baseline\Difference;
+use Gradus\Baseline\LoginFailed;
+use Gradus\Baseline\TestUser;
+use Gradus\Baseline\TestUserManager;
+use Gradus\Upgrade\AppLog;
+use Gradus\Upgrade\BaselineVerifier;
+use Gradus\Upgrade\Composer;
+use Gradus\Upgrade\GitWorkspace;
+use Gradus\Upgrade\Migration;
+use Gradus\Upgrade\PhpBinaries;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\TestSuite;
+use Gradus\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\UpgradeRunner;
 
 /**
  * Verifies a change made by someone else (a Laravel Shift pull request, a colleague's upgrade branch, a manual
@@ -58,7 +58,7 @@ final class ChangeVerifier
         [$before, $after] = [$binaries->for($phpBefore), $binaries->for($phpAfter)];
         $composer = new Composer($this->path, $this->shell, $this->composerBinary);
         $suite = new TestSuite($this->path, $this->shell);
-        $verifier = new BaselineVerifier($this->path, $baselineDir ?? "{$this->path}/.lockstep/baseline", $loginPassword);
+        $verifier = new BaselineVerifier($this->path, $baselineDir ?? "{$this->path}/.gradus/baseline", $loginPassword);
         $result = new VerifyResult($base, $head, $phpBefore, $phpAfter);
         $createdUser = false;
 
@@ -168,7 +168,7 @@ final class ChangeVerifier
         try {
             (new TestUserManager($this->path, $php))->remove();
         } catch (\Throwable) {
-            $result->notes[] = 'The test user could not be removed: run lockstep test-user:remove.';
+            $result->notes[] = 'The test user could not be removed: run gradus test-user:remove.';
         }
     }
 

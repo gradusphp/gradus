@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
-use Lockstep\Project\PackageUsages;
-use Lockstep\Upgrade\Decision\Decision;
-use Lockstep\Upgrade\Decision\DecisionCatalog;
-use Lockstep\Upgrade\PackageReplacement;
+use Gradus\Project\PackageUsages;
+use Gradus\Upgrade\Decision\Decision;
+use Gradus\Upgrade\Decision\DecisionCatalog;
+use Gradus\Upgrade\PackageReplacement;
 
 use Composer\Semver\VersionParser;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Project\ProjectInspector;
+use Gradus\Data\VersionCatalog;
+use Gradus\Project\ProjectInspector;
 
 /**
  * Read-only audit: nothing in the project is modified or executed.
@@ -122,7 +122,7 @@ final class Auditor
             $known = $replacements[$name] ?? null;
             $autoSuccessor = str_contains($verdict->note, 'suggested replacement:') && !($known?->keep ?? false);
             if (($known !== null && !$known->keep) || $autoSuccessor) {
-                continue; // replaced by Lockstep itself
+                continue; // replaced by Gradus itself
             }
             $installed = ($locked[$name]->installed ?? null) !== null && is_dir("{$audit->project->path}/vendor/{$name}");
             $decisions[] = $catalog->blockedPackage($name, $verdict->note, $audit->targetLaravel, $installed, PackageUsages::find($audit->project->path, $name), null);

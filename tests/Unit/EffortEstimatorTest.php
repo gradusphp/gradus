@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Audit\AuditResult;
-use Lockstep\Audit\PackageVerdict;
-use Lockstep\Audit\UpgradeStep;
-use Lockstep\Estimate\EffortEstimator;
-use Lockstep\Project\Dependency;
-use Lockstep\Project\Project;
+use Gradus\Audit\AuditResult;
+use Gradus\Audit\PackageVerdict;
+use Gradus\Audit\UpgradeStep;
+use Gradus\Estimate\EffortEstimator;
+use Gradus\Project\Dependency;
+use Gradus\Project\Project;
 use PHPUnit\Framework\TestCase;
 
 final class EffortEstimatorTest extends TestCase

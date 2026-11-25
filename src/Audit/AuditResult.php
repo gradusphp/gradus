@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
-use Lockstep\Project\Project;
+use Gradus\Project\Project;
 
 final class AuditResult
 {
     public ?RiskAssessment $risk = null;
-    /** @var list<\Lockstep\Upgrade\Decision\Decision> choices the upgrade will ask the owner for, known before it starts */
+    /** @var list<\Gradus\Upgrade\Decision\Decision> choices the upgrade will ask the owner for, known before it starts */
     public array $decisions = [];
 
     /**

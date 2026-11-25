@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Estimate;
+namespace Gradus\Estimate;
 
 final class EstimatePhase
 {

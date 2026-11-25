@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
 use Composer\Semver\VersionParser;
-use Lockstep\Data\VersionCatalog;
+use Gradus\Data\VersionCatalog;
 
 /**
  * Orders PHP and Laravel upgrades so that every intermediate state is a

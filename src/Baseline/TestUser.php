@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 /**
- * Lockstep's own test user: a standard, recognizable identity with a random password, created on a working copy
+ * Gradus's own test user: a standard, recognizable identity with a random password, created on a working copy
  * so that every page behind login can be recorded and compared, and removed when the upgrade is complete.
  *
- * Stored in <path>/.lockstep/test-user.json (mode 0600, never committed). The password is random on purpose:
+ * Stored in <path>/.gradus/test-user.json (mode 0600, never committed). The password is random on purpose:
  * a fixed password published with an open-source tool would be an open admin login wherever a test user survived.
  */
 final class TestUser
 {
-    public const EMAIL = 'lockstep@sandbox.invalid';
-    public const USERNAME = 'lockstep';
+    public const EMAIL = 'gradus@sandbox.invalid';
+    public const USERNAME = 'gradus';
 
     public function __construct(
         public readonly string $email,
@@ -28,7 +28,7 @@ final class TestUser
 
     public static function file(string $projectPath): string
     {
-        return rtrim($projectPath, '/') . '/.lockstep/test-user.json';
+        return rtrim($projectPath, '/') . '/.gradus/test-user.json';
     }
 
     public static function load(string $projectPath): ?self
@@ -55,7 +55,7 @@ final class TestUser
                 'id' => $this->id,
                 'template_id' => $this->templateId,
                 'created_at' => $this->createdAt,
-                'note' => 'Created by Lockstep on this working copy. Removed when the upgrade completes, or with: lockstep test-user:remove',
+                'note' => 'Created by Gradus on this working copy. Removed when the upgrade completes, or with: gradus test-user:remove',
             ], JSON_PRETTY_PRINT) . "\n");
             chmod($file, 0600);
             // The id the baseline was recorded with, kept after the user is removed so that a new test user can
@@ -69,7 +69,7 @@ final class TestUser
     }
 
     /**
-     * .lockstep/ holds the test user's password and the baseline: never committed. Added to the repository's
+     * .gradus/ holds the test user's password and the baseline: never committed. Added to the repository's
      * local exclude file (.git/info/exclude), which is itself never committed, so .gitignore stays untouched.
      */
     public static function keepOutOfGit(string $projectPath): void
@@ -80,8 +80,8 @@ final class TestUser
         }
         $exclude = "{$git}/info/exclude";
         $current = (string) @file_get_contents($exclude);
-        // Lockstep's folder, and the reference files it writes for the coding agent.
-        foreach (['.lockstep', '.lockstep-brief'] as $dir) {
+        // Gradus's folder, and the reference files it writes for the coding agent.
+        foreach (['.gradus', '.gradus-brief'] as $dir) {
             if (!preg_match('#^/?' . preg_quote($dir, '#') . '/?$#m', $current)) {
                 @mkdir("{$git}/info", 0755, true);
                 $current = rtrim($current, "\n") . ($current === '' ? '' : "\n") . "/{$dir}/\n";
@@ -92,7 +92,7 @@ final class TestUser
 
     public static function lastIdFile(string $projectPath): string
     {
-        return rtrim($projectPath, '/') . '/.lockstep/last-test-user-id';
+        return rtrim($projectPath, '/') . '/.gradus/last-test-user-id';
     }
 
     /** A new baseline was recorded with this user: later test users should take its id. */

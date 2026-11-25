@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Serves a working copy locally with PHP's built-in server, the way `artisan serve` does, but as one process Lockstep
+ * Serves a working copy locally with PHP's built-in server, the way `artisan serve` does, but as one process Gradus
  * owns: `artisan serve` starts `php -S` as a child that survives when the parent is stopped (and forks more with
  * PHP_CLI_SERVER_WORKERS), leaving servers on the baseline's port that then answer for the wrong version.
  */
@@ -45,14 +45,14 @@ final class AppServer
         $http ??= HttpClient::create(['timeout' => 5]);
         $deadline = microtime(true) + 30;
         while (microtime(true) < $deadline) {
-            \Lockstep\Console\Activity::status('Starting the app');
+            \Gradus\Console\Activity::status('Starting the app');
             if (!$this->process->isRunning()) {
-                \Lockstep\Console\Activity::done();
+                \Gradus\Console\Activity::done();
                 throw new UpgradeFailed("The app could not be served on port {$this->port}:\n" . trim($this->process->getErrorOutput() . $this->process->getOutput()));
             }
             try {
                 $http->request('GET', $url . '/', ['max_redirects' => 0, 'timeout' => 5])->getStatusCode();
-                \Lockstep\Console\Activity::done();
+                \Gradus\Console\Activity::done();
 
                 return $url;
             } catch (\Throwable) {
@@ -60,7 +60,7 @@ final class AppServer
             }
         }
         $this->stop();
-        \Lockstep\Console\Activity::done();
+        \Gradus\Console\Activity::done();
         throw new UpgradeFailed("The app did not answer on {$url} within 30 seconds.");
     }
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Agent;
+namespace Gradus\Agent;
 
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -77,7 +77,7 @@ abstract class CliAgentAdapter implements AgentAdapter
 
         $process = new Process([$binary, ...$this->arguments($prompt, $allowEdits)], $workingDirectory, timeout: $timeoutSeconds);
         $start = microtime(true);
-        \Lockstep\Console\Activity::run($process, "{$this->label()} is working" . ($allowEdits ? ' on the code' : ''));
+        \Gradus\Console\Activity::run($process, "{$this->label()} is working" . ($allowEdits ? ' on the code' : ''));
 
         [$output, $usage] = $this->parseOutput($process->getOutput());
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 /**
  * Code the target PHP compiles with deprecation warnings (an implicitly nullable parameter, "${var}"…), found with

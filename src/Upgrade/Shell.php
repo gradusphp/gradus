@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
 use Symfony\Component\Process\Process;
 
@@ -17,7 +17,7 @@ final class Shell
     public function run(array $command, string $cwd, int $timeout = 900, array $env = [], ?string $label = null): ShellResult
     {
         $process = new Process($command, $cwd, $env === [] ? null : $env, null, $timeout);
-        \Lockstep\Console\Activity::run($process, $label);
+        \Gradus\Console\Activity::run($process, $label);
 
         return new ShellResult($command, $process->getExitCode() ?? 1, $process->getOutput(), $process->getErrorOutput());
     }

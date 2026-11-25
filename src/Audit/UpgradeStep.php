@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Audit;
+namespace Gradus\Audit;
 
 final class UpgradeStep
 {

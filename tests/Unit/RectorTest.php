@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\DeprecationScan;
-use Lockstep\Upgrade\RectorRunner;
+use Gradus\Upgrade\DeprecationScan;
+use Gradus\Upgrade\RectorRunner;
 use PHPUnit\Framework\TestCase;
 
 final class RectorTest extends TestCase

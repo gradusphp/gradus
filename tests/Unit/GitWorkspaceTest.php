@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\GitWorkspace;
-use Lockstep\Upgrade\Shell;
+use Gradus\Upgrade\GitWorkspace;
+use Gradus\Upgrade\Shell;
 use PHPUnit\Framework\TestCase;
 
 final class GitWorkspaceTest extends TestCase

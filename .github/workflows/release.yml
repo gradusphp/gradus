@@ -20,12 +20,12 @@ jobs:
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
       - run: php bin/build-phar "${GITHUB_REF_NAME}"
-      - run: build/lockstep.phar --version
-      - run: cd build && sha256sum lockstep.phar > lockstep.phar.sha256
+      - run: build/gradus.phar --version
+      - run: cd build && sha256sum gradus.phar > gradus.phar.sha256
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/lockstep.phar
-            build/lockstep.phar.sha256
+            build/gradus.phar
+            build/gradus.phar.sha256
             install/install.sh
             install/install.ps1

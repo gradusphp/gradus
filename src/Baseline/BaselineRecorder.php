@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Doctor;
+namespace Gradus\Doctor;
 
-use Lockstep\Agent\AgentAdapter;
-use Lockstep\Audit\UpgradePlanner;
-use Lockstep\Audit\UpgradeStep;
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Console\BaselineCommand;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Project\ProjectInspector;
-use Lockstep\Upgrade\AppServer;
-use Lockstep\Upgrade\PhpBinaries;
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\TestSuite;
-use Lockstep\Upgrade\UpgradeFailed;
+use Gradus\Agent\AgentAdapter;
+use Gradus\Audit\UpgradePlanner;
+use Gradus\Audit\UpgradeStep;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\TestUser;
+use Gradus\Console\BaselineCommand;
+use Gradus\Data\VersionCatalog;
+use Gradus\Project\ProjectInspector;
+use Gradus\Upgrade\AppServer;
+use Gradus\Upgrade\PhpBinaries;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\TestSuite;
+use Gradus\Upgrade\UpgradeFailed;
 
 /**
  * Is this copy ready for an upgrade? Checks the things that, in practice, make a run fail late or reach real people:
@@ -39,7 +39,7 @@ final class Doctor
 
     /** Variables that look like credentials for an outside service (a copy with them set can charge, message or notify for real). */
     private const SERVICE_KEY = '/(SECRET|TOKEN|API_?KEY|ACCESS_KEY|WEBHOOK|_DSN$|_SID$)/i';
-    private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|LOCKSTEP_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
+    private const NOT_A_SERVICE = '/^(APP_|DB_|REDIS_|MAIL_|SESSION_|CACHE_|QUEUE_|VITE_|MIX_|LOG_|BROADCAST_|FILESYSTEM_|GRADUS_|JWT_|PASSPORT_|SANCTUM_|HASH_|ENCRYPTION_)/';
 
     /** @var list<string> PHP versions of the plan not found on this machine, after check() (for php:install) */
     public array $missingPhp = [];
@@ -102,7 +102,7 @@ final class Doctor
         }
 
         $checks = [...$checks, ...$this->tests($path)];
-        $checks = [...$checks, ...$this->baseline($path, $baselineDir ?? "{$path}/.lockstep/baseline")];
+        $checks = [...$checks, ...$this->baseline($path, $baselineDir ?? "{$path}/.gradus/baseline")];
         if ($agent !== null) {
             $checks[] = $agent->isInstalled()
                 ? Check::ok(self::AGENT, "{$agent->label()} " . ($agent->version() ?? '') . ' found')
@@ -128,12 +128,12 @@ final class Doctor
         // Names only: remote URLs can embed access tokens.
         $remotes = array_values(array_filter(preg_split('/\R/', trim($git(['remote'])->output)) ?: []));
         // A copy made by init keeps its remotes for fetching, with pushing disabled.
-        $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-lockstep')));
+        $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-')));
         $checks[] = $remotes === []
             ? Check::ok(self::GIT, 'No git remote (a sandbox copy)')
             : ($pushable === []
                 ? Check::ok(self::GIT, 'Pushing to ' . implode(', ', $remotes) . ' is disabled (a copy made by init)')
-                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'Lockstep never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. lockstep init makes such a copy.'));
+                : Check::warn(self::GIT, 'Has remote ' . implode(', ', $pushable), 'Gradus never pushes, but work on a copy, not on the working copy you develop in: a stopped upgrade leaves its branch checked out. gradus init makes such a copy.'));
 
         $behind = $git(['rev-list', '--count', 'HEAD..@{upstream}']);
         if ($behind->ok() && (int) trim($behind->output) > 0) {
@@ -203,7 +203,7 @@ final class Doctor
         }
         $this->missingPhp = $missing;
         if ($missing !== []) {
-            $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'Run `lockstep php:install ' . implode(' ', $missing) . '` (it shows the commands for this system and asks first), or pass --php-binary=' . $missing[0] . '=/path/to/php.');
+            $checks[] = Check::fail(self::PHP, 'Install the missing PHP versions', 'Run `gradus php:install ' . implode(' ', $missing) . '` (it shows the commands for this system and asks first), or pass --php-binary=' . $missing[0] . '=/path/to/php.');
         }
 
         return [$checks, $current, $found];
@@ -256,7 +256,7 @@ final class Doctor
                 ? Check::ok(self::PHP, "PHP {$minor} has the extensions the app needs (" . count($needed) . ')')
                 : Check::fail(self::PHP, "PHP {$minor} lacks " . implode(', ', array_keys($missing)),
                     'Needed by ' . implode('; ', array_map(static fn ($e, $by) => "{$e}: {$by}", array_keys($missing), $missing))
-                    . '. Without them the steps on this PHP cannot boot the app. `lockstep php:install --for=<copy>` installs them (it shows the commands and asks first).');
+                    . '. Without them the steps on this PHP cannot boot the app. `gradus php:install --for=<copy>` installs them (it shows the commands and asks first).');
         }
 
         return $checks;
@@ -334,8 +334,8 @@ final class Doctor
 
             return [Check::fail(self::DATABASE, 'The app cannot use its database', mb_strimwidth($reason !== '' ? $reason : trim(substr($output, 0, 300)), 0, 240, '…'))];
         }
-        $pending = \Lockstep\Setup\Migrations::count($output, 'Pending', 'No');
-        $ran = \Lockstep\Setup\Migrations::count($output, 'Ran', 'Yes');
+        $pending = \Gradus\Setup\Migrations::count($output, 'Pending', 'No');
+        $ran = \Gradus\Setup\Migrations::count($output, 'Ran', 'Yes');
         $this->pendingMigrations = $pending;
         $checks = [Check::ok(self::DATABASE, "The app reaches its database ({$ran} migration(s) ran)")];
         if ($pending > 0) {
@@ -364,7 +364,7 @@ final class Doctor
     private function baseline(string $path, string $dir): array
     {
         if (!is_file("{$dir}/baseline.json")) {
-            return [Check::warn(self::BASELINE, 'No baseline recorded', 'Serve the copy, then: lockstep baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user')];
+            return [Check::warn(self::BASELINE, 'No baseline recorded', 'Serve the copy, then: gradus baseline:record . --url=http://127.0.0.1:8765 --login-url=/login --create-test-user')];
         }
         $baseline = Baseline::load($dir);
         $ok = count(array_filter($baseline->snapshots, static fn ($s) => !$s->failed() && $s->status < 400));
@@ -372,13 +372,13 @@ final class Doctor
             $baseline->laravelVersion !== null ? ", Laravel {$baseline->laravelVersion}" : ''))];
         $port = (int) (parse_url($baseline->baseUrl, PHP_URL_PORT) ?: 0);
         if ($port > 0 && !AppServer::isFree($port)) {
-            $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): Lockstep serves the app on that port, so that pages printing APP_URL match the baseline.');
+            $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): Gradus serves the app on that port, so that pages printing APP_URL match the baseline.');
         }
         if ($baseline->login !== null) {
             if (TestUser::load($path) !== null) {
-                $checks[] = Check::ok(self::BASELINE, 'Signs in as Lockstep\'s test user, which exists');
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as Gradus\'s test user, which exists');
             } elseif ($baseline->login->username === TestUser::EMAIL) {
-                $checks[] = Check::ok(self::BASELINE, 'Signs in as Lockstep\'s test user: upgrade creates it again (it was removed after the last run)');
+                $checks[] = Check::ok(self::BASELINE, 'Signs in as Gradus\'s test user: upgrade creates it again (it was removed after the last run)');
             } elseif ((string) getenv(BaselineCommand::PASSWORD_ENV) === '') {
                 $checks[] = Check::warn(self::BASELINE, "Signs in as {$baseline->login->username}", 'Set $' . BaselineCommand::PASSWORD_ENV . ' before upgrading.');
             }

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Audit\Auditor;
-use Lockstep\Audit\PackageCompatibility;
-use Lockstep\Audit\SecureReleaseChecker;
-use Lockstep\Audit\SecurityScanner;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Estimate\EffortEstimator;
-use Lockstep\Report\Client\ClientReport;
-use Lockstep\Report\Client\ClientReportOptions;
-use Lockstep\Report\Client\PdfRenderer;
-use Lockstep\Project\ProjectInspector;
-use Lockstep\Report\ConsoleReport;
-use Lockstep\Report\JsonReport;
-use Lockstep\Report\MarkdownReport;
+use Gradus\Audit\Auditor;
+use Gradus\Audit\PackageCompatibility;
+use Gradus\Audit\SecureReleaseChecker;
+use Gradus\Audit\SecurityScanner;
+use Gradus\Data\VersionCatalog;
+use Gradus\Estimate\EffortEstimator;
+use Gradus\Report\Client\ClientReport;
+use Gradus\Report\Client\ClientReportOptions;
+use Gradus\Report\Client\PdfRenderer;
+use Gradus\Project\ProjectInspector;
+use Gradus\Report\ConsoleReport;
+use Gradus\Report\JsonReport;
+use Gradus\Report\MarkdownReport;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -54,7 +54,7 @@ final class AuditCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $format = (string) $input->getOption('format');
         if (!in_array($format, ['console', 'json', 'markdown', 'pdf', 'html'], true)) {
@@ -89,7 +89,7 @@ final class AuditCommand extends Command
             return self::INVALID;
         }
 
-        $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
+        $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
         $catalog = VersionCatalog::default();
         $auditor = new Auditor(
             $catalog,

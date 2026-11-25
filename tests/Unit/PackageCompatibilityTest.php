@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Audit\PackageCompatibility;
-use Lockstep\Audit\PackageVerdict;
-use Lockstep\Project\Dependency;
+use Gradus\Audit\PackageCompatibility;
+use Gradus\Audit\PackageVerdict;
+use Gradus\Project\Dependency;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 

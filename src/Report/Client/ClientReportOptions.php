@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Report\Client;
+namespace Gradus\Report\Client;
 
 final class ClientReportOptions
 {

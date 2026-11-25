@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\LoginFailed;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Baseline\TestUserManager;
+use Gradus\Baseline\LoginFailed;
+use Gradus\Baseline\TestUser;
+use Gradus\Baseline\TestUserManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -16,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpClient\HttpClient;
 
-#[AsCommand(name: 'test-user:create', description: 'Create Lockstep\'s test user (' . TestUser::EMAIL . ') again, e.g. to compare a finished upgrade with its baseline')]
+#[AsCommand(name: 'test-user:create', description: 'Create Gradus\'s test user (' . TestUser::EMAIL . ') again, e.g. to compare a finished upgrade with its baseline')]
 final class TestUserCreateCommand extends Command
 {
     protected function configure(): void
@@ -31,7 +31,7 @@ final class TestUserCreateCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
         if ($input->getOption('url') === null || $input->getOption('login-url') === null) {
@@ -40,12 +40,12 @@ final class TestUserCreateCommand extends Command
             return self::INVALID;
         }
         if (TestUser::load($path) !== null) {
-            $io->error('A test user already exists for this copy (.lockstep/test-user.json): remove it first with test-user:remove.');
+            $io->error('A test user already exists for this copy (.gradus/test-user.json): remove it first with test-user:remove.');
 
             return self::FAILURE;
         }
         try {
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'lockstep/' . Application::VERSION], 'timeout' => 30]);
+            $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
             $user = (new TestUserManager($path, (string) $input->getOption('php-binary')))->create(
                 $input->getOption('test-user-like'),
                 TestUserManager::signInCheck($http, rtrim((string) $input->getOption('url'), '/'), (string) $input->getOption('login-url')),
@@ -56,7 +56,7 @@ final class TestUserCreateCommand extends Command
 
             return self::FAILURE;
         }
-        $io->success("Test user {$user->email} ready (copy of user #{$user->templateId}); password in .lockstep/test-user.json. Remove it with test-user:remove.");
+        $io->success("Test user {$user->email} ready (copy of user #{$user->templateId}); password in .gradus/test-user.json. Remove it with test-user:remove.");
 
         return self::SUCCESS;
     }

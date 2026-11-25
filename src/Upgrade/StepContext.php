@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Upgrade;
+namespace Gradus\Upgrade;
 
-use Lockstep\Audit\UpgradeStep;
+use Gradus\Audit\UpgradeStep;
 
 /** What a rule needs to know about the step being applied. */
 final class StepContext

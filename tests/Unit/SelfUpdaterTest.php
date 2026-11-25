@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Setup\SelfUpdater;
+use Gradus\Setup\SelfUpdater;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -15,7 +15,7 @@ final class SelfUpdaterTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/lockstep-self-update-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/gradus-self-update-' . bin2hex(random_bytes(4));
         mkdir($this->dir);
     }
 
@@ -38,19 +38,19 @@ final class SelfUpdaterTest extends TestCase
     public function testReadsTheLatestReleaseAndBuildsItsUrls(): void
     {
         $http = new MockHttpClient(new MockResponse('{"tag_name":"v0.3.1"}'));
-        $updater = new SelfUpdater('acme/lockstep', null, $http);
+        $updater = new SelfUpdater('acme/gradus', null, $http);
 
         self::assertSame('0.3.1', $updater->latest());
-        self::assertSame('https://github.com/acme/lockstep/releases/download/v0.3.1', $updater->baseUrl('0.3.1'));
-        self::assertSame('https://github.com/acme/lockstep/releases/latest/download', $updater->baseUrl(null));
-        self::assertSame('https://mirror.test/x', (new SelfUpdater('acme/lockstep', 'https://mirror.test/x/', $http))->baseUrl('0.3.1'));
+        self::assertSame('https://github.com/acme/gradus/releases/download/v0.3.1', $updater->baseUrl('0.3.1'));
+        self::assertSame('https://github.com/acme/gradus/releases/latest/download', $updater->baseUrl(null));
+        self::assertSame('https://mirror.test/x', (new SelfUpdater('acme/gradus', 'https://mirror.test/x/', $http))->baseUrl('0.3.1'));
     }
 
     public function testDownloadsAndVerifiesTheChecksum(): void
     {
         $phar = 'new phar bytes';
-        $http = new MockHttpClient([new MockResponse($phar), new MockResponse(hash('sha256', $phar) . "  lockstep.phar\n")]);
-        $file = (new SelfUpdater('acme/lockstep', null, $http))->download('0.2.0', "{$this->dir}/lockstep");
+        $http = new MockHttpClient([new MockResponse($phar), new MockResponse(hash('sha256', $phar) . "  gradus.phar\n")]);
+        $file = (new SelfUpdater('acme/gradus', null, $http))->download('0.2.0', "{$this->dir}/gradus");
 
         self::assertSame($phar, file_get_contents($file));
         self::assertSame($this->dir, dirname($file));
@@ -58,23 +58,23 @@ final class SelfUpdaterTest extends TestCase
 
     public function testRejectsADownloadThatDoesNotMatchItsChecksum(): void
     {
-        $http = new MockHttpClient([new MockResponse('tampered'), new MockResponse(hash('sha256', 'original') . "  lockstep.phar\n")]);
+        $http = new MockHttpClient([new MockResponse('tampered'), new MockResponse(hash('sha256', 'original') . "  gradus.phar\n")]);
         try {
-            (new SelfUpdater('acme/lockstep', null, $http))->download('0.2.0', "{$this->dir}/lockstep");
+            (new SelfUpdater('acme/gradus', null, $http))->download('0.2.0', "{$this->dir}/gradus");
             self::fail('A mismatching download must be rejected.');
         } catch (\RuntimeException $e) {
             self::assertStringContainsString('SHA-256', $e->getMessage());
         }
-        self::assertSame([], glob("{$this->dir}/.lockstep-update-*") ?: []);
+        self::assertSame([], glob("{$this->dir}/.gradus-update-*") ?: []);
     }
 
     public function testInstallKeepsThePreviousVersion(): void
     {
-        file_put_contents("{$this->dir}/lockstep", 'old');
+        file_put_contents("{$this->dir}/gradus", 'old');
         file_put_contents("{$this->dir}/verified", 'new');
-        SelfUpdater::install("{$this->dir}/verified", "{$this->dir}/lockstep", "{$this->dir}/previous.phar");
+        SelfUpdater::install("{$this->dir}/verified", "{$this->dir}/gradus", "{$this->dir}/previous.phar");
 
-        self::assertSame('new', file_get_contents("{$this->dir}/lockstep"));
+        self::assertSame('new', file_get_contents("{$this->dir}/gradus"));
         self::assertSame('old', file_get_contents("{$this->dir}/previous.phar"));
         self::assertFileDoesNotExist("{$this->dir}/verified");
     }

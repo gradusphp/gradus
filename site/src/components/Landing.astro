@@ -14,7 +14,7 @@ const { lang } = Astro.props;
 const t = copy[lang];
 const base = lang === 'en' ? '' : `/${lang}`;
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
-const github = 'https://github.com/lockstep-php/lockstep';
+const github = 'https://github.com/gradusphp/gradus';
 ---
 <!doctype html>
 <html lang={t.htmlLang} data-theme="dark">
@@ -38,9 +38,9 @@ const github = 'https://github.com/lockstep-php/lockstep';
 <body>
   <BackgroundField />
   <header class="top wrap">
-    <a class="brand" href={`${base}/`} aria-label="Lockstep">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10h26" class="r-l"/><path d="M3 22h26" class="r-p"/><path d="M10 7v18M22 7v18" class="r-bar"/></svg>
-      <span>Lockstep</span>
+    <a class="brand" href={`${base}/`} aria-label="Gradus">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 19h7v-6h7V7h8" class="r-l"/><path d="M7 25h7v-6h7v-6h8" class="r-p"/></svg>
+      <span>Gradus</span>
     </a>
     <nav>
       <a href={`${base}/docs/start/introduction/`}>{t.nav.docs}</a>
@@ -338,7 +338,7 @@ const github = 'https://github.com/lockstep-php/lockstep';
   /* Header */
   .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding-block: 1.25rem; }
   .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.2rem; text-decoration: none; }
-  .brand svg { width: 1.9rem; height: 1.9rem; fill: none; stroke-width: 3; stroke-linecap: round; }
+  .brand svg { width: 1.9rem; height: 1.9rem; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   .r-l { stroke: var(--laravel); } .r-p { stroke: var(--php); } .r-bar { stroke: var(--ink); }
   .top nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.98rem; }
   .top nav a { text-decoration: none; }

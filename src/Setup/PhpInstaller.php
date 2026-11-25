@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Setup;
+namespace Gradus\Setup;
 
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -11,7 +11,7 @@ use Symfony\Component\Process\Process;
  * Installs the PHP versions and extensions an upgrade needs, with the platform's own package manager (Homebrew, apt
  * with Ondřej Surý's packages, dnf with Remi's, winget), from the recipes in data/php-install.json. It never runs
  * anything on its own: plan() returns the commands, the caller shows them and asks, and run() executes them in the
- * terminal (so sudo asks for its password itself; Lockstep never sees it).
+ * terminal (so sudo asks for its password itself; Gradus never sees it).
  */
 final class PhpInstaller
 {

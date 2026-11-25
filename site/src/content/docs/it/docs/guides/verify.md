@@ -7,10 +7,10 @@ sidebar:
 
 ```bash
 git checkout shift-12345            # una pull request di Laravel Shift, il branch di un collega, un composer update a mano
-lockstep verify . --base=main -o verify.md
+gradus verify . --base=main -o verify.md
 ```
 
-`verify` controlla una modifica che Lockstep non ha fatto, con gli stessi controlli di `upgrade`:
+`verify` controlla una modifica che Gradus non ha fatto, con gli stessi controlli di `upgrade`:
 
 1. installa il lock della base ed esegue lì i test;
 2. installa il lock della modifica e confronta i test per nome: nuovi fallimenti, e test che hanno smesso di girare;
@@ -20,4 +20,4 @@ lockstep verify . --base=main -o verify.md
 
 Non viene committato niente; la copia finisce sul branch su cui era. `-o` scrive il report in Markdown, pronto da incollare nella pull request.
 
-Funziona bene accanto ad altri strumenti di upgrade: loro fanno la modifica, Lockstep mostra se l'app si comporta ancora allo stesso modo.
+Funziona bene accanto ad altri strumenti di upgrade: loro fanno la modifica, Gradus mostra se l'app si comporta ancora allo stesso modo.

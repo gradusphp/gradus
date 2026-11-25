@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Baseline;
+namespace Gradus\Baseline;
 
 /**
  * The recorded behavior of an application: its route table and the
@@ -34,7 +34,7 @@ final class Baseline
 
     /**
      * The stored bodies passed through the current normalizer, so that a baseline recorded with an
-     * older version of Lockstep benefits from noise rules added since. Normalizing is idempotent.
+     * older version of Gradus benefits from noise rules added since. Normalizing is idempotent.
      */
     public function renormalized(ResponseNormalizer $normalizer): self
     {

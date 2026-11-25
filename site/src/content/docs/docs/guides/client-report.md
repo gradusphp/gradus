@@ -6,7 +6,7 @@ sidebar:
 ---
 
 ```bash
-lockstep audit ~/code/myapp-upgrade --php=8.1
+gradus audit ~/code/myapp-upgrade --php=8.1
 ```
 
 The audit is read-only: it never writes to the project or runs its code. It shows the upgrade plan, every package checked against the target, the known vulnerabilities (`composer audit`) and a risk score. Output as `console` (default), `markdown`, or `json` for CI and agents (a stable, versioned format).
@@ -14,7 +14,7 @@ The audit is read-only: it never writes to the project or runs its code. It show
 ## A report for your client
 
 ```bash
-lockstep audit ~/code/myapp-upgrade --php=8.1 -f pdf -o report.pdf \
+gradus audit ~/code/myapp-upgrade --php=8.1 -f pdf -o report.pdf \
   --lang=en --prepared-by="Your agency" --client="Their company" --logo=logo.png --rate=80
 ```
 

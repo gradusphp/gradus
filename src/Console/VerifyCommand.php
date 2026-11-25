@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Audit\UpgradePlanner;
-use Lockstep\Baseline\Baseline;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Project\ProjectInspector;
-use Lockstep\Upgrade\CopyLock;
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\UpgradeFailed;
-use Lockstep\Verify\ChangeVerifier;
+use Gradus\Audit\UpgradePlanner;
+use Gradus\Baseline\Baseline;
+use Gradus\Baseline\TestUser;
+use Gradus\Data\VersionCatalog;
+use Gradus\Project\ProjectInspector;
+use Gradus\Upgrade\CopyLock;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\UpgradeFailed;
+use Gradus\Verify\ChangeVerifier;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,16 +34,16 @@ final class VerifyCommand extends Command
             ->addOption('php-after', null, InputOption::VALUE_REQUIRED, 'PHP the change runs on. Default: the lowest allowed by its composer.json')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Path to Composer. Default: composer in PATH')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.lockstep/baseline')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline recorded on the base. Default: <path>/.gradus/baseline')
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
-            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Lockstep\'s test user if verify had to create it again')
+            ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Gradus\'s test user if verify had to create it again')
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Also write the report as Markdown (e.g. to paste into the pull request)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = realpath((string) $input->getArgument('path'));
         $base = $input->getOption('base');
@@ -66,7 +66,7 @@ final class VerifyCommand extends Command
             }
             $binaries[$m[1]] = $m[2];
         }
-        $baselineDir = $input->getOption('baseline-dir') ?? "{$path}/.lockstep/baseline";
+        $baselineDir = $input->getOption('baseline-dir') ?? "{$path}/.gradus/baseline";
 
         $lock = new CopyLock($path);
         try {

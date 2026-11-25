@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Upgrade\UpgradeNotes;
+use Gradus\Upgrade\UpgradeNotes;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradeNotesTest extends TestCase

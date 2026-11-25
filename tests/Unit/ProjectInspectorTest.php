@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Data\CatalogSynchronizer;
-use Lockstep\Project\ProjectInspector;
+use Gradus\Data\CatalogSynchronizer;
+use Gradus\Project\ProjectInspector;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectInspectorTest extends TestCase

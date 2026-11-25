@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Tests\Unit;
+namespace Gradus\Tests\Unit;
 
-use Lockstep\Agent\AgentAdapter;
-use Lockstep\Agent\AgentResult;
-use Lockstep\Audit\UpgradeStep;
-use Lockstep\Upgrade\AgentFixer;
-use Lockstep\Upgrade\AppLog;
-use Lockstep\Upgrade\Migration;
-use Lockstep\Upgrade\Shell;
-use Lockstep\Upgrade\UpgradeState;
+use Gradus\Agent\AgentAdapter;
+use Gradus\Agent\AgentResult;
+use Gradus\Audit\UpgradeStep;
+use Gradus\Upgrade\AgentFixer;
+use Gradus\Upgrade\AppLog;
+use Gradus\Upgrade\Migration;
+use Gradus\Upgrade\Shell;
+use Gradus\Upgrade\UpgradeState;
 use PHPUnit\Framework\TestCase;
 
 final class AgentLoopTest extends TestCase
@@ -56,7 +56,7 @@ final class AgentLoopTest extends TestCase
 
     public function testStateSurvivesASaveAndLoad(): void
     {
-        $state = new UpgradeState('lockstep/laravel-13', 'main', '8.1', 13, false, [
+        $state = new UpgradeState('gradus/laravel-13', 'main', '8.1', 13, false, [
             new UpgradeStep(UpgradeStep::PHP, '8.1', '8.2', 'why'),
             new UpgradeStep(UpgradeStep::LARAVEL, '9', '12', 'why', [10, 11]),
         ], 1, UpgradeState::VERIFY, ['names' => ['A::b'], 'failed' => []], ['/x'], ['commits' => ['abc first'], 'toReview' => [], 'notes' => []], ['livewire/livewire' => '2.12.6']);
@@ -143,7 +143,7 @@ final class AgentLoopTest extends TestCase
 
     public function testClaudeMayRunTheTestsAndNoOtherCommand(): void
     {
-        $claude = new \Lockstep\Agent\ClaudeCodeAdapter();
+        $claude = new \Gradus\Agent\ClaudeCodeAdapter();
         $closed = $claude->argumentsFor('task', true);
         self::assertContains('Bash', $closed, 'no shell unless the tests are allowed');
         self::assertNotContains('--allowedTools', $closed);
@@ -155,15 +155,15 @@ final class AgentLoopTest extends TestCase
         self::assertContains('Read(./.env*)', $args);
         self::assertContains('Bash', $claude->argumentsFor('task', false), 'read-only runs never get a shell');
 
-        $claude->allowTestCommand(['/usr/bin/php', '/opt/lu/bin/lockstep', 'page', '--php=/usr/bin/php8.3']);
+        $claude->allowTestCommand(['/usr/bin/php', '/opt/lu/bin/gradus', 'page', '--php=/usr/bin/php8.3']);
         $args = $claude->argumentsFor('task', true);
-        self::assertContains('Bash(/usr/bin/php /opt/lu/bin/lockstep page --php=/usr/bin/php8.3:*)', $args, 'the page view, beside the tests');
+        self::assertContains('Bash(/usr/bin/php /opt/lu/bin/gradus page --php=/usr/bin/php8.3:*)', $args, 'the page view, beside the tests');
         self::assertContains('Bash(/usr/bin/php8.3 vendor/bin/phpunit:*)', $args);
     }
 
     public function testClaudeRunsLeanAndReportsItsTokens(): void
     {
-        $claude = new \Lockstep\Agent\ClaudeCodeAdapter();
+        $claude = new \Gradus\Agent\ClaudeCodeAdapter();
         $args = $claude->argumentsFor('task', true);
         foreach (['--strict-mcp-config', '--disable-slash-commands', 'json'] as $flag) {
             self::assertContains($flag, $args);

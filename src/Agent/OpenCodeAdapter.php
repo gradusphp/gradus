@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Agent;
+namespace Gradus\Agent;
 
 final class OpenCodeAdapter extends CliAgentAdapter
 {

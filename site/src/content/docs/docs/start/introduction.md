@@ -1,11 +1,11 @@
 ---
-title: What Lockstep does
-description: Lockstep upgrades a Laravel app and its PHP version together, one verified step at a time, on your machine.
+title: What Gradus does
+description: Gradus upgrades a Laravel app and its PHP version together, one verified step at a time, on your machine.
 sidebar:
   order: 1
 ---
 
-Lockstep takes a Laravel app from the version it is on to the current one, and its PHP with it. It works on a copy, on your machine, and checks after every step that the app still behaves the way it did.
+**Gradus PHP** takes a Laravel app from the version it is on to the current one, and its PHP with it. It works on a copy, on your machine, and checks after every step that the app still behaves the way it did.
 
 ## The problem
 
@@ -24,13 +24,13 @@ An old Laravel app is a security problem that grows every month. Laravel 10 stop
 - **It runs locally.** Your code is never uploaded. Nothing pushes, pulls or touches your remotes.
 - **It proves the app still works.** Tests and the baseline after every step, not a pull request you have to trust.
 - **Laravel and PHP together.** Every lock it writes installs on both the PHP the servers run and the next one, so you deploy the code first and switch PHP after.
-- **Your AI agent, your plan.** Claude Code, Codex, Gemini CLI or OpenCode, on your own subscription or API key. Lockstep never sees your credentials, and never takes the agent's word: every fix is verified like any other change.
+- **Your AI agent, your plan.** Claude Code, Codex, Gemini CLI or OpenCode, on your own subscription or API key. Gradus never sees your credentials, and never takes the agent's word: every fix is verified like any other change.
 - **It asks when the choice is yours.** A package with no release for the new Laravel, a feature the agent cannot keep identical: it explains the options, recommends one, and waits.
 
 ## What it is not
 
 - Not a service: there is no account, no upload, no cloud.
-- Not magic: rules cover what is mechanical, the agent what is specific, and some changes are yours to make or approve. Lockstep tells you which is which.
+- Not magic: rules cover what is mechanical, the agent what is specific, and some changes are yours to make or approve. Gradus tells you which is which.
 - Not for production: it works on a copy and never touches the original project.
 
 Next: [what you need on your machine](/docs/start/requirements/).

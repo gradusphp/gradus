@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Agent\AgentRegistry;
-use Lockstep\Data\VersionCatalog;
-use Lockstep\Doctor\Check;
-use Lockstep\Doctor\Doctor;
+use Gradus\Agent\AgentRegistry;
+use Gradus\Data\VersionCatalog;
+use Gradus\Doctor\Check;
+use Gradus\Doctor\Doctor;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,7 +34,7 @@ final class DoctorCommand extends Command
             ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports')
             ->addOption('php-binary', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5')
             ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Also check this coding agent (claude, codex, gemini, opencode)')
-            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.lockstep/baseline')
+            ->addOption('baseline-dir', null, InputOption::VALUE_REQUIRED, 'Baseline to check. Default: <path>/.gradus/baseline')
             ->addOption('no-app', null, InputOption::VALUE_NONE, 'Do not boot the app (skips the database and migration checks)')
             ->addOption('json', null, InputOption::VALUE_NONE, 'Machine-readable output')
             ->addOption('install-php', null, InputOption::VALUE_NONE, 'Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)')
@@ -43,7 +43,7 @@ final class DoctorCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = realpath((string) $input->getArgument('path'));
         if ($path === false || !is_file("{$path}/composer.json")) {
@@ -95,7 +95,7 @@ final class DoctorCommand extends Command
             return $failed === 0 ? self::SUCCESS : self::FAILURE;
         }
 
-        $io->title('Lockstep — doctor');
+        $io->title('Gradus — doctor');
         $io->writeln(" {$path}");
         $group = null;
         foreach ($checks as $check) {
@@ -116,7 +116,7 @@ final class DoctorCommand extends Command
         // Missing PHP versions or extensions: offer to install them, then check again.
         if (($doctor->missingPhp !== [] || $doctor->missingExtensions !== []) && !$this->installed && ($input->isInteractive() || $input->getOption('install-php'))) {
             $io->section('Install what is missing');
-            $installer = new \Lockstep\Setup\PhpInstaller();
+            $installer = new \Gradus\Setup\PhpInstaller();
             if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan($doctor->missingPhp, $doctor->missingExtensions), (bool) $input->getOption('install-php'))) {
                 $this->installed = true;
                 $io->writeln('Checking again…');
@@ -125,12 +125,12 @@ final class DoctorCommand extends Command
             }
         }
         // Pending migrations on a working copy: offer to run them on its database, then check again.
-        if ($doctor->pendingMigrations > 0 && $doctor->appBinary !== null && $this->offerMigrations && \Lockstep\Setup\WorkingCopies::isCopy($path)
+        if ($doctor->pendingMigrations > 0 && $doctor->appBinary !== null && $this->offerMigrations && \Gradus\Setup\WorkingCopies::isCopy($path)
             && ($input->isInteractive() || $input->getOption('migrate'))) {
             $this->offerMigrations = false;
             $io->section('Pending migrations');
             $database = (string) ((Doctor::readEnv("{$path}/.env") ?? [])['DB_DATABASE'] ?? 'its database');
-            if ((new \Lockstep\Setup\Migrations($path, $doctor->appBinary))->offer($io, $input, $doctor->pendingMigrations, $database, (bool) $input->getOption('migrate'))) {
+            if ((new \Gradus\Setup\Migrations($path, $doctor->appBinary))->offer($io, $input, $doctor->pendingMigrations, $database, (bool) $input->getOption('migrate'))) {
                 $io->writeln('upgrade records the baseline again before any change, with the new tables. Checking again…');
 
                 return $this->execute($input, $output);

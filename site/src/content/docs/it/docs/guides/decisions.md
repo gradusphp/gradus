@@ -1,11 +1,11 @@
 ---
 title: Decisioni
-description: Quando Lockstep si ferma a chiedere, cosa vogliono dire le opzioni, e come rispondere in anticipo.
+description: Quando Gradus si ferma a chiedere, cosa vogliono dire le opzioni, e come rispondere in anticipo.
 sidebar:
   order: 3
 ---
 
-Alcuni upgrade non hanno un'unica risposta giusta: un pacchetto senza release per il nuovo Laravel, due pacchetti che vogliono major diverse di un terzo, una release sicura che richiede un PHP più recente di quello del passo. Lockstep non sceglie al posto tuo. Si ferma, spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna per l'app, i suoi utenti e la sua sicurezza, e ne consiglia una dicendo perché.
+Alcuni upgrade non hanno un'unica risposta giusta: un pacchetto senza release per il nuovo Laravel, due pacchetti che vogliono major diverse di un terzo, una release sicura che richiede un PHP più recente di quello del passo. Gradus non sceglie al posto tuo. Si ferma, spiega cosa ha trovato, elenca le opzioni con cosa cambia ognuna per l'app, i suoi utenti e la sua sicurezza, e ne consiglia una dicendo perché.
 
 ```text
 Decision needed: intervention/image 2 (no release since May 2022) or its current major
@@ -20,15 +20,15 @@ Options:
       · intervention/image 2 gets no more fixes, and it decodes the images users upload
 
 Recommended: upgrade — security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
-Choose with: lockstep upgrade --resume --decide=intervention-image=upgrade
+Choose with: gradus upgrade --resume --decide=intervention-image=upgrade
 ```
 
-Lockstep scrive in inglese; qui sopra c'è un esempio reale, da Monica.
+Gradus scrive in inglese; qui sopra c'è un esempio reale, da Monica.
 
 ## Rispondere
 
 - **In un terminale**, la domanda arriva lì per lì, con l'opzione consigliata come predefinita.
-- **Con `-n`, in CI o da un agente**, l'esecuzione si ferma e scrive la stessa decisione in `.lockstep/decision.json`. Rispondi con `--decide=<id>=<opzione>`, anche più d'una insieme quando un passo ne ha diverse.
+- **Con `-n`, in CI o da un agente**, l'esecuzione si ferma e scrive la stessa decisione in `.gradus/decision.json`. Rispondi con `--decide=<id>=<opzione>`, anche più d'una insieme quando un passo ne ha diverse.
 - **In anticipo**: `audit` elenca le decisioni che può prevedere, così un'esecuzione non sorvegliata non si ferma su quelle.
 
 Ogni risposta viene conservata per `--resume`, scritta nel commit del passo ("Decided by the owner") ed elencata nel riepilogo finale accanto a ciò che era consigliato.

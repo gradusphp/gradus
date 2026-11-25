@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
-use Lockstep\Baseline\LoginFailed;
-use Lockstep\Baseline\TestUser;
-use Lockstep\Baseline\TestUserManager;
+use Gradus\Baseline\LoginFailed;
+use Gradus\Baseline\TestUser;
+use Gradus\Baseline\TestUserManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -15,7 +15,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'test-user:remove', description: 'Remove Lockstep\'s test user (' . TestUser::EMAIL . ') and the rows that point to it')]
+#[AsCommand(name: 'test-user:remove', description: 'Remove Gradus\'s test user (' . TestUser::EMAIL . ') and the rows that point to it')]
 final class TestUserRemoveCommand extends Command
 {
     protected function configure(): void
@@ -27,7 +27,7 @@ final class TestUserRemoveCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        \Lockstep\Setup\WorkingCopies::redirect($input, $output);
+        \Gradus\Setup\WorkingCopies::redirect($input, $output);
         $io = new SymfonyStyle($input, $output);
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
 

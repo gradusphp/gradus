@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Estimate;
+namespace Gradus\Estimate;
 
-use Lockstep\Audit\AuditResult;
-use Lockstep\Audit\PackageVerdict;
-use Lockstep\Audit\UpgradeStep;
+use Gradus\Audit\AuditResult;
+use Gradus\Audit\PackageVerdict;
+use Gradus\Audit\UpgradeStep;
 
 /**
  * Turns an audit into an indicative effort range per phase, from tunable

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Lockstep\Console;
+namespace Gradus\Console;
 
 /**
  * Reads a percentage from what a program prints, line by line, for the programs that say how far they are:
