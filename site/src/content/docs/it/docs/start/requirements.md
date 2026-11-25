@@ -42,7 +42,7 @@ Tutto gira sul tuo computer. Gradus non invia telemetria e non carica mai da nes
 | Servizio | A cosa serve |
 |---|---|
 | Packagist (`repo.packagist.org`, `packagist.org`) | versioni dei pacchetti, compatibilità con PHP e Laravel, vulnerabilità note (`audit`, `doctor`, `upgrade`) |
-| GitHub | solo `self-update`, quando lo lanci |
+| GitHub | solo `self-update`, quando lo lanci; `propose-rule`, quando invii una proposta |
 | getcomposer.org | l'installer, solo se Composer manca o è troppo vecchio |
 | Il tuo gestore di pacchetti (Homebrew, apt, dnf, winget) | `php:install`, dopo averti mostrato i comandi |
 | Il servizio del tuo agente AI | quello che l'agente legge nella copia va al suo fornitore, con il tuo account e alle sue condizioni. Gradus non vede mai le tue credenziali |

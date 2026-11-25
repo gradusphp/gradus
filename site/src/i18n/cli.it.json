@@ -121,5 +121,9 @@
  "The project has no git: copy its files (no vendor, .env, dumps, archives, keys or deployment settings) and start git in the copy only. Asked in a terminal": "Il progetto non è in git: copia i suoi file (senza vendor, .env, dump, archivi, chiavi né impostazioni di deploy) e crea git solo nella copia. In un terminale viene chiesto",
  "Write the upgraded app into a new folder (the upgrade branch's files, no vendor or .env), with the diff and the list of changed and deleted files. For projects without git, or a deploy by upload": "Scrive l'app aggiornata in una cartella nuova (i file del branch di upgrade, senza vendor né .env), con il diff e la lista dei file cambiati e cancellati. Per i progetti senza git, o per un deploy caricando i file",
  "The new folder. Default: <project>-upgraded next to the project": "La cartella nuova. Default: <progetto>-upgraded accanto al progetto",
- "The branch to export. Default: the upgrade branch (gradus/laravel-N)": "Il branch da esportare. Default: il branch di upgrade (gradus/laravel-N)"
+ "The branch to export. Default: the upgrade branch (gradus/laravel-N)": "Il branch da esportare. Default: il branch di upgrade (gradus/laravel-N)",
+ "Send Gradus a rule your agent found (a fix every app on those versions would need), after you read it. Nothing is sent without your yes": "Invia a Gradus una regola trovata dal tuo agente (una correzione che servirebbe a ogni app su quelle versioni), dopo che l'hai letta. Senza il tuo sì non parte niente",
+ "Write a new, empty proposal to fill in: a fix the agent made without proposing it, or one of your own": "Scrive una proposta nuova, vuota, da compilare: una correzione che l'agente ha fatto senza proporla, o una tua",
+ "Show each proposal and the link to send it in the browser; send nothing": "Mostra ogni proposta e il link per inviarla dal browser; non invia niente",
+ "Send the proposals not sent yet without asking (with the GitHub CLI; refused when one looks private)": "Invia senza chiedere le proposte non ancora inviate (con la GitHub CLI; rifiutato se una sembra contenere dati privati)"
 }

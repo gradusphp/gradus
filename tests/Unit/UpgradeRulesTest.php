@@ -17,6 +17,7 @@ use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
+use Gradus\Upgrade\Rule\UserProviderRehashRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Gradus\Upgrade\StepContext;
 use Gradus\Upgrade\TestRun;
@@ -516,5 +517,52 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("'Fruitcake\\LaravelDebugbar\\LaravelDebugbar'", $code);
         self::assertStringContainsString('"Fruitcake\\\\LaravelDebugbar\\\\LaravelDebugbar"', $code);
         self::assertStringContainsString("'Barryvdh\\DebugbarExtra\\Thing'", $code, 'only that namespace, not one that starts the same');
+    }
+
+    public function testTheAppsOwnUserProvidersGetAnEmptyRehash(): void
+    {
+        $this->file('app/Auth/ExternalProvider.php', <<<'PHP'
+            <?php
+
+            namespace App\Auth;
+
+            use Illuminate\Contracts\Auth\Authenticatable;
+            use Illuminate\Contracts\Auth\UserProvider as Contract;
+
+            class ExternalProvider implements \Countable, Contract
+            {
+                public function count(): int
+                {
+                    return 0;
+                }
+
+                public function retrieveById($identifier)
+                {
+                    return null;
+                }
+            }
+            PHP);
+        $this->file('app/Auth/Eloquent.php', "<?php\nnamespace App\\Auth;\n\nclass Eloquent extends \\Illuminate\\Auth\\EloquentUserProvider\n{\n}\n");
+        $this->file('app/Auth/Done.php', "<?php\nnamespace App\\Auth;\n\nclass Done implements \\Illuminate\\Contracts\\Auth\\UserProvider\n{\n    public function rehashPasswordIfRequired(\$user, array \$credentials, bool \$force = false)\n    {\n    }\n}\n");
+        $this->file('app/Auth/Empty.php', "<?php\nnamespace App\\Auth;\n\nclass Blank implements \\Illuminate\\Contracts\\Auth\\UserProvider {}\n");
+        $rule = new UserProviderRehashRule();
+        self::assertTrue($rule->appliesTo(self::laravelStep(10, 11)));
+        self::assertFalse($rule->appliesTo(self::laravelStep(11, 12)));
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(8, 12));
+
+        self::assertSame(['app/Auth/Empty.php', 'app/Auth/ExternalProvider.php'], $outcome->changedFiles);
+        $code = $this->read('app/Auth/ExternalProvider.php');
+        self::assertStringContainsString("        return null;\n    }\n\n    /**\n     * Laravel 11 asks", $code);
+        self::assertStringContainsString("    public function rehashPasswordIfRequired(\\Illuminate\\Contracts\\Auth\\Authenticatable \$user, #[\\SensitiveParameter] array \$credentials, bool \$force = false)\n    {\n    }\n}", $code);
+        self::assertSame(1, substr_count($this->read('app/Auth/Done.php'), 'rehashPasswordIfRequired'));
+        // The classes load against Laravel 11's contract (here a stub with the same signature).
+        $stub = "{$this->dir}/stub.php";
+        file_put_contents($stub, "<?php\nnamespace Illuminate\\Contracts\\Auth;\ninterface Authenticatable {}\ninterface UserProvider { public function rehashPasswordIfRequired(Authenticatable \$user, #[\\SensitiveParameter] array \$credentials, bool \$force = false); }\n");
+        foreach (['ExternalProvider', 'Empty'] as $class) {
+            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg("require '{$stub}'; require '{$this->dir}/app/Auth/{$class}.php'; echo 'loaded';") . ' 2>&1', $out, $exit);
+        }
+        self::assertSame(['loaded'], array_unique($out), implode("\n", $out));
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(8, 12))->changedFiles, 'applied once');
     }
 }

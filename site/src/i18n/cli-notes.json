@@ -126,5 +126,13 @@
   "init --without-git": {
     "en": "For an old project that was never put in git. Gradus explains why git is worth having first (and how to set it up in a minute); if you go on, it copies the code without packages, .env files, dumps, backups, keys, uploads or deployment settings, and lists what it left out. At the end, gradus export gives you the result.",
     "it": "Per un progetto vecchio mai messo in git. Gradus spiega prima perché git conviene (e come crearlo in un minuto); se vai avanti, copia il codice senza pacchetti, file .env, dump, backup, chiavi, upload né impostazioni di deploy, ed elenca cosa ha lasciato fuori. Alla fine, gradus export ti dà il risultato."
+  },
+  "propose-rule": {
+    "en": "After an upgrade where your agent fixed code: the end of upgrade says whether it proposed rules. Each proposal is shown with what looks private in it (addresses, hosts, your app's namespaces, paths); you can edit it, send it or leave it. With the GitHub CLI signed in it creates the issue; otherwise it opens the issue form in your browser, filled in, and you submit it there. Proposals are public issues: once reviewed, a rule ships to everyone with the next release.",
+    "it": "Dopo un upgrade in cui il tuo agente ha corretto del codice: la fine di upgrade dice se ha proposto delle regole. Ogni proposta viene mostrata con ciò che sembra privato (indirizzi, host, i namespace della tua app, percorsi); puoi modificarla, inviarla o lasciarla. Con la GitHub CLI collegata crea la issue; altrimenti apre nel browser il modulo della issue già compilato, e la invii tu da lì. Le proposte sono issue pubbliche: una volta verificata, la regola arriva a tutti con la release successiva."
+  },
+  "propose-rule --new": {
+    "en": "When the agent fixed something general without proposing it, or you found one yourself: describe the versions, the error and the fix in general terms, never your app's code.",
+    "it": "Quando l'agente ha corretto qualcosa di generale senza proporlo, o l'hai trovato tu: descrivi versioni, errore e correzione in termini generali, mai il codice della tua app."
   }
 }

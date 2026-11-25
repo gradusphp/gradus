@@ -35,13 +35,13 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string.
-- **Laravel 11**: duplicate route names, Passport's migrations, Doctrine DBAL usage found for the agent.
+- **Laravel 11**: duplicate route names, Passport's migrations, an empty `rehashPasswordIfRequired()` for the app's own user providers (no rehash, as before), Doctrine DBAL usage found for the agent.
 - **Framework strings** reworded by a major keep the app's translation.
 - **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads.
 - **Packages** renamed or abandoned are replaced by their successor; Composer plugins the lock uses are allowed.
 - **Livewire 2 → 3**: instructions to your agent, and a check that no removed API is left.
 
-The full, generated list is in [Rules and data](/docs/reference/rules/).
+The full, generated list is in [Rules and data](/docs/reference/rules/). New rules come from upgrades like yours: when your agent fixes something every app would need, [you can propose it](/docs/guides/contributing-rules/).
 
 ## At the end
 

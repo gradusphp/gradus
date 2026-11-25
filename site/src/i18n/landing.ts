@@ -71,7 +71,7 @@ export const copy = {
       title: 'Questions',
       items: [
         ['Is it free?', 'Yes. Gradus is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients. Each version becomes Apache 2.0 after two years.'],
-        ['Does my code leave my machine?', 'Gradus sends nothing anywhere: no account, no upload, no telemetry. Package data comes from Packagist. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
+        ['Does my code leave my machine?', 'Gradus sends nothing on its own: no account, no upload, no telemetry. Package data comes from Packagist. A rule proposal leaves only if you read it and send it yourself. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
         ['Which AI agent do I need?', 'Claude Code, Codex, Gemini CLI or OpenCode, signed in with your plan or API key. The agent is optional: rules do the mechanical work, and where code needs changing Gradus stops and tells you exactly what failed.'],
         ['Does it touch my project or my database?', 'No. Your project is only read: Gradus works on a copy with its own database copy, a .env with mail, queues and external keys turned off, and a test user it creates. It never pushes and never deploys.'],
         ['What if it stops halfway?', 'Every change is a commit on its own branch. Fix what it reported, or answer its question, and run the same command with --resume: it verifies your fix and goes on from there.'],
@@ -117,6 +117,13 @@ export const copy = {
       title: 'Already upgraded with another tool?',
       text: 'Run the same checks on any branch, whoever made it: a Laravel Shift pull request, a colleague, a composer update.',
       cmd: 'gradus verify . --base=main -o verify.md',
+    },
+    community: {
+      title: 'Every upgrade can make Gradus better',
+      text: 'Every rule in Gradus was found on a real app. When your agent fixes something every app on those versions would need, it writes it down as a rule proposal. You read it, remove anything private, and send it with one command, or not at all. Once reviewed, the rule ships to everyone with the next release.',
+      cmd: 'gradus propose-rule ~/code/shop-upgrade',
+      link: 'How proposing a rule works',
+      href: '/docs/guides/contributing-rules/',
     },
     footer: {
       license: 'Source-available under the Functional Source License (FSL-1.1-ALv2): free for any use, including paid upgrade work for your clients. Each version becomes Apache 2.0 after two years.',
@@ -181,7 +188,7 @@ export const copy = {
       title: 'Domande',
       items: [
         ['È gratis?', 'Sì. Gradus è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti. Ogni versione diventa Apache 2.0 dopo due anni.'],
-        ['Il mio codice esce dal computer?', 'Gradus non invia niente a nessuno: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
+        ['Il mio codice esce dal computer?', 'Gradus non invia niente da solo: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Una proposta di regola parte solo se la leggi e la invii tu. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
         ['Quale agente AI mi serve?', 'Claude Code, Codex, Gemini CLI o OpenCode, con il tuo piano o la tua chiave API. L\'agente è facoltativo: le regole fanno il lavoro meccanico e, dove il codice va cambiato, Gradus si ferma e ti dice esattamente cosa non va.'],
         ['Tocca il mio progetto o il mio database?', 'No. Il tuo progetto viene solo letto: Gradus lavora su una copia con la sua copia del database, un .env con mail, code e chiavi esterne spente, e un utente di test creato da lui. Non fa mai push e non fa mai deploy.'],
         ['E se si ferma a metà?', 'Ogni modifica è un commit sul suo branch. Correggi ciò che ha segnalato, o rispondi alla sua domanda, e rilancia lo stesso comando con --resume: verifica la tua correzione e riparte da lì.'],
@@ -227,6 +234,13 @@ export const copy = {
       title: 'Hai già aggiornato con un altro strumento?',
       text: 'Esegui gli stessi controlli su qualsiasi branch, chiunque l\'abbia fatto: una pull request di Laravel Shift, un collega, un composer update.',
       cmd: 'gradus verify . --base=main -o verify.md',
+    },
+    community: {
+      title: 'Ogni upgrade può migliorare Gradus',
+      text: 'Ogni regola di Gradus è nata su un\'app vera. Quando il tuo agente corregge qualcosa che servirebbe a ogni app su quelle versioni, lo scrive come proposta di regola. Tu la leggi, togli ciò che è privato e la invii con un comando, oppure no. Una volta verificata, la regola arriva a tutti con la release successiva.',
+      cmd: 'gradus propose-rule ~/code/shop-upgrade',
+      link: 'Come funziona una proposta di regola',
+      href: '/it/docs/guides/contributing-rules/',
     },
     footer: {
       license: 'Sorgente disponibile con la Functional Source License (FSL-1.1-ALv2): gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti. Ogni versione diventa Apache 2.0 dopo due anni.',

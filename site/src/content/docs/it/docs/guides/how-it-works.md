@@ -35,13 +35,13 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
 - **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`.
 - **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL.
-- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, uso di Doctrine DBAL trovato per l'agente.
+- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, un `rehashPasswordIfRequired()` vuoto per i provider di utenti dell'app (nessun rehash, come prima), uso di Doctrine DBAL trovato per l'agente.
 - **Le stringhe del framework** riformulate da una major mantengono la traduzione dell'app.
 - **I tipi di ritorno** che le librerie ora dichiarano vengono aggiunti agli override dell'app, altrimenti la classe non si carica più.
 - **I pacchetti** rinominati o abbandonati vengono sostituiti dal loro successore; i plugin di Composer che il lock usa vengono autorizzati.
 - **Livewire 2 → 3**: istruzioni al tuo agente, e un controllo che non resti nessuna API rimossa.
 
-L'elenco completo, generato, è in [Regole e dati](/it/docs/reference/rules/).
+L'elenco completo, generato, è in [Regole e dati](/it/docs/reference/rules/). Le regole nuove nascono da upgrade come il tuo: quando il tuo agente corregge qualcosa che servirebbe a ogni app, [puoi proporlo](/it/docs/guides/contributing-rules/).
 
 ## Alla fine
 

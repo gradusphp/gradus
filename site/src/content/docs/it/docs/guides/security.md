@@ -20,6 +20,7 @@ Il `.env` della copia manda le mail nel log, esegue le code nel processo, usa da
 - **I metadati dei pacchetti**: Packagist e i suoi advisory di sicurezza, per controllare pacchetti e vulnerabilità.
 - **Le date di rilascio**, da endoflife.date, solo con `data:sync`.
 - **Ciò che il tuo agente manda al suo fornitore**, se usi `--agent`: l'agente lavora sulla copia come farebbe per te, con il tuo piano e alle condizioni del suo fornitore. Gradus non legge, non salva e non inoltra mai le tue credenziali AI.
+- **Una proposta di regola**, solo se la invii tu con [`propose-rule`](/it/docs/guides/contributing-rules/): una issue pubblica su GitHub che leggi, e puoi modificare, prima di dire sì.
 
 Nient'altro. Niente telemetria, niente account.
 

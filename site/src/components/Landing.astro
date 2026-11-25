@@ -186,6 +186,12 @@ const github = 'https://github.com/gradusphp/gradus';
       <p>{t.shift.text}</p>
       <div class="cmd"><code>{t.shift.cmd}</code><button type="button" class="copy" data-copy={t.shift.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
     </section>
+    <section class="community wrap" aria-labelledby="community-title">
+      <h2 id="community-title">{t.community.title}</h2>
+      <p>{t.community.text}</p>
+      <div class="cmd"><code>{t.community.cmd}</code><button type="button" class="copy" data-copy={t.community.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+      <p class="more"><a href={t.community.href}>{t.community.link}</a></p>
+    </section>
     <section class="faq wrap" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.faq.title}</h2>
       <div class="faq-list">
@@ -440,7 +446,7 @@ const github = 'https://github.com/gradusphp/gradus';
 
   /* Sections */
   section + section { border-top: 1px solid var(--line); }
-  .proof, .run, .checks, .trust, .shift, .decide, .audit, .faq { padding-block: clamp(3rem, 7vw, 5rem); }
+  .proof, .run, .checks, .trust, .shift, .community, .decide, .audit, .faq { padding-block: clamp(3rem, 7vw, 5rem); }
   .section-lead { max-width: 62ch; margin: 1rem 0 2rem; }
 
   /* The proof, set like a departures board */
@@ -490,8 +496,9 @@ const github = 'https://github.com/gradusphp/gradus';
   .trust li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.8rem; height: 4px; background: var(--php); border-radius: 2px; }
 
   /* Shift */
-  .shift p { max-width: 60ch; margin: 1rem 0 1.25rem; }
-  .shift .cmd { max-width: 34rem; }
+  .shift p, .community p { max-width: 60ch; margin: 1rem 0 1.25rem; }
+  .shift .cmd, .community .cmd { max-width: 34rem; }
+  .community .more { margin: 1rem 0 0; }
 
   /* Install, in the hero */
   .install { margin-top: 2.25rem; max-width: 40rem; }

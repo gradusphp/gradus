@@ -76,6 +76,10 @@ gradus init /path/to/app --copy-database --php=7.4 --without-git   # a project w
 # The upgraded app in a new folder, with the diff and the changed and deleted files (projects without git, deploys by upload)
 gradus export /path/to/copy --to=/path/to/app-upgraded
 
+# Rules your agent proposed for Gradus: read, edit, send as a GitHub issue (never without your yes)
+gradus propose-rule /path/to/copy
+gradus propose-rule /path/to/copy --new        # write one by hand
+
 # Read-only audit: upgrade plan, package compatibility, vulnerabilities, risk scores
 gradus audit /path/to/app --php=8.3            # --php = what production runs today
 gradus audit /path/to/app --target=12           # stop at a given Laravel major
@@ -228,6 +232,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | PHP steps | `config.platform.php` is the newest patch of the minor; `roave/security-advisories`, which refuses every PHP patch with known vulnerabilities, is removed for the upgrade (Composer blocks vulnerable releases itself) and listed to require again |
 | Any step | Renamed or abandoned packages replaced by their successor: `nunomaduro/larastan` → `larastan/larastan`, `fzaninotto/faker` → `fakerphp/faker` (`data/replacements.json`) |
 | Laravel 11 | Duplicate route names: the name keeps pointing to the route it resolves to today (Laravel 11 resolves them the other way round) |
+| Laravel 11 | The app's own user providers (implementing `UserProvider` themselves) get an empty `rehashPasswordIfRequired()`: the class loads again, and passwords are not rehashed, as before |
 | Laravel 11 (Carbon 3) | `diffIn*()` returns signed floats: wrapped to keep Carbon 2 results |
 | Laravel 11–13 | Framework strings reworded by a major ("Reset Password Notification" → "Reset your password" in 13) keep the app's translation; new strings to translate are listed (`data/translation-keys.json`) |
 | PHPUnit 12 | Doc-comment annotations (`@test`, `@dataProvider`, `@depends`, `@group`) → attributes, without duplicating the ones already there |
@@ -240,6 +245,10 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 8 apps | Laravel 9, 10 and 11 have no release free of known vulnerabilities: crossed in one step (8 → 12), with the PHP upgrade in the same deploy when no PHP runs both ends |
 | PHPUnit | A dev package that only runs an older PHPUnit the framework accepts keeps that PHPUnit instead of the skeleton's |
 | Every step | Packages moved to the smallest compatible major, dev tools aligned with the target skeleton, PHP raised only when needed, locks valid on both PHP versions of a step |
+
+The rules written in code are described one by one in `data/code-rules.json` (a test fails when one is missing), and the site's [Rules and data](https://getgradus.dev/docs/reference/rules/) page is generated from it.
+
+**Propose a rule.** Every rule was found on a real app, and yours find them too. When your agent fixes something every app on those versions would need, it writes a short proposal, in general terms and without your code; Gradus keeps it in the copy and says so at the end of the upgrade. `gradus propose-rule <copy>` shows each one with what looks private in it (addresses, hosts, tokens, your namespaces, paths), lets you edit it, and sends it as a public GitHub issue only when you say yes (with the GitHub CLI, or the issue form in your browser, filled in). `--new` writes one by hand. Once reviewed, a rule ships to everyone with the next release. Details: [Propose a rule](https://getgradus.dev/docs/guides/contributing-rules/).
 
 ## How the plan is built
 
@@ -292,10 +301,13 @@ Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps
 3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
 4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
 5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
-6. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
-7. ~~Unit tests in CI; local regression suite on real sandbox apps~~; public fixture apps (Laravel 9–13) in CI; weekly release-watch routine
-8. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
-9. Audit: dead routes (pointing to controller methods that no longer exist), `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)
+6. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
+7. ~~Projects without git (`init --without-git`, `export`)~~
+8. ~~Rules from the community: the agent writes rule proposals, `propose-rule` sends them after you read them; rules documented from `data/code-rules.json`~~
+9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps (BookStack, Koel, Monica, Akaunting) upgraded in CI every week
+10. **0.1.0, public preview**: Windows native in preview (WSL 2 recommended), tested in CI on `windows-latest`
+11. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
+12. Audit: dead routes (pointing to controller methods that no longer exist), `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)
 
 ## License
 

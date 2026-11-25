@@ -83,6 +83,7 @@ final class AgentFixer
             'summary' => trim(mb_substr(trim($result->output), -3000)),
             'usage' => $result->usage,
             'decision' => self::decisionIn($result->output),
+            'proposals' => RuleProposals::in($result->output),
             'seconds' => $result->durationSeconds,
         ];
     }
@@ -239,6 +240,14 @@ final class AgentFixer
               1. <option> — <what it changes for the app and its users>
               2. <option> — <what it changes>
               Recommended: <number> — <why>
+
+            - If a fix you made is not specific to this app, because any app on the same versions would need it (a method a Laravel contract added, an API a package renamed or removed), also end your reply with this section, once per such fix. Gradus may turn it into a rule for everyone, after the owner reads it. Write it without this app's code, names, paths, URLs or data: a made-up two-line example at most.
+
+              ## Rule proposal: <one line: the change any app on these versions needs>
+              Versions: <the Laravel, PHP or package versions where it is needed>
+              Error: <what an app without the fix gets, naming the framework's or the package's classes and methods>
+              Fix: <the general change, two to five lines>
+              Same behavior because: <why the app behaves as before>
 
             ## Context
 

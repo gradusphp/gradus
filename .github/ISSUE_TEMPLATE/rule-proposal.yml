@@ -1,0 +1,36 @@
+name: Rule proposal
+description: A fix every app on some Laravel, PHP or package versions needs, for Gradus to make on its own. Usually sent with gradus propose-rule.
+title: "Rule proposal: "
+labels: ["rule proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every rule in Gradus was found on a real app. If your agent fixed something that any app on the same versions would need, describe it here: once reviewed, it becomes a rule, with its tests, and ships to everyone in the next release.
+
+        **This issue is public.** Describe the change in general terms: never your app's code, names, paths, URLs or data.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: "The versions where it is needed, the error an app without the fix gets, the general fix, and why the app behaves as before."
+      value: |
+        Versions:
+        Error:
+        Fix:
+        Same behavior because:
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: A small example (optional)
+      description: A made-up example of a few lines, before and after. Not your app's code.
+      render: php
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before sending
+      options:
+        - label: I read it, and it holds nothing private of my app, my client or my machine.
+          required: true

@@ -95,6 +95,8 @@ It says why, and every commit made so far stays on the branch. The common causes
 
 At the end, the summary lists the commits, then what to review before merging (in yellow): decisions you made, packages forked, agent commits, changes proposed but not applied, page differences (`.gradus/review/`), new migrations to run in production. Then **Good to know**: what Gradus did on its own and what to keep in mind later (deprecations left for the next PHP, when to raise `config.platform.php`), nothing that failed. Last, three steps: try it, keep it, clean up.
 
+If your agent fixed something every app on those versions would need, it also wrote a **rule proposal** for Gradus, kept in the copy: `gradus propose-rule ~/code/myapp-upgrade` shows it with what looks private in it, and sends it as a GitHub issue only if you say yes. Once reviewed, it ships to everyone. See [Propose a rule](https://getgradus.dev/docs/guides/contributing-rules/).
+
 **Until its branch is in your project, the upgrade exists only in the copy.** The copy is a clone of the project, so git moves the branch across, without copying files. From the project:
 
 ```bash

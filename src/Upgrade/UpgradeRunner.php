@@ -36,6 +36,7 @@ use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
+use Gradus\Upgrade\Rule\UserProviderRehashRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -52,6 +53,7 @@ final class UpgradeRunner
     private array $notes = [];
     /** @var list<string> */
     private array $commits = [];
+    private int $ruleProposals = 0;
     /** @var list<string> */
     private array $toReview = [];
     /** @var list<string> pages whose body changed by itself before any upgrade step */
@@ -684,6 +686,12 @@ final class UpgradeRunner
         foreach ($result['sensitive'] as $file) {
             $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
         }
+        // A fix every app on these versions would need: kept in the copy for the owner to read and send, never sent here.
+        $proposed = RuleProposals::save($this->path, $result['proposals'] ?? [], $step->label(), $this->fixer->label(), \Gradus\Console\Application::VERSION);
+        foreach ($proposed as $file) {
+            $this->io->writeln("  {$this->fixer->label()} proposed a rule for Gradus, kept in {$file}.");
+            $this->ruleProposals++;
+        }
         // The agent found a choice for the owner: asked like any decision; the answer is its next instruction.
         if (($found = $result['decision'] ?? null) !== null) {
             $decision = $this->decisions->fromAgent($found, $this->fixer->label());
@@ -1061,7 +1069,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new VendorReturnTypesRule()];
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new UserProviderRehashRule(), new VendorReturnTypesRule()];
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -1615,6 +1623,9 @@ final class UpgradeRunner
         $this->io->listing($this->commits);
         if (($this->agentUsage['attempts'] ?? 0) > 0) {
             $this->notes[] = $this->agentUsageNote();
+            $this->notes[] = $this->ruleProposals > 0
+                ? "{$this->fixer?->label()} proposed {$this->ruleProposals} rule(s) for Gradus: fixes every app on these versions would need. Read them and, if you want, send them to Gradus (nothing is sent on its own): gradus propose-rule {$this->path}"
+                : "{$this->fixer?->label()} fixed code Gradus has no rule for. If one of its fixes is something every app on these versions would need, propose it as a rule (nothing is sent on its own): gradus propose-rule {$this->path} --new";
         }
         // Code the final PHP still compiles with deprecation warnings: it works today, it breaks on the next major.
         $finalPhp = $this->state?->phpAfterDone();

@@ -20,6 +20,7 @@ The copy's `.env` sends mail to the log, runs queues in the process, uses its ow
 - **Package metadata**: Packagist and its security advisories, to check packages and vulnerabilities.
 - **Release dates**, from endoflife.date, only with `data:sync`.
 - **What your agent sends to its provider**, if you use `--agent`: the agent works on the copy like it would for you, under your plan and its provider's terms. Gradus never reads, stores or forwards your AI credentials.
+- **A rule proposal**, only if you send it with [`propose-rule`](/docs/guides/contributing-rules/): a public GitHub issue you read, and can edit, before saying yes.
 
 Nothing else. There is no telemetry and no account.
 

@@ -34,6 +34,7 @@ final class Application extends SymfonyApplication
             new AgentsCommand(),
             new DataSyncCommand(),
             new ExportCommand(),
+            new ProposeRuleCommand(),
             new CleanupCommand(),
             new SelfUpdateCommand(),
         ]);

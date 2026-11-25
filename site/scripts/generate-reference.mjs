@@ -2,7 +2,7 @@
 //   commands  ← `php bin/gradus list --format=json` (descriptions translated with src/i18n/cli.it.json,
 //               "when to use it" notes from src/i18n/cli-notes.json)
 //   versions  ← data/versions.json
-//   rules     ← data/rector.json, data/replacements.json, data/migrations.json, data/decisions.json
+//   rules     ← data/code-rules.json, data/rector.json, data/replacements.json, data/migrations.json, data/decisions.json
 // Run before every build (npm run build does). A CLI string without a translation is listed as a warning and
 // shown in English, so a new option never breaks the build.
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,7 @@ const STANDARD = new Set(['help', 'quiet', 'verbose', 'version', 'ansi', 'no-ans
 const GROUPS = [
   { en: 'Prepare', it: 'Preparare', commands: ['init', 'doctor', 'php:install'] },
   { en: 'Plan', it: 'Pianificare', commands: ['audit'] },
-  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify', 'export', 'cleanup'] },
+  { en: 'Upgrade and verify', it: 'Aggiornare e verificare', commands: ['upgrade', 'verify', 'export', 'cleanup', 'propose-rule'] },
   { en: 'Baseline and test user', it: 'Baseline e utente di test', commands: ['baseline:record', 'baseline:compare', 'page', 'test-user:create', 'test-user:remove'] },
   { en: 'Other', it: 'Altro', commands: ['self-update', 'agents', 'data:sync'] },
 ];
@@ -61,7 +61,8 @@ const L = {
     versionsIntro: (d) => `From \`data/versions.json\`, refreshed with \`gradus data:sync\` from [endoflife.date](https://endoflife.date) (last refresh: ${d}). Gradus plans with these dates: a version past its security date is never a place to stop.`,
     laravel: 'Laravel', php: 'PHP', released: 'Released', bugfix: 'Bug fixes until', security: 'Security fixes until', phpCol: 'PHP versions', latest: 'Latest', active: 'Active support until',
     rulesTitle: 'Rules and data', rulesDesc: 'What gradus changes on its own, package by package and rule by rule, from its data files.',
-    rulesIntro: 'What Gradus changes on its own, generated from its data files. The rules written in code are described in [How an upgrade works](/docs/guides/how-it-works/).',
+    rulesIntro: 'What Gradus changes on its own, generated from its data files. How the rules fit in a step is in [How an upgrade works](/docs/guides/how-it-works/). Every rule was found on a real app; [you can propose one](/docs/guides/contributing-rules/).',
+    codeTitle: 'Rules written in Gradus', codeIntro: 'Gradus\'s own rules. Each one edits the exact spots found through the PHP syntax tree, so the diff shows only what it meant to change, and each one is its own commit.', whenCol: 'When', changeCol: 'What it changes', sameCol: 'Why the app behaves the same',
     rectorPhp: 'PHP deprecations (Rector)', rectorPhpIntro: 'Applied on PHP steps. *Runs on* is the lowest PHP the changed code still runs on: each fix is valid on the PHP the servers leave too. Rules marked *proposed* can change behavior, so they are written as a diff to review instead.',
     rule: 'Rule', deprecatedIn: 'PHP', runsOn: 'Runs on', why: 'Why', mode: 'Mode', applied: 'applied', proposed: 'proposed',
     rectorLaravel: 'Removed Laravel APIs (rector-laravel, curated)', rectorLaravelIntro: 'Applied on the Laravel step named in the first column.',
@@ -91,7 +92,8 @@ const L = {
     versionsIntro: (d) => `Da \`data/versions.json\`, aggiornato con \`gradus data:sync\` da [endoflife.date](https://endoflife.date) (ultimo aggiornamento: ${d}). Gradus pianifica con queste date: una versione senza più patch di sicurezza non è mai un punto di arrivo.`,
     laravel: 'Laravel', php: 'PHP', released: 'Uscita', bugfix: 'Bug fix fino al', security: 'Patch di sicurezza fino al', phpCol: 'Versioni PHP', latest: 'Ultima', active: 'Supporto attivo fino al',
     rulesTitle: 'Regole e dati', rulesDesc: 'Cosa cambia gradus da solo, pacchetto per pacchetto e regola per regola, dai suoi file di dati.',
-    rulesIntro: 'Cosa cambia Gradus da solo, generato dai suoi file di dati. Le regole scritte nel codice sono descritte in [Come funziona un upgrade](/it/docs/guides/how-it-works/). Le motivazioni vengono dai file di dati e restano in inglese.',
+    rulesIntro: 'Cosa cambia Gradus da solo, generato dai suoi file di dati. Come le regole entrano in un passo è spiegato in [Come funziona un upgrade](/it/docs/guides/how-it-works/). Le descrizioni vengono dai file di dati e restano in inglese. Ogni regola è nata su un\'app vera; [puoi proporne una](/it/docs/guides/contributing-rules/).',
+    codeTitle: 'Regole scritte in Gradus', codeIntro: 'Le regole di Gradus. Ognuna modifica i punti esatti trovati attraverso l\'albero sintattico di PHP, così il diff mostra solo ciò che voleva cambiare, e ognuna è un commit a sé.', whenCol: 'Quando', changeCol: 'Cosa cambia', sameCol: 'Perché l\'app si comporta come prima',
     rectorPhp: 'Deprecazioni di PHP (Rector)', rectorPhpIntro: 'Applicate nei passi PHP. *Gira su* è il PHP più basso su cui il codice modificato funziona ancora: ogni correzione vale anche sul PHP che i server lasciano. Le regole *proposte* possono cambiare il comportamento, quindi vengono scritte come diff da rivedere.',
     rule: 'Regola', deprecatedIn: 'PHP', runsOn: 'Gira su', why: 'Perché', mode: 'Modo', applied: 'applicata', proposed: 'proposta',
     rectorLaravel: 'API di Laravel rimosse (rector-laravel, selezionate)', rectorLaravelIntro: 'Applicate nel passo di Laravel indicato nella prima colonna.',
@@ -163,7 +165,11 @@ function rules(lang) {
   const l = L[lang];
   const rector = data('rector.json');
   const short = (cls) => `\`${String(cls).split('\\').pop()}\``;
-  let out = `${l.rulesIntro}\n\n## ${l.rectorPhp}\n\n${l.rectorPhpIntro}\n\n| ${l.rule} | ${l.deprecatedIn} | ${l.runsOn} | ${l.mode} | ${l.why} |\n|---|---|---|---|---|\n`;
+  let out = `${l.rulesIntro}\n\n## ${l.codeTitle}\n\n${l.codeIntro}\n\n| ${l.rule} | ${l.whenCol} | ${l.changeCol} | ${l.sameCol} |\n|---|---|---|---|\n`;
+  for (const [id, r] of Object.entries(data('code-rules.json'))) {
+    if (!id.startsWith('_')) out += `| \`${id}\` | ${esc(r.when)} | ${esc(r.change)} | ${esc(r.same)} |\n`;
+  }
+  out += `\n## ${l.rectorPhp}\n\n${l.rectorPhpIntro}\n\n| ${l.rule} | ${l.deprecatedIn} | ${l.runsOn} | ${l.mode} | ${l.why} |\n|---|---|---|---|---|\n`;
   for (const r of rector.rules) out += `| ${short(r.rule)} | ${r.php} | ${r.needs ?? ''} | ${r.auto ? l.applied : l.proposed} | ${esc(r.why)} |\n`;
 
   out += `\n## ${l.rectorLaravel}\n\n${l.rectorLaravelIntro}\n\n| ${l.laravel} | ${l.rule} | ${l.mode} | ${l.why} |\n|---|---|---|---|\n`;

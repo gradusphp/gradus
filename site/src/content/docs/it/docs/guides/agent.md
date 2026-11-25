@@ -48,3 +48,5 @@ Il modello è un'impostazione del tuo agente: Gradus non lo sceglie mai.
 ## Se serve il tuo intervento
 
 Quando l'agente scopre che mantenere identica una funzione non è possibile (un'API rimossa senza equivalente), lo dice in una sezione "Decision needed", e l'esecuzione si ferma come per qualsiasi altra [decisione](/it/docs/guides/decisions/).
+
+Quando una correzione che ha fatto servirebbe a ogni app sulle stesse versioni (un metodo aggiunto a un contratto di Laravel, un'API rinominata da un pacchetto), l'agente scrive anche una "Rule proposal": in termini generali, senza il tuo codice. Gradus la tiene nella copia e te lo dice alla fine; non viene inviato niente. Puoi leggerla e inviarla con [`propose-rule`](/it/docs/guides/contributing-rules/), così il prossimo upgrade, tuo o di chiunque, la trova già come regola.

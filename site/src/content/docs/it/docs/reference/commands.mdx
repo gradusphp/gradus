@@ -244,6 +244,28 @@ gradus cleanup [path] [options]
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
+### `propose-rule`
+
+Invia a Gradus una regola trovata dal tuo agente (una correzione che servirebbe a ogni app su quelle versioni), dopo che l'hai letta. Senza il tuo sì non parte niente
+
+> **Quando usarla:** Dopo un upgrade in cui il tuo agente ha corretto del codice: la fine di upgrade dice se ha proposto delle regole. Ogni proposta viene mostrata con ciò che sembra privato (indirizzi, host, i namespace della tua app, percorsi); puoi modificarla, inviarla o lasciarla. Con la GitHub CLI collegata crea la issue; altrimenti apre nel browser il modulo della issue già compilato, e la invii tu da lì. Le proposte sono issue pubbliche: una volta verificata, la regola arriva a tutti con la release successiva.
+
+```bash
+gradus propose-rule [path] [options]
+```
+
+**Argomenti**
+
+- `path`: La copia di lavoro (o il progetto: la sua copia viene trovata)
+
+| Opzione | Cosa fa |
+|---|---|
+| `--new` | Scrive una proposta nuova, vuota, da compilare: una correzione che l'agente ha fatto senza proporla, o una tua<br/>**Quando usarla:** Quando l'agente ha corretto qualcosa di generale senza proporlo, o l'hai trovato tu: descrivi versioni, errore e correzione in termini generali, mai il codice della tua app. |
+| `--print` | Mostra ogni proposta e il link per inviarla dal browser; non invia niente |
+| `-y, --yes` | Invia senza chiedere le proposte non ancora inviate (con la GitHub CLI; rifiutato se una sembra contenere dati privati) |
+
+Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
+
 ## Baseline e utente di test
 
 ### `baseline:record`

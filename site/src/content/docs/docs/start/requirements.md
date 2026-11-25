@@ -42,7 +42,7 @@ Everything runs on your machine. Gradus sends no telemetry and never uploads you
 | Service | What for |
 |---|---|
 | Packagist (`repo.packagist.org`, `packagist.org`) | package versions, PHP and Laravel compatibility, known vulnerabilities (`audit`, `doctor`, `upgrade`) |
-| GitHub | `self-update` only, when you run it |
+| GitHub | `self-update` only, when you run it; `propose-rule`, when you send a proposal |
 | getcomposer.org | the installer, only if Composer is missing or too old |
 | Your package manager (Homebrew, apt, dnf, winget) | `php:install`, after showing you the commands |
 | Your AI agent's own service | what the agent reads in the copy goes to its provider, under your account and its terms. Gradus never sees your credentials |

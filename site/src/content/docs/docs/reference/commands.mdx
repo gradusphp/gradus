@@ -244,6 +244,28 @@ gradus cleanup [path] [options]
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
+### `propose-rule`
+
+Send Gradus a rule your agent found (a fix every app on those versions would need), after you read it. Nothing is sent without your yes
+
+> **When to use it:** After an upgrade where your agent fixed code: the end of upgrade says whether it proposed rules. Each proposal is shown with what looks private in it (addresses, hosts, your app's namespaces, paths); you can edit it, send it or leave it. With the GitHub CLI signed in it creates the issue; otherwise it opens the issue form in your browser, filled in, and you submit it there. Proposals are public issues: once reviewed, a rule ships to everyone with the next release.
+
+```bash
+gradus propose-rule [path] [options]
+```
+
+**Arguments**
+
+- `path`: The working copy (or the project: its copy is found)
+
+| Option | What it does |
+|---|---|
+| `--new` | Write a new, empty proposal to fill in: a fix the agent made without proposing it, or one of your own<br/>**When to use it:** When the agent fixed something general without proposing it, or you found one yourself: describe the versions, the error and the fix in general terms, never your app's code. |
+| `--print` | Show each proposal and the link to send it in the browser; send nothing |
+| `-y, --yes` | Send the proposals not sent yet without asking (with the GitHub CLI; refused when one looks private) |
+
+The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
+
 ## Baseline and test user
 
 ### `baseline:record`
