@@ -86,15 +86,54 @@ final class Composer
     /** Installs exactly what composer.lock says (switching to another branch's lock). */
     public function install(string $php): ShellResult
     {
-        // Switching between locks of different majors: Composer's own process has already loaded the old framework's
-        // ComposerScripts (and its helper functions), so running the scripts there fails ("undefined function
-        // join_paths"). Install without scripts, then let a fresh process dump the autoloader and run them.
-        $install = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
-        if (!$install->ok()) {
-            return $install;
-        }
+        return $this->withLockedPluginsAllowed(function () use ($php): ShellResult {
+            // Switching between locks of different majors: Composer's own process has already loaded the old
+            // framework's ComposerScripts (and its helper functions), so running the scripts there fails ("undefined
+            // function join_paths"). Install without scripts, then let a fresh process dump the autoloader and run them.
+            $install = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
+            if (!$install->ok()) {
+                return $install;
+            }
 
-        return $this->run($php, ['dump-autoload', '--no-interaction']);
+            return $this->run($php, ['dump-autoload', '--no-interaction']);
+        });
+    }
+
+    /**
+     * Composer 2.11 refuses, without a terminal, a lock written before Composer 2.2 when composer.json has no
+     * allow-plugins ("Your composer.lock was generated before the allow-plugins security feature…"): most apps from
+     * before 2022. For this run only, the plugins the lock already installs (they ran with every Composer before) are
+     * allowed; composer.json is put back byte for byte afterwards. upgrade allows them for good, as its own commit.
+     *
+     * @param callable(): ShellResult $run
+     */
+    private function withLockedPluginsAllowed(callable $run): ShellResult
+    {
+        $file = "{$this->path}/composer.json";
+        $original = @file_get_contents($file);
+        $json = is_string($original) ? json_decode($original) : null;
+        $config = $json instanceof \stdClass ? ($json->config ?? new \stdClass()) : null;
+        if (!$config instanceof \stdClass || property_exists($config, 'allow-plugins')) {
+            return $run();
+        }
+        $lock = json_decode((string) @file_get_contents("{$this->path}/composer.lock"), true) ?: [];
+        $plugins = [];
+        foreach ([...($lock['packages'] ?? []), ...($lock['packages-dev'] ?? [])] as $package) {
+            if (($package['type'] ?? '') === 'composer-plugin' && is_string($package['name'] ?? null)) {
+                $plugins[$package['name']] = true;
+            }
+        }
+        if ($plugins === []) {
+            return $run();
+        }
+        $config->{'allow-plugins'} = (object) $plugins;
+        $json->config = $config;
+        file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        try {
+            return $run();
+        } finally {
+            file_put_contents($file, $original);
+        }
     }
 
     /** Refreshes the lock's content hash after a config change, without touching any package. */
