@@ -56,7 +56,7 @@ gradus doctor [path] [options]
 
 | Option | What it does |
 |---|---|
-| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
+| `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Default: the one given to init for this copy, else the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
 | `--target-php=…` | Final PHP version, if not the newest the target supports |
 | `--php-binary=…` | PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5 (can be repeated) |
@@ -87,7 +87,7 @@ gradus php:install [versions] [options]
 |---|---|
 | `--ext=…` | Extensions to install on those versions: --ext=redis --ext=imagick (can be repeated) |
 | `--for=…` | A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses) |
-| `--php=…` | With --for: the PHP the app runs on today. Default: the lowest composer.json allows |
+| `--php=…` | With --for: the PHP the app runs on today. Default: the one given to init for the copy, else the lowest composer.json allows |
 | `--target-php=…` | With --for: the final PHP, if not the newest the target supports |
 | `-y, --yes` | Run the commands without asking<br/>**When to use it:** For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it. |
 | `--dry-run` | Only show the commands |
