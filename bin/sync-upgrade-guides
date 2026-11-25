@@ -1,0 +1,92 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Compares data/upgrade-guides.json with the official Laravel upgrade guides (laravel/docs, upgrade.md of each
+ * major): lists items the guides added or renamed and items they no longer have, and the newest Laravel major that has
+ * a guide but no entry yet. Exit 1 when something differs, so the weekly data-sync job opens a pull request (or an
+ * issue) for a person to read the new items and decide who covers each: a new rule, rector-laravel, a review check.
+ *
+ *   php bin/sync-upgrade-guides [--from=<dir with upgrade-<major>.md files>]      (default: download them)
+ *
+ * Not shipped in the phar.
+ */
+$from = null;
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--from=')) {
+        $from = rtrim(substr($arg, 7), '/');
+    }
+}
+$file = dirname(__DIR__) . '/data/upgrade-guides.json';
+$data = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+$get = static function (string $url): ?string {
+    $content = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 60, 'header' => "User-Agent: gradus-data-sync\r\n"]]));
+
+    return $content === false ? null : $content;
+};
+
+/** The guide's items: every #### heading, and every ### heading with its own "Likelihood Of Impact" and no #### under it. */
+function items(string $markdown): array
+{
+    $lines = preg_split('/\R/', $markdown) ?: [];
+    $items = [];
+    foreach ($lines as $i => $line) {
+        if (str_starts_with($line, '#### ') && !str_starts_with($line, '#### Estimated Upgrade Time')) {
+            $items[] = trim(substr($line, 5));
+        } elseif (str_starts_with($line, '### ')) {
+            $likelihood = false;
+            for ($j = $i + 1; $j < count($lines) && !preg_match('/^#{2,3} /', $lines[$j]); $j++) {
+                if (str_starts_with($lines[$j], '#### ')) {
+                    $likelihood = false;
+                    break;
+                }
+                $likelihood = $likelihood || str_contains($lines[$j], 'Likelihood Of Impact');
+            }
+            if ($likelihood) {
+                $items[] = trim(substr($line, 4));
+            }
+        }
+    }
+
+    return $items;
+}
+
+$differences = [];
+$majors = array_map('intval', array_keys($data['guides']));
+$next = max($majors) + 1;
+foreach ([...$majors, $next] as $major) {
+    $markdown = $from !== null ? (is_file("{$from}/upgrade-{$major}.md") ? (string) file_get_contents("{$from}/upgrade-{$major}.md") : null)
+        : $get("https://raw.githubusercontent.com/laravel/docs/{$major}.x/upgrade.md");
+    if ($major === $next) {
+        // A new major's guide exists when its upgrade.md mentions upgrading to it.
+        if ($markdown !== null && str_contains(strtolower($markdown), "upgrading to {$major}.0")) {
+            $differences[] = "Laravel {$major} has an upgrade guide and no entry in data/upgrade-guides.json: read it and add its items (" . count(items($markdown)) . ').';
+        }
+        continue;
+    }
+    if ($markdown === null) {
+        $differences[] = "Laravel {$major}: the guide could not be read.";
+        continue;
+    }
+    $inGuide = items($markdown);
+    $inData = array_column($data['guides'][(string) $major]['items'], 'title');
+    foreach (array_diff_assoc(array_count_values($inGuide), array_count_values($inData)) as $title => $n) {
+        $extra = array_count_values($inGuide)[$title] - (array_count_values($inData)[$title] ?? 0);
+        if ($extra > 0) {
+            $differences[] = "Laravel {$major}: new or renamed in the guide: \"{$title}\"";
+        }
+    }
+    foreach (array_count_values($inData) as $title => $n) {
+        if ($n > (array_count_values($inGuide)[$title] ?? 0)) {
+            $differences[] = "Laravel {$major}: no longer in the guide: \"{$title}\"";
+        }
+    }
+}
+if ($differences === []) {
+    echo 'data/upgrade-guides.json covers every item of the Laravel ' . min($majors) . '–' . max($majors) . " upgrade guides.\n";
+    exit(0);
+}
+echo implode("\n", $differences) . "\n";
+exit(1);

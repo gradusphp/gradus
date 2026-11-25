@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   sync:
@@ -38,3 +39,35 @@ jobs:
             If a new Laravel or PHP major appeared, it also needs its upgrade rules before a release: data/rector.json
             (rector-laravel sets), data/migrations.json and the learned notes.
           labels: data
+
+  # The official upgrade guides compared with data/upgrade-guides.json: a new Laravel major, or an item added or renamed
+  # in a guide, opens an issue (once) for a person to read it and decide who covers it: a rule, rector-laravel, a check.
+  upgrade-guides:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: '8.3'
+          coverage: none
+      - name: Compare with the guides
+        id: compare
+        run: |
+          if php bin/sync-upgrade-guides > guides.txt; then echo "changed=0" >> "$GITHUB_OUTPUT"; else echo "changed=1" >> "$GITHUB_OUTPUT"; fi
+          cat guides.txt
+      - name: Open an issue
+        if: steps.compare.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title='Laravel upgrade guides changed: review the coverage'
+          if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            {
+              echo 'bin/sync-upgrade-guides found items in the official Laravel upgrade guides that data/upgrade-guides.json does not list:'
+              echo
+              sed 's/^/- /' guides.txt
+              echo
+              echo 'For each one: read it, decide who covers it (a new rule in src/Upgrade/Rule, a rector-laravel rule in data/rector.json, a contract method in data/contract-methods.json, a review check, or nothing), and add it to data/upgrade-guides.json. A new major also needs data/migrations.json and the skeleton data.'
+            } > body.md
+            gh issue create --title "$title" --body-file body.md
+          fi

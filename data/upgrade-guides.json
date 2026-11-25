@@ -1,0 +1,1384 @@
+{
+    "_comment": "Every item of the official Laravel upgrade guides (laravel/docs, upgrade.md of each major), and who covers it in an upgrade by Gradus. coverage: rule (a Gradus code rule, by: its id), rector (rector-laravel, curated in data/rector.json), data (data/replacements.json or translation-keys.json), dependencies (the Composer step), agent (instructions to your agent, or found by the tests and fixed by it), review (a check listed under 'Review before merging', never blocking: check), verified (a behavior change the tests and the recorded pages catch; nothing to edit), not-needed (no effect on an existing app), gap (not covered yet). The site's coverage page is generated from here; bin/sync-upgrade-guides compares it with the guides every week and lists new or changed items.",
+    "guides": {
+        "9": {
+            "url": "https://laravel.com/docs/9.x/upgrade",
+            "source": "https://raw.githubusercontent.com/laravel/docs/9.x/upgrade.md",
+            "items": [
+                {
+                    "title": "PHP 8.0.2 Required",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "note": "the plan moves PHP only when a step needs it"
+                },
+                {
+                    "title": "Composer Dependencies",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "by": "facade/ignition (data)",
+                    "note": "framework, Collision and the other packages move to their compatible majors; facade/ignition is replaced by spatie/laravel-ignition"
+                },
+                {
+                    "title": "PHP Return Types",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "vendor-return-types"
+                },
+                {
+                    "title": "The `Application` Contract",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's own implementation: found when the class loads (tests), fixed by your agent"
+                },
+                {
+                    "title": "Exception Handler `ignore` Method",
+                    "impact": "low",
+                    "coverage": "rector",
+                    "by": "public_method Handler::ignore()"
+                },
+                {
+                    "title": "Exception Handler Contract Binding",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "bind\\(\\s*\\\\?App\\\\Exceptions\\\\Handler::class",
+                            "message": "bind custom exception handlers to Illuminate\\Contracts\\Debug\\ExceptionHandler::class in Laravel 9",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Lazy Collections & The `$loop` Variable",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Checked / Disabled / Selected Blade Directives",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel9-blade-vue-events"
+                },
+                {
+                    "title": "The `Enumerable` Contract",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "The `reduceWithKeys` Method",
+                    "impact": "low",
+                    "coverage": "rector",
+                    "by": "rename_method reduceWithKeys → reduce"
+                },
+                {
+                    "title": "The `reduceMany` Method",
+                    "impact": "low",
+                    "coverage": "rector",
+                    "by": "rename_method reduceMany → reduceSpread"
+                },
+                {
+                    "title": "The `Container` Contract",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "The `ContextualBindingBuilder` Contract",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Postgres \"Schema\" Configuration",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "laravel9-postgres-search-path"
+                },
+                {
+                    "title": "Schema Builder `registerCustomDoctrineType` Method",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "registerCustomDoctrineType\\s*\\(",
+                            "message": "removed in Laravel 9: register the type with DB::registerDoctrineType() or in config/database.php",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src",
+                                "database"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Custom Casts & `null`",
+                    "impact": "medium",
+                    "coverage": "verified",
+                    "note": "a cast that cannot take null fails in the tests or the pages when an attribute is set to null"
+                },
+                {
+                    "title": "Belongs To Many `firstOrNew`, `firstOrCreate`, and `updateOrCreate` Methods",
+                    "impact": "medium",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "The `touch` Method",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                },
+                {
+                    "title": "The Encrypter Contract",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "The `getFacadeAccessor` Method",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "The `FILESYSTEM_DRIVER` Environment Variable",
+                    "impact": "low",
+                    "coverage": "not-needed",
+                    "note": "skeleton only: the app's config keeps reading its own variable"
+                },
+                {
+                    "title": "The \"Cloud\" Disk",
+                    "impact": "low",
+                    "coverage": "not-needed",
+                    "note": "skeleton only"
+                },
+                {
+                    "title": "Driver Prerequisites",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "note": "the S3, FTP and SFTP adapters move to their Flysystem 3 majors with the other packages"
+                },
+                {
+                    "title": "Overwriting Existing Files",
+                    "impact": "high",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Write Exceptions",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "Storage::(disk\\([^)]*\\)->)?(put|write|writeStream|putFile|putFileAs)\\(",
+                            "message": "Laravel 9 (Flysystem 3) returns false when a write fails instead of throwing: check the result, or set 'throw' => true on the disk",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Reading Missing Files",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "catch\\s*\\([^)]*FileNotFoundException",
+                            "message": "Laravel 9 (Flysystem 3) returns null for a missing file instead of throwing FileNotFoundException",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Deleting Missing Files",
+                    "impact": "high",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Cached Adapters",
+                    "impact": "high",
+                    "coverage": "data",
+                    "by": "league/flysystem-cached-adapter removed (data)"
+                },
+                {
+                    "title": "Custom Filesystems",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "Storage::extend\\(",
+                            "message": "in Laravel 9 the callback given to Storage::extend() must return an Illuminate\\Filesystem\\FilesystemAdapter",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "SFTP Private-Public Key Passphrase",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "privateKey",
+                            "message": "Laravel 9's SFTP driver reads the private key's password from 'passphrase', not 'password'",
+                            "files": [
+                                "config/filesystems.php"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `data_get` Helper & Iterable Objects",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "The `str` Helper",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "function\\s+str\\s*\\(",
+                            "message": "Laravel 9 defines a global str() helper: rename the app's own",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `when` / `unless` Methods",
+                    "impact": "medium",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "->(when|unless)\\(\\s*(function|fn)\\b",
+                            "message": "Laravel 9 runs a closure given as the condition and uses its result; before, any closure counted as true",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Default Timeout",
+                    "impact": "medium",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "\\bHttp::(get|post|put|patch|delete|send|withHeaders|withToken|asForm|asJson|acceptJson|withBasicAuth|retry|baseUrl|withOptions|attach|pool)\\(",
+                            "message": "Laravel 9's HTTP client gives up after 30 seconds: a slow service that used to answer now throws; call ->timeout() where it needs longer",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "HTTP Fake & Middleware",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "HTTP Fake & Dependency Injection",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Driver Prerequisites",
+                    "impact": "high",
+                    "coverage": "data",
+                    "by": "wildbit/swiftmailer-postmark → symfony/postmark-mailer (data)",
+                    "note": "Mailgun needs symfony/mailgun-mailer and symfony/http-client, which Gradus cannot tell from the code whether the app uses (it is in .env): not covered yet"
+                },
+                {
+                    "title": "Updated Return Types",
+                    "impact": "high",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Renamed \"Swift\" Methods",
+                    "impact": "high",
+                    "coverage": "rector",
+                    "by": "rename_method Swift → Symfony mailer methods"
+                },
+                {
+                    "title": "Proxied `Illuminate\\Mail\\Message` Methods",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "->(setFrom|setTo|setSubject|setBody|addPart|setReplyTo|setCc|setBcc|setPriority)\\(|Swift_",
+                            "message": "SwiftMailer API: in Laravel 9 the message is a Symfony Email (from(), to(), subject(), html(), text())",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Generated Messages IDs",
+                    "impact": "high",
+                    "coverage": "not-needed",
+                    "note": "Symfony Mailer makes the IDs itself"
+                },
+                {
+                    "title": "`MessageSent` Event Changes",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "MessageSent",
+                            "message": "in Laravel 9 MessageSent->message is a Symfony Email, and ->sent holds the sent message",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Forced Reconnections",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "forceReconnection",
+                            "message": "Laravel 9 (Symfony Mailer) reconnects on its own: forceReconnection() is gone",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "SMTP Stream Options",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "'stream'\\s*=>",
+                            "message": "Laravel 9's SMTP transport takes options such as verify_peer directly, not under 'stream'",
+                            "files": [
+                                "config/mail.php"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "SMTP `auth_mode`",
+                    "impact": "high",
+                    "coverage": "not-needed",
+                    "note": "negotiated by Symfony Mailer; the old key is ignored"
+                },
+                {
+                    "title": "Failed Recipients",
+                    "impact": "high",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "->failures\\(\\)",
+                            "message": "Laravel 9 no longer lists failed recipients: a failed send throws instead",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `lang` Directory",
+                    "impact": "medium",
+                    "coverage": "not-needed",
+                    "note": "for package authors; the app's resources/lang keeps working"
+                },
+                {
+                    "title": "The `opis/closure` Library",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "Opis\\\\\\\\?Closure|SerializableClosureFactory",
+                            "message": "Laravel 9 uses laravel/serializable-closure instead of opis/closure",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The Failed Job Provider `flush` Method",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's own implementation: found when the class loads, fixed by your agent"
+                },
+                {
+                    "title": "The `getSession` Method",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "The `assertDeleted` Method",
+                    "impact": "medium",
+                    "coverage": "rector",
+                    "by": "rename_method assertDeleted → assertModelMissing"
+                },
+                {
+                    "title": "Form Request `validated` Method",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                },
+                {
+                    "title": "The `password` Rule",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "laravel9-current-password-rule"
+                },
+                {
+                    "title": "Unvalidated Array Keys",
+                    "impact": "medium",
+                    "coverage": "verified",
+                    "note": "not restored on purpose: keeping unvalidated keys out of validated() is the safer behavior"
+                },
+                {
+                    "title": "Trusted Proxies",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel9-builtin-middleware"
+                }
+            ]
+        },
+        "10": {
+            "url": "https://laravel.com/docs/10.x/upgrade",
+            "source": "https://raw.githubusercontent.com/laravel/docs/10.x/upgrade.md",
+            "items": [
+                {
+                    "title": "PHP 8.1.0 Required",
+                    "impact": "high",
+                    "coverage": "dependencies"
+                },
+                {
+                    "title": "Composer 2.2.0 Required",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "note": "Gradus runs its own Composer (2.11)"
+                },
+                {
+                    "title": "Composer Dependencies",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "note": "Sanctum, Passport, UI, Ignition, Collision and PHPUnit move to their compatible majors; the dev tools follow the skeleton"
+                },
+                {
+                    "title": "Minimum Stability",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "note": "Gradus never puts the framework on a development branch, and lists other packages that moved to one"
+                },
+                {
+                    "title": "Public Path Binding",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel10-use-public-path"
+                },
+                {
+                    "title": "The `registerPolicies` Method",
+                    "impact": "low",
+                    "coverage": "not-needed",
+                    "note": "calling it again is harmless"
+                },
+                {
+                    "title": "Redis Cache Tags",
+                    "impact": "medium",
+                    "coverage": "not-needed",
+                    "note": "fixed from Laravel 12.30, where Gradus's upgrades end"
+                },
+                {
+                    "title": "Database Expressions",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "raw-expression-queries; rector DatabaseExpressionCastsToMethodCallRector"
+                },
+                {
+                    "title": "Query Exception Constructor",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Database\\\\\\\\)?QueryException\\(",
+                            "message": "Laravel 10's QueryException takes the connection name first",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "ULID Columns",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel10-ulid-redirect-home"
+                },
+                {
+                    "title": "Model \"Dates\" Property",
+                    "impact": "medium",
+                    "coverage": "rector",
+                    "by": "UnifyModelDatesWithCastsRector"
+                },
+                {
+                    "title": "The Language Directory",
+                    "impact": "none",
+                    "coverage": "not-needed"
+                },
+                {
+                    "title": "Monolog 3",
+                    "impact": "medium",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "Monolog\\\\\\\\",
+                            "message": "Laravel 10 uses Monolog 3: custom handlers, formatters and processors get LogRecord objects instead of arrays",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `Bus::dispatchNow` Method",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel9-dispatch-now"
+                },
+                {
+                    "title": "The `dispatch()` Helper Return Value",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "(=|return)\\s*dispatch\\(",
+                            "message": "in Laravel 10 dispatch() of a class that is not a queued job no longer returns its result: use dispatch_sync() for that",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Middleware Aliases",
+                    "impact": "optional",
+                    "coverage": "rector",
+                    "by": "rename_property $routeMiddleware → $middlewareAliases"
+                },
+                {
+                    "title": "Rate Limiter Return Values",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "RateLimiter::attempt\\(",
+                            "message": "Laravel 10's RateLimiter::attempt() returns the closure's value (true when it returns nothing)",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `Redirect::home` Method",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "laravel10-ulid-redirect-home"
+                },
+                {
+                    "title": "Service Mocking",
+                    "impact": "medium",
+                    "coverage": "rector",
+                    "by": "ReplaceExpectsMethodsInTestsRector, ReplaceWithoutJobsEventsAndNotificationsWithFacadeFakeRector"
+                },
+                {
+                    "title": "Closure Validation Rule Messages",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Validation Messages and Closure Rules",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "\\$fail\\(\\s*\\[",
+                            "message": "Laravel 10 closure rules take the key and the message as two arguments: $fail('key', 'message')",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Form Request After Method",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "function\\s+after\\s*\\(",
+                            "message": "Laravel 10 reserves a form request's after() method for after-validation hooks: rename the app's own",
+                            "paths": [
+                                "app/Http/Requests"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "11": {
+            "url": "https://laravel.com/docs/11.x/upgrade",
+            "source": "https://raw.githubusercontent.com/laravel/docs/11.x/upgrade.md",
+            "items": [
+                {
+                    "title": "PHP 8.2.0 Required",
+                    "impact": "high",
+                    "coverage": "dependencies"
+                },
+                {
+                    "title": "curl 7.34.0 Required",
+                    "impact": "high",
+                    "coverage": "not-needed",
+                    "note": "a requirement of the server's PHP"
+                },
+                {
+                    "title": "Composer Dependencies",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "by": "passport12-migrations",
+                    "note": "first-party packages move to their Laravel 11 majors; Passport's migrations become the app's; for Cashier, Sanctum, Spark and Telescope see below"
+                },
+                {
+                    "title": "Password Rehashing",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "function\\s+getAuthPassword\\s*\\(",
+                            "message": "Laravel 11 rehashes passwords on login into the column getAuthPasswordName() names (password by default): set $authPasswordName, or 'rehash_on_login' => false in config/hashing.php",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `UserProvider` Contract",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "The `Authenticatable` Contract",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "The `AuthenticationException` Class",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "->redirectTo\\(\\s*\\)",
+                            "message": "Laravel 11's AuthenticationException::redirectTo() needs the request",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Email Verification Notification on Registration",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Cache Key Prefixes",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "\\\"(predis/predis|ext-redis|ext-memcached|aws/aws-sdk-php)\\\"",
+                            "message": "if the cache runs on Redis, Memcached or DynamoDB: Laravel 11 no longer adds ':' after the cache prefix, so keys cached before the deploy (and sessions kept in the cache) are not found after it; end the prefix with ':' to keep them",
+                            "files": [
+                                "composer.json"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "The `Enumerable` Contract",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's own implementation: found when the class loads, fixed by your agent"
+                },
+                {
+                    "title": "SQLite 3.26.0+",
+                    "impact": "high",
+                    "coverage": "not-needed",
+                    "note": "a requirement of the server's SQLite"
+                },
+                {
+                    "title": "Eloquent Model `casts` Method",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "function\\s+casts\\s*\\(\\s*\\)(?!\\s*:\\s*array)",
+                            "message": "Laravel 11's Model has a casts() method: a relation or method of the same name conflicts with it",
+                            "paths": [
+                                "app/Models",
+                                "app"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Modifying Columns",
+                    "impact": "high",
+                    "coverage": "review",
+                    "by": "instructions to the agent (Doctrine DBAL migration)",
+                    "check": [
+                        {
+                            "pattern": "->change\\(\\)",
+                            "message": "Laravel 11 keeps only the modifiers ->change() lists: a database built from the migrations (the tests') can lose unsigned, default or comment; list them, or squash with php artisan schema:dump",
+                            "paths": [
+                                "database/migrations"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Floating-Point Types",
+                    "impact": "high",
+                    "coverage": "rule",
+                    "by": "laravel11-unsigned-float-columns",
+                    "check": [
+                        {
+                            "pattern": "->(double|float)\\(\\s*['\\\"][^'\\\"]+['\\\"]\\s*,",
+                            "message": "Laravel 11's double() and float() take no total digits and places: a database built anew gets standard DOUBLE/FLOAT columns",
+                            "paths": [
+                                "database/migrations"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Dedicated MariaDB Driver",
+                    "impact": "very low",
+                    "coverage": "not-needed",
+                    "note": "optional"
+                },
+                {
+                    "title": "Spatial Types",
+                    "impact": "low",
+                    "coverage": "rector",
+                    "by": "RefactorBlueprintGeometryColumnsRector"
+                },
+                {
+                    "title": "Doctrine DBAL Removal",
+                    "impact": "low",
+                    "coverage": "agent",
+                    "by": "migration instructions and checks (data/migrations.json)"
+                },
+                {
+                    "title": "Deprecated Schema Methods",
+                    "impact": "very low",
+                    "coverage": "agent",
+                    "by": "migration instructions and checks (data/migrations.json)"
+                },
+                {
+                    "title": "Schema Builder `getColumnType()` Method",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "getColumnType\\(",
+                            "message": "Laravel 11's getColumnType() returns the database's own type name, not Doctrine's",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Database Connection Interface",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Carbon 3",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "carbon3-diff-in"
+                },
+                {
+                    "title": "The `Mailer` Contract",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Publishing Service Providers to the Application",
+                    "impact": "very low",
+                    "coverage": "not-needed",
+                    "note": "for package authors"
+                },
+                {
+                    "title": "The `BatchRepository` Interface",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Synchronous Jobs in Database Transactions",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Per-Second Rate Limiting",
+                    "impact": "medium",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Cache\\\\\\\\RateLimiting\\\\\\\\)?(Global)?Limit\\(|decayMinutes|new\\s+\\\\?(Illuminate\\\\\\\\Queue\\\\\\\\Middleware\\\\\\\\)?ThrottlesExceptions(WithRedis)?\\(",
+                            "message": "Laravel 11's Limit, GlobalLimit and ThrottlesExceptions take seconds instead of minutes (decayMinutes is decaySeconds)",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Updating Cashier Stripe",
+                    "impact": "high",
+                    "coverage": "review",
+                    "by": "dependencies",
+                    "check": [
+                        {
+                            "pattern": "\\\"laravel/cashier\\\"",
+                            "message": "Cashier 15 no longer loads its migrations from vendor/: publish them (php artisan vendor:publish --tag=cashier-migrations) if the app ran them from there",
+                            "files": [
+                                "composer.json"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Updating Spark Stripe",
+                    "impact": "high",
+                    "coverage": "review",
+                    "by": "dependencies",
+                    "check": [
+                        {
+                            "pattern": "\\\"laravel/spark-stripe\\\"",
+                            "message": "Spark Stripe 5 no longer loads its migrations from vendor/: publish them (php artisan vendor:publish --tag=spark-migrations)",
+                            "files": [
+                                "composer.json"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Updating Passport",
+                    "impact": "high",
+                    "coverage": "rule",
+                    "by": "passport12-migrations",
+                    "check": [
+                        {
+                            "pattern": "password_client|PasswordGrant|'grant_type'\\s*=>\\s*'password'",
+                            "message": "Passport 12 disables the password grant: add Passport::enablePasswordGrant() to AppServiceProvider::boot() if the app's clients use it",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src",
+                                "tests",
+                                "database"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Updating Sanctum",
+                    "impact": "high",
+                    "coverage": "review",
+                    "by": "dependencies",
+                    "check": [
+                        {
+                            "pattern": "verify_csrf_token|App\\\\\\\\Http\\\\\\\\Middleware\\\\\\\\(EncryptCookies|VerifyCsrfToken)",
+                            "message": "Sanctum 4: point config/sanctum.php's middleware to Laravel\\Sanctum\\Http\\Middleware\\AuthenticateSession, Illuminate\\Cookie\\Middleware\\EncryptCookies and Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken",
+                            "files": [
+                                "config/sanctum.php"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Updating Telescope",
+                    "impact": "high",
+                    "coverage": "review",
+                    "by": "dependencies",
+                    "check": [
+                        {
+                            "pattern": "\\\"laravel/telescope\\\"",
+                            "message": "Telescope 5 no longer loads its migrations from vendor/: publish them (php artisan vendor:publish --tag=telescope-migrations) if the app ran them from there",
+                            "files": [
+                                "composer.json"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Spatie Once Package",
+                    "impact": "medium",
+                    "coverage": "data",
+                    "by": "spatie/once removed (data)"
+                }
+            ]
+        },
+        "12": {
+            "url": "https://laravel.com/docs/12.x/upgrade",
+            "source": "https://raw.githubusercontent.com/laravel/docs/12.x/upgrade.md",
+            "items": [
+                {
+                    "title": "Carbon 3",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "carbon3-diff-in"
+                },
+                {
+                    "title": "Updated `DatabaseTokenRepository` Constructor Signature",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Auth\\\\\\\\Passwords\\\\\\\\)?DatabaseTokenRepository\\(",
+                            "message": "Laravel 12's DatabaseTokenRepository takes the expiry in seconds, not minutes",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Concurrency Result Index Mapping",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Container Class Dependency Resolution",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Multi-Schema Database Inspecting",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "getTableListing\\(|Schema::get(Tables|Views|Types)\\(",
+                            "message": "Laravel 12 lists every schema, and getTableListing() returns schema-qualified names; pass schema: to keep one",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Database Constructor Signature Changes",
+                    "impact": "very low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Database\\\\\\\\Schema\\\\\\\\)?Blueprint\\(|[Gg]rammar\\S*->setConnection\\(|->withTablePrefix\\(",
+                            "message": "Laravel 12's Blueprint and Grammar take the connection in their constructor; setConnection() and withTablePrefix() are gone",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Models and UUIDv7",
+                    "impact": "medium",
+                    "coverage": "rule",
+                    "by": "laravel12-ordered-uuids"
+                },
+                {
+                    "title": "Nested Array Request Merging",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "mergeIfMissing\\(",
+                            "message": "Laravel 12's mergeIfMissing() reads 'a.b' keys as nested arrays",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Route Precedence",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "duplicate-route-names"
+                },
+                {
+                    "title": "Local Filesystem Disk Default Root Path",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "'local'\\s*=>",
+                            "message": "the app defines no 'local' disk: Laravel 12's default one stores in storage/app/private; define it with root storage_path('app') to keep the files where they are",
+                            "files": [
+                                "config/filesystems.php"
+                            ],
+                            "absent": true
+                        }
+                    ]
+                },
+                {
+                    "title": "Image Validation Now Excludes SVGs",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "\\|image\\b|['\\\"]image[|:]|File::image\\(",
+                            "message": "Laravel 12's image rule rejects SVG files (they can carry scripts): add image:allow_svg only if SVG uploads are wanted",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "13": {
+            "url": "https://laravel.com/docs/13.x/upgrade",
+            "source": "https://raw.githubusercontent.com/laravel/docs/13.x/upgrade.md",
+            "items": [
+                {
+                    "title": "Updating Dependencies",
+                    "impact": "high",
+                    "coverage": "dependencies",
+                    "by": "phpunit12-attributes",
+                    "note": "the framework, Tinker 3 and the dev tools move with the skeleton; PHPUnit 12 annotations become attributes"
+                },
+                {
+                    "title": "Cache Prefixes and Session Cookie Names",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "'prefix'\\s*=>",
+                            "message": "config/cache.php sets no prefix: Laravel 13's default changes, so keys cached before the deploy are not found; set CACHE_PREFIX to the old value",
+                            "files": [
+                                "config/cache.php"
+                            ],
+                            "absent": true
+                        },
+                        {
+                            "pattern": "'cookie'\\s*=>",
+                            "message": "config/session.php sets no cookie name: Laravel 13's default changes and signs everyone out; set SESSION_COOKIE to the old value",
+                            "files": [
+                                "config/session.php"
+                            ],
+                            "absent": true
+                        }
+                    ]
+                },
+                {
+                    "title": "`Store` and `Repository` Contracts: `touch`",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Cache `serializable_classes` Configuration",
+                    "impact": "medium",
+                    "coverage": "not-needed",
+                    "note": "an existing config/cache.php keeps unserializing cached objects as before; listing the cached classes there hardens it"
+                },
+                {
+                    "title": "`Container::call` and Nullable Class Defaults",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "`Dispatcher` Contract: `dispatchAfterResponse`",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "`ResponseFactory` Contract: `eventStream`",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "`MustVerifyEmail` Contract: `markEmailAsUnverified`",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Database `upsert` With MySQL or MariaDB",
+                    "impact": "medium",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "->upsert\\(",
+                            "message": "Laravel 13 throws when upsert()'s uniqueBy is empty, also on MySQL and MariaDB, which ignore it",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "MySQL `DELETE` Queries With `JOIN`, `ORDER BY`, and `LIMIT`",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Model Booting and Nested Instantiation",
+                    "impact": "very low",
+                    "coverage": "verified",
+                    "note": "a model created while its class boots throws a LogicException: loud in the tests and the pages"
+                },
+                {
+                    "title": "Polymorphic Pivot Table Name Generation",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "extends\\s+\\\\?(Illuminate\\\\\\\\Database\\\\\\\\Eloquent\\\\\\\\Relations\\\\\\\\)?MorphPivot\\b",
+                            "message": "Laravel 13 infers plural table names for custom morph pivot models: set $table if it relied on the singular one",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Collection Model Serialization Restores Eager-Loaded Relations",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "HTTP Client `Response::throw` and `throwIf` Signatures",
+                    "impact": "very low",
+                    "coverage": "agent",
+                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                },
+                {
+                    "title": "Default Password Reset Subject",
+                    "impact": "very low",
+                    "coverage": "data",
+                    "by": "translation-keys"
+                },
+                {
+                    "title": "Queued Notifications and Missing Models",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "`JobAttempted` Event Exception Payload",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "exceptionOccurred",
+                            "message": "Laravel 13's JobAttempted has $exception (the exception or null) instead of $exceptionOccurred",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "`QueueBusy` Event Property Rename",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "QueueBusy",
+                            "message": "Laravel 13's QueueBusy has $connectionName instead of $connection",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "`Queue` Contract Method Additions",
+                    "impact": "very low",
+                    "coverage": "rule",
+                    "by": "contract-methods"
+                },
+                {
+                    "title": "Domain Route Registration Precedence",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "(Route::|->)domain\\(",
+                            "message": "Laravel 13 matches routes with a domain before the others",
+                            "paths": [
+                                "routes",
+                                "app"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "Session `serialization` Configuration",
+                    "impact": "low",
+                    "coverage": "not-needed",
+                    "note": "an existing config/session.php keeps php serialization, so sessions stay valid"
+                },
+                {
+                    "title": "`withScheduling` Registration Timing",
+                    "impact": "very low",
+                    "coverage": "not-needed",
+                    "note": "only for apps on Laravel 11's bootstrap/app.php structure"
+                },
+                {
+                    "title": "Request Forgery Protection",
+                    "impact": "high",
+                    "coverage": "rector",
+                    "by": "rename_class VerifyCsrfToken → PreventRequestForgery"
+                },
+                {
+                    "title": "Manager `extend` Callback Binding",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "\\b(Auth|Storage|Mail|Queue|Session|Broadcast|Log|Notification|Hash|Cache)::extend\\(\\s*['\\\"][^'\\\"]+['\\\"]\\s*,\\s*function\\b[^{]*\\{[^{}]*\\$this\\b",
+                            "message": "in Laravel 13 a closure given to extend() is bound to the manager: $this no longer refers to the service provider; capture what it needs with use (…)",
+                            "multiline": true,
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "title": "`Str` Factories Reset Between Tests",
+                    "impact": "low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "`Js::from` Uses Unescaped Unicode By Default",
+                    "impact": "very low",
+                    "coverage": "verified"
+                },
+                {
+                    "title": "Symfony PHP 8.5 Polyfill and Global Function Conflicts",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "array-first-last"
+                },
+                {
+                    "title": "Pagination Bootstrap View Names",
+                    "impact": "low",
+                    "coverage": "rule",
+                    "by": "laravel13-pagination-views"
+                },
+                {
+                    "title": "Global Scope Removal in Nested Where Conditions",
+                    "impact": "low",
+                    "coverage": "review",
+                    "check": [
+                        {
+                            "pattern": "withoutGlobalScopes?\\(",
+                            "message": "inside a nested where() closure, Laravel 13 removes the scope from the whole query; call it on the outer query if that is what is meant",
+                            "paths": [
+                                "app",
+                                "routes",
+                                "src"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

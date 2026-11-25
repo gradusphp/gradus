@@ -1,0 +1,28 @@
+{
+    "_comment": "Methods Laravel added to its contracts (interfaces), from the upgrade guides. An app class that implements one of these contracts itself, without the method (declared, from a trait, or inherited), no longer loads: 'Class X contains 1 abstract method'. Gradus adds the method, with the signature read from the installed vendor/ code. body: 'empty' does nothing (right when doing nothing is what happened before), 'throw' throws a BadMethodCallException naming the contract (nothing could call the method before either, so the app behaves the same, and the class loads again), 'auth-password-name' returns the column the class's getAuthPassword() reads.",
+    "9": [
+        {"contract": "Illuminate\\Support\\Enumerable", "method": "sole", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Container\\Container", "method": "scoped", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Container\\Container", "method": "scopedIf", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Container\\ContextualBindingBuilder", "method": "giveConfig", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Encryption\\Encrypter", "method": "getKey", "body": "throw"}
+    ],
+    "11": [
+        {"contract": "Illuminate\\Contracts\\Auth\\UserProvider", "method": "rehashPasswordIfRequired", "body": "empty", "why": "Laravel 11 rehashes passwords on login through the user provider; up to Laravel 10 no provider did, so doing nothing keeps the logins as they were"},
+        {"contract": "Illuminate\\Contracts\\Auth\\Authenticatable", "method": "getAuthPasswordName", "body": "auth-password-name", "why": "the name of the password column, which Laravel 11 needs to rehash passwords"},
+        {"contract": "Illuminate\\Database\\ConnectionInterface", "method": "scalar", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Mail\\Mailer", "method": "sendNow", "body": "throw"},
+        {"contract": "Illuminate\\Bus\\BatchRepository", "method": "rollBack", "body": "throw"}
+    ],
+    "13": [
+        {"contract": "Illuminate\\Contracts\\Cache\\Store", "method": "touch", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Cache\\Repository", "method": "touch", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Bus\\Dispatcher", "method": "dispatchAfterResponse", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Routing\\ResponseFactory", "method": "eventStream", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Auth\\MustVerifyEmail", "method": "markEmailAsUnverified", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Queue\\Queue", "method": "pendingSize", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Queue\\Queue", "method": "delayedSize", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Queue\\Queue", "method": "reservedSize", "body": "throw"},
+        {"contract": "Illuminate\\Contracts\\Queue\\Queue", "method": "creationTimeOfOldestPendingJob", "body": "throw"}
+    ]
+}

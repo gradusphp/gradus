@@ -17,7 +17,7 @@ use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
-use Gradus\Upgrade\Rule\UserProviderRehashRule;
+use Gradus\Upgrade\Rule\ContractMethodsRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Gradus\Upgrade\StepContext;
 use Gradus\Upgrade\TestRun;
@@ -519,8 +519,14 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("'Barryvdh\\DebugbarExtra\\Thing'", $code, 'only that namespace, not one that starts the same');
     }
 
-    public function testTheAppsOwnUserProvidersGetAnEmptyRehash(): void
+    public function testContractMethodsLaravelAddedAreAddedWithTheInstalledSignature(): void
     {
+        // vendor/: Laravel 11's contracts, found through Composer's PSR-4 map as in a real app.
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Illuminate\\\\' => [__DIR__ . '/../laravel/src/Illuminate'], 'App\\\\' => [__DIR__ . '/../../app']];\n");
+        $this->file('vendor/laravel/src/Illuminate/Contracts/Auth/UserProvider.php', "<?php\nnamespace Illuminate\\Contracts\\Auth;\ninterface UserProvider\n{\n    public function rehashPasswordIfRequired(Authenticatable \$user, #[\\SensitiveParameter] array \$credentials, bool \$force = false);\n}\n");
+        $this->file('vendor/laravel/src/Illuminate/Contracts/Auth/Authenticatable.php', "<?php\nnamespace Illuminate\\Contracts\\Auth;\ninterface Authenticatable\n{\n    public function getAuthPassword();\n    public function getAuthPasswordName();\n}\n");
+        $this->file('vendor/laravel/src/Illuminate/Auth/EloquentUserProvider.php', "<?php\nnamespace Illuminate\\Auth;\nclass EloquentUserProvider implements \\Illuminate\\Contracts\\Auth\\UserProvider\n{\n    public function retrieveById(\$identifier) {}\n    public function rehashPasswordIfRequired(\\Illuminate\\Contracts\\Auth\\Authenticatable \$user, array \$credentials, bool \$force = false) {}\n}\n");
+        $this->file('vendor/laravel/src/Illuminate/Auth/GenericUser.php', "<?php\nnamespace Illuminate\\Auth;\ntrait AuthPasswordName\n{\n    public function getAuthPasswordName() { return 'password'; }\n}\n");
         $this->file('app/Auth/ExternalProvider.php', <<<'PHP'
             <?php
 
@@ -542,27 +548,33 @@ final class UpgradeRulesTest extends TestCase
                 }
             }
             PHP);
-        $this->file('app/Auth/Eloquent.php', "<?php\nnamespace App\\Auth;\n\nclass Eloquent extends \\Illuminate\\Auth\\EloquentUserProvider\n{\n}\n");
+        $this->file('app/Auth/Eloquent.php', "<?php\nnamespace App\\Auth;\n\nclass Eloquent extends \\Illuminate\\Auth\\EloquentUserProvider implements \\Illuminate\\Contracts\\Auth\\UserProvider\n{\n}\n");
         $this->file('app/Auth/Done.php', "<?php\nnamespace App\\Auth;\n\nclass Done implements \\Illuminate\\Contracts\\Auth\\UserProvider\n{\n    public function rehashPasswordIfRequired(\$user, array \$credentials, bool \$force = false)\n    {\n    }\n}\n");
         $this->file('app/Auth/Empty.php', "<?php\nnamespace App\\Auth;\n\nclass Blank implements \\Illuminate\\Contracts\\Auth\\UserProvider {}\n");
-        $rule = new UserProviderRehashRule();
+        $this->file('app/Models/Member.php', "<?php\nnamespace App\\Models;\n\nclass Member implements \\Illuminate\\Contracts\\Auth\\Authenticatable\n{\n    public function getAuthPassword()\n    {\n        return \$this->pass_hash;\n    }\n}\n");
+        $rule = new ContractMethodsRule();
         self::assertTrue($rule->appliesTo(self::laravelStep(10, 11)));
         self::assertFalse($rule->appliesTo(self::laravelStep(11, 12)));
 
         $outcome = $rule->apply($this->dir, self::laravelStep(8, 12));
 
-        self::assertSame(['app/Auth/Empty.php', 'app/Auth/ExternalProvider.php'], $outcome->changedFiles);
+        self::assertSame(['app/Auth/Empty.php', 'app/Auth/ExternalProvider.php', 'app/Models/Member.php'], $outcome->changedFiles, 'not the class that inherits it from Laravel, nor the one that has it');
         $code = $this->read('app/Auth/ExternalProvider.php');
-        self::assertStringContainsString("        return null;\n    }\n\n    /**\n     * Laravel 11 asks", $code);
+        self::assertStringContainsString("        return null;\n    }\n\n    /**\n     * Laravel 11 added this method to UserProvider", $code);
         self::assertStringContainsString("    public function rehashPasswordIfRequired(\\Illuminate\\Contracts\\Auth\\Authenticatable \$user, #[\\SensitiveParameter] array \$credentials, bool \$force = false)\n    {\n    }\n}", $code);
+        self::assertStringContainsString("public function getAuthPasswordName()\n    {\n        return 'pass_hash';\n    }", $this->read('app/Models/Member.php'), 'the column the class already reads');
         self::assertSame(1, substr_count($this->read('app/Auth/Done.php'), 'rehashPasswordIfRequired'));
-        // The classes load against Laravel 11's contract (here a stub with the same signature).
-        $stub = "{$this->dir}/stub.php";
-        file_put_contents($stub, "<?php\nnamespace Illuminate\\Contracts\\Auth;\ninterface Authenticatable {}\ninterface UserProvider { public function rehashPasswordIfRequired(Authenticatable \$user, #[\\SensitiveParameter] array \$credentials, bool \$force = false); }\n");
-        foreach (['ExternalProvider', 'Empty'] as $class) {
-            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg("require '{$stub}'; require '{$this->dir}/app/Auth/{$class}.php'; echo 'loaded';") . ' 2>&1', $out, $exit);
+        // The classes load against the contracts.
+        foreach (['Auth/ExternalProvider', 'Auth/Empty', 'Models/Member'] as $class) {
+            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg("require '{$this->dir}/vendor/laravel/src/Illuminate/Contracts/Auth/Authenticatable.php'; require '{$this->dir}/vendor/laravel/src/Illuminate/Contracts/Auth/UserProvider.php'; require '{$this->dir}/app/{$class}.php'; echo 'loaded';") . ' 2>&1', $out);
         }
         self::assertSame(['loaded'], array_unique($out), implode("\n", $out));
         self::assertSame([], $rule->apply($this->dir, self::laravelStep(8, 12))->changedFiles, 'applied once');
+
+        // Laravel 13: a method nothing could call before throws, so the class loads and the behavior is the same.
+        $this->file('vendor/laravel/src/Illuminate/Contracts/Cache/Store.php', "<?php\nnamespace Illuminate\\Contracts\\Cache;\ninterface Store\n{\n    public function touch(\$key, \$seconds);\n}\n");
+        $this->file('app/Cache/Store.php', "<?php\nnamespace App\\Cache;\nuse Illuminate\\Contracts\\Cache\\Store as CacheStore;\nclass Store implements CacheStore\n{\n}\n");
+        $rule->apply($this->dir, self::laravelStep(12, 13));
+        self::assertStringContainsString("public function touch(\$key, \$seconds)\n    {\n        throw new \\BadMethodCallException(static::class . '::touch() is not implemented (Laravel 13 added it to Store).');\n    }", $this->read('app/Cache/Store.php'));
     }
 }

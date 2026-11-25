@@ -33,15 +33,18 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **Carbon 3**: `diffIn*()` ora restituisce float con segno; le chiamate vengono avvolte per tenere i risultati di Carbon 2.
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
-- **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`.
-- **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL.
-- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, un `rehashPasswordIfRequired()` vuoto per i provider di utenti dell'app (nessun rehash, come prima), uso di Doctrine DBAL trovato per l'agente.
+- **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`; la regola di validazione `password` → `current_password`; gli eventi Vue come `@selected="…"` protetti dalle nuove direttive Blade; `schema` di Postgres → `search_path`.
+- **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL; un binding `'path.public'` → `usePublicPath()`; `ulid()` mantiene il nome della sua colonna; `Redirect::home()` → `route('home')`.
+- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, `unsignedDecimal()` e simili → `decimal()->unsigned()`, uso di Doctrine DBAL trovato per l'agente.
+- **Laravel 12**: i modelli mantengono chiavi UUIDv4 ordinate (`HasVersion4Uuids as HasUuids`).
+- **Laravel 13**: gli helper `array_first()`/`array_last()` → `Arr::first()`/`Arr::last()` (anche per PHP 8.5); i nuovi nomi delle viste di paginazione Bootstrap 3, con le copie pubblicate mantenute.
+- **Contratti**: i metodi che Laravel 9, 11 e 13 hanno aggiunto alle sue interfacce vengono aggiunti alle implementazioni dell'app, con la firma installata: un `rehashPasswordIfRequired()` vuoto per i suoi provider di utenti (nessun rehash, come prima), la colonna della password per `getAuthPasswordName()`.
 - **Le stringhe del framework** riformulate da una major mantengono la traduzione dell'app.
 - **I tipi di ritorno** che le librerie ora dichiarano vengono aggiunti agli override dell'app, altrimenti la classe non si carica più.
 - **I pacchetti** rinominati o abbandonati vengono sostituiti dal loro successore; i plugin di Composer che il lock usa vengono autorizzati.
 - **Livewire 2 → 3**: istruzioni al tuo agente, e un controllo che non resti nessuna API rimossa.
 
-L'elenco completo, generato, è in [Regole e dati](/it/docs/reference/rules/). Le regole nuove nascono da upgrade come il tuo: quando il tuo agente corregge qualcosa che servirebbe a ogni app, [puoi proporlo](/it/docs/guides/contributing-rules/).
+L'elenco completo, generato, è in [Regole e dati](/it/docs/reference/rules/). Ogni voce delle guide ufficiali di upgrade di Laravel 9–13, e chi la copre, è in [Guide di upgrade di Laravel](/it/docs/reference/upgrade-guides/): ciò che nessuna regola può cambiare in modo sicuro (un comportamento cambiato, un'API usata in un modo che nessuna regola può riscrivere) viene cercato nel tuo codice dopo ogni passo ed elencato da rivedere, senza fermare l'upgrade. Le regole nuove nascono da upgrade come il tuo: quando il tuo agente corregge qualcosa che servirebbe a ogni app, [puoi proporlo](/it/docs/guides/contributing-rules/).
 
 ## Alla fine
 

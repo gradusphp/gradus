@@ -23,8 +23,18 @@ use Gradus\Upgrade\Decision\Decision;
 use Gradus\Upgrade\Decision\DecisionCatalog;
 use Gradus\Upgrade\Decision\DecisionOption;
 use Gradus\Upgrade\Decision\NeedsDecision;
+use Gradus\Upgrade\Rule\ArrayFirstLastRule;
+use Gradus\Upgrade\Rule\BladeVueEventsRule;
+use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
+use Gradus\Upgrade\Rule\OrderedUuidsRule;
+use Gradus\Upgrade\Rule\PaginationViewNamesRule;
+use Gradus\Upgrade\Rule\PostgresSearchPathRule;
+use Gradus\Upgrade\Rule\PublicPathBindingRule;
+use Gradus\Upgrade\Rule\UlidAndRedirectHomeRule;
+use Gradus\Upgrade\Rule\UnsignedFloatColumnsRule;
 use Gradus\Upgrade\Rule\CarbonDiffInRule;
 use Gradus\Upgrade\Rule\CodeRule;
+use Gradus\Upgrade\Rule\ContractMethodsRule;
 use Gradus\Upgrade\Rule\DispatchNowRule;
 use Gradus\Upgrade\Rule\DuplicateRouteNamesRule;
 use Gradus\Upgrade\Rule\LaravelExcel4Rule;
@@ -36,7 +46,6 @@ use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
-use Gradus\Upgrade\Rule\UserProviderRehashRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -347,7 +356,9 @@ final class UpgradeRunner
             $applied = $verifyFirst && $i === $resumedAt;
             if ($applied && $step->kind === UpgradeStep::LARAVEL) {
                 // A newer tool may know rules the stopped run did not: they apply before the step is verified again.
-                $this->applyRules(self::laravelRules(), new StepContext($step, [...$step->via, (int) $step->to], $php, $php, $state->stepLockBefore, self::locked($this->path), $this->binaries->for($php)));
+                $resumedContext = new StepContext($step, [...$step->via, (int) $step->to], $php, $php, $state->stepLockBefore, self::locked($this->path), $this->binaries->for($php));
+                $this->applyRules(self::laravelRules(), $resumedContext);
+                $this->reviewGuide($resumedContext);
             }
             if (!$applied) {
                 $state->stoppedIn = UpgradeState::PREPARE;
@@ -942,6 +953,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
+        $this->reviewGuide($context);
         $this->applyRectorLaravel($step, $bin, $php);
     }
 
@@ -1069,7 +1081,9 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new UserProviderRehashRule(), new VendorReturnTypesRule()];
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new VendorReturnTypesRule()];
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -1170,7 +1184,7 @@ final class UpgradeRunner
         $this->notes[] = 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
-        $this->applyRules([new PdoMysqlConstantsRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
+        $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule()], $context);
         $this->applyRector($step, $newBin);
         $this->vendorDeprecations($step, $newBin);
     }
@@ -1399,6 +1413,14 @@ final class UpgradeRunner
         }
 
         return $bumps;
+    }
+
+    /** What the official guides of the majors reached say to check, found in the app: listed for review, never blocking. */
+    private function reviewGuide(StepContext $context): void
+    {
+        foreach ((new UpgradeGuide())->reviewIn($this->path, $context->majorsReached) as $line) {
+            $this->toReview[] = $line;
+        }
     }
 
     /** @param list<CodeRule> $rules */

@@ -2,6 +2,7 @@
 //   commands  ← `php bin/gradus list --format=json` (descriptions translated with src/i18n/cli.it.json,
 //               "when to use it" notes from src/i18n/cli-notes.json)
 //   versions  ← data/versions.json
+//   guides    ← data/upgrade-guides.json (every item of the Laravel upgrade guides, and who covers it)
 //   rules     ← data/code-rules.json, data/rector.json, data/replacements.json, data/migrations.json, data/decisions.json
 // Run before every build (npm run build does). A CLI string without a translation is listed as a warning and
 // shown in English, so a new option never breaks the build.
@@ -60,6 +61,13 @@ const L = {
     versionsTitle: 'Supported versions', versionsDesc: 'The Laravel and PHP versions gradus knows, with their support dates.',
     versionsIntro: (d) => `From \`data/versions.json\`, refreshed with \`gradus data:sync\` from [endoflife.date](https://endoflife.date) (last refresh: ${d}). Gradus plans with these dates: a version past its security date is never a place to stop.`,
     laravel: 'Laravel', php: 'PHP', released: 'Released', bugfix: 'Bug fixes until', security: 'Security fixes until', phpCol: 'PHP versions', latest: 'Latest', active: 'Active support until',
+    guidesTitle: 'Laravel upgrade guides', guidesDesc: 'Every item of the official Laravel 9–13 upgrade guides, and how Gradus covers it.',
+    guidesIntro: 'Every item of the official upgrade guides, one by one, and who takes care of it when Gradus upgrades an app. Generated from `data/upgrade-guides.json`; a weekly job compares it with the guides and reports new items. Items marked *review* are checked in your code after the step and listed under "Review before merging": they never stop the upgrade.',
+    guideLink: 'Official guide', itemCol: 'Item', impactCol: 'Impact', coveredCol: 'Covered by', notesCol: 'Notes',
+    cov: { rule: 'Gradus rule', rector: 'rector-laravel', data: 'Gradus data', dependencies: 'Composer step', agent: 'your agent', review: 'review check', verified: 'tests and pages', 'not-needed': 'nothing to do', gap: 'not covered yet' },
+    covIntro: '**Gradus rule**: a change Gradus makes on its own. **rector-laravel**: a curated rector-laravel rule. **Gradus data**: a package replaced, a translation kept. **Composer step**: the dependencies move. **your agent**: instructions to your agent, or found by the tests and fixed by it. **review check**: found in your code and listed for review. **tests and pages**: a behavior change your tests and the recorded pages catch. **nothing to do**: no effect on an existing app.',
+    summary: (n, auto) => `${n} items; ${auto} handled with no work for you (rules, rector-laravel, data, Composer, nothing to do).`,
+    checkLabel: 'Checks',
     rulesTitle: 'Rules and data', rulesDesc: 'What gradus changes on its own, package by package and rule by rule, from its data files.',
     rulesIntro: 'What Gradus changes on its own, generated from its data files. How the rules fit in a step is in [How an upgrade works](/docs/guides/how-it-works/). Every rule was found on a real app; [you can propose one](/docs/guides/contributing-rules/).',
     codeTitle: 'Rules written in Gradus', codeIntro: 'Gradus\'s own rules. Each one edits the exact spots found through the PHP syntax tree, so the diff shows only what it meant to change, and each one is its own commit.', whenCol: 'When', changeCol: 'What it changes', sameCol: 'Why the app behaves the same',
@@ -91,6 +99,13 @@ const L = {
     versionsTitle: 'Versioni supportate', versionsDesc: 'Le versioni di Laravel e PHP che gradus conosce, con le date di supporto.',
     versionsIntro: (d) => `Da \`data/versions.json\`, aggiornato con \`gradus data:sync\` da [endoflife.date](https://endoflife.date) (ultimo aggiornamento: ${d}). Gradus pianifica con queste date: una versione senza più patch di sicurezza non è mai un punto di arrivo.`,
     laravel: 'Laravel', php: 'PHP', released: 'Uscita', bugfix: 'Bug fix fino al', security: 'Patch di sicurezza fino al', phpCol: 'Versioni PHP', latest: 'Ultima', active: 'Supporto attivo fino al',
+    guidesTitle: 'Guide di upgrade di Laravel', guidesDesc: 'Ogni voce delle guide ufficiali di upgrade di Laravel 9–13, e come la copre Gradus.',
+    guidesIntro: 'Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quando Gradus aggiorna un\'app. Generato da `data/upgrade-guides.json`; un job settimanale lo confronta con le guide e segnala le voci nuove. Le voci con *controllo da rivedere* vengono cercate nel tuo codice dopo il passo ed elencate in "Review before merging": non fermano mai l\'upgrade. Titoli e note restano in inglese, come nelle guide.',
+    guideLink: 'Guida ufficiale', itemCol: 'Voce', impactCol: 'Impatto', coveredCol: 'Coperta da', notesCol: 'Note',
+    cov: { rule: 'regola di Gradus', rector: 'rector-laravel', data: 'dati di Gradus', dependencies: 'passo Composer', agent: 'il tuo agente', review: 'controllo da rivedere', verified: 'test e pagine', 'not-needed': 'niente da fare', gap: 'non ancora coperta' },
+    covIntro: '**regola di Gradus**: una modifica che Gradus fa da solo. **rector-laravel**: una regola di rector-laravel selezionata. **dati di Gradus**: un pacchetto sostituito, una traduzione mantenuta. **passo Composer**: le dipendenze si spostano. **il tuo agente**: istruzioni al tuo agente, o trovata dai test e corretta da lui. **controllo da rivedere**: trovata nel tuo codice ed elencata da rivedere. **test e pagine**: un cambio di comportamento che i tuoi test e le pagine registrate intercettano. **niente da fare**: nessun effetto su un\'app esistente.',
+    summary: (n, auto) => `${n} voci; ${auto} gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare).`,
+    checkLabel: 'Controlli',
     rulesTitle: 'Regole e dati', rulesDesc: 'Cosa cambia gradus da solo, pacchetto per pacchetto e regola per regola, dai suoi file di dati.',
     rulesIntro: 'Cosa cambia Gradus da solo, generato dai suoi file di dati. Come le regole entrano in un passo è spiegato in [Come funziona un upgrade](/it/docs/guides/how-it-works/). Le descrizioni vengono dai file di dati e restano in inglese. Ogni regola è nata su un\'app vera; [puoi proporne una](/it/docs/guides/contributing-rules/).',
     codeTitle: 'Regole scritte in Gradus', codeIntro: 'Le regole di Gradus. Ognuna modifica i punti esatti trovati attraverso l\'albero sintattico di PHP, così il diff mostra solo ciò che voleva cambiare, e ognuna è un commit a sé.', whenCol: 'Quando', changeCol: 'Cosa cambia', sameCol: 'Perché l\'app si comporta come prima',
@@ -210,6 +225,24 @@ function rules(lang) {
   return out;
 }
 
+function guides(lang) {
+  const l = L[lang];
+  const data = JSON.parse(readFileSync(join(tool, 'data', 'upgrade-guides.json'), 'utf8')).guides;
+  const automatic = ['rule', 'rector', 'data', 'dependencies', 'not-needed'];
+  let out = `${l.guidesIntro}\n\n${l.covIntro}\n`;
+  for (const major of Object.keys(data).sort((a, b) => Number(a) - Number(b))) {
+    const g = data[major];
+    const auto = g.items.filter((i) => automatic.includes(i.coverage)).length;
+    out += `\n## Laravel ${major}\n\n${l.summary(g.items.length, auto)} [${l.guideLink}](${g.url})\n\n| ${l.itemCol} | ${l.impactCol} | ${l.coveredCol} | ${l.notesCol} |\n|---|---|---|---|\n`;
+    for (const i of g.items) {
+      const by = i.by ? ` (${esc(i.by)})` : '';
+      const notes = [i.note, ...(i.check ?? []).map((c) => c.message)].filter(Boolean).map((n) => esc(n)).join(' — ');
+      out += `| ${esc(i.title)} | ${i.impact} | ${l.cov[i.coverage] ?? i.coverage}${by} | ${notes} |\n`;
+    }
+  }
+  return out;
+}
+
 for (const lang of ['en', 'it']) {
   const dir = join(site, 'src/content/docs', lang === 'en' ? '' : 'it', 'docs/reference');
   mkdirSync(dir, { recursive: true });
@@ -217,6 +250,7 @@ for (const lang of ['en', 'it']) {
   writeFileSync(join(dir, 'commands.mdx'), page(lang, l.commandsTitle, l.commandsDesc, 1, commands(lang)));
   writeFileSync(join(dir, 'versions.mdx'), page(lang, l.versionsTitle, l.versionsDesc, 2, versions(lang)));
   writeFileSync(join(dir, 'rules.mdx'), page(lang, l.rulesTitle, l.rulesDesc, 3, rules(lang)));
+  writeFileSync(join(dir, 'upgrade-guides.mdx'), page(lang, l.guidesTitle, l.guidesDesc, 4, guides(lang)));
 }
 // The installers are served by the site (getgradus.dev/install.sh, /install.ps1); their source is install/ in the repo.
 for (const f of ['install.sh', 'install.ps1']) copyFileSync(join(tool, 'install', f), join(site, 'public', f));
@@ -225,4 +259,4 @@ if (missing.size) {
   console.warn(`generate-reference: ${missing.size} CLI string(s) without an Italian translation (shown in English). Add them to src/i18n/cli.it.json:`);
   for (const m of missing) console.warn(`  ${JSON.stringify(m)}`);
 }
-console.log('generate-reference: commands, versions and rules written (en, it).');
+console.log('generate-reference: commands, versions, rules and upgrade guides written (en, it).');

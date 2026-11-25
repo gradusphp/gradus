@@ -20,10 +20,10 @@
         "change": "DB::raw() passed to a connection's statement(), select() and the like becomes the SQL string inside it.",
         "same": "The same SQL reaches the database; query builder calls, which still take expressions, are left alone."
     },
-    "laravel11-user-provider-rehash": {
-        "when": "Laravel 11",
-        "change": "The app's own user providers (implementing UserProvider themselves) get an empty rehashPasswordIfRequired().",
-        "same": "Up to Laravel 10 no provider rehashed passwords; the empty method keeps it so, and the class loads again."
+    "contract-methods": {
+        "when": "Laravel 9, 11 and 13",
+        "change": "The app's own implementations of a contract Laravel gave a new method (UserProvider::rehashPasswordIfRequired(), Authenticatable::getAuthPasswordName(), the cache Store's touch()…, data/contract-methods.json) get that method, with the signature of the installed interface.",
+        "same": "Without it the class no longer loads. The body does what happened before: nothing (no provider rehashed passwords before Laravel 11), the password column getAuthPassword() already reads, or an exception where nothing could call the method before either."
     },
     "carbon3-diff-in": {
         "when": "Laravel 12, or Carbon 3",
@@ -69,5 +69,50 @@
         "when": "PHP 8.5",
         "change": "PDO::MYSQL_ATTR_* becomes Pdo\\Mysql::ATTR_* behind a PHP version check.",
         "same": "The same option values, on the PHP the servers run today and on 8.5."
+    },
+    "laravel9-blade-vue-events": {
+        "when": "Laravel 9",
+        "change": "Vue events written like the new Blade directives (@checked=\"…\", @disabled=\"…\", @selected=\"…\") in Blade templates become @@checked and the like.",
+        "same": "Blade prints @@selected as @selected, so Vue gets its event as before instead of Blade compiling it as a directive."
+    },
+    "laravel9-current-password-rule": {
+        "when": "Laravel 9",
+        "change": "The `password` validation rule (in a pipe string or an array of rules, next to another rule) becomes `current_password`.",
+        "same": "The same check, under its new name; the old name is no longer a rule."
+    },
+    "laravel9-postgres-search-path": {
+        "when": "Laravel 9",
+        "change": "A pgsql connection's `schema` option in config/database.php becomes `search_path`.",
+        "same": "The same search path; under the old name Laravel 9 ignores it and queries the public schema."
+    },
+    "laravel10-use-public-path": {
+        "when": "Laravel 10",
+        "change": "A 'path.public' binding (bind, singleton or instance) becomes usePublicPath() with the same folder.",
+        "same": "Laravel 10 no longer reads the binding: public_path() keeps pointing to the app's folder (public_html on shared hosting)."
+    },
+    "laravel10-ulid-redirect-home": {
+        "when": "Laravel 10",
+        "change": "`$table->ulid()` without a name in migrations becomes `ulid('uuid')`; Redirect::home() and redirect()->home() become route('home').",
+        "same": "ulid() used to name the column uuid, so a database built from the migrations stays the same; home() redirected to the route named home."
+    },
+    "laravel11-unsigned-float-columns": {
+        "when": "Laravel 11",
+        "change": "unsignedDecimal/Double/Float() in migrations become decimal/double/float()->unsigned(); double and float lose the total digits and places Laravel 11 no longer takes.",
+        "same": "The removed methods stop a database from being built at all; existing columns are not touched."
+    },
+    "laravel12-ordered-uuids": {
+        "when": "Laravel 12",
+        "change": "`use …\\Concerns\\HasUuids;` becomes `use …\\Concerns\\HasVersion4Uuids as HasUuids;`; HasVersion7Uuids becomes HasUuids.",
+        "same": "New records keep getting ordered UUIDv4 keys like the existing ones, instead of Laravel 12's UUIDv7."
+    },
+    "array-first-last": {
+        "when": "Laravel 13, or PHP 8.5",
+        "change": "array_first() and array_last() calls become Arr::first() and Arr::last(), in PHP and Blade.",
+        "same": "The old helpers called Arr::first()/last(); PHP 8.5's native functions, and Laravel 13's polyfill, take no callback or default."
+    },
+    "laravel13-pagination-views": {
+        "when": "Laravel 13",
+        "change": "'pagination::default' and 'pagination::simple-default' become bootstrap-3 and simple-bootstrap-3; published copies of the old views are copied under the new names.",
+        "same": "The same views, under their new names: an app's customized pagination keeps showing."
     }
 }

@@ -33,15 +33,18 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **Carbon 3**: `diffIn*()` now returns signed floats; calls are wrapped to keep Carbon 2's results.
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
-- **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`.
-- **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string.
-- **Laravel 11**: duplicate route names, Passport's migrations, an empty `rehashPasswordIfRequired()` for the app's own user providers (no rehash, as before), Doctrine DBAL usage found for the agent.
+- **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
+- **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
+- **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, Doctrine DBAL usage found for the agent.
+- **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`).
+- **Laravel 13**: `array_first()`/`array_last()` helpers → `Arr::first()`/`Arr::last()` (also for PHP 8.5); the Bootstrap 3 pagination views' new names, published copies kept.
+- **Contracts**: methods Laravel 9, 11 and 13 added to its interfaces are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`.
 - **Framework strings** reworded by a major keep the app's translation.
 - **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads.
 - **Packages** renamed or abandoned are replaced by their successor; Composer plugins the lock uses are allowed.
 - **Livewire 2 → 3**: instructions to your agent, and a check that no removed API is left.
 
-The full, generated list is in [Rules and data](/docs/reference/rules/). New rules come from upgrades like yours: when your agent fixes something every app would need, [you can propose it](/docs/guides/contributing-rules/).
+The full, generated list is in [Rules and data](/docs/reference/rules/). Every item of the official Laravel 9–13 upgrade guides, and who covers it, is in [Laravel upgrade guides](/docs/reference/upgrade-guides/): what no rule can change safely (a behavior that changed, an API used in a way no rule can rewrite) is looked for in your code after each step and listed for review, without stopping the upgrade. New rules come from upgrades like yours: when your agent fixes something every app would need, [you can propose it](/docs/guides/contributing-rules/).
 
 ## At the end
 

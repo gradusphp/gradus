@@ -232,7 +232,12 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | PHP steps | `config.platform.php` is the newest patch of the minor; `roave/security-advisories`, which refuses every PHP patch with known vulnerabilities, is removed for the upgrade (Composer blocks vulnerable releases itself) and listed to require again |
 | Any step | Renamed or abandoned packages replaced by their successor: `nunomaduro/larastan` → `larastan/larastan`, `fzaninotto/faker` → `fakerphp/faker` (`data/replacements.json`) |
 | Laravel 11 | Duplicate route names: the name keeps pointing to the route it resolves to today (Laravel 11 resolves them the other way round) |
-| Laravel 11 | The app's own user providers (implementing `UserProvider` themselves) get an empty `rehashPasswordIfRequired()`: the class loads again, and passwords are not rehashed, as before |
+| Laravel 9, 11, 13 | Methods Laravel added to its contracts (`data/contract-methods.json`) are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`, an exception where nothing could call the method before |
+| Laravel 9 | The `password` validation rule → `current_password`; Vue events like `@selected="…"` escaped as `@@selected` from the new Blade directives; Postgres `schema` → `search_path` |
+| Laravel 10 | A `'path.public'` binding → `usePublicPath()` (same folder); `$table->ulid()` → `ulid('uuid')` (its old column name); `Redirect::home()` → `route('home')` |
+| Laravel 11 | `unsignedDecimal/Double/Float()` → `decimal/double/float()->unsigned()`; `spatie/once` removed (Laravel has `once()`) |
+| Laravel 12 | `HasUuids` → `HasVersion4Uuids as HasUuids`: new records keep ordered UUIDv4 keys |
+| Laravel 13 / PHP 8.5 | `array_first()`/`array_last()` helpers → `Arr::first()`/`Arr::last()` (the native functions take no callback); `pagination::default` → `bootstrap-3`, published copies kept |
 | Laravel 11 (Carbon 3) | `diffIn*()` returns signed floats: wrapped to keep Carbon 2 results |
 | Laravel 11–13 | Framework strings reworded by a major ("Reset Password Notification" → "Reset your password" in 13) keep the app's translation; new strings to translate are listed (`data/translation-keys.json`) |
 | PHPUnit 12 | Doc-comment annotations (`@test`, `@dataProvider`, `@depends`, `@group`) → attributes, without duplicating the ones already there |
@@ -245,6 +250,8 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 8 apps | Laravel 9, 10 and 11 have no release free of known vulnerabilities: crossed in one step (8 → 12), with the PHP upgrade in the same deploy when no PHP runs both ends |
 | PHPUnit | A dev package that only runs an older PHPUnit the framework accepts keeps that PHPUnit instead of the skeleton's |
 | Every step | Packages moved to the smallest compatible major, dev tools aligned with the target skeleton, PHP raised only when needed, locks valid on both PHP versions of a step |
+
+**Every item of the official Laravel 9–13 upgrade guides** (149) is listed in `data/upgrade-guides.json` with who covers it: a Gradus rule, rector-laravel, Composer, your agent, or a review check. What no rule can change safely (a behavior that changed) is looked for in the app's code after each step and listed under "Review before merging", never blocking. `bin/sync-upgrade-guides` compares the list with the guides; the weekly data-sync job opens an issue when a guide adds an item or a new major appears. The page: [Laravel upgrade guides](https://getgradus.dev/docs/reference/upgrade-guides/).
 
 The rules written in code are described one by one in `data/code-rules.json` (a test fails when one is missing), and the site's [Rules and data](https://getgradus.dev/docs/reference/rules/) page is generated from it.
 
@@ -306,6 +313,7 @@ Public apps run in CI too, from scratch on a fresh Ubuntu, every week (`.github/
 6. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
 7. ~~Projects without git (`init --without-git`, `export`)~~
 8. ~~Rules from the community: the agent writes rule proposals, `propose-rule` sends them after you read them; rules documented from `data/code-rules.json`~~
+   ~~Every item of the Laravel 9–13 upgrade guides mapped to who covers it (`data/upgrade-guides.json`), 10 new rules from them, review checks; a weekly job reports new guide items~~
 9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps (BookStack, Koel, Monica, Akaunting) upgraded in CI every week
 10. **0.1.0, public preview**: Windows native in preview (WSL 2 recommended), tested in CI on `windows-latest`
 11. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
