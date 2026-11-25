@@ -66,13 +66,17 @@ final class RectorRunner
      * @param list<array{rule: string, php: string, auto: bool, why: string}> $rules
      * @return array{files: list<string>, rules: array<string, int>, diffs: array<string, string>, errors?: int} relative paths, applications per rule, diff per file, files it could not process
      */
-    public function run(string $projectPath, array $rules, string $php, bool $dryRun, ?string $targetPhp = null): array
+    public function run(string $projectPath, array $rules, bool $dryRun, ?string $targetPhp = null): array
     {
         $empty = ['files' => [], 'rules' => [], 'diffs' => []];
         $paths = array_values(array_filter(array_map(static fn (string $d) => "{$projectPath}/{$d}", ['app', 'src', 'database', 'routes', 'config', 'tests', 'modules', 'Modules']), 'is_dir'));
         if ($rules === [] || $paths === []) {
             return $empty;
         }
+        // Rector runs on Gradus's own PHP (8.3+), whatever the step's: it does not load the app (see below), the
+        // target comes from withPhpVersion, and rector-laravel needs PHP 8.3 to install (seen on a fresh Linux box,
+        // installing on a step's PHP 8.2).
+        $php = PHP_BINARY;
         $rector = $this->install($php);
         $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
         file_put_contents($config, "<?php\n// Written by Gradus: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"

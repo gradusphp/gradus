@@ -942,10 +942,10 @@ final class UpgradeRunner
     {
         $rector = new RectorRunner($this->shell, null, $this->options->composer);
         try {
-            $applied = $rector->run($this->path, $rector->rulesFor($step->to, true, $step->from), $bin, false, $step->to);
-            $proposed = $rector->run($this->path, $rector->rulesFor($step->to, false, $step->from), $bin, true, $step->to);
+            $applied = $rector->run($this->path, $rector->rulesFor($step->to, true, $step->from), false, $step->to);
+            $proposed = $rector->run($this->path, $rector->rulesFor($step->to, false, $step->from), true, $step->to);
         } catch (UpgradeFailed $e) {
-            $this->notes[] = 'Rector did not run, so deprecated code PHP ' . $step->to . ' still compiles is not fixed: ' . trim((string) strtok($e->getMessage(), "\n"));
+            $this->notes[] = 'Rector did not run, so deprecated code PHP ' . $step->to . ' still compiles is not fixed: ' . self::briefly($e->getMessage());
 
             return;
         }
@@ -1033,10 +1033,10 @@ final class UpgradeRunner
             return;
         }
         try {
-            $applied = $rector->run($this->path, $auto, $bin, false, $php);
-            $proposed = $rector->run($this->path, $propose, $bin, true, $php);
+            $applied = $rector->run($this->path, $auto, false, $php);
+            $proposed = $rector->run($this->path, $propose, true, $php);
         } catch (UpgradeFailed $e) {
-            $this->notes[] = "Rector did not run, so code Laravel {$step->to} renamed or removed is left to the tests and the agent: " . trim((string) strtok($e->getMessage(), "\n"));
+            $this->notes[] = "Rector did not run, so code Laravel {$step->to} renamed or removed is left to the tests and the agent: " . self::briefly($e->getMessage());
 
             return;
         }
@@ -1617,6 +1617,25 @@ final class UpgradeRunner
             'Once the branch is in the project, remove the copy (and the database init created for it):',
             '  <info>gradus cleanup</info>   <fg=gray># refuses while the copy holds commits or changes the project does not have</>',
         ]);
+    }
+
+    /** A failure in one note: its first line and the line that says why (the last one, when the first ends with ":"). */
+    private static function briefly(string $message): string
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $message) ?: []), static fn (string $l) => $l !== '' && !str_starts_with($l, 'Installation failed')));
+        $first = $lines[0] ?? '';
+        if (count($lines) < 2 || !str_ends_with($first, ':')) {
+            return $first;
+        }
+        // Composer's own explanation ("- x require php >=8.3 -> your php version (8.2) does not satisfy…") when there is one.
+        $why = '';
+        foreach (array_slice($lines, 1) as $line) {
+            if (str_starts_with($line, '- ')) {
+                $why = $line;
+            }
+        }
+
+        return $first . ' ' . mb_strimwidth($why !== '' ? $why : end($lines), 0, 240, '…');
     }
 
     /**
