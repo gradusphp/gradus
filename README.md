@@ -16,7 +16,7 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 Requires PHP 8.3+, Composer and git. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**One command (recommended).** It checks PHP 8.3+, git and Composer (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
+**One command (recommended).** It checks PHP 8.3+, git and Composer 2.9+ (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
 
 ```bash
 curl -fsSL https://getgradus.dev/install.sh | sh        # macOS, Linux

@@ -9,7 +9,7 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 | **PHP 8.3+** | runs Gradus | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
-| **Composer 2.2+** and **git** | dependencies, and one commit per change | required |
+| **Composer 2.9+** and **git** | dependencies, and one commit per change | required |
 | **The app's database server, locally** (MySQL/MariaDB, PostgreSQL, or SQLite) | the copy runs on its own copy of the database | required |
 | `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | for the database copy |
 | Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |

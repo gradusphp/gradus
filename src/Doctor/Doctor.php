@@ -195,11 +195,13 @@ final class Doctor
 
         $version = $this->shell->run(['composer', '--version', '--no-ansi'], $path, 30);
         if (!$version->ok()) {
-            $checks[] = Check::fail(self::COMPOSER, 'Composer not found', 'Install Composer 2 and put it on PATH.');
+            $checks[] = Check::fail(self::COMPOSER, 'Composer not found', 'Install Composer 2.9 or newer (https://getcomposer.org/download/) and put it on PATH.');
         } elseif (preg_match('/Composer (?:version )?(\d+)\.(\d+)/', $version->output, $m)) {
-            $checks[] = (int) $m[1] >= 2
+            // 2.9 refuses releases with known vulnerabilities, which the plan relies on; older ones also fail on some
+            // old lock files. System packages are often older (Ubuntu 24.04's apt has 2.7).
+            $checks[] = version_compare("{$m[1]}.{$m[2]}", '2.9', '>=')
                 ? Check::ok(self::COMPOSER, "Composer {$m[1]}.{$m[2]}")
-                : Check::fail(self::COMPOSER, "Composer {$m[1]}.{$m[2]} is too old", 'Composer 2 is required.');
+                : Check::fail(self::COMPOSER, "Composer {$m[1]}.{$m[2]} is too old", 'Composer 2.9 or newer is needed: `composer self-update`, or, for the one of your system\'s packages (apt), the official one from https://getcomposer.org/download/ (the Gradus installer can put it in ~/.local/bin).');
         }
 
         return $checks;

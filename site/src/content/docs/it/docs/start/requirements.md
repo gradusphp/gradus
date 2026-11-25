@@ -10,7 +10,7 @@ sidebar:
 | **PHP 8.3+** | esegue Gradus | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
-| **Composer 2.2+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |
+| **Composer 2.9+** e **git** | dipendenze, e un commit per ogni modifica | obbligatorio |
 | **Il server di database dell'app, in locale** (MySQL/MariaDB, PostgreSQL o SQLite) | la copia gira sulla sua copia del database | obbligatorio |
 | `mysqldump` e `mysql` | `init --copy-database` su MySQL/MariaDB | per copiare il database |
 | Redis, se l'app lo usa | l'app ci si collega (la copia usa database Redis suoi) | se l'app lo usa |
@@ -31,7 +31,7 @@ Per registrare la baseline e controllarla dopo ogni passo, Gradus serve la copia
 
 ## Installare Gradus
 
-Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie.
+Un solo comando. Controlla che ci siano PHP 8.3+, git e Composer 2.9+ (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie. Su Linux, se Composer manca o è più vecchio, lo sostituisce con il `composer.phar` ufficiale di getcomposer.org, messo accanto a `gradus` (quello distribuito da apt è troppo vecchio).
 
 **macOS e Linux**
 
