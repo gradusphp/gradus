@@ -304,6 +304,18 @@ Unit tests run in CI on PHP 8.3–8.5 (`.github/workflows/tests.yml`). Real apps
 
 Public apps run in CI too, from scratch on a fresh Ubuntu, every week (`.github/workflows/public-apps.yml`): each app of `tests/e2e/public-apps.json` (an old public release, from its Laravel 8 days) is set up as a developer would have it, then Gradus is installed with `install.sh` and runs `init`, `php:install`, `doctor` and `upgrade` without an agent. It passes when the upgrade stops where the spec expects and the project was only read. `tests/e2e/public-app.php <app>` runs the same in a container; it refuses to run elsewhere, since it installs packages and creates databases.
 
+## Known limits
+
+Gradus 0.1 is a public preview. In short:
+- it upgrades from Laravel 8 on (an older app has to reach 8 first);
+- it upgrades the PHP side only, not npm, Mix or Vite;
+- the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
+- `init --copy-database` copies MySQL, MariaDB and SQLite databases;
+- Windows native is in preview (WSL 2 recommended);
+- Doctrine DBAL code (Laravel 11) and Livewire 2 → 3 need your agent or you.
+
+The full list, and what Gradus has been tested on: [Known limits](https://getgradus.dev/docs/start/known-limits/).
+
 ## Roadmap
 
 1. ~~Audit, upgrade plan, package compatibility, vulnerabilities~~
@@ -315,7 +327,7 @@ Public apps run in CI too, from scratch on a fresh Ubuntu, every week (`.github/
 7. ~~Projects without git (`init --without-git`, `export`)~~
 8. ~~Rules from the community: the agent writes rule proposals, `propose-rule` sends them after you read them; rules documented from `data/code-rules.json`~~
    ~~Every item of the Laravel 9–13 upgrade guides mapped to who covers it (`data/upgrade-guides.json`), 10 new rules from them, review checks; a weekly job reports new guide items~~
-9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps (BookStack, Koel, Monica, Akaunting) upgraded in CI every week
+9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps upgraded in CI every week (BookStack, Koel; Monica and Akaunting in the local suite)
 10. **0.1.0, public preview**: Windows native in preview (WSL 2 recommended), tested in CI on `windows-latest`
 11. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
 12. Audit: dead routes (pointing to controller methods that no longer exist), `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)

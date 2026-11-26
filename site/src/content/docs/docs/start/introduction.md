@@ -32,5 +32,6 @@ An old Laravel app is a security problem that grows every month. Laravel 10 stop
 - Not a service: there is no account, no upload, no cloud.
 - Not magic: rules cover what is mechanical, the agent what is specific, and some changes are yours to make or approve. Gradus tells you which is which.
 - Not for production: it works on a copy and never touches the original project.
+- Not finished: 0.1 is a public preview. [Known limits](/docs/start/known-limits/) lists what it does not do yet.
 
 Next: [what you need on your machine](/docs/start/requirements/).

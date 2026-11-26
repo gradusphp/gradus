@@ -50,7 +50,10 @@ final class UpgradePlanner
         }
         foreach ([$fromLaravel, $toLaravel] as $major) {
             if (!$this->catalog->hasLaravel($major)) {
-                throw new \InvalidArgumentException("Laravel {$major} is not in the version catalog.");
+                $oldest = min(array_map('intval', $this->catalog->laravelMajors()));
+                throw new \InvalidArgumentException($major < $oldest
+                    ? "Gradus upgrades apps from Laravel {$oldest} on, and this one is on Laravel {$major}. Bring it to Laravel {$oldest} first, following the official upgrade guide (https://laravel.com/docs/{$oldest}.x/upgrade); Gradus takes it from there."
+                    : "Laravel {$major} is not in the version catalog: run gradus data:sync, or update Gradus with gradus self-update.");
             }
         }
 

@@ -32,5 +32,6 @@ Un'app Laravel vecchia è un problema di sicurezza che cresce ogni mese. Laravel
 - Non è un servizio: niente account, niente upload, niente cloud.
 - Non è magia: le regole coprono ciò che è meccanico, l'agente ciò che è specifico, e alcune modifiche spetta a te farle o approvarle. Gradus ti dice quali sono.
 - Non è per la produzione: lavora su una copia e non tocca mai il progetto originale.
+- Non è finito: la 0.1 è un'anteprima pubblica. I [limiti noti](/it/docs/start/known-limits/) elencano cosa non fa ancora.
 
 Prossimo passo: [cosa serve sul tuo computer](/it/docs/start/requirements/).

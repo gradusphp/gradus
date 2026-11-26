@@ -82,6 +82,12 @@ final class UpgradePlannerTest extends TestCase
         self::assertSame([], $this->planner->plan(13, '8.5', 13));
     }
 
+    public function testAnAppOlderThanTheCatalogIsToldWhatToDo(): void // this catalog starts at Laravel 9
+    {
+        $this->expectExceptionMessageMatches('/from Laravel 9 on, and this one is on Laravel 7\. Bring it to Laravel 9 first.*9\.x\/upgrade/');
+        $this->planner->plan(7, '7.4', 13);
+    }
+
     public function testTargetOlderThanCurrentIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
