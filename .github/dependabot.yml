@@ -1,4 +1,6 @@
 # Dependabot opens a pull request when a dependency publishes a release; CI (tests.yml) checks it before anyone merges.
+# cooldown: a release is proposed only once it is 7 days old. Poisoned releases (stolen maintainer accounts, worms like
+# Shai-Hulud) are usually found and pulled within days. Actions are pinned to commit SHAs; Dependabot updates the pins.
 version: 2
 updates:
   # The Rector Gradus runs on apps (data/rector/composer.lock): the Tools job installs it and runs every rule.
@@ -6,6 +8,8 @@ updates:
     directory: /data/rector
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       rector:
         patterns: ['*']
@@ -15,6 +19,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       symfony:
         patterns: ['symfony/*']
@@ -23,11 +29,15 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     labels: [dependencies]
   - package-ecosystem: npm
     directory: /site
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       site:
         patterns: ['*']
