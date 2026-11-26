@@ -3,7 +3,8 @@
 #
 #   curl -fsSL https://getgradus.dev/install.sh | sh
 #
-# Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it
+# Downloads gradus.phar from the latest GitHub release, checks its SHA-256 and its signature (made offline by a
+# maintainer, with one of the release keys below), and installs it
 # as ~/.local/bin/gradus (no sudo). If PHP 8.3+ or git are missing it says how to install them, and can do it for you
 # after asking. Composer is not needed: Gradus runs its own, at the version it was tested with, downloaded on first use.
 # Nothing else on the machine is changed.
@@ -13,7 +14,11 @@
 #   GRADUS_INSTALL_DIR=/path     where to put the gradus command (default: ~/.local/bin)
 #   GRADUS_DOWNLOAD_URL=https://…  base URL of the release files (mirrors, testing)
 #   GRADUS_YES=1                 answer yes to every question (unattended installs)
+#   GRADUS_ALLOW_UNSIGNED=1      install a build of your own, which no release key signed
 set -eu
+
+# The public keys that sign releases (data/release-keys.json; bin/release-key generate keeps this line in sync).
+RELEASE_KEYS='{}'
 
 REPO="${GRADUS_REPO:-gradusphp/gradus}"
 VERSION="${GRADUS_VERSION:-latest}"
@@ -125,6 +130,43 @@ else
 fi
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "the download does not match its published SHA-256: not installed."
 say "Checksum verified."
+
+# The checksum only catches a broken download; the signature proves a maintainer published this file.
+if [ "$RELEASE_KEYS" != '{}' ] && [ "${GRADUS_ALLOW_UNSIGNED:-}" != 1 ]; then
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$BASE/gradus.phar.sig" -o "$TMP/gradus.phar.sig" || fail "download failed: $BASE/gradus.phar.sig"
+  else
+    wget -q "$BASE/gradus.phar.sig" -O "$TMP/gradus.phar.sig" || fail "download failed: $BASE/gradus.phar.sig"
+  fi
+  if php -r "exit(extension_loaded('sodium') ? 0 : 1);"; then
+    sodium=""
+  elif php -d extension=sodium -r "exit(extension_loaded('sodium') ? 0 : 1);" 2>/dev/null; then
+    sodium="-d extension=sodium"
+  else
+    fail "PHP's sodium extension is missing (it checks the release's signature): install or enable it for $(php -r 'echo PHP_BINARY;')"
+  fi
+  cat > "$TMP/verify.php" <<'PHP'
+<?php
+// Gradus release signature check: argv = keys (JSON), phar, signature file. Prints the key id when valid.
+try {
+    $keys = json_decode($argv[1], true);
+    $sig = json_decode((string) file_get_contents($argv[3]), true);
+    $id = is_array($sig) ? (string) ($sig['key'] ?? '') : '';
+    $public = isset($keys[$id]) ? base64_decode($keys[$id], true) : false;
+    $signature = base64_decode((string) ($sig['signature'] ?? ''), true);
+    if ($public !== false && $signature !== false && sodium_crypto_sign_verify_detached($signature, (string) file_get_contents($argv[2]), $public)) {
+        echo $id;
+        exit(0);
+    }
+} catch (Throwable $e) {
+}
+exit(1);
+PHP
+  # shellcheck disable=SC2086
+  key="$(php $sodium "$TMP/verify.php" "$RELEASE_KEYS" "$TMP/gradus.phar" "$TMP/gradus.phar.sig")" \
+    || fail "the download is not signed by a Gradus release key: not installed."
+  say "Signature verified (release key $key)."
+fi
 
 mkdir -p "$INSTALL_DIR"
 mv "$TMP/gradus.phar" "$INSTALL_DIR/gradus"

@@ -20,7 +20,7 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 Requires PHP 8.3+ and git. Composer is not needed: Gradus runs its own, at the version it was tested with (`data/composer.json`, downloaded once and checked against its SHA-256), so every machine resolves dependencies the same way; `--composer=/path` uses another one. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
-**One command (recommended).** It checks PHP 8.3+ and git (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and puts `gradus` on your PATH, without sudo:
+**One command (recommended).** It checks PHP 8.3+ and git (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and its signature (releases are signed offline by a maintainer, with a key that never reaches GitHub) and puts `gradus` on your PATH, without sudo:
 
 ```bash
 curl -fsSL https://getgradus.dev/install.sh | sh        # macOS, Linux
@@ -31,7 +31,7 @@ The scripts are in [`install/`](install/). By hand: download `gradus.phar` and `
 
 **What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), getcomposer.org (its own Composer, once), GitHub (only `self-update`, and `propose-rule` when you send a proposal) and your package manager (only `php:install`, after asking); Composer and Rector are kept in `~/.cache/gradus/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
 
-**Updating.** `gradus self-update` installs the latest release (checksum verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Gradus never checks for updates on its own.
+**Updating.** `gradus self-update` installs the latest release (checksum and signature verified, the previous version kept); `--check` only tells whether there is one, `--rollback` goes back, `--to=0.2.0` picks a release. Gradus never checks for updates on its own.
 
 **From source.**
 

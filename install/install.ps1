@@ -2,13 +2,18 @@
 #
 #   irm https://getgradus.dev/install.ps1 | iex
 #
-# Downloads gradus.phar from the latest GitHub release, checks it against its published SHA-256, and installs it in
+# Downloads gradus.phar from the latest GitHub release, checks its SHA-256 and its signature (made offline by a
+# maintainer, with one of the release keys below), and installs it in
 # %LOCALAPPDATA%\Gradus with a `gradus` command on your user PATH (no administrator rights). If PHP 8.3+ or git are
 # missing it says how to install them (winget), and can do it for you after asking. Composer is not needed: Gradus runs
 # its own, at the version it was tested with, downloaded on first use.
 #
-# Options (environment variables): GRADUS_VERSION, GRADUS_INSTALL_DIR, GRADUS_DOWNLOAD_URL, GRADUS_YES=1.
+# Options (environment variables): GRADUS_VERSION, GRADUS_INSTALL_DIR, GRADUS_DOWNLOAD_URL, GRADUS_YES=1,
+# GRADUS_ALLOW_UNSIGNED=1 (a build of your own, which no release key signed).
 $ErrorActionPreference = 'Stop'
+
+# The public keys that sign releases (data/release-keys.json; bin/release-key generate keeps this line in sync).
+$ReleaseKeys = '{}'
 
 $Repo = if ($env:GRADUS_REPO) { $env:GRADUS_REPO } else { 'gradusphp/gradus' }
 $Version = if ($env:GRADUS_VERSION) { $env:GRADUS_VERSION } else { 'latest' }
@@ -70,6 +75,38 @@ try {
   $actual = (Get-FileHash "$tmp\gradus.phar" -Algorithm SHA256).Hash.ToLower()
   if (-not $expected -or $expected -ne $actual) { Fail 'the download does not match its published SHA-256: not installed.' }
   Write-Host 'Checksum verified.'
+
+  # The checksum only catches a broken download; the signature proves a maintainer published this file.
+  if ($ReleaseKeys -ne '{}' -and $env:GRADUS_ALLOW_UNSIGNED -ne '1') {
+    Invoke-WebRequest "$Base/gradus.phar.sig" -OutFile "$tmp\gradus.phar.sig" -UseBasicParsing
+    $sodium = @()
+    if (-not (Test-Command { php -r "exit(extension_loaded('sodium') ? 0 : 1);" })) {
+      if (Test-Command { php -d extension=sodium -r "exit(extension_loaded('sodium') ? 0 : 1);" }) { $sodium = @('-d', 'extension=sodium') }
+      else { Fail "PHP's sodium extension is not enabled (it checks the release's signature): enable it in php.ini ($(php --ini | Select-String 'Loaded Configuration'))." }
+    }
+    # The keys go into the script itself: PowerShell 5.1 mangles quotes in native arguments.
+    $verify = @'
+<?php
+// Gradus release signature check: argv = keys (JSON), phar, signature file. Prints the key id when valid.
+try {
+    $keys = json_decode('__KEYS__', true);
+    $sig = json_decode((string) file_get_contents($argv[3]), true);
+    $id = is_array($sig) ? (string) ($sig['key'] ?? '') : '';
+    $public = isset($keys[$id]) ? base64_decode($keys[$id], true) : false;
+    $signature = base64_decode((string) ($sig['signature'] ?? ''), true);
+    if ($public !== false && $signature !== false && sodium_crypto_sign_verify_detached($signature, (string) file_get_contents($argv[2]), $public)) {
+        echo $id;
+        exit(0);
+    }
+} catch (Throwable $e) {
+}
+exit(1);
+'@
+    Set-Content -Path "$tmp\verify.php" -Encoding ASCII -Value ($verify.Replace('__KEYS__', $ReleaseKeys))
+    $key = & php @sodium "$tmp\verify.php" '-' "$tmp\gradus.phar" "$tmp\gradus.phar.sig"
+    if ($LASTEXITCODE -ne 0) { Fail 'the download is not signed by a Gradus release key: not installed.' }
+    Write-Host "Signature verified (release key $key)."
+  }
 
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
   Move-Item -Force "$tmp\gradus.phar" "$InstallDir\gradus.phar"

@@ -1,0 +1,131 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Gradus's release signing keys, for maintainers (not part of the phar).
+ *
+ *   bin/release-key generate <name>        a new key pair: the private key, encrypted with a passphrase you choose,
+ *                                          in ~/.config/gradus-release/<name>.key; the public key into
+ *                                          data/release-keys.json and both installers
+ *   bin/release-key sign <file> [--key=…]  writes <file>.sig (asks for the passphrase)
+ *   bin/release-key verify <file>          checks <file>.sig against data/release-keys.json
+ *
+ * Generate two keys (main and backup) and keep a copy of each .key file somewhere else, such as your password manager:
+ * the file is useless without its passphrase, and with the backup a lost main key never strands users.
+ */
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Gradus\Setup\ReleaseSignature;
+
+$root = dirname(__DIR__);
+$keysFile = "{$root}/data/release-keys.json";
+$dir = (getenv('XDG_CONFIG_HOME') ?: getenv('HOME') . '/.config') . '/gradus-release';
+[$command, $arg] = [$argv[1] ?? '', $argv[2] ?? ''];
+$option = static function (string $name) use ($argv): ?string {
+    foreach ($argv as $a) {
+        if (str_starts_with($a, "--{$name}=")) {
+            return substr($a, strlen($name) + 3);
+        }
+    }
+
+    return null;
+};
+$fail = static function (string $message): never {
+    fwrite(STDERR, "{$message}\n");
+    exit(1);
+};
+$passphrase = static function (string $prompt) use ($fail): string {
+    if (!stream_isatty(STDIN)) {
+        $fail('The passphrase is asked in a terminal: run this command yourself.');
+    }
+    fwrite(STDERR, $prompt);
+    shell_exec('stty -echo');
+    $value = rtrim((string) fgets(STDIN), "\r\n");
+    shell_exec('stty echo');
+    fwrite(STDERR, "\n");
+
+    return $value;
+};
+
+if ($command === 'generate') {
+    if (!preg_match('/^[a-z0-9-]+$/', $arg)) {
+        $fail('usage: bin/release-key generate <name>   (a short name: main, backup…)');
+    }
+    $file = "{$dir}/{$arg}.key";
+    if (file_exists($file)) {
+        $fail("{$file} already exists: nothing was changed.");
+    }
+    $pass = $passphrase('Passphrase for the new key (long; keep it in your password manager): ');
+    if (strlen($pass) < 12 || $pass !== $passphrase('Again: ')) {
+        $fail('The passphrases differ, or it is shorter than 12 characters: nothing was created.');
+    }
+    $pair = sodium_crypto_sign_keypair();
+    $public = sodium_crypto_sign_publickey($pair);
+    $salt = random_bytes(SODIUM_CRYPTO_PWHASH_SALTBYTES);
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $key = sodium_crypto_pwhash(SODIUM_CRYPTO_SECRETBOX_KEYBYTES, $pass, $salt, SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE, SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+    $id = ReleaseSignature::keyId($public);
+    @mkdir($dir, 0700, true);
+    $json = json_encode([
+        'id' => $id, 'name' => $arg, 'created' => date(DATE_ATOM), 'public' => base64_encode($public),
+        'kdf' => 'argon2id13-moderate', 'salt' => base64_encode($salt), 'nonce' => base64_encode($nonce),
+        'secret' => base64_encode(sodium_crypto_secretbox(sodium_crypto_sign_secretkey($pair), $nonce, $key)),
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+    file_put_contents($file, $json);
+    chmod($file, 0600);
+    sodium_memzero($pair);
+    sodium_memzero($key);
+
+    $data = json_decode((string) file_get_contents($keysFile), true, flags: JSON_THROW_ON_ERROR);
+    $data['keys'] = (object) ([...(array) ($data['keys'] ?? []), $id => base64_encode($public)]);
+    file_put_contents($keysFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+    [$sh, $ps1] = ReleaseSignature::installersWithKeys((string) file_get_contents("{$root}/install/install.sh"), (string) file_get_contents("{$root}/install/install.ps1"), (array) $data['keys']);
+    file_put_contents("{$root}/install/install.sh", $sh);
+    file_put_contents("{$root}/install/install.ps1", $ps1);
+    echo "Key {$id} ({$arg}) created: {$file}\n";
+    echo "Its public key is now in data/release-keys.json, install/install.sh and install/install.ps1: commit them.\n";
+    echo "Keep a copy of {$file} somewhere else (your password manager): without it, and its passphrase, this key cannot sign.\n";
+    exit(0);
+}
+
+if ($command === 'sign') {
+    if (!is_file($arg)) {
+        $fail('usage: bin/release-key sign <file> [--key=~/.config/gradus-release/main.key]');
+    }
+    $file = $option('key') ?? "{$dir}/main.key";
+    $stored = json_decode((string) @file_get_contents($file), true);
+    if (!is_array($stored)) {
+        $fail("No key at {$file}: pass --key=<file>.");
+    }
+    $trusted = ReleaseSignature::trustedKeys($keysFile);
+    if (!isset($trusted[$stored['id']])) {
+        $fail("Key {$stored['id']} is not in data/release-keys.json: a release it signs would not install.");
+    }
+    $pass = $passphrase("Passphrase for key {$stored['id']} ({$stored['name']}): ");
+    $key = sodium_crypto_pwhash(SODIUM_CRYPTO_SECRETBOX_KEYBYTES, $pass, base64_decode($stored['salt']), SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE, SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+    $secret = sodium_crypto_secretbox_open(base64_decode($stored['secret']), base64_decode($stored['nonce']), $key);
+    sodium_memzero($key);
+    if ($secret === false) {
+        $fail('Wrong passphrase: nothing was signed.');
+    }
+    file_put_contents("{$arg}.sig", ReleaseSignature::sign((string) file_get_contents($arg), $secret, base64_decode($stored['public'])));
+    sodium_memzero($secret);
+    ReleaseSignature::verify((string) file_get_contents($arg), (string) file_get_contents("{$arg}.sig"), $trusted);
+    echo "Signed with key {$stored['id']}: {$arg}.sig\n";
+    exit(0);
+}
+
+if ($command === 'verify') {
+    try {
+        ReleaseSignature::verify((string) @file_get_contents($arg), (string) @file_get_contents("{$arg}.sig"), ReleaseSignature::trustedKeys($keysFile));
+    } catch (RuntimeException $e) {
+        $fail($e->getMessage());
+    }
+    echo "{$arg}: signature valid.\n";
+    exit(0);
+}
+
+$fail("usage: bin/release-key generate <name> | sign <file> [--key=<file>] | verify <file>");

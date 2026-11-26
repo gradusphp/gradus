@@ -7,7 +7,7 @@ sidebar:
 
 | | A cosa serve | |
 |---|---|---|
-| **PHP 8.3+** | esegue Gradus | obbligatorio |
+| **PHP 8.3+**, con l'estensione `sodium` (inclusa su macOS e Linux; su Windows, attivala in `php.ini`) | esegue Gradus; `sodium` verifica la firma di ogni release | obbligatorio |
 | **Ogni versione di PHP del percorso** (es. 8.1 → 8.3 → 8.5) | ogni passo gira, e viene verificato, sul suo PHP | obbligatorio: `audit` mostra il piano |
 | **Le estensioni PHP che servono all'app, su ognuna** (redis, gd, intl, imagick…) | senza, l'app non parte su quel PHP | obbligatorio |
 | **git** | un commit per ogni modifica (il progetto può anche non essere in git: [vedi qui](/it/docs/start/first-upgrade/#un-progetto-senza-git)). Composer non serve: Gradus usa il suo, alla versione con cui è stato testato | obbligatorio |
@@ -52,7 +52,7 @@ Dietro un proxy o un firewall, sono questi gli host da consentire. Le impostazio
 
 ## Installare Gradus
 
-Un solo comando. Controlla che ci siano PHP 8.3+ e git (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie. Su Linux, se Composer manca o è più vecchio, lo sostituisce con il `composer.phar` ufficiale di getcomposer.org, messo accanto a `gradus` (quello distribuito da apt è troppo vecchio).
+Un solo comando. Controlla che ci siano PHP 8.3+ e git (e propone di installare ciò che manca, dopo averti mostrato il comando), scarica `gradus.phar` dall'ultima release, ne verifica lo SHA-256 e [la firma](/it/docs/guides/security/#le-release-sono-firmate) e mette il comando `gradus` nel PATH. Non servono permessi di amministratore. Per PHP usa i pacchetti del sistema quando sono abbastanza recenti (Ubuntu 24.04+, Debian 13+, Homebrew su macOS) e aggiunge il PPA di Ondřej Surý sulle versioni di Ubuntu più vecchie. Composer non serve: Gradus scarica il suo al primo utilizzo.
 
 **macOS e Linux**
 
@@ -68,7 +68,7 @@ irm https://getgradus.dev/install.ps1 | iex
 
 Il supporto per Windows è nuovo: per ora la strada provata è [WSL 2](https://learn.microsoft.com/it-it/windows/wsl/install) con il comando per Linux.
 
-Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). Per installare a mano, scarica `gradus.phar` e il suo `.sha256` dall'ultima release, controlla il checksum e metti il file nel PATH come `gradus`. Al primo avvio si estrae una volta sola in `~/.cache/gradus/`.
+Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). Per installare a mano, scarica `gradus.phar`, il suo `.sha256` e il suo `.sig` dall'ultima release, controlla il checksum e metti il file nel PATH come `gradus`; la firma la verificano gli installer e `self-update`, e a mano `bin/release-key verify gradus.phar` dal repository. Al primo avvio si estrae una volta sola in `~/.cache/gradus/`.
 
 ## Aggiornare Gradus
 
@@ -78,7 +78,7 @@ gradus self-update --check    # dice solo se ce n'è una nuova
 gradus self-update --rollback # torna alla versione di prima
 ```
 
-Scarica la release da GitHub, ne verifica lo SHA-256, la avvia una volta e solo allora la mette al posto del file vecchio, che viene conservato per `--rollback`. `--to=0.2.0` installa una release precisa, anche più vecchia. Gradus non controlla mai da solo se ci sono aggiornamenti: va online per questo solo quando lanci il comando. `gradus --version` mostra la versione che hai.
+Scarica la release da GitHub, ne verifica lo SHA-256 e la firma, la avvia una volta e solo allora la mette al posto del file vecchio, che viene conservato per `--rollback`. `--to=0.2.0` installa una release precisa, anche più vecchia. Gradus non controlla mai da solo se ci sono aggiornamenti: va online per questo solo quando lanci il comando. `gradus --version` mostra la versione che hai.
 
 ## Installare le versioni di PHP che servono all'app
 

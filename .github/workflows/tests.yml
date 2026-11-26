@@ -69,6 +69,7 @@ jobs:
           Start-Process php -ArgumentList '-S', '127.0.0.1:8099', '-t', 'build' -WindowStyle Hidden
           Start-Sleep -Seconds 2
           $env:GRADUS_DOWNLOAD_URL = 'http://127.0.0.1:8099'
+          $env:GRADUS_ALLOW_UNSIGNED = '1'  # a build of this commit: only releases are signed
           $env:GRADUS_YES = '1'
           .\install\install.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }

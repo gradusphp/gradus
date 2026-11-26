@@ -9,8 +9,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Replaces the running gradus.phar with another release from GitHub: the latest, or a named one. The download is
- * checked against the release's SHA-256 and run once (`--version`) before it takes the old file's place, and the old
- * file is kept for a rollback. Gradus never checks for updates on its own: only this command goes online for it.
+ * checked against the release's SHA-256 and its signature (one of the release keys this Gradus carries, see
+ * ReleaseSignature), and run once (`--version`) before it takes the old file's place; the old file is kept for a
+ * rollback. Gradus never checks for updates on its own: only this command goes online for it.
  */
 final class SelfUpdater
 {
@@ -18,17 +19,27 @@ final class SelfUpdater
 
     private HttpClientInterface $http;
 
+    /** @var array<string, string> */
+    private array $keys;
+
+    /**
+     * @param array<string, string>|null $keys trusted release keys (default: data/release-keys.json)
+     * @param bool $allowUnsigned GRADUS_ALLOW_UNSIGNED=1: a build of your own, which no release key signed
+     */
     public function __construct(
         private readonly string $repo = self::DEFAULT_REPO,
         private readonly ?string $downloadBase = null,
         ?HttpClientInterface $http = null,
+        ?array $keys = null,
+        private readonly bool $allowUnsigned = false,
     ) {
         $this->http = $http ?? HttpClient::create(['timeout' => 120, 'headers' => ['User-Agent' => 'gradus-self-update']]);
+        $this->keys = $keys ?? ReleaseSignature::trustedKeys();
     }
 
     public static function fromEnvironment(): self
     {
-        return new self(getenv('GRADUS_REPO') ?: self::DEFAULT_REPO, getenv('GRADUS_DOWNLOAD_URL') ?: null);
+        return new self(getenv('GRADUS_REPO') ?: self::DEFAULT_REPO, getenv('GRADUS_DOWNLOAD_URL') ?: null, allowUnsigned: getenv('GRADUS_ALLOW_UNSIGNED') === '1');
     }
 
     /** The newest published release, without the leading v (0.2.0). */
@@ -75,6 +86,10 @@ final class SelfUpdater
             }
             if (!hash_equals($expected, hash_file('sha256', $tmp))) {
                 throw new \RuntimeException('The download does not match its SHA-256: nothing was changed.');
+            }
+            // A build of this checkout carries no keys yet (none was generated): nothing to check against.
+            if ($this->keys !== [] && !$this->allowUnsigned) {
+                ReleaseSignature::verify((string) file_get_contents($tmp), $this->fetch("{$base}/gradus.phar.sig"), $this->keys);
             }
         } catch (\Throwable $e) {
             @unlink($tmp);

@@ -34,7 +34,7 @@ jobs:
         run: |
           php -d phar.readonly=0 bin/build-phar
           (cd build && sha256sum gradus.phar > gradus.phar.sha256)
-          GRADUS_DOWNLOAD_URL="file://$PWD/build" GRADUS_YES=1 sh install/install.sh
+          GRADUS_DOWNLOAD_URL="file://$PWD/build" GRADUS_ALLOW_UNSIGNED=1 GRADUS_YES=1 sh install/install.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Upgrade ${{ matrix.app }}
         run: php tests/e2e/public-app.php ${{ matrix.app }}

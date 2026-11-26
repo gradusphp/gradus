@@ -7,7 +7,7 @@ sidebar:
 
 | | Why | |
 |---|---|---|
-| **PHP 8.3+** | runs Gradus | required |
+| **PHP 8.3+**, with its `sodium` extension (built in on macOS and Linux; on Windows, enable it in `php.ini`) | runs Gradus; `sodium` checks the signature of each release | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
 | **git** | one commit per change (the project itself need not be in git: [see here](/docs/start/first-upgrade/#a-project-without-git)). Composer is not needed: Gradus runs its own, at the version it was tested with | required |
@@ -52,7 +52,7 @@ Behind a proxy or a firewall, these are the hosts to allow. Composer's own setti
 
 ## Installing Gradus
 
-One command. It checks that PHP 8.3+ and git are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256, and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases. On Linux, a missing or older Composer is replaced by the official `composer.phar` from getcomposer.org, put next to `gradus` (the version apt ships is too old).
+One command. It checks that PHP 8.3+ and git are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256 and [its signature](/docs/guides/security/#releases-are-signed), and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases. Composer is not needed: Gradus downloads its own on first use.
 
 **macOS and Linux**
 
@@ -68,7 +68,7 @@ irm https://getgradus.dev/install.ps1 | iex
 
 Windows support is new: for now [WSL 2](https://learn.microsoft.com/windows/wsl/install) with the Linux command is the tested way.
 
-You can read both scripts before running them: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). To install by hand instead, download `gradus.phar` and its `.sha256` from the latest release, check the checksum, and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
+You can read both scripts before running them: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). To install by hand instead, download `gradus.phar`, its `.sha256` and its `.sig` from the latest release, check the checksum, and put the file on your PATH as `gradus`; the signature is checked by the installers and by `self-update`, and by hand with `bin/release-key verify gradus.phar` from the repository. On first run it unpacks itself once into `~/.cache/gradus/`.
 
 ## Updating Gradus
 
@@ -78,7 +78,7 @@ gradus self-update --check    # only say whether there is one
 gradus self-update --rollback # back to the version before
 ```
 
-It downloads the release from GitHub, checks its SHA-256, runs it once and only then puts it in place of the old file, which is kept for `--rollback`. `--to=0.2.0` installs a given release, older ones too. Gradus never checks for updates on its own: it goes online for this only when you run the command. `gradus --version` shows the version you have.
+It downloads the release from GitHub, checks its SHA-256 and its signature, runs it once and only then puts it in place of the old file, which is kept for `--rollback`. `--to=0.2.0` installs a given release, older ones too. Gradus never checks for updates on its own: it goes online for this only when you run the command. `gradus --version` shows the version you have.
 
 ## Installing the PHP versions your app needs
 

@@ -15,6 +15,12 @@ I comandi lanciati per sbaglio sul progetto lavorano invece sulla sua copia, e l
 
 Il `.env` della copia manda le mail nel log, esegue le code nel processo, usa database Redis suoi e ha vuote tutte le chiavi, i segreti e i token dei servizi esterni: non può addebitare una carta, mandare un messaggio o sincronizzare niente. Il database è una copia; quello del progetto viene solo letto, e un database esistente non viene mai sovrascritto. I valori del `.env` non vengono mai stampati.
 
+## Le release sono firmate
+
+Ogni release viene costruita e firmata sul computer di un manutentore, con una chiave che non arriva mai su GitHub. Gli installer e `self-update` installano una release solo se porta una firma valida di una delle chiavi scritte al loro interno. Un account GitHub rubato o un server di build compromesso non possono pubblicare un Gradus che si installi.
+
+Viene controllato anche lo SHA-256 accanto a ogni release, ma quello rileva solo un download rovinato: chi può cambiare una release può cambiare anche il suo checksum. Le automazioni del repository seguono la stessa attenzione: action fissate a commit precisi, token con i permessi minimi, aggiornamenti delle dipendenze solo dopo una settimana dalla loro uscita.
+
 ## Cosa esce dal tuo computer
 
 - **I metadati dei pacchetti**: Packagist e i suoi advisory di sicurezza, per controllare pacchetti e vulnerabilità.

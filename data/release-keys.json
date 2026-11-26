@@ -1,0 +1,4 @@
+{
+    "_comment": "Public keys that sign Gradus releases (Ed25519, base64), by key id. gradus.phar.sig names the key that signed it; self-update, install.sh and install.ps1 accept a release only when one of these keys signed it. The private keys never leave their maintainers' machines (bin/release-key keeps them encrypted with a passphrase). Two keys from the start: a main one and a backup kept elsewhere, so losing one never strands users. bin/release-key generate adds a key here and to both installers; a unit test checks they match.",
+    "keys": {}
+}

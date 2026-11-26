@@ -1,31 +1,38 @@
 name: release
 
+# Releases are built and signed on a maintainer's machine (bin/release), with a key that never reaches GitHub: CI
+# cannot publish one. This workflow checks each published release from the outside, as a user would get it: the
+# phar matches its SHA-256, a trusted release key signed it, it runs, and it audits a small app.
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  phar:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php: '8.3'
           coverage: none
-          ini-values: phar.readonly=0
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/phpunit
-      - run: php bin/build-phar "${GITHUB_REF_NAME}"
-      - run: build/gradus.phar --version
-      - run: cd build && sha256sum gradus.phar > gradus.phar.sha256
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          files: |
-            build/gradus.phar
-            build/gradus.phar.sha256
-            install/install.sh
-            install/install.ps1
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ github.event.release.tag_name }}" --repo "${{ github.repository }}" --dir dist
+      - name: Checksum and signature
+        run: |
+          (cd dist && sha256sum -c gradus.phar.sha256)
+          php -r 'require "vendor/autoload.php"; Gradus\Setup\ReleaseSignature::verify(file_get_contents("dist/gradus.phar"), file_get_contents("dist/gradus.phar.sig"), Gradus\Setup\ReleaseSignature::trustedKeys()); echo "signature valid\n";'
+      - name: It runs
+        run: |
+          chmod +x dist/gradus.phar
+          test "$(dist/gradus.phar --version)" = "gradus ${GITHUB_REF_NAME#v}" || { dist/gradus.phar --version; exit 1; }
+          dist/gradus.phar audit tests/fixtures/laravel10-minimal --php=8.3
