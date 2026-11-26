@@ -70,7 +70,7 @@ export const copy = {
     faq: {
       title: 'Questions',
       items: [
-        ['Is it free?', 'Yes. Gradus is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients. Each version becomes Apache 2.0 after two years.'],
+        ['Is it free?', 'Yes. The current version is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients, and each release under it becomes Apache 2.0 two years later.'],
         ['Does my code leave my machine?', 'Gradus sends nothing on its own: no account, no upload, no telemetry. Package data comes from Packagist. A rule proposal leaves only if you read it and send it yourself. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
         ['Which AI agent do I need?', 'Claude Code, Codex, Gemini CLI or OpenCode, signed in with your plan or API key. The agent is optional: rules do the mechanical work, and where code needs changing Gradus stops and tells you exactly what failed.'],
         ['Does it touch my project or my database?', 'No. Your project is only read: Gradus works on a copy with its own database copy, a .env with mail, queues and external keys turned off, and a test user it creates. It never pushes and never deploys.'],
@@ -78,7 +78,7 @@ export const copy = {
         ['What does my machine need?', 'PHP 8.3+ and git, on macOS or Linux (on Windows, WSL 2 is the tested route). MySQL, MariaDB, PostgreSQL or SQLite for the app. The PHP versions the upgrade passes through can be installed by Gradus, after asking.'],
         ['Which versions does it support?', 'Laravel 8 to 13, and PHP 7.3 to 8.5. Each step lands on versions that still get security fixes, and the code works on both the PHP your servers run and the next one.'],
         ['What does it not do yet?', 'Gradus 0.1 is a public preview. It upgrades the PHP side, not npm, Mix or Vite. It compares GET pages, while forms, jobs and mails are checked by your tests. Windows native is in preview. Doctrine DBAL code and Livewire 2 → 3 need your agent or you. The documentation has the full list of known limits.'],
-        ['Will Gradus stay free?', 'Yes. Everything that makes an upgrade safe stays in the free version, under the same license. A paid Enterprise edition is coming for agencies and teams that look after many apps: a portfolio dashboard, branded and monthly client reports, alerts. It adds to the free version and takes nothing away from it.'],
+        ['Will Gradus stay free?', 'The free version is the heart of Gradus, and it is meant to stay that way. For agencies and teams that look after many apps, a paid Enterprise edition is coming on top of it: a portfolio dashboard, branded and monthly client reports, alerts.'],
         ['I already upgraded with another tool.', 'Run gradus verify on that branch: the same tests, pages and removed-API checks, whoever made the change.'],
       ],
     },
@@ -90,7 +90,7 @@ export const copy = {
       note: 'Their maintainers made the same journey by hand, over years, and the current releases are already modern. These are sandbox copies; the projects are not affiliated with Gradus.',
       recording: {
         title: 'One of them, recorded',
-        caption: 'BookStack v21.12, from Laravel 8 on PHP 8.1 to Laravel 13 on PHP 8.5, in one run: init, audit, upgrade. 31 minutes, 10 of them your agent fixing what rules could not; shown sped up, with the real output.',
+        caption: 'BookStack v21.12, from Laravel 8 on PHP 8.1 to Laravel 13 on PHP 8.5, in one run: init, audit, upgrade. 31 minutes, 10 of them the agent fixing what rules could not; shown sped up, with the real output.',
         alt: 'A terminal recording: gradus init, gradus audit with the upgrade plan, then gradus upgrade applying rules and agent fixes until Laravel 13, and the git log of the commits.',
         credit: 'BookStack is an open-source project by Dan Brown (MIT). Not affiliated with Gradus.',
       },
@@ -135,7 +135,7 @@ export const copy = {
         ['Reports with your brand', 'Client reports and estimates with your logo, your rates and your client\'s language.'],
         ['Monthly maintenance report', 'For each client, what was checked and what needs attention: a ready-made basis for maintenance contracts.'],
         ['Alerts', 'Email, Slack or Teams when an app loses PHP or Laravel support, or a new vulnerability affects it. Sent from your machine.'],
-        ['Audits in bulk', 'Thirty apps in one command, compared side by side.'],
+        ['Audits in bulk', 'All your apps in one command, compared side by side.'],
         ['Agent costs per client', 'Time and tokens your AI agent spent on each app, with a cap per project, ready for your invoices.'],
       ],
       invite: 'Interested, want more information, or want to help make Gradus better? Write to',
@@ -210,7 +210,7 @@ export const copy = {
     faq: {
       title: 'Domande',
       items: [
-        ['È gratis?', 'Sì. Gradus è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti. Ogni versione diventa Apache 2.0 dopo due anni.'],
+        ['È gratis?', 'Sì. La versione attuale è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti, e ogni release con questa licenza diventa Apache 2.0 dopo due anni.'],
         ['Il mio codice esce dal computer?', 'Gradus non invia niente da solo: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Una proposta di regola parte solo se la leggi e la invii tu. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
         ['Quale agente AI mi serve?', 'Claude Code, Codex, Gemini CLI o OpenCode, con il tuo piano o la tua chiave API. L\'agente è facoltativo: le regole fanno il lavoro meccanico e, dove il codice va cambiato, Gradus si ferma e ti dice esattamente cosa non va.'],
         ['Tocca il mio progetto o il mio database?', 'No. Il tuo progetto viene solo letto: Gradus lavora su una copia con la sua copia del database, un .env con mail, code e chiavi esterne spente, e un utente di test creato da lui. Non fa mai push e non fa mai deploy.'],
@@ -218,7 +218,7 @@ export const copy = {
         ['Cosa serve sul mio computer?', 'PHP 8.3+ e git, su macOS o Linux (su Windows la strada testata è WSL 2). MySQL, MariaDB, PostgreSQL o SQLite per l\'app. Le versioni di PHP attraversate dall\'upgrade può installarle Gradus, dopo averti chiesto il permesso.'],
         ['Quali versioni supporta?', 'Da Laravel 8 a 13, e da PHP 7.3 a 8.5. Ogni passo arriva su versioni che ricevono ancora correzioni di sicurezza, e il codice funziona sia sul PHP dei tuoi server sia sul successivo.'],
         ['Cosa non fa ancora?', 'Gradus 0.1 è un\'anteprima pubblica. Aggiorna la parte PHP, non npm, Mix o Vite. Confronta le pagine GET, mentre form, job ed email li controllano i tuoi test. Windows nativo è in anteprima. Per il codice su Doctrine DBAL e per Livewire 2 → 3 servono il tuo agente o il tuo intervento. La documentazione ha l\'elenco completo dei limiti noti.'],
-        ['Gradus resterà free?', 'Sì. Tutto ciò che rende un upgrade sicuro resta nella versione free, con la stessa licenza. Per le agenzie e i team che seguono tante app arriverà un\'edizione Enterprise a pagamento: dashboard del portfolio, report con il tuo marchio e mensili per i clienti, avvisi. Si aggiunge alla versione free e non le toglie niente.'],
+        ['Gradus resterà free?', 'La versione free è il cuore di Gradus, e l\'intenzione è che resti così. Per le agenzie e i team che seguono tante app arriverà, in aggiunta, un\'edizione Enterprise a pagamento: dashboard del portfolio, report con il tuo marchio e mensili per i clienti, avvisi.'],
         ['Ho già aggiornato con un altro strumento.', 'Lancia gradus verify su quel branch: gli stessi controlli su test, pagine e API rimosse, chiunque abbia fatto la modifica.'],
       ],
     },
@@ -230,7 +230,7 @@ export const copy = {
       note: 'I loro manutentori hanno fatto lo stesso percorso a mano, in anni, e le release attuali sono già moderne. Queste sono copie in sandbox; i progetti non sono affiliati a Gradus.',
       recording: {
         title: 'Una di queste, registrata',
-        caption: 'BookStack v21.12, da Laravel 8 su PHP 8.1 a Laravel 13 su PHP 8.5, in un solo passaggio: init, audit, upgrade. 31 minuti, 10 dei quali del tuo agente che corregge ciò che le regole non potevano; accelerato, con l\'output reale.',
+        caption: 'BookStack v21.12, da Laravel 8 su PHP 8.1 a Laravel 13 su PHP 8.5, in un solo passaggio: init, audit, upgrade. 31 minuti, 10 dei quali dell\'agente che corregge ciò che le regole non potevano; accelerato, con l\'output reale.',
         alt: 'Una registrazione del terminale: gradus init, gradus audit con il piano di upgrade, poi gradus upgrade che applica regole e correzioni dell\'agente fino a Laravel 13, e il git log dei commit.',
         credit: 'BookStack è un progetto open source di Dan Brown (MIT). Non affiliato a Gradus.',
       },
@@ -275,7 +275,7 @@ export const copy = {
         ['Report con il tuo marchio', 'Report e stime per i clienti con il tuo logo, le tue tariffe e la lingua del cliente.'],
         ['Report mensile di manutenzione', 'Per ogni cliente, cosa è stato controllato e cosa richiede attenzione: una base pronta per i contratti di manutenzione.'],
         ['Avvisi', 'Email, Slack o Teams quando un\'app perde il supporto di PHP o Laravel, o quando esce una vulnerabilità che la riguarda. Partono dal tuo computer.'],
-        ['Audit in blocco', 'Trenta app con un comando, confrontate tra loro.'],
+        ['Audit in blocco', 'Tutte le tue app con un comando, confrontate tra loro.'],
         ['Costi dell\'agente per cliente', 'Tempo e token che il tuo agente AI ha usato su ogni app, con un tetto per progetto, pronti per le fatture.'],
       ],
       invite: 'Ti interessa, vuoi maggiori informazioni o vuoi aiutare a migliorare Gradus? Scrivi a',
