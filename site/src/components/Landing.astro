@@ -200,10 +200,15 @@ const github = 'https://github.com/gradusphp/gradus';
     <section class="enterprise wrap" aria-labelledby="enterprise-title">
       <h2 id="enterprise-title">{t.enterprise.title} <span class="soon">{t.enterprise.status}</span></h2>
       <p class="section-lead">{t.enterprise.principle}</p>
+      <h3 class="considering">{t.enterprise.considering}</h3>
       <dl>
         {t.enterprise.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
       </dl>
-      <p class="invite">{t.enterprise.invite} <a href={`mailto:${t.enterprise.email}?subject=Gradus%20Enterprise`}>{t.enterprise.email}</a>.</p>
+      <div class="waitlist">
+        <a class="join" href={`mailto:${t.enterprise.email}?subject=${encodeURIComponent(t.enterprise.waitlistSubject)}&body=${encodeURIComponent(t.enterprise.waitlistBody)}`}>{t.enterprise.waitlist}</a>
+        <p>{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
+        <p class="note">{t.enterprise.privacy} <a href={t.enterprise.privacyHref}>{t.enterprise.privacyLink}</a></p>
+      </div>
     </section>
     <section class="faq wrap" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.faq.title}</h2>
@@ -223,6 +228,7 @@ const github = 'https://github.com/gradusphp/gradus';
       <a href={`${base}/docs/start/introduction/`}>{t.footer.docs}</a>
       <a href={`${base}/docs/reference/commands/`}>{t.footer.commands}</a>
       <a href={`${base}/docs/guides/security/`}>{t.footer.security}</a>
+      <a href={`${base}/privacy/`}>{t.footer.privacy}</a>
       <a href={github}>GitHub</a>
     </nav>
     <p>{t.footer.license}</p>
@@ -523,7 +529,14 @@ const github = 'https://github.com/gradusphp/gradus';
   .enterprise dl > div { border-top: 4px solid var(--ink); padding-top: 1rem; }
   .enterprise dt { font-weight: 800; font-size: 1.1rem; }
   .enterprise dd { margin: 0.5rem 0 0; }
-  .enterprise .invite { margin: 2rem 0 0; font-size: 1.05rem; max-width: 70ch; }
+  .enterprise .considering { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 2rem 0 0; }
+  .enterprise .considering + dl { margin-top: 1rem; }
+  .waitlist { margin: 2.5rem 0 0; max-width: 70ch; }
+  .waitlist .join { display: inline-block; font-weight: 800; font-size: 1.05rem; color: #0d2600; background: #a6ff3c; text-decoration: none; padding: 0.75rem 1.4rem; border-radius: 999px; }
+  .waitlist .join:hover { background: #bfff6e; }
+  .waitlist .join:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .waitlist p { margin: 1rem 0 0; }
+  .waitlist .note { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
   @media (max-width: 60rem) { .enterprise dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 36rem) { .enterprise dl { grid-template-columns: 1fr; } }
 
