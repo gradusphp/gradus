@@ -87,6 +87,12 @@ export const copy = {
       cols: { app: 'App', from: 'Started from', php: 'PHP', tests: 'Tests passing', commits: 'Commits', agent: 'by the agent' },
       to: 'Laravel 13, PHP 8.5',
       note: 'Their maintainers made the same journey by hand, over years, and the current releases are already modern. These are sandbox copies; the projects are not affiliated with Gradus.',
+      recording: {
+        title: 'One of them, recorded',
+        caption: 'BookStack v21.12, from Laravel 8 on PHP 8.1 to Laravel 13 on PHP 8.5, in one run: init, audit, upgrade. 31 minutes, 10 of them your agent fixing what rules could not; shown sped up, with the real output.',
+        alt: 'A terminal recording: gradus init, gradus audit with the upgrade plan, then gradus upgrade applying rules and agent fixes until Laravel 13, and the git log of the commits.',
+        credit: 'BookStack is an open-source project by Dan Brown (MIT). Not affiliated with Gradus.',
+      },
     },
     run: {
       title: 'A run, from start to branch',
@@ -205,6 +211,12 @@ export const copy = {
       cols: { app: 'App', from: 'Partenza', php: 'PHP', tests: 'Test che passano', commits: 'Commit', agent: 'dell\'agente' },
       to: 'Laravel 13, PHP 8.5',
       note: 'I loro manutentori hanno fatto lo stesso percorso a mano, in anni, e le release attuali sono già moderne. Queste sono copie in sandbox; i progetti non sono affiliati a Gradus.',
+      recording: {
+        title: 'Una di queste, registrata',
+        caption: 'BookStack v21.12, da Laravel 8 su PHP 8.1 a Laravel 13 su PHP 8.5, in un solo passaggio: init, audit, upgrade. 31 minuti, 10 dei quali del tuo agente che corregge ciò che le regole non potevano; accelerato, con l\'output reale.',
+        alt: 'Una registrazione del terminale: gradus init, gradus audit con il piano di upgrade, poi gradus upgrade che applica regole e correzioni dell\'agente fino a Laravel 13, e il git log dei commit.',
+        credit: 'BookStack è un progetto open source di Dan Brown (MIT). Non affiliato a Gradus.',
+      },
     },
     run: {
       title: 'Un\'esecuzione, dall\'inizio al branch',

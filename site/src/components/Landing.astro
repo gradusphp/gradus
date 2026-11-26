@@ -179,6 +179,11 @@ const github = 'https://github.com/gradusphp/gradus';
         ))}
       </div>
       <p class="fine">{t.proof.note}</p>
+      <figure class="recording">
+        <h3>{t.proof.recording.title}</h3>
+        <img src="/demo.gif" width="921" height="693" loading="lazy" decoding="async" alt={t.proof.recording.alt} />
+        <figcaption>{t.proof.recording.caption} <span class="credit">{t.proof.recording.credit}</span></figcaption>
+      </figure>
     </section>
 
     <section class="shift wrap" aria-labelledby="shift-title">
@@ -461,6 +466,11 @@ const github = 'https://github.com/gradusphp/gradus';
   .tests { font-weight: 800; font-size: 1.35rem; }
   .num small { color: var(--muted); font-size: 0.85rem; }
   .fine { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 1.25rem; }
+  .recording { margin: clamp(2rem, 5vw, 3rem) 0 0; }
+  .recording h3 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+  .recording img { display: block; width: 100%; max-width: 921px; height: auto; border-top: 3px solid var(--ink); background: #272822; }
+  .recording figcaption { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 0.75rem; }
+  .recording .credit { display: block; margin-top: 0.35rem; font-size: 0.85rem; }
   @media (max-width: 48rem) {
     .row { grid-template-columns: 1fr auto; row-gap: 0.25rem; }
     .row.head { display: none; }
