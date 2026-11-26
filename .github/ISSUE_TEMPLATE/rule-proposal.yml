@@ -34,3 +34,5 @@ body:
       options:
         - label: I read it, and it holds nothing private of my app, my client or my machine.
           required: true
+        - label: Gradus may include it, under the terms of its [Contributor License Agreement](https://github.com/gradusphp/gradus/blob/main/CLA.md).
+          required: true
