@@ -70,8 +70,7 @@ Non vendiamo né condividiamo i tuoi dati, e non ti iscriviamo a newsletter che 
 ## I tuoi diritti
 
 Puoi chiedere di accedere ai tuoi dati, correggerli o cancellarli, limitarne o contestarne l'uso, riceverli in un
-formato portabile e revocare il consenso. Scrivi a info@getgradus.dev. Puoi anche presentare un reclamo al
-[Garante per la protezione dei dati personali](https://www.garanteprivacy.it).
+formato portabile e revocare il consenso. Scrivi a info@getgradus.dev.
 
 ## Modifiche
 

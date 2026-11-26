@@ -69,8 +69,7 @@ We never sell or share your data, and never add you to a newsletter you did not 
 ## Your rights
 
 You can ask to see, correct or delete your data, to restrict or object to its use, to receive it in a portable form,
-and to withdraw your consent. Write to info@getgradus.dev. You can also lodge a complaint with a data protection
-authority; in Italy, the [Garante per la protezione dei dati personali](https://www.garanteprivacy.it).
+and to withdraw your consent. Write to info@getgradus.dev.
 
 ## Changes
 
