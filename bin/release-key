@@ -41,10 +41,10 @@ $passphrase = static function (string $prompt) use ($fail): string {
     if (!stream_isatty(STDIN)) {
         $fail('The passphrase is asked in a terminal: run this command yourself.');
     }
+    shell_exec('stty -echo < /dev/tty');
     fwrite(STDERR, $prompt);
-    shell_exec('stty -echo');
     $value = rtrim((string) fgets(STDIN), "\r\n");
-    shell_exec('stty echo');
+    shell_exec('stty echo < /dev/tty');
     fwrite(STDERR, "\n");
 
     return $value;
@@ -58,9 +58,21 @@ if ($command === 'generate') {
     if (file_exists($file)) {
         $fail("{$file} already exists: nothing was changed.");
     }
-    $pass = $passphrase('Passphrase for the new key (long; keep it in your password manager): ');
-    if (strlen($pass) < 12 || $pass !== $passphrase('Again: ')) {
-        $fail('The passphrases differ, or it is shorter than 12 characters: nothing was created.');
+    // Nothing is shown while you type (or paste). Three tries, then nothing is created.
+    for ($try = 1; ; $try++) {
+        $pass = $passphrase('Passphrase for the new key (at least 12 characters; nothing is shown while you type): ');
+        $length = function_exists('mb_strlen') ? mb_strlen($pass) : strlen($pass);
+        if ($length < 12) {
+            $problem = $length === 0 ? 'The passphrase is empty.' : "The passphrase has {$length} characters: it needs at least 12.";
+        } elseif ($pass !== $passphrase('The same passphrase again: ')) {
+            $problem = 'The two passphrases differ.';
+        } else {
+            break;
+        }
+        if ($try === 3) {
+            $fail("{$problem} Nothing was created.");
+        }
+        fwrite(STDERR, "{$problem} Try again.\n");
     }
     $pair = sodium_crypto_sign_keypair();
     $public = sodium_crypto_sign_publickey($pair);
