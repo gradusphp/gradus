@@ -21,6 +21,9 @@ Ogni release viene costruita e firmata sul computer di un manutentore, con una c
 
 Viene controllato anche lo SHA-256 accanto a ogni release, ma quello rileva solo un download rovinato: chi può cambiare una release può cambiare anche il suo checksum. Le automazioni del repository seguono la stessa attenzione: action fissate a commit precisi, token con i permessi minimi, aggiornamenti delle dipendenze solo dopo una settimana dalla loro uscita.
 
+Hai trovato una vulnerabilità? Segnalala in privato, mai in una issue pubblica, come descritto in
+[SECURITY.md](https://github.com/gradusphp/gradus/blob/main/SECURITY.md).
+
 ## Cosa esce dal tuo computer
 
 - **I metadati dei pacchetti**: Packagist e i suoi advisory di sicurezza, per controllare pacchetti e vulnerabilità.

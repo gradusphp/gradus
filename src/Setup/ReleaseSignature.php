@@ -78,7 +78,7 @@ final class ReleaseSignature
         }
         $public = isset($keys[$id]) ? base64_decode($keys[$id], true) : false;
         if ($public === false || strlen($public) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
-            throw new \RuntimeException("The release is signed by a key this Gradus does not trust ({$id}): nothing was changed. Reinstall from https://getgradus.dev if the keys changed.");
+            throw new \RuntimeException("The release is signed by a key this Gradus does not trust ({$id}): nothing was changed. Reinstall from https://github.com/gradusphp/gradus/releases if the keys changed.");
         }
         if (!sodium_crypto_sign_verify_detached($signature, $content, $public)) {
             throw new \RuntimeException('The release signature does not match the download: nothing was changed.');

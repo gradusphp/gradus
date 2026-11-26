@@ -41,8 +41,8 @@ export const copy = {
     install: {
       title: 'Install',
       tabs: { unix: 'macOS and Linux', windows: 'Windows' },
-      unix: 'curl -fsSL https://getgradus.dev/install.sh | sh',
-      windows: 'irm https://getgradus.dev/install.ps1 | iex',
+      unix: 'curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh',
+      windows: 'irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex',
       note: 'Needs PHP 8.3 or newer and git: the installer checks them and offers to install what is missing. Composer comes with Gradus, at the version it was tested with. No Valet, Docker or web server: init prepares the working copy and offers to install the PHP versions the upgrade needs.',
       versions: 'From Laravel 8 on PHP 7.3 to Laravel 13 on PHP 8.5.',
       read: 'Read the script first',
@@ -209,8 +209,8 @@ export const copy = {
     install: {
       title: 'Installa',
       tabs: { unix: 'macOS e Linux', windows: 'Windows' },
-      unix: 'curl -fsSL https://getgradus.dev/install.sh | sh',
-      windows: 'irm https://getgradus.dev/install.ps1 | iex',
+      unix: 'curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh',
+      windows: 'irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex',
       note: 'Serve PHP 8.3 o superiore e git: l\'installer li controlla e propone di installare ciò che manca. Composer arriva con Gradus, alla versione con cui è stato testato. Niente Valet, Docker o server web: init prepara la copia di lavoro e propone di installare le versioni di PHP che servono all\'upgrade.',
       versions: 'Da Laravel 8 su PHP 7.3 a Laravel 13 su PHP 8.5.',
       read: 'Leggi prima lo script',

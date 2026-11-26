@@ -18,6 +18,8 @@ const f = t.enterprise.form;
 const featureIds = ['dashboard', 'branded-reports', 'maintenance-report', 'alerts', 'bulk-audits', 'agent-costs'];
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
 const github = 'https://github.com/gradusphp/gradus';
+// Long install commands wrap after a slash of the URL, never inside a word.
+const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
 ---
 <!doctype html>
 <html lang={t.htmlLang} data-theme="dark">
@@ -68,9 +70,9 @@ const github = 'https://github.com/gradusphp/gradus';
           <button type="button" role="tab" id="tab-unix" aria-controls="cmd-unix" aria-selected="true">{t.install.tabs.unix}</button>
           <button type="button" role="tab" id="tab-windows" aria-controls="cmd-windows" aria-selected="false" tabindex="-1">{t.install.tabs.windows}</button>
         </div>
-        <div class="cmd" role="tabpanel" id="cmd-unix" aria-labelledby="tab-unix"><code><span class="prompt">$</span> {t.install.unix}</code><button type="button" class="copy" data-copy={t.install.unix} data-done={t.copied}>{t.copyLabel}</button></div>
-        <div class="cmd" role="tabpanel" id="cmd-windows" aria-labelledby="tab-windows" hidden><code><span class="prompt">&gt;</span> {t.install.windows}</code><button type="button" class="copy" data-copy={t.install.windows} data-done={t.copied}>{t.copyLabel}</button></div>
-        <p class="install-note">{t.install.note} <a href="/install.sh" class="read-unix">{t.install.read}</a></p>
+        <div class="cmd" role="tabpanel" id="cmd-unix" aria-labelledby="tab-unix"><code><span class="prompt">$</span> <Fragment set:html={breakable(t.install.unix)} /></code><button type="button" class="copy" data-copy={t.install.unix} data-done={t.copied}>{t.copyLabel}</button></div>
+        <div class="cmd" role="tabpanel" id="cmd-windows" aria-labelledby="tab-windows" hidden><code><span class="prompt">&gt;</span> <Fragment set:html={breakable(t.install.windows)} /></code><button type="button" class="copy" data-copy={t.install.windows} data-done={t.copied}>{t.copyLabel}</button></div>
+        <p class="install-note">{t.install.note} <a href="https://github.com/gradusphp/gradus/blob/main/install/install.sh" class="read-unix">{t.install.read}</a></p>
         <p class="versions"><strong>{t.install.versions}</strong></p>
       </div>
 
@@ -330,7 +332,7 @@ const github = 'https://github.com/gradusphp/gradus';
         const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
         if (panel) panel.hidden = !on;
       }
-      if (readLink) readLink.href = tab.id === 'tab-windows' ? '/install.ps1' : '/install.sh';
+      if (readLink) readLink.href = tab.id === 'tab-windows' ? 'https://github.com/gradusphp/gradus/blob/main/install/install.ps1' : 'https://github.com/gradusphp/gradus/blob/main/install/install.sh';
     };
     tabs.forEach((tab, i) => {
       tab.addEventListener('click', () => select(tab));
@@ -552,7 +554,7 @@ const github = 'https://github.com/gradusphp/gradus';
   .run-steps p { margin: 0.5rem 0 1rem; max-width: 52ch; }
   @media (max-width: 48rem) { .run-steps { grid-template-columns: 1fr; } }
   .cmd { display: flex; align-items: center; gap: 0.5rem; background: var(--code-bg); color: var(--code-ink); border-radius: 4px; padding: 0.7rem 0.6rem 0.6rem 0.9rem; min-width: 0; }
-  .cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.88rem; }
+  .cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.88rem; }
   .copy { flex: none; font: inherit; font-size: 0.8rem; color: var(--code-ink); background: transparent; border: 1px solid #4a5563; border-radius: 3px; padding: 0.3rem 0.6rem 0.2rem; cursor: pointer; }
   .copy:hover { border-color: var(--code-ink); }
 

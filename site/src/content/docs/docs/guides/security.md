@@ -21,6 +21,9 @@ Every release is built and signed on a maintainer's computer, with a key that ne
 
 The SHA-256 next to each release is checked too, but it only catches a broken download: whoever can change a release can change its checksum as well. The repository's own automation follows the same care: actions pinned to exact commits, tokens with the least rights, dependency updates only once they are a week old.
 
+Found a vulnerability? Report it privately, never in a public issue, as described in
+[SECURITY.md](https://github.com/gradusphp/gradus/blob/main/SECURITY.md).
+
 ## What leaves your machine
 
 - **Package metadata**: Packagist and its security advisories, to check packages and vulnerabilities.

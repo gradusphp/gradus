@@ -1,7 +1,10 @@
 #!/bin/sh
 # Gradus installer for macOS and Linux.
 #
-#   curl -fsSL https://getgradus.dev/install.sh | sh
+#   curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh
+#
+# Each release carries this script next to gradus.phar, so the script and the phar always come from the same
+# signed release, and installing never depends on the website.
 #
 # Downloads gradus.phar from the latest GitHub release, checks its SHA-256 and its signature (made offline by a
 # maintainer, with one of the release keys below), and installs it

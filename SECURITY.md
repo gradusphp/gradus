@@ -9,7 +9,7 @@ Please **do not open a public issue**. Instead, either:
 
 - use GitHub's private reporting: **Security → Report a vulnerability** on
   [gradusphp/gradus](https://github.com/gradusphp/gradus/security/advisories/new), or
-- write to **info@getgradus.dev** with "Security" in the subject.
+- write to **security@getgradus.dev**.
 
 Include what you can: the Gradus version (`gradus --version`), your operating system and PHP version, the command,
 what happened and what you expected, and the smallest way to reproduce it. Never send real credentials, `.env`

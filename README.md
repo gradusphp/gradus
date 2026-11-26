@@ -23,11 +23,11 @@ Requires PHP 8.3+ and git. Composer is not needed: Gradus runs its own, at the v
 **One command (recommended).** It checks PHP 8.3+ and git (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and its signature (releases are signed offline by a maintainer, with a key that never reaches GitHub) and puts `gradus` on your PATH, without sudo:
 
 ```bash
-curl -fsSL https://getgradus.dev/install.sh | sh        # macOS, Linux
-irm https://getgradus.dev/install.ps1 | iex             # Windows PowerShell (new; WSL 2 is the tested way)
+curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh   # macOS, Linux
+irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex        # Windows PowerShell (new; WSL 2 is the tested way)
 ```
 
-The scripts are in [`install/`](install/). By hand: download `gradus.phar` and `gradus.phar.sha256` from the [latest release](../../releases/latest), check the checksum, and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
+The scripts are in [`install/`](install/), and each release carries them next to `gradus.phar`, so the script and the phar come from the same signed release and installing never depends on the website. By hand: download `gradus.phar`, `gradus.phar.sha256` and `gradus.phar.sig` from the [latest release](../../releases/latest), check the checksum (and the signature with `bin/release-key verify gradus.phar`), and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
 
 **What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), getcomposer.org (its own Composer, once), GitHub (only `self-update`, and `propose-rule` when you send a proposal) and your package manager (only `php:install`, after asking); Composer and Rector are kept in `~/.cache/gradus/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
 
@@ -348,6 +348,10 @@ The full list, and what Gradus has been tested on: [Known limits](https://getgra
     - **Strict mode tried on the copy**, verified with tests and baseline: it can be switched on safely, or these pages break and why.
 13. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
 14. Audit: `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)
+
+## Contributing and security
+
+Rule proposals, bug reports, documentation and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests are accepted under the [Contributor License Agreement](CLA.md). Report a vulnerability privately, never in a public issue: [SECURITY.md](SECURITY.md) (GitHub's private reporting, or security@getgradus.dev). Changes by version: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

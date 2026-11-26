@@ -57,18 +57,18 @@ Un solo comando. Controlla che ci siano PHP 8.3+ e git (e propone di installare 
 **macOS e Linux**
 
 ```bash
-curl -fsSL https://getgradus.dev/install.sh | sh
+curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-irm https://getgradus.dev/install.ps1 | iex
+irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex
 ```
 
 Il supporto per Windows è nuovo: per ora la strada provata è [WSL 2](https://learn.microsoft.com/it-it/windows/wsl/install) con il comando per Linux.
 
-Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://getgradus.dev/install.sh), [install.ps1](https://getgradus.dev/install.ps1). Per installare a mano, scarica `gradus.phar`, il suo `.sha256` e il suo `.sig` dall'ultima release, controlla il checksum e metti il file nel PATH come `gradus`; la firma la verificano gli installer e `self-update`, e a mano `bin/release-key verify gradus.phar` dal repository. Al primo avvio si estrae una volta sola in `~/.cache/gradus/`.
+Puoi leggere entrambi gli script prima di eseguirli: [install.sh](https://github.com/gradusphp/gradus/blob/main/install/install.sh), [install.ps1](https://github.com/gradusphp/gradus/blob/main/install/install.ps1). Arrivano con ogni release, accanto a `gradus.phar`, quindi l'installazione non dipende mai da questo sito. Per installare a mano, scarica `gradus.phar`, il suo `.sha256` e il suo `.sig` dall'ultima release, controlla il checksum e metti il file nel PATH come `gradus`; la firma la verificano gli installer e `self-update`, e a mano `bin/release-key verify gradus.phar` dal repository. Al primo avvio si estrae una volta sola in `~/.cache/gradus/`.
 
 ## Aggiornare Gradus
 
