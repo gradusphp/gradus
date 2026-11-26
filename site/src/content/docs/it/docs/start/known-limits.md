@@ -34,6 +34,12 @@ Alcune cose vengono **elencate da rivedere, mai modificate**:
 - **I servizi esterni sono spenti nella copia.** Le email finiscono nel log, le code girano nel processo e le chiavi di pagamenti, mappe e notifiche push sono vuote. Le pagine che ne dipendono differiscono dalla produzione allo stesso modo prima e dopo l'upgrade: vengono confrontate, ma non dimostrano che l'integrazione funziona.
 - **I test che svuotano il database** (`RefreshDatabase`) girano solo su un database in memoria, oppure con `--test-db-is-disposable` se il database della copia è uno che puoi perdere. Altrimenti Gradus si rifiuta di partire (`doctor` lo segnala prima), quindi configura un database di test in `phpunit.xml`.
 
+## Non ancora: pulizia e impostazioni del database
+
+Gradus sostituisce i pacchetti abbandonati e rimuove quelli assorbiti da Laravel, ma non cerca ancora ciò che un'app vecchia non usa più:
+- **0.2.0** elenca le route che puntano a codice che non esiste più e trova i pacchetti inutilizzati, con prudenza. Un'opzione nuova li rimuove prima dell'upgrade, ciascuno verificato. Segnala anche le impostazioni del database che riducono la sicurezza o bloccano l'aggiornamento del server: modalità strict spenta, `utf8` invece di `utf8mb4`, flag di MySQL rimossi.
+- **0.3.0** segnala il codice probabilmente morto, rimosso solo dove scegli tu, e prova la modalità strict sulla copia.
+
 ## Database
 
 `init --copy-database` copia i database MySQL, MariaDB e SQLite. Per PostgreSQL e SQL Server copia il database tu e indicalo con `--db-database`. Le app di prova usano MySQL e SQLite: PostgreSQL è supportato, ma non è ancora stato provato su un'app reale.

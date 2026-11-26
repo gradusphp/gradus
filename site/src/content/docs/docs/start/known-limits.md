@@ -34,6 +34,12 @@ Some things are **listed for review, never changed**:
 - **Outside services are off in the copy.** Mail goes to the log, queues run in the process, and keys for payments, maps and push services are blank. Pages that depend on them differ from production in the same way before and after the upgrade, so they are compared, but they are not proof that the integration works.
 - **Tests that wipe the database** (`RefreshDatabase`) run only against an in-memory database, or with `--test-db-is-disposable` when the copy's database is one you can lose. Otherwise Gradus refuses to start (`doctor` warns about it first), so set up a test database in `phpunit.xml`.
 
+## Not yet: cleanup and database settings
+
+Gradus replaces abandoned packages and removes those Laravel absorbed, but it does not yet look for what an old app no longer uses:
+- **0.2.0** lists routes pointing to code that no longer exists and finds unused packages, conservatively. A new option removes them before the upgrade, each one verified. It also reports database settings that weaken safety or block a server upgrade: strict mode off, `utf8` instead of `utf8mb4`, removed MySQL flags.
+- **0.3.0** reports probably dead code, removed only where you choose, and tries strict mode on the copy.
+
 ## Databases
 
 `init --copy-database` copies MySQL, MariaDB and SQLite databases. For PostgreSQL and SQL Server, copy the database yourself and pass it with `--db-database`. The test apps run on MySQL and SQLite: PostgreSQL is supported, but it has not been tried on a real app yet.
