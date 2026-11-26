@@ -149,7 +149,16 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
     $binaries = new PhpBinaries($shell);
     $startPhp = preg_match('/^--php=(\S+)$/', implode("\n", array_filter($upgradeArgs, static fn ($a) => str_starts_with($a, '--php='))), $m) ? $m[1] : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     $php = $binaries->for($startPhp);
-    $composer = trim($shell->mustRun(['sh', '-c', 'command -v composer'], $path)->output);
+    // Gradus's own Composer, and the start PHP first on PATH: scripts that call a bare `php artisan` (Akaunting's)
+    // must not boot the app on whatever PHP the machine defaults to.
+    $composer = \Gradus\Upgrade\ComposerBinary::resolve();
+    $env = ['PATH' => dirname($php) . PATH_SEPARATOR . (string) getenv('PATH'), 'COMPOSER_NO_INTERACTION' => '1'];
+    $composerRun = static function (array $args) use ($shell, $php, $composer, $path, $env): void {
+        $result = $shell->run([$php, $composer, ...$args], $path, 1800, $env);
+        if (!$result->ok()) {
+            throw new RuntimeException('composer ' . implode(' ', $args) . " failed:\n" . $result->tail());
+        }
+    };
     $placedLock = false;
 
     try {
@@ -162,8 +171,8 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
             $placedLock = true;
         }
         // Without scripts, then a fresh process: switching from another major's vendor/ breaks Composer's scripts.
-        $shell->mustRun([$php, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path);
-        $shell->mustRun([$php, $composer, 'dump-autoload', '-q', '--no-interaction'], $path);
+        $composerRun(['install', '-q', '--no-interaction', '--no-scripts']);
+        $composerRun(['dump-autoload', '-q', '--no-interaction']);
 
         $run = new Process([PHP_BINARY, $tool, 'upgrade', $path, '-n', '-v', '--branch=' . BRANCH, ...$upgradeArgs], dirname($path), null, null, null);
         $run->run();

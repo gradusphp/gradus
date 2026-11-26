@@ -1267,12 +1267,13 @@ final class UpgradeRunner
             $require['php'] = "^{$minPhp}";
         }
 
-        $known = PackageReplacement::all();
+        // Named so nothing below reuses the variable: it must hold for every package of the loop.
+        $replacements = PackageReplacement::all();
         $undecided = [];
         foreach ($this->compatibility->check($project->upgradablePackages(), $major, $php) as $name => $verdict) {
             // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json —
             // unless the data says that successor is not a drop-in (laravelcollective/html → spatie/laravel-html).
-            if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && !($known[$name]->keep ?? false) && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
+            if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && !($replacements[$name]->keep ?? false) && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
                 && !isset($project->dependencies[$m[1]])) {
                 $successor = $m[1];
                 $isDev = $verdict->dependency->dev;
@@ -1327,9 +1328,9 @@ final class UpgradeRunner
             }
             if ($verdict->suggestedConstraint !== null) {
                 // A known choice (data/decisions.json) the bump would make on the owner's behalf: ask it.
-                if ($verdict->dependency->installed !== null && ($known = $this->decisions->forBump($name, $verdict->dependency->installed, $verdict->suggestedConstraint)) !== null) {
+                if ($verdict->dependency->installed !== null && ($bumpDecision = $this->decisions->forBump($name, $verdict->dependency->installed, $verdict->suggestedConstraint)) !== null) {
                     try {
-                        $option = $this->decide($known);
+                        $option = $this->decide($bumpDecision);
                     } catch (NeedsDecision $pending) {
                         $undecided = [...$undecided, ...$pending->decisions];
                         continue;

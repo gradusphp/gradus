@@ -892,7 +892,7 @@
                     "coverage": "review",
                     "check": [
                         {
-                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Cache\\\\\\\\RateLimiting\\\\\\\\)?(Global)?Limit\\(|decayMinutes|new\\s+\\\\?(Illuminate\\\\\\\\Queue\\\\\\\\Middleware\\\\\\\\)?ThrottlesExceptions(WithRedis)?\\(",
+                            "pattern": "new\\s+\\\\?(Illuminate\\\\\\\\Cache\\\\\\\\RateLimiting\\\\\\\\)?(Global)?Limit\\(|->decayMinutes\\b(?!\\s*\\()|new\\s+\\\\?(Illuminate\\\\\\\\Queue\\\\\\\\Middleware\\\\\\\\)?ThrottlesExceptions(WithRedis)?\\(",
                             "message": "Laravel 11's Limit, GlobalLimit and ThrottlesExceptions take seconds instead of minutes (decayMinutes is decaySeconds)",
                             "paths": [
                                 "app",
