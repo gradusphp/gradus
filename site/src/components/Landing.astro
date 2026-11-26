@@ -197,6 +197,14 @@ const github = 'https://github.com/gradusphp/gradus';
       <div class="cmd"><code>{t.community.cmd}</code><button type="button" class="copy" data-copy={t.community.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
       <p class="more"><a href={t.community.href}>{t.community.link}</a></p>
     </section>
+    <section class="enterprise wrap" aria-labelledby="enterprise-title">
+      <h2 id="enterprise-title">{t.enterprise.title} <span class="soon">{t.enterprise.status}</span></h2>
+      <p class="section-lead">{t.enterprise.principle}</p>
+      <dl>
+        {t.enterprise.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
+      </dl>
+      <p class="invite">{t.enterprise.invite} <a href={`mailto:${t.enterprise.email}?subject=Gradus%20Enterprise`}>{t.enterprise.email}</a>.</p>
+    </section>
     <section class="faq wrap" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.faq.title}</h2>
       <div class="faq-list">
@@ -509,6 +517,15 @@ const github = 'https://github.com/gradusphp/gradus';
   .shift p, .community p { max-width: 60ch; margin: 1rem 0 1.25rem; }
   .shift .cmd, .community .cmd { max-width: 34rem; }
   .community .more { margin: 1rem 0 0; }
+  .enterprise { padding-block: clamp(3rem, 7vw, 5rem); }
+  .enterprise .soon { display: inline-block; vertical-align: middle; margin-left: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.15rem 0.65rem; }
+  .enterprise dl { margin: 2rem 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+  .enterprise dl > div { border-top: 4px solid var(--ink); padding-top: 1rem; }
+  .enterprise dt { font-weight: 800; font-size: 1.1rem; }
+  .enterprise dd { margin: 0.5rem 0 0; }
+  .enterprise .invite { margin: 2rem 0 0; font-size: 1.05rem; max-width: 70ch; }
+  @media (max-width: 60rem) { .enterprise dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 36rem) { .enterprise dl { grid-template-columns: 1fr; } }
 
   /* Install, in the hero */
   .install { margin-top: 2.25rem; max-width: 40rem; }
