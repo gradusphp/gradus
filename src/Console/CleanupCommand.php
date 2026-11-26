@@ -122,9 +122,7 @@ final class CleanupCommand extends Command
             if (!$dropDatabase && $testUser !== null) {
                 // The test user lives in a database that stays: it goes, so no account with a known password is left.
                 try {
-                    $php = (string) (WorkingCopies::entry($path)['php'] ?? '');
-                    $bin = (new \Gradus\Upgrade\PhpBinaries(new \Gradus\Upgrade\Shell()))->for($php !== '' ? $php : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
-                    (new \Gradus\Baseline\TestUserManager($path, $bin))->remove();
+                    (new \Gradus\Baseline\TestUserManager($path, WorkingCopies::phpBinary($path, null)))->remove();
                     $io->writeln('Test user ' . TestUser::EMAIL . ' removed from the kept database.');
                 } catch (\Throwable $e) {
                     $io->error('The test user ' . TestUser::EMAIL . ' could not be removed from the kept database (' . $e->getMessage() . '): nothing was removed. Run gradus test-user:remove in the copy, then cleanup again.');

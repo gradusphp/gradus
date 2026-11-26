@@ -41,6 +41,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **Contratti**: i metodi che Laravel 9, 11 e 13 hanno aggiunto alle sue interfacce vengono aggiunti alle implementazioni dell'app, con la firma installata: un `rehashPasswordIfRequired()` vuoto per i suoi provider di utenti (nessun rehash, come prima), la colonna della password per `getAuthPasswordName()`.
 - **Le stringhe del framework** riformulate da una major mantengono la traduzione dell'app.
 - **I tipi di ritorno** che le librerie ora dichiarano vengono aggiunti agli override dell'app, altrimenti la classe non si carica più.
+- **I parametri** che le librerie aggiungono a un metodo che l'app sovrascrive (`createTestResponse($response, $request)` in Laravel 11, `validated($key, $default)`, `touch($attribute)`…) vengono aggiunti all'override, opzionali: il suo codice li ignora, come prima, e ogni chiamata esistente continua a funzionare.
 - **I pacchetti** rinominati o abbandonati vengono sostituiti dal loro successore; i plugin di Composer che il lock usa vengono autorizzati.
 - **Livewire 2 → 3**: istruzioni al tuo agente, e un controllo che non resti nessuna API rimossa.
 

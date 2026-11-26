@@ -65,6 +65,11 @@
         "change": "App methods that override a library method get the native return type the library now declares, read from vendor/.",
         "same": "What PHP demands for the class to load; the method's code does not change."
     },
+    "vendor-method-parameters": {
+        "when": "Every step",
+        "change": "App methods that override a library method get the parameters the library now declares after their own (TestCase::createTestResponse($response, $request) in Laravel 11), as optional parameters, read from vendor/; a parameter the library made optional gets its default.",
+        "same": "The method's code does not change and ignores the new parameters, as it did when nothing passed them; every existing call keeps working. Only what PHP demands for the class to load."
+    },
     "php85-pdo-mysql-constants": {
         "when": "PHP 8.5",
         "change": "PDO::MYSQL_ATTR_* becomes Pdo\\Mysql::ATTR_* behind a PHP version check.",

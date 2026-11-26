@@ -286,7 +286,7 @@ gradus baseline:record [path] [options]
 |---|---|
 | `--url=…` | Base URL of a running local or staging instance (never production) |
 | `--dir=…` | Where the baseline is stored. Default: &lt;path&gt;/.gradus/baseline |
-| `--php-binary=…` | PHP binary used to run artisan (default: `php`) |
+| `--php-binary=…` | PHP binary used to run artisan (default: the PHP the working copy runs on now) |
 | `--param=…` | Value for a required route parameter: --param=id=1 (can be repeated) |
 | `--header=…` | Extra request header: --header="Name: value" (can be repeated) |
 | `--exclude=…` | Extra regex of route URIs to skip (can be repeated) |
@@ -318,7 +318,7 @@ gradus baseline:compare [path] [options]
 |---|---|
 | `--url=…` | Base URL of a running local or staging instance (never production) |
 | `--dir=…` | Where the baseline is stored. Default: &lt;path&gt;/.gradus/baseline |
-| `--php-binary=…` | PHP binary used to run artisan (default: `php`) |
+| `--php-binary=…` | PHP binary used to run artisan (default: the PHP the working copy runs on now) |
 | `--param=…` | Value for a required route parameter: --param=id=1 (can be repeated) |
 | `--header=…` | Extra request header: --header="Name: value" (can be repeated) |
 | `--exclude=…` | Extra regex of route URIs to skip (can be repeated) |
@@ -370,7 +370,7 @@ gradus test-user:create [path] [options]
 | `--url=…` | Base URL of the running copy |
 | `--login-url=…` | Page with the login form, e.g. /login |
 | `--test-user-like=…` | Id of the user to copy (default: the most privileged active users, tried in order) |
-| `--php-binary=…` | PHP binary that runs the app (default: `php`) |
+| `--php-binary=…` | PHP binary that runs the app (default: the PHP the working copy runs on now) |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 
@@ -388,7 +388,7 @@ gradus test-user:remove [path] [options]
 
 | Option | What it does |
 |---|---|
-| `--php-binary=…` | PHP binary that runs the app (default: `php`) |
+| `--php-binary=…` | PHP binary that runs the app (default: the PHP the working copy runs on now) |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.
 

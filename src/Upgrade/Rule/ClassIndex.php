@@ -149,7 +149,7 @@ final class ClassIndex
             $text .= $param->type !== null ? self::type($param->type) . ' ' : '';
             $text .= ($param->byRef ? '&' : '') . ($param->variadic ? '...' : '') . '$' . $param->var->name;
             if ($param->default !== null) {
-                $text .= ' = ' . SourceEdits::text($declaration['code'], $param->default);
+                $text .= ' = ' . (self::portable($param->default, ltrim($interface, '\\')) ?? SourceEdits::text($declaration['code'], $param->default));
             }
             $params[] = $text;
         }
@@ -157,7 +157,101 @@ final class ClassIndex
         return 'public ' . ($m->isStatic() ? 'static ' : '') . "function {$m->name->toString()}(" . implode(', ', $params) . ')' . ($m->returnType !== null ? ': ' . self::type($m->returnType) : '');
     }
 
-    private static function type(Node $type): string
+    /**
+     * The nearest declaration of the method above the class, in library code (vendor/): its parents, the traits they
+     * use, the interfaces. An app class in between is passed over (rules fix it too, as one more override).
+     *
+     * @return array{method: Stmt\ClassMethod, owner: string}|null the method and the class, trait or interface declaring it
+     */
+    public function libraryMethod(Stmt\Class_ $class, string $method): ?array
+    {
+        $above = array_map(self::resolved(...), array_filter([$class->extends, ...$class->implements]));
+        foreach ($above as $name) {
+            if (($found = $this->libraryMethodIn($name, $method, 0)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{method: Stmt\ClassMethod, owner: string}|null */
+    private function libraryMethodIn(string $name, string $method, int $depth): ?array
+    {
+        $declaration = $depth > 15 ? null : $this->declaration($name);
+        if ($declaration === null) {
+            return null;
+        }
+        $node = $declaration['node'];
+        $library = str_contains(str_replace('\\', '/', $declaration['file']), '/vendor/');
+        if (($m = $node->getMethod($method)) !== null) {
+            if ($library) {
+                return $m->isPrivate() ? null : ['method' => $m, 'owner' => $node->namespacedName?->toString() ?? $name];
+            }
+            if ($m->isPrivate()) {
+                return null;
+            }
+        }
+        $above = [];
+        foreach ($node->getTraitUses() as $use) {
+            foreach ($use->traits as $trait) {
+                $above[] = self::resolved($trait);
+            }
+        }
+        $above = [...$above, ...array_map(self::resolved(...), match (true) {
+            $node instanceof Stmt\Class_ => array_filter([$node->extends, ...$node->implements]),
+            $node instanceof Stmt\Interface_ => $node->extends,
+            default => [],
+        })];
+        foreach ($above as $parent) {
+            if (($found = $this->libraryMethodIn($parent, $method, $depth + 1)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A parameter's default value as any file can write it: class names fully qualified, `self` and `static` as the
+     * class that declares it. Null for an expression that cannot be moved safely (`parent::`, a closure…).
+     */
+    public static function portable(Node\Expr $expr, string $owner): ?string
+    {
+        $visitor = new class ($owner) extends \PhpParser\NodeVisitorAbstract {
+            public bool $unsafe = false;
+
+            public function __construct(private readonly string $owner)
+            {
+            }
+
+            public function leaveNode(Node $node): ?Node
+            {
+                if ($node instanceof Node\Expr\Closure || $node instanceof Node\Expr\ArrowFunction || $node instanceof Node\Expr\Variable) {
+                    $this->unsafe = true;
+                }
+                if (($node instanceof Node\Expr\ClassConstFetch || $node instanceof Node\Expr\New_ || $node instanceof Node\Expr\StaticCall) && $node->class instanceof Node\Name) {
+                    $lower = strtolower($node->class->toString());
+                    if ($lower === 'parent') {
+                        $this->unsafe = true;
+                    }
+                    $node->class = new Node\Name\FullyQualified(in_array($lower, ['self', 'static'], true) ? $this->owner : ClassIndex::resolved($node->class));
+                }
+                if ($node instanceof Node\Expr\ConstFetch && !in_array(strtolower($node->name->toString()), ['null', 'true', 'false'], true)
+                    && ($resolved = $node->name->getAttribute('resolvedName')) instanceof Node\Name) {
+                    $node->name = new Node\Name\FullyQualified($resolved->toString());
+                }
+
+                return $node;
+            }
+        };
+        $traverser = new \PhpParser\NodeTraverser(new \PhpParser\NodeVisitor\CloningVisitor(), $visitor);
+        [$copy] = $traverser->traverse([$expr]);
+
+        return $visitor->unsafe ? null : (new \PhpParser\PrettyPrinter\Standard())->prettyPrintExpr($copy);
+    }
+
+    public static function type(Node $type): string
     {
         return match (true) {
             $type instanceof Node\NullableType => '?' . self::type($type->type),

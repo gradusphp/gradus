@@ -79,7 +79,7 @@ final class BaselineRecordCommand extends BaselineCommand
         if ($loginPath === null) {
             throw new \InvalidArgumentException('--create-test-user needs --login-url, the page with the login form.');
         }
-        $manager = new TestUserManager($path, (string) $input->getOption('php-binary'));
+        $manager = new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary')));
         $user = $manager->create(
             $input->getOption('test-user-like'),
             TestUserManager::signInCheck($this->http(), $url, (string) $loginPath),
@@ -104,7 +104,7 @@ final class BaselineRecordCommand extends BaselineCommand
         try {
             $path = (string) $input->getArgument('path');
             $project = (new ProjectInspector())->inspect($path);
-            $routes = (new RouteDiscovery((string) $input->getOption('php-binary')))->discover($project->path);
+            $routes = (new RouteDiscovery(\Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->discover($project->path);
             $login = $input->getOption('create-test-user')
                 ? $this->createTestUser($input, $project->path, (string) $url, $io)
                 : $this->loginConfig($input);

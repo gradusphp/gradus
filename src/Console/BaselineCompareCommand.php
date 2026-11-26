@@ -35,7 +35,7 @@ final class BaselineCompareCommand extends BaselineCommand
             $baseline = Baseline::load($this->baselineDir($input));
             $url = (string) ($input->getOption('url') ?? $baseline->baseUrl);
             $path = rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/');
-            $routes = (new RouteDiscovery((string) $input->getOption('php-binary')))->discover($path);
+            $routes = (new RouteDiscovery(\Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->discover($path);
             // Sign in the same way the baseline was recorded, unless told otherwise.
             $recorder = $this->recorder($input, $this->authenticate($this->loginConfig($input, $baseline->login), $url, $input, $io));
         } catch (\InvalidArgumentException | \RuntimeException $e) {

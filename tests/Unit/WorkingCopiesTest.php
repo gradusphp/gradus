@@ -43,6 +43,25 @@ final class WorkingCopiesTest extends TestCase
         self::assertFileDoesNotExist("{$this->dir}/shop/.gradus", 'the project is only read');
     }
 
+    public function testKnowsThePhpTheCopyRunsOnNow(): void
+    {
+        $copy = "{$this->dir}/elsewhere/shop-copy";
+        self::assertNull(WorkingCopies::currentPhp("{$this->dir}/shop"), 'not a copy');
+        self::assertSame('php', WorkingCopies::phpBinary("{$this->dir}/shop", null));
+        self::assertSame('/my/php', WorkingCopies::phpBinary($copy, '/my/php'), '--php-binary wins');
+
+        WorkingCopies::remember("{$this->dir}/shop", $copy, '7.4');
+        self::assertSame('7.4', WorkingCopies::currentPhp($copy), 'the PHP init set it up with');
+
+        $steps = [new \Gradus\Audit\UpgradeStep(\Gradus\Audit\UpgradeStep::PHP, '7.4', '8.1', 'r'), new \Gradus\Audit\UpgradeStep(\Gradus\Audit\UpgradeStep::PHP, '8.1', '8.3', 'r')];
+        (new \Gradus\Upgrade\UpgradeState('b', 'main', '7.4', 12, false, $steps, done: 1))->save($copy);
+        self::assertSame('8.1', WorkingCopies::currentPhp($copy), 'after the steps a stopped upgrade has done');
+
+        \Gradus\Upgrade\UpgradeState::forget($copy);
+        WorkingCopies::recordPhp($copy, '8.3');
+        self::assertSame('8.3', WorkingCopies::currentPhp($copy), 'the PHP an upgrade ended on');
+    }
+
     public function testFindsTheDefaultCopyWithoutTheRegistry(): void
     {
         mkdir("{$this->dir}/shop-upgrade");

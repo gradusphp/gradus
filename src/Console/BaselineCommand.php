@@ -38,7 +38,7 @@ abstract class BaselineCommand extends Command
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project (the working copy being upgraded)', '.')
             ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of a running local or staging instance (never production)')
             ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Where the baseline is stored. Default: <path>/.gradus/baseline')
-            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary used to run artisan', 'php')
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary used to run artisan (default: the PHP the working copy runs on now)')
             ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a required route parameter: --param=id=1')
             ->addOption('header', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra request header: --header="Name: value"')
             ->addOption('exclude', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extra regex of route URIs to skip')

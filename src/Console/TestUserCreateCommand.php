@@ -26,7 +26,7 @@ final class TestUserCreateCommand extends Command
             ->addOption('url', null, InputOption::VALUE_REQUIRED, 'Base URL of the running copy')
             ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, e.g. /login')
             ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user to copy (default: the most privileged active users, tried in order)')
-            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary that runs the app', 'php');
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary that runs the app (default: the PHP the working copy runs on now)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -46,7 +46,7 @@ final class TestUserCreateCommand extends Command
         }
         try {
             $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
-            $user = (new TestUserManager($path, (string) $input->getOption('php-binary')))->create(
+            $user = (new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->create(
                 $input->getOption('test-user-like'),
                 TestUserManager::signInCheck($http, rtrim((string) $input->getOption('url'), '/'), (string) $input->getOption('login-url')),
                 static fn (string $m) => $io->writeln("<comment>›</comment> {$m}"),

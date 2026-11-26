@@ -286,7 +286,7 @@ gradus baseline:record [path] [options]
 |---|---|
 | `--url=…` | URL di base di un'istanza locale o di staging in esecuzione (mai la produzione) |
 | `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.gradus/baseline |
-| `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: `php`) |
+| `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: il PHP su cui gira ora la copia di lavoro) |
 | `--param=…` | Valore per un parametro obbligatorio di una rotta: --param=id=1 (ripetibile) |
 | `--header=…` | Header aggiuntivo per le richieste: --header="Nome: valore" (ripetibile) |
 | `--exclude=…` | Regex aggiuntiva degli URI di rotte da saltare (ripetibile) |
@@ -318,7 +318,7 @@ gradus baseline:compare [path] [options]
 |---|---|
 | `--url=…` | URL di base di un'istanza locale o di staging in esecuzione (mai la produzione) |
 | `--dir=…` | Dove viene salvata la baseline. Predefinita: &lt;path&gt;/.gradus/baseline |
-| `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: `php`) |
+| `--php-binary=…` | Binario PHP con cui eseguire artisan (predefinito: il PHP su cui gira ora la copia di lavoro) |
 | `--param=…` | Valore per un parametro obbligatorio di una rotta: --param=id=1 (ripetibile) |
 | `--header=…` | Header aggiuntivo per le richieste: --header="Nome: valore" (ripetibile) |
 | `--exclude=…` | Regex aggiuntiva degli URI di rotte da saltare (ripetibile) |
@@ -370,7 +370,7 @@ gradus test-user:create [path] [options]
 | `--url=…` | URL di base della copia in esecuzione |
 | `--login-url=…` | Pagina con il modulo di login, es. /login |
 | `--test-user-like=…` | Id dell'utente da copiare (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
-| `--php-binary=…` | Binario PHP che esegue l'app (predefinito: `php`) |
+| `--php-binary=…` | Binario PHP che esegue l'app (predefinito: il PHP su cui gira ora la copia di lavoro) |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 
@@ -388,7 +388,7 @@ gradus test-user:remove [path] [options]
 
 | Opzione | Cosa fa |
 |---|---|
-| `--php-binary=…` | Binario PHP che esegue l'app (predefinito: `php`) |
+| `--php-binary=…` | Binario PHP che esegue l'app (predefinito: il PHP su cui gira ora la copia di lavoro) |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.
 

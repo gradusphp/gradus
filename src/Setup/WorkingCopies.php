@@ -69,6 +69,52 @@ final class WorkingCopies
         file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
+    /** The PHP version the copy runs on now (its vendor/ is installed for it): recorded when an upgrade ends. */
+    public static function recordPhp(string $copy, string $php): void
+    {
+        $entry = self::entry($copy);
+        if ($entry === null || $php === '') {
+            return;
+        }
+        $entry['currentPhp'] = $php;
+        file_put_contents(self::real($copy) . '/.gradus/copy.json', json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+
+    /**
+     * The PHP version the copy runs on now: after the steps an unfinished upgrade has done, else the one an upgrade
+     * ended on, else the one init set the copy up with. Null for a folder init did not make.
+     */
+    public static function currentPhp(string $copy): ?string
+    {
+        if (($state = \Gradus\Upgrade\UpgradeState::load(self::real($copy))) !== null) {
+            return $state->phpAfterDone();
+        }
+        $entry = self::entry($copy);
+        $php = (string) ($entry['currentPhp'] ?? $entry['php'] ?? '');
+
+        return $php !== '' ? $php : null;
+    }
+
+    /**
+     * The PHP binary that runs the copy's app: --php-binary when given, else the one for the copy's current version
+     * (an old app's copy still runs on its old PHP, whatever `php` is on PATH), else `php`.
+     */
+    public static function phpBinary(string $copy, ?string $given, ?\Gradus\Upgrade\PhpBinaries $binaries = null): string
+    {
+        if ($given !== null && $given !== '') {
+            return $given;
+        }
+        $version = self::currentPhp($copy);
+        if ($version === null) {
+            return 'php';
+        }
+        try {
+            return ($binaries ?? new \Gradus\Upgrade\PhpBinaries(new \Gradus\Upgrade\Shell()))->for($version);
+        } catch (\Gradus\Upgrade\UpgradeFailed) {
+            return 'php';
+        }
+    }
+
     /** The branch the copy was made from (the upgrade starts there). */
     public static function recordStartBranch(string $copy, string $branch): void
     {

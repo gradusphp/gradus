@@ -22,7 +22,7 @@ final class TestUserRemoveCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project', '.')
-            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary that runs the app', 'php');
+            ->addOption('php-binary', null, InputOption::VALUE_REQUIRED, 'PHP binary that runs the app (default: the PHP the working copy runs on now)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -32,7 +32,7 @@ final class TestUserRemoveCommand extends Command
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
 
         try {
-            $deleted = (new TestUserManager($path, (string) $input->getOption('php-binary')))->remove();
+            $deleted = (new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->remove();
         } catch (LoginFailed $e) {
             $io->error($e->getMessage());
 

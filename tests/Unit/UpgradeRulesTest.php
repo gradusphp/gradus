@@ -18,6 +18,7 @@ use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
 use Gradus\Upgrade\Rule\ContractMethodsRule;
+use Gradus\Upgrade\Rule\VendorMethodParametersRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Gradus\Upgrade\StepContext;
 use Gradus\Upgrade\TestRun;
@@ -171,6 +172,75 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('public function items(): ?array {', $code, 'from an interface the parent implements');
         self::assertStringContainsString('public function own() {}', $code);
         self::assertStringContainsString('public function host(): string {', $this->read('app/Http/AdminRequest.php'), 'through an app class in between');
+    }
+
+    public function testOverridesGetTheParametersTheLibraryNowDeclares(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app'], 'Tests\\\\' => [\$baseDir . '/tests']];\n");
+        $this->file('vendor/lib/src/MakesRequests.php', <<<'PHP'
+            <?php
+            namespace Lib;
+            trait MakesRequests {
+                protected function createTestResponse($response, $request) { return $response; }
+            }
+            PHP);
+        $this->file('vendor/lib/src/TestCase.php', <<<'PHP'
+            <?php
+            namespace Lib;
+            use Lib\Http\Mode;
+            abstract class TestCase implements Contract {
+                use MakesRequests;
+                const LIMIT = 10;
+                public function get(string $uri, array $headers = [], int $limit = self::LIMIT, Mode $mode = Mode::Fast) {}
+                public function put(string $uri, Request $request, string|int $id, #[\SensitiveParameter] ?string $token = null, ...$more) {}
+                public function find($id, $columns = ['*']) {}
+                public function same($a) {}
+                private function secret($a, $b) {}
+            }
+            PHP);
+        $this->file('vendor/lib/src/Contract.php', "<?php\nnamespace Lib;\ninterface Contract { public function handle(\$job, \$queue = null); }\n");
+        $this->file('tests/TestCase.php', <<<'PHP'
+            <?php
+            namespace Tests;
+
+            abstract class TestCase extends \Lib\TestCase
+            {
+                protected function createTestResponse($response)
+                {
+                    return new MyResponse($response);
+                }
+
+                public function get($uri) {}
+
+                public function put($uri, $request) {}
+
+                public function find($id, $columns) {}
+
+                public function same($a) {}
+
+                private function secret($a) {}
+
+                public function handle($job) {}
+            }
+            PHP);
+
+        $outcome = (new VendorMethodParametersRule())->apply($this->dir, self::laravelStep(10, 11));
+
+        self::assertSame(['tests/TestCase.php'], $outcome->changedFiles);
+        $code = $this->read('tests/TestCase.php');
+        self::assertStringContainsString('protected function createTestResponse($response, $request = null)', $code, 'from a trait the parent uses, made optional');
+        self::assertStringContainsString('public function get($uri, array $headers = [], int $limit = \Lib\TestCase::LIMIT, \Lib\Http\Mode $mode = \Lib\Http\Mode::Fast) {}', $code);
+        self::assertStringContainsString('public function put($uri, $request, string|int|null $id = null, #[\SensitiveParameter] ?string $token = null, ...$more) {}', $code);
+        self::assertStringContainsString("public function find(\$id, \$columns = ['*']) {}", $code, 'made optional as in the library');
+        self::assertStringContainsString('public function same($a) {}', $code);
+        self::assertStringContainsString('private function secret($a) {}', $code, 'private methods are not inherited');
+        self::assertStringContainsString('public function handle($job, $queue = null) {}', $code, 'from an interface');
+        self::assertStringContainsString('the method ignores it, as before', implode("\n", $outcome->notes));
+
+        // Once fixed, nothing more to do.
+        self::assertSame([], (new VendorMethodParametersRule())->apply($this->dir, self::laravelStep(10, 11))->changedFiles);
+        exec('php -l ' . escapeshellarg("{$this->dir}/tests/TestCase.php"), $lint, $status);
+        self::assertSame(0, $status, implode("\n", $lint));
     }
 
     public function testRewordedFrameworkStringsKeepTheAppsTranslation(): void

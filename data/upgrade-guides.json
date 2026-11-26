@@ -27,8 +27,8 @@
                 {
                     "title": "The `Application` Contract",
                     "impact": "low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's own implementation: found when the class loads (tests), fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "Exception Handler `ignore` Method",
@@ -130,8 +130,8 @@
                 {
                     "title": "The `touch` Method",
                     "impact": "low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "The Encrypter Contract",
@@ -436,8 +436,8 @@
                 {
                     "title": "The Failed Job Provider `flush` Method",
                     "impact": "low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's own implementation: found when the class loads, fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "The `getSession` Method",
@@ -453,8 +453,8 @@
                 {
                     "title": "Form Request `validated` Method",
                     "impact": "low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "The `password` Rule",
@@ -757,8 +757,8 @@
                 {
                     "title": "The `Enumerable` Contract",
                     "impact": "low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's own implementation: found when the class loads, fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "SQLite 3.26.0+",
@@ -1238,8 +1238,8 @@
                 {
                     "title": "HTTP Client `Response::throw` and `throwIf` Signatures",
                     "impact": "very low",
-                    "coverage": "agent",
-                    "note": "a changed signature in an app's override: found when the class loads, fixed by your agent"
+                    "coverage": "rule",
+                    "by": "vendor-method-parameters"
                 },
                 {
                     "title": "Default Password Reset Subject",

@@ -13,14 +13,14 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 
 ## Laravel 9
 
-55 voci; 24 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/9.x/upgrade)
+55 voci; 28 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/9.x/upgrade)
 
 | Voce | Impatto | Coperta da | Note |
 |---|---|---|---|
 | PHP 8.0.2 Required | high | passo Composer | the plan moves PHP only when a step needs it |
 | Composer Dependencies | high | passo Composer (facade/ignition (data)) | framework, Collision and the other packages move to their compatible majors; facade/ignition is replaced by spatie/laravel-ignition |
 | PHP Return Types | medium | regola di Gradus (vendor-return-types) |  |
-| The `Application` Contract | low | il tuo agente | a changed signature in an app's own implementation: found when the class loads (tests), fixed by your agent |
+| The `Application` Contract | low | regola di Gradus (vendor-method-parameters) |  |
 | Exception Handler `ignore` Method | low | rector-laravel (public_method Handler::ignore()) |  |
 | Exception Handler Contract Binding | very low | controllo da rivedere | bind custom exception handlers to Illuminate\Contracts\Debug\ExceptionHandler::class in Laravel 9 |
 | Lazy Collections & The `$loop` Variable | low | test e pagine |  |
@@ -34,7 +34,7 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 | Schema Builder `registerCustomDoctrineType` Method | low | controllo da rivedere | removed in Laravel 9: register the type with DB::registerDoctrineType() or in config/database.php |
 | Custom Casts & `null` | medium | test e pagine | a cast that cannot take null fails in the tests or the pages when an attribute is set to null |
 | Belongs To Many `firstOrNew`, `firstOrCreate`, and `updateOrCreate` Methods | medium | test e pagine |  |
-| The `touch` Method | low | il tuo agente | a changed signature in an app's override: found when the class loads, fixed by your agent |
+| The `touch` Method | low | regola di Gradus (vendor-method-parameters) |  |
 | The Encrypter Contract | low | regola di Gradus (contract-methods) |  |
 | The `getFacadeAccessor` Method | low | test e pagine |  |
 | The `FILESYSTEM_DRIVER` Environment Variable | low | niente da fare | skeleton only: the app's config keeps reading its own variable |
@@ -65,10 +65,10 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 | Failed Recipients | high | controllo da rivedere | Laravel 9 no longer lists failed recipients: a failed send throws instead |
 | The `lang` Directory | medium | niente da fare | for package authors; the app's resources/lang keeps working |
 | The `opis/closure` Library | low | controllo da rivedere | Laravel 9 uses laravel/serializable-closure instead of opis/closure |
-| The Failed Job Provider `flush` Method | low | il tuo agente | a changed signature in an app's own implementation: found when the class loads, fixed by your agent |
+| The Failed Job Provider `flush` Method | low | regola di Gradus (vendor-method-parameters) |  |
 | The `getSession` Method | low | test e pagine |  |
 | The `assertDeleted` Method | medium | rector-laravel (rename_method assertDeleted → assertModelMissing) |  |
-| Form Request `validated` Method | low | il tuo agente | a changed signature in an app's override: found when the class loads, fixed by your agent |
+| Form Request `validated` Method | low | regola di Gradus (vendor-method-parameters) |  |
 | The `password` Rule | medium | regola di Gradus (laravel9-current-password-rule) |  |
 | Unvalidated Array Keys | medium | test e pagine | not restored on purpose: keeping unvalidated keys out of validated() is the safer behavior |
 | Trusted Proxies | low | regola di Gradus (laravel9-builtin-middleware) |  |
@@ -104,7 +104,7 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 
 ## Laravel 11
 
-32 voci; 16 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/11.x/upgrade)
+32 voci; 17 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/11.x/upgrade)
 
 | Voce | Impatto | Coperta da | Note |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 | The `AuthenticationException` Class | very low | controllo da rivedere | Laravel 11's AuthenticationException::redirectTo() needs the request |
 | Email Verification Notification on Registration | very low | test e pagine |  |
 | Cache Key Prefixes | very low | controllo da rivedere | if the cache runs on Redis, Memcached or DynamoDB: Laravel 11 no longer adds ':' after the cache prefix, so keys cached before the deploy (and sessions kept in the cache) are not found after it; end the prefix with ':' to keep them |
-| The `Enumerable` Contract | low | il tuo agente | a changed signature in an app's own implementation: found when the class loads, fixed by your agent |
+| The `Enumerable` Contract | low | regola di Gradus (vendor-method-parameters) |  |
 | SQLite 3.26.0+ | high | niente da fare | a requirement of the server's SQLite |
 | Eloquent Model `casts` Method | low | controllo da rivedere | Laravel 11's Model has a casts() method: a relation or method of the same name conflicts with it |
 | Modifying Columns | high | controllo da rivedere (instructions to the agent (Doctrine DBAL migration)) | Laravel 11 keeps only the modifiers -&gt;change() lists: a database built from the migrations (the tests') can lose unsigned, default or comment; list them, or squash with php artisan schema:dump |
@@ -161,7 +161,7 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 
 ## Laravel 13
 
-29 voci; 13 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/13.x/upgrade)
+29 voci; 14 gestite senza lavoro per te (regole, rector-laravel, dati, Composer, niente da fare). [Guida ufficiale](https://laravel.com/docs/13.x/upgrade)
 
 | Voce | Impatto | Coperta da | Note |
 |---|---|---|---|
@@ -178,7 +178,7 @@ Ogni voce delle guide ufficiali di upgrade, una per una, e chi se ne occupa quan
 | Model Booting and Nested Instantiation | very low | test e pagine | a model created while its class boots throws a LogicException: loud in the tests and the pages |
 | Polymorphic Pivot Table Name Generation | low | controllo da rivedere | Laravel 13 infers plural table names for custom morph pivot models: set $table if it relied on the singular one |
 | Collection Model Serialization Restores Eager-Loaded Relations | low | test e pagine |  |
-| HTTP Client `Response::throw` and `throwIf` Signatures | very low | il tuo agente | a changed signature in an app's override: found when the class loads, fixed by your agent |
+| HTTP Client `Response::throw` and `throwIf` Signatures | very low | regola di Gradus (vendor-method-parameters) |  |
 | Default Password Reset Subject | very low | dati di Gradus (translation-keys) |  |
 | Queued Notifications and Missing Models | very low | test e pagine |  |
 | `JobAttempted` Event Exception Payload | low | controllo da rivedere | Laravel 13's JobAttempted has $exception (the exception or null) instead of $exceptionOccurred |
