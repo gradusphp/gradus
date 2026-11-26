@@ -70,7 +70,7 @@ export const copy = {
     faq: {
       title: 'Questions',
       items: [
-        ['Is it free?', 'Yes. The current version is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients, and each release under it becomes Apache 2.0 two years later.'],
+        ['Is it paid?', 'No. The current version is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients, and each release under it becomes Apache 2.0 two years later.'],
         ['Does my code leave my machine?', 'Gradus sends nothing on its own: no account, no upload, no telemetry. Package data comes from Packagist. A rule proposal leaves only if you read it and send it yourself. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
         ['Which AI agent do I need?', 'Claude Code, Codex, Gemini CLI or OpenCode, signed in with your plan or API key. The agent is optional: rules do the mechanical work, and where code needs changing Gradus stops and tells you exactly what failed.'],
         ['Does it touch my project or my database?', 'No. Your project is only read: Gradus works on a copy with its own database copy, a .env with mail, queues and external keys turned off, and a test user it creates. It never pushes and never deploys.'],
@@ -78,7 +78,6 @@ export const copy = {
         ['What does my machine need?', 'PHP 8.3+ and git, on macOS or Linux (on Windows, WSL 2 is the tested route). MySQL, MariaDB, PostgreSQL or SQLite for the app. The PHP versions the upgrade passes through can be installed by Gradus, after asking.'],
         ['Which versions does it support?', 'Laravel 8 to 13, and PHP 7.3 to 8.5. Each step lands on versions that still get security fixes, and the code works on both the PHP your servers run and the next one.'],
         ['What does it not do yet?', 'Gradus 0.1 is a public preview. It upgrades the PHP side, not npm, Mix or Vite. It compares GET pages, while forms, jobs and mails are checked by your tests. Windows native is in preview. Doctrine DBAL code and Livewire 2 → 3 need your agent or you. The documentation has the full list of known limits.'],
-        ['Will Gradus stay free?', 'The free version is the heart of Gradus, and it is meant to stay that way. For agencies and teams that look after many apps, a paid Enterprise edition is coming on top of it: a portfolio dashboard, branded and monthly client reports, alerts.'],
         ['I already upgraded with another tool.', 'Run gradus verify on that branch: the same tests, pages and removed-API checks, whoever made the change.'],
       ],
     },
@@ -210,7 +209,7 @@ export const copy = {
     faq: {
       title: 'Domande',
       items: [
-        ['È gratis?', 'Sì. La versione attuale è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti, e ogni release con questa licenza diventa Apache 2.0 dopo due anni.'],
+        ['È a pagamento?', 'No. La versione attuale è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti, e ogni release con questa licenza diventa Apache 2.0 dopo due anni.'],
         ['Il mio codice esce dal computer?', 'Gradus non invia niente da solo: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Una proposta di regola parte solo se la leggi e la invii tu. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
         ['Quale agente AI mi serve?', 'Claude Code, Codex, Gemini CLI o OpenCode, con il tuo piano o la tua chiave API. L\'agente è facoltativo: le regole fanno il lavoro meccanico e, dove il codice va cambiato, Gradus si ferma e ti dice esattamente cosa non va.'],
         ['Tocca il mio progetto o il mio database?', 'No. Il tuo progetto viene solo letto: Gradus lavora su una copia con la sua copia del database, un .env con mail, code e chiavi esterne spente, e un utente di test creato da lui. Non fa mai push e non fa mai deploy.'],
@@ -218,7 +217,6 @@ export const copy = {
         ['Cosa serve sul mio computer?', 'PHP 8.3+ e git, su macOS o Linux (su Windows la strada testata è WSL 2). MySQL, MariaDB, PostgreSQL o SQLite per l\'app. Le versioni di PHP attraversate dall\'upgrade può installarle Gradus, dopo averti chiesto il permesso.'],
         ['Quali versioni supporta?', 'Da Laravel 8 a 13, e da PHP 7.3 a 8.5. Ogni passo arriva su versioni che ricevono ancora correzioni di sicurezza, e il codice funziona sia sul PHP dei tuoi server sia sul successivo.'],
         ['Cosa non fa ancora?', 'Gradus 0.1 è un\'anteprima pubblica. Aggiorna la parte PHP, non npm, Mix o Vite. Confronta le pagine GET, mentre form, job ed email li controllano i tuoi test. Windows nativo è in anteprima. Per il codice su Doctrine DBAL e per Livewire 2 → 3 servono il tuo agente o il tuo intervento. La documentazione ha l\'elenco completo dei limiti noti.'],
-        ['Gradus resterà free?', 'La versione free è il cuore di Gradus, e l\'intenzione è che resti così. Per le agenzie e i team che seguono tante app arriverà, in aggiunta, un\'edizione Enterprise a pagamento: dashboard del portfolio, report con il tuo marchio e mensili per i clienti, avvisi.'],
         ['Ho già aggiornato con un altro strumento.', 'Lancia gradus verify su quel branch: gli stessi controlli su test, pagine e API rimosse, chiunque abbia fatto la modifica.'],
       ],
     },
