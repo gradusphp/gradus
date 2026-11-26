@@ -30,7 +30,7 @@ final class PackageNamespaceRule implements CodeRule
 
     public function title(): string
     {
-        return 'Package namespaces that moved with a new major (laravel-debugbar 4: Fruitcake\LaravelDebugbar)';
+        return 'Package namespaces and classes that moved with a new major (laravel-debugbar 4, laravel-dompdf 2: the same classes, new names)';
     }
 
     public function appliesTo(StepContext $step): bool

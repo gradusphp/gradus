@@ -149,17 +149,11 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
     $binaries = new PhpBinaries($shell);
     $startPhp = preg_match('/^--php=(\S+)$/', implode("\n", array_filter($upgradeArgs, static fn ($a) => str_starts_with($a, '--php='))), $m) ? $m[1] : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     $php = $binaries->for($startPhp);
-    // Gradus's own Composer, and the start PHP first on PATH: scripts that call a bare `php artisan` (Akaunting's)
-    // must not boot the app on whatever PHP the machine defaults to.
+    // Gradus's own Composer, run as Gradus runs it (Composer puts the start PHP first on PATH: scripts that call a
+    // bare `php artisan`, like Akaunting's, must not boot the app on whatever PHP the machine defaults to).
     $composer = \Gradus\Upgrade\ComposerBinary::resolve();
-    $env = ['PATH' => dirname($php) . PATH_SEPARATOR . (string) getenv('PATH'), 'COMPOSER_NO_INTERACTION' => '1'];
-    $composerRun = static function (array $args) use ($shell, $php, $composer, $path, $env): void {
-        $result = $shell->run([$php, $composer, ...$args], $path, 1800, $env);
-        if (!$result->ok()) {
-            throw new RuntimeException('composer ' . implode(' ', $args) . " failed:\n" . $result->tail());
-        }
-    };
     $placedLock = false;
+    $backPhp = null;
 
     try {
         $git(['checkout', '-q', '-f', $app['start'] ?? 'master']);
@@ -170,9 +164,11 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
             copy("{$root}/{$app['lock']}", "{$path}/composer.lock") ?: throw new RuntimeException("cannot copy {$app['lock']}");
             $placedLock = true;
         }
-        // Without scripts, then a fresh process: switching from another major's vendor/ breaks Composer's scripts.
-        $composerRun(['install', '-q', '--no-interaction', '--no-scripts']);
-        $composerRun(['dump-autoload', '-q', '--no-interaction']);
+        // As Gradus installs: without scripts, then a fresh process for them; plugins of an old lock allowed for the run.
+        $installed = (new \Gradus\Upgrade\Composer($path, $shell, $composer))->install($php);
+        if (!$installed->ok()) {
+            throw new RuntimeException("composer install failed:\n" . $installed->tail());
+        }
 
         $run = new Process([PHP_BINARY, $tool, 'upgrade', $path, '-n', '-v', '--branch=' . BRANCH, ...$upgradeArgs], dirname($path), null, null, null);
         $run->run();
@@ -180,16 +176,7 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         $output = $run->getOutput() . $run->getErrorOutput();
         $verdict = judge($expect, $run->isSuccessful(), $output);
     } finally {
-        // A stopped run keeps its test user for --resume; the suite does not resume, so it goes.
-        // The run may have stopped on a version the start PHP cannot run: try the newest PHP too.
-        foreach (array_unique([$php, PHP_BINARY]) as $removeWith) {
-            if (TestUser::load($path) !== null && !$keep) {
-                $shell->run([PHP_BINARY, $tool, 'test-user:remove', $path, "--php-binary={$removeWith}", '-n'], dirname($path));
-            }
-        }
-        if (TestUser::load($path) !== null && !$keep) {
-            fwrite(STDERR, "{$name}: the test user could not be removed: run test-user:remove on {$path}\n");
-        }
+        $testUser = $keep ? null : TestUser::load($path);
         @unlink("{$path}/.gradus/upgrade-state.json");
         if (!$keep) {
             if ($placedLock && $git(['ls-files', 'composer.lock']) === '') {
@@ -201,9 +188,26 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
                 $git(['clean', '-q', '-f', '--', 'composer.lock'], false);
             }
             if ($git(['ls-files', 'composer.lock']) !== '') {
-                // The copy's own vendor/ again, on its start PHP (as it was set up), not the PHP running this suite.
-                $shell->run([$php, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path, 1800, $env);
-                $shell->run([$php, $composer, 'dump-autoload', '-q', '--no-interaction'], $path, 1800, $env);
+                // The copy's own vendor/ again, on its start PHP (as it was set up). The branch it goes back to can be
+                // an upgraded one (an earlier run with the agent) that needs a newer PHP: then the newest.
+                foreach (array_unique([$php, PHP_BINARY]) as $restoreWith) {
+                    if ((new \Gradus\Upgrade\Composer($path, $shell, $composer))->install($restoreWith)->ok()) {
+                        $backPhp = $restoreWith;
+                        break;
+                    }
+                }
+            }
+        }
+        // A stopped run keeps its test user for --resume; the suite does not resume, so it goes. Only now: the app
+        // is back on its start version and PHP, where it boots (a run stopped halfway often leaves it unable to).
+        if ($testUser !== null) {
+            foreach (array_unique([$backPhp ?? $php, $php, PHP_BINARY]) as $removeWith) {
+                if (TestUser::load($path) !== null) {
+                    $shell->run([PHP_BINARY, $tool, 'test-user:remove', $path, "--php-binary={$removeWith}", '-n'], dirname($path));
+                }
+            }
+            if (TestUser::load($path) !== null) {
+                fwrite(STDERR, "{$name}: the test user could not be removed: run test-user:remove on {$path}\n");
             }
         }
     }
