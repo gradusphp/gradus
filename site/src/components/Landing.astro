@@ -13,6 +13,9 @@ interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = copy[lang];
 const base = lang === 'en' ? '' : `/${lang}`;
+const f = t.enterprise.form;
+// The order of t.enterprise.items; functions/api/waitlist.ts accepts these values only.
+const featureIds = ['dashboard', 'branded-reports', 'maintenance-report', 'alerts', 'bulk-audits', 'agent-costs'];
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
 const github = 'https://github.com/gradusphp/gradus';
 ---
@@ -204,11 +207,36 @@ const github = 'https://github.com/gradusphp/gradus';
       <dl>
         {t.enterprise.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
       </dl>
-      <div class="waitlist">
-        <a class="join" href={`mailto:${t.enterprise.email}?subject=${encodeURIComponent(t.enterprise.waitlistSubject)}&body=${encodeURIComponent(t.enterprise.waitlistBody)}`}>{t.enterprise.waitlist}</a>
-        <p>{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
-        <p class="note">{t.enterprise.privacy} <a href={t.enterprise.privacyHref}>{t.enterprise.privacyLink}</a></p>
-      </div>
+      <form class="waitlist" method="post" action="/api/waitlist" aria-labelledby="waitlist-title" data-sending={f.sending} data-sent={f.sent} data-invalid={f.invalid} data-unavailable={f.unavailable}>
+        <h3 id="waitlist-title">{f.title}</h3>
+        <input type="hidden" name="lang" value={lang} />
+        <div class="trap" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <label class="field">{f.email} <input type="email" name="email" required autocomplete="email" maxlength="254" /></label>
+        <p class="hint">{f.optional}</p>
+        <div class="pair">
+          <label class="field">{f.apps}
+            <select name="apps"><option value="">{f.choose}</option>{f.appsOptions.map(([v, l]) => <option value={v}>{l}</option>)}</select>
+          </label>
+          <label class="field">{f.team}
+            <select name="team"><option value="">{f.choose}</option>{f.teamOptions.map(([v, l]) => <option value={v}>{l}</option>)}</select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>{f.features}</legend>
+          {t.enterprise.items.map(([term], i) => <label class="check"><input type="checkbox" name="features" value={featureIds[i]} /> {term}</label>)}
+        </fieldset>
+        <label class="field">{f.missing} <textarea name="missing" rows="2" maxlength="1000"></textarea></label>
+        <label class="check consent"><input type="checkbox" name="consent" value="yes" required /> <span>{f.consent} <a href={t.enterprise.privacyHref}>{t.enterprise.privacyLink}</a></span></label>
+        <button type="submit" class="join">{f.submit}</button>
+        <p class="status" role="status" aria-live="polite"></p>
+        <div class="fallback" hidden>
+          <code>{t.enterprise.email}</code>
+          <button type="button" class="copy" data-copy={t.enterprise.email} data-done={f.copied}>{f.copy}</button>
+          <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${t.enterprise.email}&su=${encodeURIComponent(f.mailSubject)}&body=${encodeURIComponent(f.mailBody)}`} target="_blank" rel="noopener">{f.gmail}</a>
+        </div>
+      </form>
+      <p class="other">{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
+      <p class="note">{t.enterprise.privacy}</p>
     </section>
     <section class="faq wrap" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.faq.title}</h2>
@@ -314,6 +342,28 @@ const github = 'https://github.com/gradusphp/gradus';
     });
     if (/Win/.test(navigator.platform) && tabs[1]) select(tabs[1]);
 
+    // The waitlist: posted in place; if the function cannot be reached (not set up yet, offline), the address to
+    // write to instead. Without JavaScript the form posts normally.
+    for (const form of document.querySelectorAll<HTMLFormElement>('form.waitlist')) {
+      const status = form.querySelector<HTMLElement>('.status')!;
+      const fallback = form.querySelector<HTMLElement>('.fallback')!;
+      const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        status.textContent = form.dataset.sending ?? '';
+        fallback.hidden = true;
+        let result = 'unavailable';
+        try {
+          const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } });
+          result = ((await response.json()) as { result?: string }).result ?? 'unavailable';
+        } catch {}
+        status.textContent = form.dataset[result] ?? form.dataset.unavailable ?? '';
+        fallback.hidden = result !== 'unavailable';
+        button.disabled = result === 'sent';
+        if (result === 'sent') form.reset();
+      });
+    }
     for (const b of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
       b.addEventListener('click', async () => {
         try {
@@ -531,12 +581,30 @@ const github = 'https://github.com/gradusphp/gradus';
   .enterprise dd { margin: 0.5rem 0 0; }
   .enterprise .considering { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 2rem 0 0; }
   .enterprise .considering + dl { margin-top: 1rem; }
-  .waitlist { margin: 2.5rem 0 0; max-width: 70ch; }
-  .waitlist .join { display: inline-block; font-weight: 800; font-size: 1.05rem; color: #0d2600; background: #a6ff3c; text-decoration: none; padding: 0.75rem 1.4rem; border-radius: 999px; }
+  .waitlist { margin: 2.5rem 0 0; max-width: 44rem; border-top: 4px solid #a6ff3c; padding-top: 1.25rem; display: grid; gap: 1rem; }
+  .waitlist h3 { margin: 0; font-size: 1.25rem; }
+  .waitlist .field { display: grid; gap: 0.35rem; font-weight: 600; }
+  .waitlist input[type=email], .waitlist select, .waitlist textarea { font: inherit; font-weight: 400; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.75rem; }
+  .waitlist select option { color: #111; }
+  .waitlist :is(input, select, textarea):focus-visible { outline: 2px solid #a6ff3c; outline-offset: 1px; }
+  .waitlist .hint { margin: 0.25rem 0 -0.25rem; color: var(--muted); font-size: 0.9rem; }
+  .waitlist .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .waitlist fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 1rem; }
+  .waitlist legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
+  .waitlist .check { display: flex; gap: 0.5rem; align-items: baseline; }
+  .waitlist .check input { accent-color: #a6ff3c; }
+  .waitlist .consent { font-size: 0.95rem; }
+  .waitlist .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .waitlist .join { justify-self: start; font: inherit; font-weight: 800; font-size: 1.05rem; color: #0d2600; background: #a6ff3c; border: 0; cursor: pointer; padding: 0.75rem 1.4rem; border-radius: 999px; }
   .waitlist .join:hover { background: #bfff6e; }
   .waitlist .join:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-  .waitlist p { margin: 1rem 0 0; }
-  .waitlist .note { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
+  .waitlist .join:disabled { opacity: 0.6; cursor: wait; }
+  .waitlist .status { margin: 0; font-weight: 600; min-height: 1.5em; }
+  .waitlist .fallback { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .waitlist .fallback[hidden] { display: none; }
+  .enterprise .other { margin: 1.5rem 0 0; max-width: 70ch; }
+  .enterprise .note { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 0; max-width: 70ch; }
+  @media (max-width: 36rem) { .waitlist .pair, .waitlist fieldset { grid-template-columns: 1fr; } }
   @media (max-width: 60rem) { .enterprise dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 36rem) { .enterprise dl { grid-template-columns: 1fr; } }
 

@@ -8,7 +8,7 @@ next: false
 _Ultimo aggiornamento: 26 novembre 2026_
 
 Gradus è fatto per tenere il tuo codice e i dati dei tuoi clienti sul tuo computer. Questa pagina riguarda il
-software, questo sito e i messaggi che ci invii.
+software, questo sito, la lista d'attesa di Enterprise e i messaggi che ci invii.
 
 ## Chi è il titolare
 
@@ -44,19 +44,28 @@ Il sito è servito da Cloudflare. Per consegnare le pagine e proteggerle dagli a
 tecnici come il tuo indirizzo IP e il tipo di browser, secondo la
 [sua informativa privacy](https://www.cloudflare.com/privacypolicy/). Non usiamo quei dati per identificarti.
 
-## Messaggi e lista d'attesa di Enterprise
+## La lista d'attesa di Enterprise
 
-Quando scrivi a info@getgradus.dev, anche per entrare nella lista d'attesa di Gradus Enterprise, riceviamo il tuo
-indirizzo email, il tuo nome se lo indichi e ciò che scrivi.
+Il modulo della lista d'attesa nella pagina principale chiede il tuo indirizzo email e, se vuoi, quante app segui,
+quante persone siete in squadra, quali funzioni previste useresti e cosa manca.
 
-- **Perché**: per risponderti e, per la lista d'attesa, per avvisarti quando Gradus Enterprise sarà pronta. Le tue
-  risposte sulla squadra e sulle funzioni che useresti aiutano a decidere cosa costruire.
-- **Base giuridica**: la tua richiesta (art. 6(1)(b) GDPR) e, per la lista d'attesa, il tuo consenso (art. 6(1)(a)),
-  che puoi revocare in qualsiasi momento.
-- **Per quanto tempo**: il tempo necessario a risponderti; gli indirizzi della lista d'attesa fino all'uscita di
-  Enterprise e al relativo avviso, o fino a quando ci chiedi di cancellarli, se succede prima.
-- **Chi altro**: solo il fornitore che ospita la nostra casella di posta, come responsabile del trattamento. Non
-  vendiamo né condividiamo i tuoi dati, e non ti iscriviamo a newsletter che non hai chiesto.
+- **Dove vanno**: il modulo viene inviato a un nostro indirizzo su getgradus.dev (una funzione di Cloudflare), che lo
+  passa a **Brevo** (Sendinblue SAS, Francia), nostro responsabile del trattamento per la lista d'attesa. Brevo
+  conserva i dati nell'UE e invia le email. Su questo sito non gira nessuno script di Brevo o di altri.
+- **Doppia conferma**: vieni aggiunto solo dopo aver cliccato il link nell'email di conferma.
+- **Perché**: per avvisarti quando Gradus Enterprise sarà pronta. Le tue risposte aiutano a decidere cosa costruire.
+- **Base giuridica**: il tuo consenso (art. 6(1)(a) GDPR), dato con la casella e confermato via email. Puoi revocarlo
+  in qualsiasi momento con il link presente in ogni email, oppure scrivendoci.
+- **Per quanto tempo**: fino all'uscita di Enterprise e al relativo avviso, o fino a quando esci dalla lista, se
+  succede prima; poi i dati vengono cancellati.
+
+## Messaggi
+
+Quando scrivi a info@getgradus.dev, riceviamo il tuo indirizzo email, il tuo nome se lo indichi e ciò che scrivi, e
+li usiamo solo per risponderti (art. 6(1)(b) GDPR), per il tempo necessario. Li vede solo il fornitore che ospita la
+nostra casella di posta, come responsabile del trattamento.
+
+Non vendiamo né condividiamo i tuoi dati, e non ti iscriviamo a newsletter che non hai chiesto.
 
 ## I tuoi diritti
 

@@ -8,7 +8,7 @@ next: false
 _Last updated: 26 November 2026_
 
 Gradus is built to keep your code and your clients' data on your machine. This page covers the software, this website,
-and the messages you send us.
+the Enterprise waitlist and the messages you send us.
 
 ## Who is responsible
 
@@ -43,19 +43,28 @@ The site is served by Cloudflare. To deliver pages and protect them from attacks
 such as your IP address and browser type, under
 [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). We do not use that data to identify you.
 
-## Messages and the Enterprise waitlist
+## The Enterprise waitlist
 
-When you write to info@getgradus.dev, including to join the Gradus Enterprise waitlist, we receive your email
-address, your name if you include it, and what you write.
+The waitlist form on the home page asks for your email address and, if you want, how many apps you look after, how
+many people are in your team, which planned features you would use and what is missing.
 
-- **Why**: to answer you, and, for the waitlist, to tell you when Gradus Enterprise is ready. Your answers about
-  your team and the features you would use help decide what to build.
-- **Legal basis**: your request (art. 6(1)(b) GDPR) and, for the waitlist, your consent (art. 6(1)(a)), which you can
-  withdraw at any time.
-- **How long**: as long as needed to answer you; waitlist addresses until Enterprise is released and you have been
-  told, or until you ask us to remove them, whichever comes first.
-- **Who else**: only the provider that hosts our mailbox, as our processor. We never sell or share your data, and
-  never add you to a newsletter you did not ask for.
+- **Where it goes**: the form is sent to our own address on getgradus.dev (a Cloudflare function), which passes it
+  to **Brevo** (Sendinblue SAS, France), our processor for the waitlist. Brevo stores the data in the EU and sends the
+  emails. No script from Brevo or anyone else runs on this site.
+- **Double opt-in**: you are added only after you click the link in the confirmation email.
+- **Why**: to tell you when Gradus Enterprise is ready. Your answers help decide what to build.
+- **Legal basis**: your consent (art. 6(1)(a) GDPR), given with the checkbox and confirmed by email. You can withdraw
+  it at any time with the link in every email, or by writing to us.
+- **How long**: until Enterprise is released and you have been told, or until you leave the list, whichever comes
+  first; then your data is deleted.
+
+## Messages
+
+When you write to info@getgradus.dev, we receive your email address, your name if you include it, and what you
+write, and use them only to answer you (art. 6(1)(b) GDPR), for as long as that takes. Only the provider that hosts
+our mailbox sees them, as our processor.
+
+We never sell or share your data, and never add you to a newsletter you did not ask for.
 
 ## Your rights
 
