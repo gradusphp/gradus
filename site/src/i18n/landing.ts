@@ -79,6 +79,7 @@ export const copy = {
         ['Which versions does it support?', 'Laravel 8 to 13, and PHP 7.3 to 8.5. Each step lands on versions that still get security fixes, and the code works on both the PHP your servers run and the next one.'],
         ['What does it not do yet?', 'Gradus 0.1 is a public preview. It upgrades the PHP side, not npm, Mix or Vite. It compares GET pages, while forms, jobs and mails are checked by your tests. Windows native is in preview. Doctrine DBAL code and Livewire 2 → 3 need your agent or you. The documentation has the full list of known limits.'],
         ['I already upgraded with another tool.', 'Run gradus verify on that branch: the same tests, pages and removed-API checks, whoever made the change.'],
+        ['How can I support Gradus?', 'Use it on a real app and send the rules your agent finds: that helps the most. If Gradus saved you a weekend, you can buy me a pizza on Ko-fi, or support it every month with GitHub Sponsors. The links are at the bottom of this page.'],
       ],
     },
     proof: {
@@ -182,6 +183,8 @@ export const copy = {
       commands: 'Commands',
       security: 'Security',
       privacy: 'Privacy',
+      pizza: 'Buy me a pizza',
+      sponsor: 'Sponsor',
     },
     copyLabel: 'Copy',
     copied: 'Copied',
@@ -247,6 +250,7 @@ export const copy = {
         ['Quali versioni supporta?', 'Da Laravel 8 a 13, e da PHP 7.3 a 8.5. Ogni passo arriva su versioni che ricevono ancora correzioni di sicurezza, e il codice funziona sia sul PHP dei tuoi server sia sul successivo.'],
         ['Cosa non fa ancora?', 'Gradus 0.1 è un\'anteprima pubblica. Aggiorna la parte PHP, non npm, Mix o Vite. Confronta le pagine GET, mentre form, job ed email li controllano i tuoi test. Windows nativo è in anteprima. Per il codice su Doctrine DBAL e per Livewire 2 → 3 servono il tuo agente o il tuo intervento. La documentazione ha l\'elenco completo dei limiti noti.'],
         ['Ho già aggiornato con un altro strumento.', 'Lancia gradus verify su quel branch: gli stessi controlli su test, pagine e API rimosse, chiunque abbia fatto la modifica.'],
+        ['Come posso sostenere Gradus?', 'Usalo su un\'app vera e invia le regole che trova il tuo agente: è l\'aiuto più grande. Se Gradus ti ha risparmiato un weekend, puoi offrirmi una pizza su Ko-fi, o sostenerlo ogni mese con GitHub Sponsors. I link sono in fondo alla pagina.'],
       ],
     },
     proof: {
@@ -350,6 +354,8 @@ export const copy = {
       commands: 'Comandi',
       security: 'Sicurezza',
       privacy: 'Privacy',
+      pizza: 'Offrimi una pizza',
+      sponsor: 'Sostieni Gradus',
     },
     copyLabel: 'Copia',
     copied: 'Copiato',
