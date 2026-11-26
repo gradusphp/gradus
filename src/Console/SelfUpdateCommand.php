@@ -17,7 +17,7 @@ use Symfony\Component\Process\Process;
  * Updates Gradus itself (the .phar on the PATH) to the latest release, or to a named one, and rolls back. Named
  * self-update because `upgrade` upgrades apps.
  */
-#[AsCommand(name: 'self-update', description: 'Update Gradus itself to the latest release (or --to a given one), checking its SHA-256; --rollback goes back', aliases: ['selfupdate'])]
+#[AsCommand(name: 'self-update', description: 'Update Gradus itself to the latest release (or --to a given one), checking its SHA-256 and signature; --rollback goes back', aliases: ['selfupdate'])]
 final class SelfUpdateCommand extends Command
 {
     protected function configure(): void
