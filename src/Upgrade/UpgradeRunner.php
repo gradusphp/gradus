@@ -594,7 +594,16 @@ final class UpgradeRunner
                 $attempts++;
                 [$focus, $problem, $files] = $this->focusedProblem($e, $now, $triedWithoutProgress);
                 $lastCause = $focus;
-                foreach (array_slice(explode("\n", $focus ?? $e->getMessage()), 0, 3) as $line) {
+                $shown = array_slice(explode("\n", $focus ?? $e->getMessage()), 0, 3);
+                // A cause is the first line of the error, which can be a bare heading ("Unable to find JSON:"): where
+                // it shows up says what it is about.
+                foreach ($focus !== null ? ($now?->causes() ?? []) : [] as $cause) {
+                    if ($cause['cause'] === $focus && $cause['items'] !== []) {
+                        $shown[count($shown) - 1] .= ' (' . (count($cause['items']) > 1 ? count($cause['items']) . ' problems, first: ' : 'in ') . mb_strimwidth((string) $cause['items'][0], 0, 90, '…') . ')';
+                        break;
+                    }
+                }
+                foreach ($shown as $line) {
                     $this->io->writeln("  {$line}");
                 }
                 $this->io->writeln("<comment>{$step->label()} broke something</comment>: asking {$this->fixer->label()} to fix " . ($focus !== null ? 'one cause' : 'it') . " (attempt {$attempts}/{$this->options->agentAttempts})…");

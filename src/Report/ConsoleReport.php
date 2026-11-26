@@ -7,7 +7,9 @@ namespace Gradus\Report;
 use Gradus\Audit\AuditResult;
 use Gradus\Audit\PackageVerdict;
 use Gradus\Audit\RiskAssessment;
+use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Console\Terminal;
 
 final class ConsoleReport
 {
@@ -18,6 +20,36 @@ final class ConsoleReport
         PackageVerdict::BUMP => '<fg=yellow>new major</>',
         PackageVerdict::OK => '<fg=green>ok</>',
     ];
+
+    /**
+     * A table that fits the terminal: the column of long text ($wrap) wraps inside its cell instead of making every
+     * line longer than the window (which the terminal then breaks anywhere).
+     *
+     * @param list<string> $headers
+     * @param list<list<mixed>> $rows
+     */
+    private static function table(SymfonyStyle $io, array $headers, array $rows, int $wrap): void
+    {
+        $table = $io->createTable()->setHeaders($headers)->setRows($rows);
+        $others = 0;
+        foreach (array_keys($headers) as $column) {
+            if ($column === $wrap) {
+                continue;
+            }
+            $widest = 0;
+            foreach ([$headers, ...$rows] as $row) {
+                $widest = max($widest, Helper::width(Helper::removeDecoration($io->getFormatter(), (string) ($row[$column] ?? ''))));
+            }
+            $others += $widest;
+        }
+        // Each column takes one space of padding on either side, plus the separators between columns.
+        $room = (new Terminal())->getWidth() - $others - 3 * count($headers) - 1;
+        if ($room >= 24) {
+            $table->setColumnMaxWidth($wrap, $room);
+        }
+        $table->render();
+        $io->newLine();
+    }
 
     public function render(AuditResult $audit, SymfonyStyle $io): void
     {
@@ -47,7 +79,7 @@ final class ConsoleReport
             foreach ($audit->steps as $i => $step) {
                 $rows[] = [$i + 1, $step->label(), $step->reason];
             }
-            $io->table(['#', 'Step', 'Why'], $rows);
+            self::table($io, ['#', 'Step', 'Why'], $rows, 2);
         }
 
         $io->section("Packages vs Laravel {$audit->targetLaravel} / PHP {$audit->targetPhp}");
@@ -63,7 +95,7 @@ final class ConsoleReport
                 $verdict->note,
             ];
         }
-        $io->table(['Package', 'Installed', 'Compatible', 'Status', 'Note'], $rows);
+        self::table($io, ['Package', 'Installed', 'Compatible', 'Status', 'Note'], $rows, 4);
 
         if ($audit->security !== null) {
             $io->section('Known vulnerabilities (installed versions)');
