@@ -41,6 +41,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **Contracts**: methods Laravel 9, 11 and 13 added to its interfaces are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`.
 - **Framework strings** reworded by a major keep the app's translation.
 - **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads.
+- **Flysystem 3** (Laravel 9): `getMimetype()`, `getTimestamp()` and `getSize()` on a Storage disk become `mimeType()`, `lastModified()` and `size()`, and `Util::normalizePath()` becomes `WhitespacePathNormalizer`. **Laravel 10**: translation loaders extending `FileLoader` call `loadPaths()`. **Packages and tests**: laravel-dompdf's `Facade` becomes `Facade\Pdf`, and test selectors like `[checked=checked]` become `[checked]` for DomCrawler's HTML5 parser. These rules were first proposed by an agent, during an upgrade of BookStack.
 - **Parameters** that libraries add to a method the app overrides (`createTestResponse($response, $request)` in Laravel 11, `validated($key, $default)`, `touch($attribute)`…) are added to the override, optional: its code ignores them, as before, and every existing call keeps working.
 - **Packages** renamed or abandoned are replaced by their successor; Composer plugins the lock uses are allowed.
 - **Livewire 2 → 3**: instructions to your agent, and a check that no removed API is left.

@@ -47,6 +47,9 @@ use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
 use Gradus\Upgrade\Rule\VendorMethodParametersRule;
+use Gradus\Upgrade\Rule\FlysystemThreeRule;
+use Gradus\Upgrade\Rule\TranslationLoadPathsRule;
+use Gradus\Upgrade\Rule\DomCrawlerBooleanAttributesRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -1094,7 +1097,8 @@ final class UpgradeRunner
         return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
-            new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
+            new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void

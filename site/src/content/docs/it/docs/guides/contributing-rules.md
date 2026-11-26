@@ -19,6 +19,8 @@ Una correzione è una regola quando **servirebbe a qualunque app sulle stesse ve
 
 Non è una regola una correzione che ha senso solo per la tua app: la tua logica, l'API di un tuo pacchetto, i tuoi dati di test.
 
+Un esempio: un solo upgrade di BookStack da Laravel 8 a 13 ha prodotto 11 proposte. Cinque sono diventate regole: i metodi rinominati dei dischi di Flysystem 3, `Util::normalizePath()`, il `loadPaths()` del loader delle traduzioni, la facade spostata di laravel-dompdf e i selettori dei test di DomCrawler. Le altre sono rimaste all'agente. Alcune dipendevano da come è fatta BookStack, come le sue estensioni CommonMark o il suo handler Whoops. Altre non potevano mantenere identico il comportamento in ogni app: `Schema::hasIndex()` aggiunge il prefisso delle tabelle, mentre Doctrine no.
+
 Una regola deve anche **lasciare il comportamento dell'app uguale**. È questo che permette a Gradus di applicarla senza chiedere.
 
 ## Come funziona

@@ -36,8 +36,8 @@
         "same": "Users keep reading their language, not the new English text."
     },
     "package-namespaces": {
-        "when": "When a package's new major moves its namespace (laravel-debugbar 4)",
-        "change": "References to the old namespace follow, in code and in strings (data/rector.json).",
+        "when": "When a package's new major moves its namespace or a class (laravel-debugbar 4, laravel-dompdf 2)",
+        "change": "References to the old namespace or class follow, in code and in strings (data/rector.json); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
         "same": "The same classes, under their new names."
     },
     "passport12-migrations": {
@@ -59,6 +59,11 @@
         "when": "PHPUnit 12",
         "change": "@dataProvider, @test, @group and other doc-comment annotations become attributes, without duplicating those already there.",
         "same": "PHPUnit 12 ignores annotations without a warning; attributes keep every test and data set running (they work since PHPUnit 10)."
+    },
+    "dom-crawler-boolean-attributes": {
+        "when": "symfony/dom-crawler 6 or later (HTML5 parsing)",
+        "change": "Test selectors such as [checked=checked] or [selected=\"selected\"] become [checked], [selected]. Only tests change.",
+        "same": "The pages are the same: the HTML5 parser gives a bare boolean attribute the value \"\" where libxml gave its name, so the selector now checks that the attribute is there, as a browser does."
     },
     "vendor-return-types": {
         "when": "Every step",
@@ -89,6 +94,16 @@
         "when": "Laravel 9",
         "change": "A pgsql connection's `schema` option in config/database.php becomes `search_path`.",
         "same": "The same search path; under the old name Laravel 9 ignores it and queries the public schema."
+    },
+    "laravel9-flysystem3": {
+        "when": "Laravel 9 (Flysystem 3)",
+        "change": "getMimetype(), getTimestamp() and getSize() on a Storage disk become mimeType(), lastModified() and size(); League\\Flysystem\\Util::normalizePath() becomes WhitespacePathNormalizer::normalizePath().",
+        "same": "In Laravel 8 mimeType(), lastModified() and size() only called the Flysystem 1 methods, and they return the same in Laravel 9. WhitespacePathNormalizer is Util's code moved; a call that catches LogicException (the old exception for a path above the root) is listed instead."
+    },
+    "laravel10-translation-load-paths": {
+        "when": "Laravel 10",
+        "change": "In app loaders extending the translation FileLoader, $this->loadPath($x, …) becomes $this->loadPaths([$x], …) and $this->path becomes $this->paths.",
+        "same": "For one path, loadPaths() reads the same {path}/{locale}/{group}.php file and returns the same array; the loader keeps the path it was built with."
     },
     "laravel10-use-public-path": {
         "when": "Laravel 10",

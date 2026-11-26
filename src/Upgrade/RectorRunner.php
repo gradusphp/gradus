@@ -55,7 +55,7 @@ final class RectorRunner
     {
         $major = static fn (?string $v) => $v !== null && preg_match('/^v?(\d+)\./', $v, $m) ? (int) $m[1] : null;
 
-        return array_values(array_filter($this->data['packages'] ?? [], static fn (array $r) => $r['auto'] === $auto && !isset($r['rename_namespace'])
+        return array_values(array_filter($this->data['packages'] ?? [], static fn (array $r) => $r['auto'] === $auto && !isset($r['rename_namespace']) && !isset($r['rename_class'])
             && ($b = $major($before[$r['package']] ?? null)) !== null && ($a = $major($after[$r['package']] ?? null)) !== null
             && $b < $r['major'] && $a >= $r['major']));
     }

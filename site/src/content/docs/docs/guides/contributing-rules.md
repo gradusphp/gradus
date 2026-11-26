@@ -19,6 +19,8 @@ A fix is a rule when **any app on the same versions would need it**, not just yo
 
 A fix that only makes sense for your app is not a rule: your own business logic, your own package's API, your test data.
 
+An example: one upgrade of BookStack from Laravel 8 to 13 produced 11 proposals. Five became rules: Flysystem 3's renamed disk methods, `Util::normalizePath()`, the translation loader's `loadPaths()`, laravel-dompdf's moved facade, and the DomCrawler test selectors. The others stayed with the agent. Some depended on how BookStack itself is built, such as its CommonMark extensions or its Whoops handler. Others could not keep the behavior identical in every app: `Schema::hasIndex()` adds the table prefix, where Doctrine did not.
+
 A rule must also **keep the app's behavior the same**. That is what lets Gradus apply it without asking.
 
 ## How it works
