@@ -16,7 +16,7 @@
 $ErrorActionPreference = 'Stop'
 
 # The public keys that sign releases (data/release-keys.json; bin/release-key generate keeps this line in sync).
-$ReleaseKeys = '{}'
+$ReleaseKeys = '{"52f372068419404a":"QpVLGG3jIZuThBo8VBsldLBRUzNkZeW/KyKYwX83qFw=","2607f7c1c6f5b192":"bFNFsqJdbom8oKaFjHtXLD2isA0tS+OFjHPhwQY6+LQ="}'
 
 $Repo = if ($env:GRADUS_REPO) { $env:GRADUS_REPO } else { 'gradusphp/gradus' }
 $Version = if ($env:GRADUS_VERSION) { $env:GRADUS_VERSION } else { 'latest' }

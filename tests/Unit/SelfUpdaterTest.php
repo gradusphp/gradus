@@ -50,7 +50,8 @@ final class SelfUpdaterTest extends TestCase
     {
         $phar = 'new phar bytes';
         $http = new MockHttpClient([new MockResponse($phar), new MockResponse(hash('sha256', $phar) . "  gradus.phar\n")]);
-        $file = (new SelfUpdater('acme/gradus', null, $http))->download('0.2.0', "{$this->dir}/gradus");
+        // The checksum alone (no release keys): signatures are covered by ReleaseSignatureTest.
+        $file = (new SelfUpdater('acme/gradus', null, $http, []))->download('0.2.0', "{$this->dir}/gradus");
 
         self::assertSame($phar, file_get_contents($file));
         self::assertSame($this->dir, dirname($file));
@@ -60,7 +61,7 @@ final class SelfUpdaterTest extends TestCase
     {
         $http = new MockHttpClient([new MockResponse('tampered'), new MockResponse(hash('sha256', 'original') . "  gradus.phar\n")]);
         try {
-            (new SelfUpdater('acme/gradus', null, $http))->download('0.2.0', "{$this->dir}/gradus");
+            (new SelfUpdater('acme/gradus', null, $http, []))->download('0.2.0', "{$this->dir}/gradus");
             self::fail('A mismatching download must be rejected.');
         } catch (\RuntimeException $e) {
             self::assertStringContainsString('SHA-256', $e->getMessage());

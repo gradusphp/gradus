@@ -21,7 +21,7 @@
 set -eu
 
 # The public keys that sign releases (data/release-keys.json; bin/release-key generate keeps this line in sync).
-RELEASE_KEYS='{}'
+RELEASE_KEYS='{"52f372068419404a":"QpVLGG3jIZuThBo8VBsldLBRUzNkZeW/KyKYwX83qFw=","2607f7c1c6f5b192":"bFNFsqJdbom8oKaFjHtXLD2isA0tS+OFjHPhwQY6+LQ="}'
 
 REPO="${GRADUS_REPO:-gradusphp/gradus}"
 VERSION="${GRADUS_VERSION:-latest}"

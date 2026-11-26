@@ -353,7 +353,7 @@ The full list, and what Gradus has been tested on: [Known limits](https://getgra
 
 Rule proposals, bug reports, documentation and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests are accepted under the [Contributor License Agreement](CLA.md). Report a vulnerability privately, never in a public issue: [SECURITY.md](SECURITY.md) (GitHub's private reporting, or security@getgradus.dev). Changes by version: [CHANGELOG.md](CHANGELOG.md).
 
-If Gradus saved you a weekend, you can [buy me a pizza](https://ko-fi.com/gradusphp) or support it every month with [GitHub Sponsors](https://github.com/sponsors/gradusphp).
+If Gradus saved you a weekend, you can [buy me a pizza](https://ko-fi.com/nicpaolas) or support it every month with [GitHub Sponsors](https://github.com/sponsors/gradusphp).
 
 ## License
 
