@@ -201,8 +201,9 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
                 $git(['clean', '-q', '-f', '--', 'composer.lock'], false);
             }
             if ($git(['ls-files', 'composer.lock']) !== '') {
-                $shell->run([PHP_BINARY, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path);
-                $shell->run([PHP_BINARY, $composer, 'dump-autoload', '-q', '--no-interaction'], $path);
+                // The copy's own vendor/ again, on its start PHP (as it was set up), not the PHP running this suite.
+                $shell->run([$php, $composer, 'install', '-q', '--no-interaction', '--no-scripts'], $path, 1800, $env);
+                $shell->run([$php, $composer, 'dump-autoload', '-q', '--no-interaction'], $path, 1800, $env);
             }
         }
     }
