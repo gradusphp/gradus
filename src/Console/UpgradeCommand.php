@@ -46,7 +46,7 @@ final class UpgradeCommand extends Command
             ->addOption('skip-tests', null, InputOption::VALUE_NONE, 'Do not run the app\'s test suite (the baseline still verifies each step)')
             ->addOption('test-db-is-disposable', null, InputOption::VALUE_NONE, 'Allow tests that wipe the database (RefreshDatabase) to run against the database in .env')
             ->addOption('keep-test-user', null, InputOption::VALUE_NONE, 'Keep Gradus\'s test user after a successful upgrade (default: removed)')
-            ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified')
+            ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'Recommended: your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified')
             ->addOption('agent-attempts', null, InputOption::VALUE_REQUIRED, 'Agent attempts per step at most', '10')
             ->addOption('agent-patience', null, InputOption::VALUE_REQUIRED, 'Agent attempts in a row without progress (fewer problems, none new) before stopping', '2')
             ->addOption('agent-timeout', null, InputOption::VALUE_REQUIRED, 'Seconds per agent attempt', '1800')

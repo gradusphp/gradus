@@ -54,7 +54,7 @@ gradus init ~/code/myapp --copy-database --php=8.1   # --php: the PHP version pr
 gradus audit ~/code/myapp-upgrade --php=8.1
 
 # 3. Upgrade on a new branch, one commit per change, verified after every step
-gradus upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent is optional
+gradus upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude   # --agent: optional, recommended
 
 # 4. Paused for a decision, or stopped? Answer, or fix what it reports, then
 gradus upgrade ~/code/myapp-upgrade --resume [--decide=<id>=<option>]
@@ -151,6 +151,8 @@ Some package majors need code changes no version bump can make, such as Livewire
 ```bash
 gradus upgrade /path/to/copy --php=8.1 --agent=claude      # or codex, gemini, opencode
 ```
+
+**Recommended.** Rules handle what is the same in every app; your agent fixes what is specific to yours, and most real apps have something. Without it, Gradus stops there and tells you what to fix.
 
 With `--agent`, what rules cannot do goes to your own agent, through its official CLI, on your plan or API key:
 

@@ -13,7 +13,7 @@ A first run on one of your apps, from nothing to a branch you can review. Plan a
 | **The app's database server, locally** (MySQL/MariaDB, PostgreSQL, or SQLite) | the copy runs on its own copy of the database | required |
 | `mysqldump` and `mysql` | `init --copy-database` on MySQL/MariaDB | for the database copy |
 | Redis, if the app uses it | the app connects to it (the copy uses its own Redis databases) | if the app uses it |
-| A coding agent CLI, signed in (Claude Code, Codex, Gemini CLI, OpenCode) | code fixes the rules cannot make | optional |
+| A coding agent CLI, signed in (Claude Code, Codex, Gemini CLI, OpenCode) | code fixes the rules cannot make | optional, recommended |
 | Node/npm | rebuild front-end assets after the upgrade | optional |
 
 **Not needed: Valet, Herd, Docker or a web server.** To record the baseline and check it after every step, Gradus serves the copy itself with PHP's built-in server (`php -S` on a free local port, with the step's PHP), one process at a time, stopped when the check ends. Tests run with `vendor/bin/phpunit`, on the step's PHP too. You only need Valet or similar to open the copy in a browser yourself.
@@ -69,7 +69,7 @@ gradus upgrade ~/code/myapp-upgrade --php=8.1 --agent=claude
 3. **Verification.** The tests, compared by name with the run before the upgrade, and the baseline, compared page by page.
 4. **The agent**, only when something broke: one cause at a time, with the packages' own upgrade notes. An attempt that leaves fewer problems is committed; one that does not is taken back.
 
-Without `--agent`, the run stops where code needs changes and says what; you fix it and `--resume`.
+`--agent` is optional but recommended: most real apps have something specific no rule can know. Without it, the run stops where code needs changes and says what; you fix it and `--resume`.
 
 While it works, a line at the bottom of the terminal says what runs, how long it has run and, when known, how far it is (tests, Composer, pages, packages). `-v` lists every program Gradus runs; `-vv` shows their output too (never the test user's password).
 

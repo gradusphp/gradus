@@ -163,7 +163,7 @@ gradus upgrade [path] [options]
 | `--skip-tests` | Do not run the app's test suite (the baseline still verifies each step) |
 | `--test-db-is-disposable` | Allow tests that wipe the database (RefreshDatabase) to run against the database in .env<br/>**When to use it:** Only when the .env points to a database you can lose: tests with RefreshDatabase empty it. |
 | `--keep-test-user` | Keep Gradus's test user after a successful upgrade (default: removed) |
-| `--agent=…` | Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified<br/>**When to use it:** Use it on most real apps: rules handle the mechanical part, the agent what is specific to your code. Without it the run stops where code must change, and you fix it by hand. |
+| `--agent=…` | Recommended: your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified<br/>**When to use it:** Use it on most real apps: rules handle the mechanical part, the agent what is specific to your code. Without it the run stops where code must change, and you fix it by hand. |
 | `--agent-attempts=…` | Agent attempts per step at most (default: `10`) |
 | `--agent-patience=…` | Agent attempts in a row without progress (fewer problems, none new) before stopping (default: `2`)<br/>**When to use it:** Raise it for an app with many unrelated breakages; lower it to save your plan's usage. |
 | `--agent-timeout=…` | Seconds per agent attempt (default: `1800`) |

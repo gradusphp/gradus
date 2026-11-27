@@ -69,7 +69,7 @@ One commit per change. For each step:
 3. **Verification.** The tests, compared by name with the run before the upgrade, and the baseline, page by page.
 4. **The agent**, only when something broke: one cause at a time, with the packages' own upgrade notes. An attempt that leaves fewer problems is committed; one that does not is taken back.
 
-Without `--agent`, the run stops where code needs changes and says what; you fix it and `--resume`.
+`--agent` is optional but recommended: most real apps have something specific no rule can know. Without it, the run stops where code needs changes and says what; you fix it and `--resume`.
 
 ### While it works
 

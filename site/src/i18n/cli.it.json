@@ -50,7 +50,7 @@
  "Do not run the app's test suite (the baseline still verifies each step)": "Non esegue i test dell'app (la baseline verifica comunque ogni passo)",
  "Allow tests that wipe the database (RefreshDatabase) to run against the database in .env": "Permette ai test che svuotano il database (RefreshDatabase) di girare sul database del .env",
  "Keep Gradus's test user after a successful upgrade (default: removed)": "Tiene l'utente di test di Gradus dopo un upgrade riuscito (predefinito: viene rimosso)",
- "Your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified": "Il tuo agente (claude, codex, gemini, opencode) corregge ciò che le regole non sanno fare: migrazioni note e ciò che si rompe dopo un passo. Usa il tuo piano o la tua chiave API; ogni correzione viene verificata",
+ "Recommended: your coding agent (claude, codex, gemini, opencode) fixes what rules cannot: known migrations and what breaks after a step. Runs on your own plan or API key; every fix is verified": "Consigliato: il tuo agente (claude, codex, gemini, opencode) corregge ciò che le regole non sanno fare: migrazioni note e ciò che si rompe dopo un passo. Usa il tuo piano o la tua chiave API; ogni correzione viene verificata",
  "Agent attempts per step at most": "Tentativi massimi dell'agente per passo",
  "Agent attempts in a row without progress (fewer problems, none new) before stopping": "Tentativi di fila dell'agente senza progressi (meno problemi, nessuno nuovo) prima di fermarsi",
  "Seconds per agent attempt": "Secondi per tentativo dell'agente",
