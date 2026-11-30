@@ -240,6 +240,11 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       <p class="other">{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
       <p class="note">{t.enterprise.privacy}</p>
     </section>
+    <section class="service wrap" aria-labelledby="service-title">
+      <h2 id="service-title">{t.service.title}</h2>
+      <p>{t.service.text}</p>
+      <p class="service-mail">{t.service.write} <a href={`mailto:${t.enterprise.email}?subject=${encodeURIComponent(t.service.subject)}`}>{t.enterprise.email}</a> <button type="button" class="copy" data-copy={t.enterprise.email} data-done={t.copied}>{t.copyLabel}</button></p>
+    </section>
     <section class="faq wrap" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.faq.title}</h2>
       <div class="faq-list">
@@ -517,7 +522,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
 
   /* Sections */
   section + section { border-top: 1px solid var(--line); }
-  .proof, .run, .checks, .trust, .shift, .community, .decide, .audit, .faq { padding-block: clamp(3rem, 7vw, 5rem); }
+  .proof, .run, .checks, .trust, .shift, .community, .service, .decide, .audit, .faq { padding-block: clamp(3rem, 7vw, 5rem); }
   .section-lead { max-width: 62ch; margin: 1rem 0 2rem; }
 
   /* The proof, set like a departures board */
@@ -557,6 +562,9 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.88rem; }
   .copy { flex: none; font: inherit; font-size: 0.8rem; color: var(--code-ink); background: transparent; border: 1px solid #4a5563; border-radius: 3px; padding: 0.3rem 0.6rem 0.2rem; cursor: pointer; }
   .copy:hover { border-color: var(--code-ink); }
+  /* Copy buttons on the page background, not inside a dark command box. */
+  .service .copy, .waitlist .fallback .copy { color: var(--ink); border-color: var(--line); }
+  .service .copy:hover, .waitlist .fallback .copy:hover { border-color: var(--ink); }
 
   /* Checks */
   .checks dl { margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; }
@@ -572,7 +580,8 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .trust li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.8rem; height: 4px; background: var(--php); border-radius: 2px; }
 
   /* Shift */
-  .shift p, .community p { max-width: 60ch; margin: 1rem 0 1.25rem; }
+  .shift p, .community p, .service p { max-width: 60ch; margin: 1rem 0 1.25rem; }
+  .service .service-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-weight: 600; }
   .shift .cmd, .community .cmd { max-width: 34rem; }
   .community .more { margin: 1rem 0 0; }
   .enterprise { padding-block: clamp(3rem, 7vw, 5rem); }

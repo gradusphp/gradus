@@ -125,6 +125,12 @@ export const copy = {
       text: 'Run the same checks on any branch, whoever made it: a Laravel Shift pull request, a colleague, a composer update.',
       cmd: 'gradus verify . --base=main -o verify.md',
     },
+    service: {
+      title: 'Rather have us do the upgrade?',
+      text: 'We upgrade your app with Gradus and hand you the verified branch, with a report of what changed and what to review before merging. Audits and ongoing maintenance too. Tell us about your app (its Laravel and PHP versions, roughly how big it is) and we will reply with a quote.',
+      write: 'Write to',
+      subject: 'Upgrade done for me',
+    },
     enterprise: {
       title: 'Gradus Enterprise, for agencies and teams',
       status: 'Coming soon',
@@ -292,6 +298,12 @@ export const copy = {
       title: 'Hai già aggiornato con un altro strumento?',
       text: 'Esegui gli stessi controlli su qualsiasi branch, chiunque l\'abbia fatto: una pull request di Laravel Shift, un collega, un composer update.',
       cmd: 'gradus verify . --base=main -o verify.md',
+    },
+    service: {
+      title: 'Preferisci che l\'upgrade lo facciamo noi?',
+      text: 'Aggiorniamo la tua app con Gradus e ti consegniamo il branch verificato, con un report di cosa è cambiato e cosa rivedere prima del merge. Anche audit e manutenzione continuativa. Raccontaci la tua app (versioni di Laravel e PHP, quanto è grande a grandi linee) e ti rispondiamo con un preventivo.',
+      write: 'Scrivi a',
+      subject: 'Upgrade fatto da voi',
     },
     enterprise: {
       title: 'Gradus Enterprise, per agenzie e team',
