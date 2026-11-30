@@ -127,7 +127,7 @@ export const copy = {
     },
     service: {
       title: 'Rather have us do the upgrade?',
-      text: 'We upgrade your app with Gradus and hand you the verified branch, with a report of what changed and what to review before merging. Audits and ongoing maintenance too. Tell us about your app (its Laravel and PHP versions, roughly how big it is) and we will reply with a quote.',
+      text: 'We upgrade your app with Gradus and hand you the verified branch, with a report of what changed and what to review before merging. Tell us about your app (its Laravel and PHP versions, roughly how big it is) and we will reply with a quote.',
       write: 'Write to',
       subject: 'Upgrade done for me',
     },
@@ -301,7 +301,7 @@ export const copy = {
     },
     service: {
       title: 'Preferisci che l\'upgrade lo facciamo noi?',
-      text: 'Aggiorniamo la tua app con Gradus e ti consegniamo il branch verificato, con un report di cosa è cambiato e cosa rivedere prima del merge. Anche audit e manutenzione continuativa. Raccontaci la tua app (versioni di Laravel e PHP, quanto è grande a grandi linee) e ti rispondiamo con un preventivo.',
+      text: 'Aggiorniamo la tua app con Gradus e ti consegniamo il branch verificato, con un report di cosa è cambiato e cosa rivedere prima del merge. Raccontaci la tua app (versioni di Laravel e PHP, quanto è grande a grandi linee) e ti rispondiamo con un preventivo.',
       write: 'Scrivi a',
       subject: 'Upgrade fatto da voi',
     },
