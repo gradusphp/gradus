@@ -18,9 +18,6 @@ const f = t.enterprise.form;
 const featureIds = ['dashboard', 'branded-reports', 'maintenance-report', 'alerts', 'bulk-audits', 'agent-costs'];
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
 const github = 'https://github.com/gradusphp/gradus';
-// Support links (also in .github/FUNDING.yml and the README).
-const kofi = 'https://ko-fi.com/nicpaolas';
-const sponsors = 'https://github.com/sponsors/gradusphp';
 // Long install commands wrap after a slash of the URL, never inside a word.
 const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
 ---
@@ -263,8 +260,6 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       <a href={`${base}/docs/guides/security/`}>{t.footer.security}</a>
       <a href={`${base}/privacy/`}>{t.footer.privacy}</a>
       <a href={github}>GitHub</a>
-      <a href={kofi}>{t.footer.pizza}</a>
-      <a href={sponsors}>{t.footer.sponsor}</a>
     </nav>
     <p>{t.footer.license}</p>
     <p>{t.footer.trademark}</p>
