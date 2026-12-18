@@ -11,6 +11,7 @@ use Gradus\Upgrade\StepContext;
  * (data/replacements.json). The app's middleware must point to the framework's classes, as in the Laravel 9 skeleton:
  * - TrustProxies extends Illuminate\Http\Middleware\TrustProxies, and Request::HEADER_X_FORWARDED_ALL (gone with
  *   Symfony 6) becomes the skeleton's list of the same headers;
+ * - the same constant in config/trustedproxy.php, and a note when the proxies are set there (Laravel does not read it);
  * - \Fruitcake\Cors\HandleCors in the HTTP kernel becomes \Illuminate\Http\Middleware\HandleCors (same config/cors.php).
  */
 final class LaravelNineBuiltinMiddlewareRule implements CodeRule
@@ -49,6 +50,21 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
             }
             if (str_contains($new, 'Fideloper\\')) {
                 $notes[] = 'app/Http/Middleware/TrustProxies.php still refers to Fideloper\\Proxy: point it to Illuminate\\Http\\Middleware\\TrustProxies by hand.';
+            }
+        }
+
+        // fideloper/proxy's own config file: every request reads it, so the constant gone with Symfony 6 stops the app.
+        $config = "{$projectPath}/config/trustedproxy.php";
+        if (is_file($config)) {
+            $code = (string) file_get_contents($config);
+            $new = preg_replace_callback('/^(\s*[\'"]headers[\'"]\s*=>\s*)(\\\\?[\w\\\\]*Request::)HEADER_X_FORWARDED_ALL\b/m', static fn (array $m) => $m[1] . implode(' | ', array_map(
+                static fn (string $h) => "{$m[2]}HEADER_X_FORWARDED_{$h}", ['FOR', 'HOST', 'PORT', 'PROTO', 'AWS_ELB'])), $code) ?? $code;
+            if ($new !== $code) {
+                file_put_contents($config, $new);
+                $changed[] = 'config/trustedproxy.php';
+            }
+            if (preg_match('/^\s*[\'"]proxies[\'"]\s*=>\s*(?!null\b)/m', $new)) {
+                $notes[] = 'config/trustedproxy.php sets the trusted proxies, and Laravel 9 does not read that file: copy its value to $proxies in app/Http/Middleware/TrustProxies.php, or the app behind a proxy sees the proxy\'s address and http instead of https.';
             }
         }
 

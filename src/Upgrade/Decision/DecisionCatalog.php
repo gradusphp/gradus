@@ -101,10 +101,11 @@ final class DecisionCatalog
      *
      * @param list<string> $usages app files that use it
      * @param array{string, string}|null $successor the replacement its authors suggest, and its constraint for the new major
+     * @param bool $loadsItself Laravel discovers its provider: no mention in the code does not mean no use
      */
-    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable, ?array $successor = null): Decision
+    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable, ?array $successor = null, bool $loadsItself = false): Decision
     {
-        $used = $usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.';
+        $used = $usages === [] ? 'Nothing in the app\'s code refers to it' . ($loadsItself ? ', but Laravel loads it by itself: it may still add routes, middleware or macros.' : '.') : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.';
         $options = [];
         if ($installed) {
             $options[] = new DecisionOption('fork', "Keep it as a local fork in packages/{$package}, its Laravel constraint widened", [
@@ -119,11 +120,11 @@ final class DecisionCatalog
                 'A maintained package instead of a fork; the bigger change of the options',
             ], [['remove', $package], ['require', $name, $constraint], ['agent', "{$package} was replaced by {$name} {$constraint}: rewrite every use of {$package} in the app for {$name}'s API, keeping the rendered output identical."]]);
         }
-        $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing to adapt: the app does not use it'] : [
+        $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? [$loadsItself ? 'No code to adapt; what it adds by itself goes' : 'Nothing to adapt: the app does not use it'] : [
             'The code that uses it is rewritten without it by the coding agent, or reported failing',
             'What the package did (a feature, a page) may change or go: the baseline shows it',
         ], [['remove', $package]]);
-        [$recommended, $why] = $usages === []
+        [$recommended, $why] = $usages === [] && !($loadsItself && $installed)
             ? ['remove', 'the app does not use it, so removing it changes nothing and leaves less code to maintain.']
             : ($installed
                 ? ['fork', 'it keeps what users see unchanged, and the tests and baseline verify the fork; replace it later at your pace.']

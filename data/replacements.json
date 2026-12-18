@@ -12,5 +12,6 @@
     "league/flysystem-cached-adapter": {"replacement": null, "from": 9, "why": "Laravel 9 moved to Flysystem 3, which has no cached adapters (Laravel 9 upgrade guide): drop the disks' 'cache' option in config/filesystems.php"},
     "laravel/legacy-factories": {"replacement": null, "from": null, "keep": true, "why": "still installable: kept, but class-based factories are the supported way"},
     "wildbit/swiftmailer-postmark": {"replacement": "symfony/postmark-mailer", "from": 9, "why": "Laravel 9 moved to Symfony Mailer (Laravel 9 upgrade guide): the Postmark transport is symfony/postmark-mailer, which needs symfony/http-client too: require it if composer does not bring it"},
+    "pestphp/pest-plugin-parallel": {"replacement": null, "from": 11, "why": "Pest runs tests in parallel itself since version 2 (pest --parallel); the plugin holds Pest and PHPUnit at their old versions"},
     "spatie/once": {"replacement": null, "from": 11, "why": "Laravel 11 has its own once() helper (Laravel 11 upgrade guide), which the package's global once() would conflict with; same purpose: a callback's result kept for the object and the call site"}
 }

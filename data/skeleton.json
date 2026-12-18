@@ -1,19 +1,41 @@
 {
     "_comment": "Versions the laravel/laravel skeleton and the official upgrade guide use for each major. Applied only to packages the app already requires, in whichever section it requires them.",
-    "_symfony": {"_comment": "The Symfony components each Laravel major runs on (laravel/framework's requirements): a local fork of a package accepts them too.", "9": "^6.0", "10": "^6.2", "11": "^7.0", "12": "^7.0", "13": "^7.4 || ^8.0"},
+    "_symfony": {
+        "_comment": "The Symfony components each Laravel major runs on (laravel/framework's requirements): a local fork of a package accepts them too.",
+        "9": "^6.0",
+        "10": "^6.2",
+        "11": "^7.0",
+        "12": "^7.0",
+        "13": "^7.4 || ^8.0"
+    },
     "11": {
         "laravel/tinker": "^2.9",
         "nunomaduro/collision": "^8.1",
-        "phpunit/phpunit": "^11.0.1"
+        "phpunit/phpunit": "^11.0.1",
+        "pestphp/pest": "^3.0",
+        "pestphp/pest-plugin-laravel": "^3.0",
+        "pestphp/pest-plugin-faker": "^3.0",
+        "pestphp/pest-plugin-livewire": "^3.0",
+        "pestphp/pest-plugin-type-coverage": "^3.0"
     },
     "12": {
         "laravel/tinker": "^2.10.1",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^11.5.3"
+        "phpunit/phpunit": "^11.5.3",
+        "pestphp/pest": "^3.7",
+        "pestphp/pest-plugin-laravel": "^3.0",
+        "pestphp/pest-plugin-faker": "^3.0",
+        "pestphp/pest-plugin-livewire": "^3.0",
+        "pestphp/pest-plugin-type-coverage": "^3.0"
     },
     "13": {
         "laravel/tinker": "^3.0",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.0"
+        "phpunit/phpunit": "^12.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0",
+        "pestphp/pest-plugin-faker": "^4.0",
+        "pestphp/pest-plugin-livewire": "^4.0",
+        "pestphp/pest-plugin-type-coverage": "^4.0"
     }
 }

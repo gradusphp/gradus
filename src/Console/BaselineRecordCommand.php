@@ -28,7 +28,7 @@ final class BaselineRecordCommand extends BaselineCommand
      * page, sign in again, visit it, and check whether the session survived. Run on the same copy, so a page with
      * side effects is visited one more time.
      */
-    private function sessionKiller(\Gradus\Baseline\Baseline $baseline, \Gradus\Baseline\LoginConfig $login, string $url): ?string
+    private function sessionKiller(\Gradus\Baseline\Baseline $baseline, \Gradus\Baseline\LoginConfig $login, string $url, InputInterface $input): ?string
     {
         $password = $this->sessionPassword;
         if ($password === null || $password === '') {
@@ -52,7 +52,7 @@ final class BaselineRecordCommand extends BaselineCommand
                 continue;
             }
             try {
-                $cookie = (new FormLogin($http))->login($url, $login, $password);
+                $cookie = (new FormLogin($http, $this->directLogin($input)))->login($url, $login, $password);
                 if (!$signedIn($cookie)) {
                     return null;
                 }
@@ -83,24 +83,26 @@ final class BaselineRecordCommand extends BaselineCommand
         if ($loginPath === null) {
             throw new \InvalidArgumentException('--create-test-user needs --login-url, the page with the login form.');
         }
-        $manager = new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary')));
+        $manager = new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary')), (string) $loginPath);
+        $directly = TestUserManager::signInCheck($this->http(), $url, (string) $loginPath, $this->directLogin($input));
         $progress = static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}");
         if ($input->getOption('sign-in-as') !== null) {
-            $user = $manager->borrow((string) $input->getOption('sign-in-as'), TestUserManager::signInCheck($this->http(), $url, (string) $loginPath), $progress);
+            $user = $manager->borrow((string) $input->getOption('sign-in-as'), TestUserManager::signInCheck($this->http(), $url, (string) $loginPath), $progress, $directly);
             $user->rememberIdForBaseline($path);
 
-            return TestUserManager::loginConfig((string) $loginPath, $user->username);
+            return TestUserManager::loginConfig((string) $loginPath, $user->username, $manager->direct);
         }
         TestUser::signInAs($path, null);
         $user = $manager->create(
             $input->getOption('test-user-like'),
             TestUserManager::signInCheck($this->http(), $url, (string) $loginPath),
             $progress,
+            $directly,
         );
         $user->rememberIdForBaseline($path);
         $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .gradus/test-user.json, removed when the upgrade completes.");
 
-        return TestUserManager::loginConfig((string) $loginPath);
+        return TestUserManager::loginConfig((string) $loginPath, direct: $manager->direct);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -175,7 +177,7 @@ final class BaselineRecordCommand extends BaselineCommand
             $io->note($login === null
                 ? 'Most routes redirect (probably to login). To cover pages behind authentication, sign in with a test user: --login-url=/login --login-user=test@example.com'
                 : 'Most routes still redirect after signing in: the test user may lack permissions, or a route logged the session out.');
-            if ($login !== null && ($killer = $this->sessionKiller($baseline, $login, (string) $url)) !== null) {
+            if ($login !== null && ($killer = $this->sessionKiller($baseline, $login, (string) $url, $input)) !== null) {
                 $io->warning("Visiting {$killer} signs the test user out, so every page recorded after it is the login redirect. Record again with --exclude='^" . preg_quote(ltrim($killer, '/'), '#') . "\$'.");
             }
         }

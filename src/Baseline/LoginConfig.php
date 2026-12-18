@@ -17,18 +17,20 @@ final class LoginConfig
         public readonly ?string $passwordField = null,
         /** Used instead of $username when the form's user field is not an email field (the test user has both). */
         public readonly ?string $alternateUsername = null,
+        /** The login form cannot be passed by a program (captcha, second factor): the app signs the test user in itself (DirectLogin). */
+        public readonly bool $direct = false,
     ) {
     }
 
-    /** @return array<string, string|null> */
+    /** @return array<string, string|bool|null> */
     public function toArray(): array
     {
-        return ['path' => $this->loginPath, 'username' => $this->username, 'user_field' => $this->userField, 'password_field' => $this->passwordField, 'alternate_username' => $this->alternateUsername];
+        return ['path' => $this->loginPath, 'username' => $this->username, 'user_field' => $this->userField, 'password_field' => $this->passwordField, 'alternate_username' => $this->alternateUsername] + ($this->direct ? ['direct' => true] : []);
     }
 
-    /** @param array<string, string|null> $data */
+    /** @param array<string, string|bool|null> $data */
     public static function fromArray(array $data): self
     {
-        return new self((string) $data['path'], (string) $data['username'], $data['user_field'] ?? null, $data['password_field'] ?? null, $data['alternate_username'] ?? null);
+        return new self((string) $data['path'], (string) $data['username'], $data['user_field'] ?? null, $data['password_field'] ?? null, $data['alternate_username'] ?? null, (bool) ($data['direct'] ?? false));
     }
 }

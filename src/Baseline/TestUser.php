@@ -122,6 +122,23 @@ final class TestUser
         $id === null ? @unlink($file) : file_put_contents($file, $id . "\n");
     }
 
+    /** The login page the test user was made for: with several kinds of users, removing it must look in the same table. */
+    public static function loginPath(string $projectPath): ?string
+    {
+        $path = trim((string) @file_get_contents(rtrim($projectPath, '/') . '/.gradus/login-path'));
+
+        return $path !== '' ? $path : null;
+    }
+
+    public static function rememberLoginPath(string $projectPath, ?string $loginPath): void
+    {
+        if ($loginPath !== null) {
+            self::keepOutOfGit($projectPath);
+            @mkdir(rtrim($projectPath, '/') . '/.gradus', 0700, true);
+            file_put_contents(rtrim($projectPath, '/') . '/.gradus/login-path', $loginPath . "\n");
+        }
+    }
+
     public static function forget(string $projectPath): void
     {
         @unlink(self::file($projectPath));

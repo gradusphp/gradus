@@ -137,7 +137,43 @@ final class Composer
     /** Refreshes the lock's content hash after a config change, without touching any package. */
     public function updateLockHash(string $php): ShellResult
     {
-        return $this->run($php, ['update', '--lock', '--no-interaction', '--no-progress', '--no-scripts']);
+        $result = $this->run($php, ['update', '--lock', '--no-interaction', '--no-progress', '--no-scripts']);
+
+        // Composer resolves everything again even for this, and a dev branch that moved on since the lock was made
+        // (krayin/rest-api dev-master, now for a newer PHP) makes it fail. No package is to change: the hash alone is
+        // written, and kept only if Composer agrees the lock is up to date.
+        return $result->ok() || !$this->writeLockHash($php) ? $result : new ShellResult($result->command, 0, 'Lock hash refreshed without resolving again.', '');
+    }
+
+    private function writeLockHash(string $php): bool
+    {
+        $file = "{$this->path}/composer.lock";
+        $original = (string) @file_get_contents($file);
+        $json = json_decode((string) @file_get_contents("{$this->path}/composer.json"), true);
+        if (!is_array($json) || !preg_match('/"content-hash": "[0-9a-f]{32}"/', $original)) {
+            return false;
+        }
+        // Composer's Locker::getContentHash.
+        $relevant = array_intersect_key($json, array_flip(['name', 'version', 'require', 'require-dev', 'conflict', 'replace', 'provide', 'minimum-stability', 'prefer-stable', 'repositories', 'extra']));
+        $platform = $json['config']['platform'] ?? null;
+        if ($platform !== null) {
+            $relevant['config']['platform'] = $platform;
+        }
+        ksort($relevant);
+        $lock = (string) preg_replace('/"content-hash": "[0-9a-f]{32}"/', '"content-hash": "' . md5((string) json_encode($relevant)) . '"', $original, 1);
+        if (isset($platform['php'])) {
+            $overrides = '"platform-overrides": {' . "\n        \"php\": \"{$platform['php']}\"\n    }";
+            $lock = preg_match('/"platform-overrides": \{[^}]*\}/', $lock)
+                ? (string) preg_replace('/("platform-overrides": \{[^}]*"php": ")[^"]*/', '${1}' . $platform['php'], $lock, 1)
+                : (string) preg_replace('/("platform-dev": (?:\{[^}]*\}|\[\]))/', '$1,' . "\n    {$overrides}", $lock, 1);
+        }
+        file_put_contents($file, $lock);
+        if (json_decode($lock) !== null && $this->run($php, ['validate', '--no-check-all', '--no-check-publish', '--no-interaction'])->ok()) {
+            return true;
+        }
+        file_put_contents($file, $original);
+
+        return false;
     }
 
     public function checkPlatformReqs(string $php): ShellResult

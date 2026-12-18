@@ -14,19 +14,25 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class TestUserManager
 {
-    public function __construct(private readonly string $projectPath, private readonly string $phpBinary)
+    /** After create() or borrow(): the login form did not work, the app signed the user in itself. */
+    public bool $direct = false;
+
+    /** @param string|null $loginPath the login page, which can say which kind of user signs in there ("/admin/login") */
+    public function __construct(private readonly string $projectPath, private readonly string $phpBinary, private readonly ?string $loginPath = null)
     {
     }
 
     /**
      * @param string|null $template id of the user to copy; default: the most privileged active users, in order
      * @param callable(TestUser): bool $canSignIn checks the login on the running app
+     * @param (callable(TestUser): bool)|null $canSignInDirectly the same through the app itself, when no user passes the form
      */
-    public function create(?string $template, callable $canSignIn, ?callable $progress = null): TestUser
+    public function create(?string $template, callable $canSignIn, ?callable $progress = null, ?callable $canSignInDirectly = null): TestUser
     {
         $this->giveBack();
+        TestUser::rememberLoginPath($this->projectPath, $this->loginPath);
         if ($template === null && ($as = TestUser::signsInAs($this->projectPath)) !== null) {
-            return $this->borrow($as, $canSignIn, $progress);
+            return $this->borrow($as, $canSignIn, $progress, $canSignInDirectly);
         }
         $candidates = $template !== null ? [$template] : $this->call(['action' => 'candidates'])['candidates'] ?? [];
         if ($candidates === []) {
@@ -34,7 +40,11 @@ final class TestUserManager
         }
 
         $tried = [];
-        foreach ($candidates as $candidate) {
+        $candidatesAndWays = array_map(static fn ($c) => [$c, $canSignIn, false], $candidates);
+        if ($canSignInDirectly !== null) {
+            $candidatesAndWays = [...$candidatesAndWays, ...array_map(static fn ($c) => [$c, $canSignInDirectly, true], $candidates)];
+        }
+        foreach ($candidatesAndWays as [$candidate, $check, $direct]) {
             $password = bin2hex(random_bytes(16));
             $preferId = TestUser::lastId($this->projectPath);
             $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password, 'prefer_id' => $preferId]);
@@ -47,7 +57,12 @@ final class TestUserManager
                 $progress("Test user created as a copy of user #{$candidate}" . (($result['copied'] ?? []) !== [] ? ' (with its ' . implode(', ', array_keys($result['copied'])) . ')' : ''));
             }
             try {
-                if ($canSignIn($user)) {
+                if ($check($user)) {
+                    $this->direct = $direct;
+                    if ($direct && $progress !== null) {
+                        $progress('The login form does not let a program in (' . ($tried[0] ?? '') . '): the app signs the test user in itself, on this copy only');
+                    }
+
                     return $user;
                 }
             } catch (LoginFailed $e) {
@@ -66,9 +81,10 @@ final class TestUserManager
      * @param string $as the user's id, email or username
      * @param callable(TestUser): bool $canSignIn
      */
-    public function borrow(string $as, callable $canSignIn, ?callable $progress = null): TestUser
+    public function borrow(string $as, callable $canSignIn, ?callable $progress = null, ?callable $canSignInDirectly = null): TestUser
     {
         $this->giveBack();
+        TestUser::rememberLoginPath($this->projectPath, $this->loginPath);
         $this->call(['action' => 'remove']);
         $found = $this->call(['action' => 'borrow-look', 'as' => $as]);
         $id = (string) $found['id'];
@@ -93,6 +109,18 @@ final class TestUserManager
                 return $user;
             }
         } catch (LoginFailed $e) {
+            try {
+                if ($canSignInDirectly !== null && $canSignInDirectly($user)) {
+                    $this->direct = true;
+                    if ($progress !== null) {
+                        $progress('The login form does not let a program in (' . $e->getMessage() . '): the app signs the user in itself, on this copy only');
+                    }
+
+                    return $user;
+                }
+            } catch (LoginFailed) {
+                // Why the form failed is what helps.
+            }
             $this->remove();
             TestUser::signInAs($this->projectPath, null);
             throw new LoginFailed("User #{$id} could not sign in: " . $e->getMessage());
@@ -140,7 +168,7 @@ final class TestUserManager
     /** @return array<string, mixed> */
     private function call(array $input): array
     {
-        $input += ['email' => TestUser::EMAIL, 'username' => TestUser::USERNAME];
+        $input += ['email' => TestUser::EMAIL, 'username' => TestUser::USERNAME, 'login' => $this->loginPath ?? TestUser::loginPath($this->projectPath)];
         $old = umask(0077);
         $file = tempnam(sys_get_temp_dir(), 'lu-user-');
         umask($old);
@@ -176,17 +204,17 @@ final class TestUserManager
     }
 
     /** Signing in as the test user, for the candidate check. */
-    public static function signInCheck(HttpClientInterface $http, string $url, string $loginPath): callable
+    public static function signInCheck(HttpClientInterface $http, string $url, string $loginPath, ?DirectLogin $direct = null): callable
     {
-        return static function (TestUser $user) use ($http, $url, $loginPath): bool {
-            (new FormLogin($http))->login($url, self::loginConfig($loginPath, $user->username), $user->password);
+        return static function (TestUser $user) use ($http, $url, $loginPath, $direct): bool {
+            (new FormLogin($http, $direct))->login($url, self::loginConfig($loginPath, $user->username, $direct !== null), $user->password);
 
             return true;
         };
     }
 
-    public static function loginConfig(string $loginPath, string $username = TestUser::USERNAME): LoginConfig
+    public static function loginConfig(string $loginPath, string $username = TestUser::USERNAME, bool $direct = false): LoginConfig
     {
-        return new LoginConfig($loginPath, TestUser::EMAIL, null, null, $username);
+        return new LoginConfig($loginPath, TestUser::EMAIL, null, null, $username, $direct);
     }
 }

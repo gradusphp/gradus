@@ -18,7 +18,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class FormLogin
 {
-    public function __construct(private readonly HttpClientInterface $http)
+    /** @param DirectLogin|null $direct for a baseline that signs in through the app, not its form (LoginConfig::$direct) */
+    public function __construct(private readonly HttpClientInterface $http, private readonly ?DirectLogin $direct = null)
     {
     }
 
@@ -35,18 +36,21 @@ final class FormLogin
      * from the page's meta tag and from the XSRF cookie (axios): Passport cannot read the second in apps that
      * serialize their cookies (Snipe-IT).
      *
-     * @return array{Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string}
+     * @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string}
      */
     public function session(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
     {
         $baseUrl = rtrim($baseUrl, '/');
         $loginUrl = $baseUrl . '/' . ltrim($config->loginPath, '/');
         $browser = new HttpBrowser($this->http);
+        if ($config->direct) {
+            return $this->directSession($browser, $baseUrl, $loginUrl, $config);
+        }
 
         $page = $browser->request('GET', $loginUrl);
         $status = $browser->getInternalResponse()->getStatusCode();
         if ($status >= 400) {
-            throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}.");
+            throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}" . self::pageSays($page) . '.');
         }
 
         $formNode = self::loginForm($page);
@@ -103,12 +107,53 @@ final class FormLogin
             throw new LoginFailed('Still on a login form after submitting: wrong credentials, inactive user, or the form needs more (captcha, 2FA).');
         }
 
+        return self::headers($browser, $baseUrl);
+    }
+
+    /** @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string} */
+    private function directSession(HttpBrowser $browser, string $baseUrl, string $loginUrl, LoginConfig $config): array
+    {
+        if ($this->direct === null) {
+            throw new LoginFailed('This baseline signs in through the app itself, which needs its working copy.');
+        }
+        foreach ($this->direct->cookies($baseUrl, $config) as $name => $value) {
+            $browser->getCookieJar()->set(new \Symfony\Component\BrowserKit\Cookie($name, $value, null, '/', (string) parse_url($baseUrl, PHP_URL_HOST)));
+        }
+        $browser->followRedirects(false);
+        // Someone signed in is sent away from the login page; a guest gets its form.
+        $page = $browser->request('GET', $loginUrl);
+        if ($browser->getInternalResponse()->getStatusCode() < 300 && self::loginForm($page) !== null) {
+            throw new LoginFailed('The app signed the test user in, but its login page still shows the form: the app rejects this user, or keeps sessions where they cannot be read again.');
+        }
+        $browser->request('GET', $baseUrl . '/');
+        $this->openFirstPage($browser, $baseUrl);
+
+        return self::headers($browser, $baseUrl);
+    }
+
+    /** What an error page is about, from its title. */
+    private static function pageSays(Crawler $page): string
+    {
+        try {
+            $title = $page->filter('title');
+            $text = $title->count() > 0 ? trim((string) preg_replace('/\s+/', ' ', $title->first()->text(''))) : '';
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return $text !== '' ? ' (' . mb_strimwidth($text, 0, 200, '…') . ')' : '';
+    }
+
+    /** @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string} */
+    private static function headers(HttpBrowser $browser, string $baseUrl): array
+    {
         $cookies = $browser->getCookieJar()->allValues($baseUrl . '/');
         if ($cookies === []) {
             throw new LoginFailed('Signed in, but the application set no session cookie.');
         }
 
-        $headers = ['Cookie' => implode('; ', array_map(static fn (string $name, string $value) => "{$name}={$value}", array_keys($cookies), $cookies))];
+        // Origin: Sanctum opens the API to the session only for requests from the app's own pages.
+        $headers = ['Origin' => rtrim($baseUrl, '/'), 'Cookie' => implode('; ', array_map(static fn (string $name, string $value) => "{$name}={$value}", array_keys($cookies), $cookies))];
         $token = self::csrfToken($browser);
         if ($token !== null) {
             $headers['X-CSRF-TOKEN'] = $token;

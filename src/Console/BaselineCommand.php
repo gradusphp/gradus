@@ -76,6 +76,13 @@ abstract class BaselineCommand extends Command
         return new LoginConfig((string) $url, (string) $user, $input->getOption('login-user-field'), $input->getOption('login-password-field'));
     }
 
+    protected function directLogin(InputInterface $input): \Gradus\Baseline\DirectLogin
+    {
+        $path = rtrim(realpath((string) $input->getArgument('path')) ?: (string) $input->getArgument('path'), '/');
+
+        return new \Gradus\Baseline\DirectLogin($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary')));
+    }
+
     /** @return array<string, string> Headers carrying the authenticated session (empty without login). */
     protected function authenticate(?LoginConfig $login, string $baseUrl, InputInterface $input, SymfonyStyle $io): array
     {
@@ -96,7 +103,7 @@ abstract class BaselineCommand extends Command
             $password = (string) $io->askHidden("Password for test user '{$login->username}' (not saved)");
         }
 
-        $session = (new FormLogin($this->http()))->session($baseUrl, $login, $password);
+        $session = (new FormLogin($this->http(), $this->directLogin($input)))->session($baseUrl, $login, $password);
         $this->sessionPassword = $password;
         // stderr: keeps stdout clean for --json consumers.
         $io->getErrorStyle()->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");

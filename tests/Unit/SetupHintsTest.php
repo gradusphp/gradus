@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Gradus\Tests\Unit;
+
+use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LoginConfig;
+use Gradus\Project\PackageUsages;
+use Gradus\Setup\FrontEndBuild;
+use Gradus\Setup\LockPhp;
+use Gradus\Upgrade\Decision\DecisionCatalog;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class SetupHintsTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/lu-hints-' . bin2hex(random_bytes(4));
+        mkdir("{$this->dir}/resources/views", 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    public function testSaysWhichPhpTheLockInstallsOn(): void
+    {
+        file_put_contents("{$this->dir}/composer.lock", (string) json_encode(['packages' => [['name' => 'a/a', 'require' => ['php' => '^7.4 || ^8.0.2']]],
+            'packages-dev' => [['name' => 'b/b', 'require' => ['php' => '>=7.1 <8.2']]]]));
+
+        self::assertSame(['7.4', '8.0', '8.1'], LockPhp::accepted($this->dir));
+        self::assertNull(LockPhp::hint($this->dir, '8.1'));
+        self::assertStringContainsString('only on PHP 7.4, 8.0, 8.1', (string) LockPhp::hint($this->dir, '8.3'));
+    }
+
+    public function testAFrontEndThatWasNeverBuiltIsNamed(): void
+    {
+        file_put_contents("{$this->dir}/vite.config.js", '');
+        self::assertNull(FrontEndBuild::missing($this->dir), 'no view loads it');
+
+        file_put_contents("{$this->dir}/resources/views/app.blade.php", "<head>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>");
+        self::assertStringContainsString('npm run build', (string) FrontEndBuild::missing($this->dir));
+
+        mkdir("{$this->dir}/public/build", 0777, true);
+        file_put_contents("{$this->dir}/public/build/manifest.json", '{}');
+        self::assertNull(FrontEndBuild::missing($this->dir));
+    }
+
+    public function testAPackageUsedWithoutNamingItsClassesIsUsed(): void
+    {
+        $vendor = "{$this->dir}/vendor/acme/vite";
+        mkdir("{$vendor}/src", 0777, true);
+        mkdir("{$vendor}/config");
+        mkdir("{$this->dir}/config");
+        file_put_contents("{$vendor}/composer.json", (string) json_encode(['autoload' => ['psr-4' => ['Acme\\Vite\\' => 'src'], 'files' => ['src/helpers.php']], 'extra' => ['laravel' => ['providers' => ['Acme\\Vite\\ViteServiceProvider']]]]));
+        file_put_contents("{$vendor}/src/helpers.php", "<?php\nfunction vite_tags() {}\n");
+        file_put_contents("{$vendor}/src/ViteServiceProvider.php", "<?php \$compiler->directive('vite', fn () => 1);");
+        file_put_contents("{$vendor}/config/vite.php", '<?php');
+        self::assertSame([], PackageUsages::find($this->dir, 'acme/vite'));
+        self::assertTrue(PackageUsages::loadsItself($this->dir, 'acme/vite'));
+
+        file_put_contents("{$this->dir}/resources/views/a.blade.php", '<head> @vite </head>');
+        file_put_contents("{$this->dir}/resources/views/b.blade.php", '{{ vite_tags() }}');
+        file_put_contents("{$this->dir}/resources/views/c.blade.php", 'me@vite.dev $x->vite_tags()');
+        file_put_contents("{$this->dir}/config/vite.php", '<?php return [];');
+        self::assertSame(['config/vite.php', 'resources/views/a.blade.php', 'resources/views/b.blade.php'], PackageUsages::find($this->dir, 'acme/vite'));
+    }
+
+    public function testAPackageThatLoadsItselfIsNotCalledUnused(): void
+    {
+        $decide = static fn (bool $loads) => (new DecisionCatalog())->blockedPackage('acme/x', 'No release.', 12, true, [], null, null, $loads);
+
+        self::assertSame('remove', $decide(false)->recommended);
+        self::assertSame('fork', $decide(true)->recommended);
+    }
+
+    public function testALoginPageThatFailsSaysWhat(): void
+    {
+        $http = new MockHttpClient(static fn () => new MockResponse('<html><title>Vite manifest not found</title></html>', ['http_code' => 500, 'response_headers' => ['content-type: text/html']]));
+
+        $this->expectExceptionMessage('HTTP 500 (Vite manifest not found)');
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/login', 'a'), 'x');
+    }
+
+    public function testTheBaselineRemembersThatTheAppSignsIn(): void
+    {
+        self::assertTrue(LoginConfig::fromArray((new LoginConfig('/login', 'a', direct: true))->toArray())->direct);
+        self::assertFalse(LoginConfig::fromArray((new LoginConfig('/login', 'a'))->toArray())->direct);
+    }
+}

@@ -142,7 +142,12 @@ final class InitCommand extends Command
             $port = AppServer::portFor('http://127.0.0.1:0');
             $url = "http://127.0.0.1:{$port}";
             $prefix = substr((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(basename($target))), 0, 30);
-            $blanked = CopyEnvironment::write("{$source}/.env", "{$target}/.env", ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix));
+            $overrides = ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix);
+            if (str_contains((string) @file_get_contents("{$target}/composer.lock"), '"name": "laravel/sanctum"')) {
+                // The API answers the session of pages on these hosts: the copy's own address, whatever its port.
+                $overrides['SANCTUM_STATEFUL_DOMAINS'] = '127.0.0.1:*,127.0.0.1,localhost';
+            }
+            $blanked = CopyEnvironment::write("{$source}/.env", "{$target}/.env", $overrides);
             $io->writeln("The copy's .env: database {$database}, mail to the log, queues in the process, Redis databases 14/15 with prefix {$prefix}_, APP_URL {$url} (served by Gradus only while it records and verifies).");
             if ($blanked !== []) {
                 $io->writeln('Blanked (external services the copy must not reach): ' . implode(', ', $blanked) . '.');
@@ -153,12 +158,18 @@ final class InitCommand extends Command
             $composer = new Composer($target, $shell, $input->getOption('composer'));
             $result = $composer->install($bin);
             if (!$result->ok()) {
-                throw new UpgradeFailed("composer install failed on PHP {$php}:\n" . $result->tail());
+                $hint = \Gradus\Setup\LockPhp::hint($target, $php, $result->output . $result->errorOutput);
+                throw new UpgradeFailed("composer install failed on PHP {$php}" . ($hint !== null ? ". {$hint}\n\n" : ":\n") . $result->tail());
             }
             $io->writeln('composer install done, from the project\'s composer.lock.');
             $passport = PassportKeys::create($target, $bin, $shell);
             if ($passport !== null) {
                 $io->writeln($passport);
+            }
+
+            $unbuilt = \Gradus\Setup\FrontEndBuild::missing($target);
+            if ($unbuilt !== null) {
+                $io->warning($unbuilt);
             }
 
             // 5. Pending migrations, run on the copy's database before recording: otherwise the pages that need the

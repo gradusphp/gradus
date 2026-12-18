@@ -34,7 +34,7 @@ gradus init [project] [options]
 | `--db-database=…` | Nome del database della copia (con --copy-database: quello nuovo; senza: una copia esistente). Predefinito: &lt;database del progetto&gt;_upgrade |
 | `--login-url=…` | Pagina con il modulo di login, se non è /login |
 | `--sign-in-as=…` | Registra la baseline come un utente che esiste (id, email o username) invece di un nuovo utente di test: per le app dove ognuno vede solo i propri dati. Email e password cambiano solo nella copia, e alla fine gli vengono restituite |
-| `--no-login` | Registra la baseline senza fare login (solo pagine pubbliche)<br/>**Quando usarla:** Per le app con captcha o autenticazione a due fattori sul login: nella baseline vanno solo le pagine pubbliche. |
+| `--no-login` | Registra la baseline senza fare login (solo pagine pubbliche)<br/>**Quando usarla:** Quando nella copia non può entrare nessuno (utenti che vivono in un altro servizio): nella baseline vanno solo le pagine pubbliche. |
 | `--no-baseline` | Non registra la baseline (a verificare l'upgrade saranno solo i test) |
 | `--migrate` | Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale) |
 | `--without-git` | Il progetto non è in git: copia i suoi file (senza vendor, .env, dump, archivi, chiavi né impostazioni di deploy) e crea git solo nella copia. In un terminale viene chiesto<br/>**Quando usarla:** Per un progetto vecchio mai messo in git. Gradus spiega prima perché git conviene (e come crearlo in un minuto); se vai avanti, copia il codice senza pacchetti, file .env, dump, backup, chiavi, upload né impostazioni di deploy, ed elenca cosa ha lasciato fuori. Alla fine, gradus export ti dà il risultato. |

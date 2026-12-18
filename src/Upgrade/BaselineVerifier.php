@@ -8,6 +8,7 @@ use Gradus\Baseline\Baseline;
 use Gradus\Baseline\BaselineComparer;
 use Gradus\Baseline\BaselineRecorder;
 use Gradus\Baseline\Difference;
+use Gradus\Baseline\DirectLogin;
 use Gradus\Baseline\FormLogin;
 use Gradus\Baseline\LoginFailed;
 use Gradus\Baseline\ResponseNormalizer;
@@ -52,7 +53,7 @@ final class BaselineVerifier
             $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
             $url = $server->start($http);
             try {
-                $user = (new TestUserManager($this->path, $php))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath));
+                $user = (new TestUserManager($this->path, $php, $baseline->login->loginPath))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath, $baseline->login->direct ? new DirectLogin($this->path, $php) : null));
             } catch (LoginFailed $e) {
                 throw new UpgradeFailed('The baseline signs in as Gradus\'s test user, which was removed, and it could not be created again: ' . $e->getMessage());
             }
@@ -81,7 +82,7 @@ final class BaselineVerifier
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
-                $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
+                $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
             }
             $log->mark();
             $response = $http->request('GET', $url . $requestPath, ['max_redirects' => 0, 'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $session]);
@@ -131,9 +132,9 @@ final class BaselineVerifier
                 if ($this->loginPassword === null || $this->loginPassword === '') {
                     throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so it can be recorded again.');
                 }
-                $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
+                $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
             }
-            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline);
+            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline, $php);
             $routes = (new RouteDiscovery($php))->discover($this->path);
         } finally {
             $server->stop();
@@ -151,7 +152,7 @@ final class BaselineVerifier
      * @param array<string, string> $session
      * @return array{array<string, \Gradus\Baseline\Snapshot>, array<string, string>}
      */
-    private function capturePages(AppServer $server, \Symfony\Contracts\HttpClient\HttpClientInterface $http, string &$url, array $session, Baseline $baseline): array
+    private function capturePages(AppServer $server, \Symfony\Contracts\HttpClient\HttpClientInterface $http, string &$url, array $session, Baseline $baseline, string $php): array
     {
         $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], $session);
         $snapshots = [];
@@ -165,7 +166,7 @@ final class BaselineVerifier
                 $url = $server->start($http);
                 if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
                     try {
-                        $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
+                        $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
                     } catch (LoginFailed) {
                         $session = [];
                     }
@@ -194,7 +195,7 @@ final class BaselineVerifier
                     throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so the upgrade can sign in too.');
                 }
                 try {
-                    $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
+                    $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
                 } catch (LoginFailed $e) {
                     // Say what the page shows instead: a fatal error is printed there, not logged by the app.
                     $page = '';
@@ -207,7 +208,7 @@ final class BaselineVerifier
                 }
             }
 
-            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline);
+            [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline, $php);
             // An app that no longer boots for route:list (a class the new major moved) is breakage to fix, not a stop.
             try {
                 $routes = (new RouteDiscovery($php))->discover($this->path);

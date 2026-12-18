@@ -5,7 +5,7 @@
  * whatever driver, hasher and user model the app has, from Laravel 8 to 13. Plain PHP 7.3 syntax: it runs on the app's PHP.
  *
  *   php test-user-helper.php <app path> <input.json>
- *   input: {"action": "candidates"|"create"|"remove", "email", "username", "password", "template"}
+ *   input: {"action": "candidates"|"create"|"remove", "email", "username", "password", "template", "login"}
  *
  * Prints "@@LU@@" followed by a JSON result. Never prints the password.
  */
@@ -27,10 +27,38 @@ if ($app->environment('production')) {
     $out(['error' => 'APP_ENV is production: test users are only created on working copies.']);
 }
 
-$guard = config('auth.defaults.guard');
-$provider = config("auth.guards.{$guard}.provider") ?? 'users';
-$modelClass = config("auth.providers.{$provider}.model");
-if (!is_string($modelClass) || !class_exists($modelClass)) {
+// Apps with several kinds of users (a shop's customers and admins) have a guard for each: the one the login page names
+// ("admin/login"), then the default, then the others; the first whose table holds someone.
+$login = strtolower((string) ($input['login'] ?? ''));
+$default = (string) config('auth.defaults.guard');
+$guards = array_filter((array) config('auth.guards'), static function ($g) { return ($g['driver'] ?? null) !== 'token'; });
+uksort($guards, static function ($a, $b) use ($login, $default) {
+    $rank = static function (string $g) use ($login, $default): int {
+        return $login !== '' && preg_match('#(^|/)' . preg_quote(strtolower(rtrim($g, 's')), '#') . 's?(/|$)#', $login) ? 0 : ($g === $default ? 1 : 2);
+    };
+
+    return $rank((string) $a) <=> $rank((string) $b);
+});
+$modelClass = null;
+$firstClass = null;
+foreach ($guards as $g) {
+    $class = config('auth.providers.' . ($g['provider'] ?? '') . '.model');
+    if (!is_string($class) || !class_exists($class)) {
+        continue;
+    }
+    $firstClass = $firstClass ?? $class;
+    try {
+        $m = new $class();
+        if ($m->getConnection()->table($m->getTable())->exists()) {
+            $modelClass = $class;
+            break;
+        }
+    } catch (Throwable $ignored) {
+        // a guard whose table was never created
+    }
+}
+$modelClass = $modelClass ?? $firstClass;
+if ($modelClass === null) {
     $out(['error' => 'The app has no Eloquent user model in config/auth.php: create the test user by hand.']);
 }
 $model = new $modelClass();
@@ -40,7 +68,11 @@ $db = $model->getConnection();
 $schema = $db->getSchemaBuilder();
 $columns = $schema->getColumnListing($table);
 $has = static function (string $c) use ($columns) { return in_array($c, $columns, true); };
-$morphTypes = array_values(array_unique([$modelClass, $model->getMorphClass()]));
+try {
+    $morphTypes = array_values(array_unique([$modelClass, $model->getMorphClass()]));
+} catch (Throwable $e) { // the app enforces a morph map, and its users are not in it
+    $morphTypes = [$modelClass];
+}
 $passwordColumn = method_exists($model, 'getAuthPasswordName') ? $model->getAuthPasswordName() : 'password';
 
 $allTables = static function () use ($schema, $db): array {
@@ -324,7 +356,15 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
             // Not random: a test user created again (after the last upgrade removed it) gets the same values, so
             // pages that show them (a profile slug in the menu) match the baseline.
             $collisions[$colliding[0]] = ($collisions[$colliding[0]] ?? 0) + 1;
-            $row[$colliding[0]] = substr((string) $before[$colliding[0]], 0, 40) . '-lu' . substr(md5($colliding[0] . '#' . $collisions[$colliding[0]]), 0, 6);
+            $value = (string) $before[$colliding[0]];
+            $hash = md5($value . $colliding[0] . '#' . $collisions[$colliding[0]]);
+            $row[$colliding[0]] = preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $value)
+                ? substr($value, 0, 24) . substr($hash, 0, 12) // still a UUID, of the same version
+                : substr($value, 0, 40) . '-lu' . substr($hash, 0, 6);
+            if ($collisions[$colliding[0]] > 1 && strlen($value) >= 9) {
+                // The column may be too short for a suffix: the same length, with another end.
+                $row[$colliding[0]] = substr($value, 0, -6) . substr($hash, 0, 6);
+            }
             continue;
         }
         $out(['error' => 'Could not insert the test user: ' . substr($message, 0, 300)]);

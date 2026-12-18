@@ -145,6 +145,16 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $outcome->notes);
     }
 
+    public function testTheOldProxyConfigNoLongerStopsTheApp(): void
+    {
+        $this->file('config/trustedproxy.php', "<?php\nreturn [\n    'proxies' => '*',\n    // 'HEADER_X_FORWARDED_ALL' (use all)\n    'headers' => Illuminate\\Http\\Request::HEADER_X_FORWARDED_ALL,\n];\n");
+        $outcome = (new LaravelNineBuiltinMiddlewareRule())->apply($this->dir, self::laravelStep(8, 10));
+
+        self::assertSame(['config/trustedproxy.php'], $outcome->changedFiles);
+        self::assertStringContainsString("'headers' => Illuminate\\Http\\Request::HEADER_X_FORWARDED_FOR | Illuminate\\Http\\Request::HEADER_X_FORWARDED_HOST |", $this->read('config/trustedproxy.php'));
+        self::assertStringContainsString('copy its value to $proxies', implode($outcome->notes));
+    }
+
     public function testPackagesAreReplacedFromTheirMajor(): void
     {
         $names = static fn (array $rs) => array_map(static fn (PackageReplacement $r) => $r->describe(), $rs);

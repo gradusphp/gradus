@@ -125,7 +125,8 @@ final class Auditor
                 continue; // replaced by Gradus itself
             }
             $installed = ($locked[$name]->installed ?? null) !== null && is_dir("{$audit->project->path}/vendor/{$name}");
-            $decisions[] = $catalog->blockedPackage($name, $verdict->note, $audit->targetLaravel, $installed, PackageUsages::find($audit->project->path, $name), null);
+            $decisions[] = $catalog->blockedPackage($name, $verdict->note, $audit->targetLaravel, $installed, PackageUsages::find($audit->project->path, $name), null,
+                loadsItself: PackageUsages::loadsItself($audit->project->path, $name));
         }
 
         return $decisions;

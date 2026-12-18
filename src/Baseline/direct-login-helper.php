@@ -1,0 +1,78 @@
+<?php
+
+/*
+ * gradus direct login helper. Runs INSIDE the app, on a working copy, when its login form cannot be passed by a program
+ * (a captcha, a second factor, a form that is not one): a request handled by the app itself signs the test user in,
+ * through a route that exists only in this process, so the session and its cookies are the app's own, whatever its
+ * driver, names and encryption. Plain PHP 7.3 syntax: it runs on the app's PHP.
+ *
+ *   php direct-login-helper.php <app path> <input.json>      input: {"url", "email", "username"}
+ *
+ * Prints "@@LU@@" followed by {"cookies": {name: value}} or {"error"}.
+ */
+
+declare(strict_types=1);
+
+$input = json_decode((string) file_get_contents($argv[2]), true);
+chdir($argv[1]);
+$out = static function (array $data) {
+    echo "\n@@LU@@" . json_encode($data);
+    exit(0);
+};
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+$path = '/gradus-sign-in-' . bin2hex(random_bytes(8));
+$request = Illuminate\Http\Request::create(rtrim((string) $input['url'], '/') . $path, 'GET');
+$app->instance('request', $request);
+$kernel->bootstrap();
+if ($app->environment('production')) {
+    $out(['error' => 'APP_ENV is production: Gradus only signs in on working copies.']);
+}
+
+$guards = (array) config('auth.guards');
+$default = (string) config('auth.defaults.guard');
+uksort($guards, static function ($a, $b) use ($default) { return ((string) $b === $default) <=> ((string) $a === $default); });
+$guard = null;
+$user = null;
+// The guard whose users include the test user (an app can have one for customers and one for admins).
+foreach ($guards as $name => $g) {
+    $modelClass = config('auth.providers.' . ($g['provider'] ?? '') . '.model');
+    if (($g['driver'] ?? null) !== 'session' || !is_string($modelClass) || !class_exists($modelClass)) {
+        continue;
+    }
+    try {
+        $model = new $modelClass();
+        $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
+        $by = in_array('email', $columns, true) ? 'email' : (array_values(array_intersect(['username', 'user_name', 'login'], $columns))[0] ?? null);
+        $user = $by === null ? null : $modelClass::query()->withoutGlobalScopes()->where($by, $by === 'email' ? $input['email'] : $input['username'])->first();
+    } catch (Throwable $ignored) {
+        // a guard whose table was never created
+    }
+    if ($user !== null) {
+        $guard = (string) $name;
+        break;
+    }
+}
+if ($user === null) {
+    $out(['error' => 'Gradus\'s test user is not in the database.']);
+}
+
+$signedIn = false;
+$app->make('router')->get($path, static function () use ($guard, $user, &$signedIn) {
+    Illuminate\Support\Facades\Auth::guard($guard)->login($user);
+    $signedIn = true;
+
+    return response('ok');
+})->middleware('web');
+$response = $kernel->handle($request);
+if (!$signedIn) {
+    $out(['error' => 'The app answered HTTP ' . $response->getStatusCode() . ' before signing in' . ($response->headers->get('Location') ? ' (sent to ' . $response->headers->get('Location') . ')' : '') . '.'
+        . (($response->exception ?? null) instanceof Throwable ? ' ' . get_class($response->exception) . ': ' . substr($response->exception->getMessage(), 0, 300) : '')]);
+}
+$cookies = [];
+foreach ($response->headers->getCookies() as $cookie) {
+    $cookies[$cookie->getName()] = (string) $cookie->getValue();
+}
+$kernel->terminate($request, $response);
+$out(['cookies' => $cookies]);

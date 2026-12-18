@@ -12,8 +12,8 @@
     "it": "Il PHP dei server di produzione di oggi, non quello del tuo portatile: i primi passi vengono verificati su quello."
   },
   "init --no-login": {
-    "en": "For apps whose login has a captcha or two-factor authentication: only the public pages go in the baseline.",
-    "it": "Per le app con captcha o autenticazione a due fattori sul login: nella baseline vanno solo le pagine pubbliche."
+    "en": "When nobody can sign in on the copy (users who live in another service): only the public pages go in the baseline.",
+    "it": "Quando nella copia non può entrare nessuno (utenti che vivono in un altro servizio): nella baseline vanno solo le pagine pubbliche."
   },
   "audit": {
     "en": "Run it before quoting or planning the work. Read-only, safe on any copy.",

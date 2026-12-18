@@ -1328,7 +1328,7 @@ final class UpgradeRunner
                 }
                 // Every package decision of the step is shown at once, not one per run.
                 try {
-                    $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor));
+                    $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor, PackageUsages::loadsItself($this->path, $name)));
                 } catch (NeedsDecision $pending) {
                     $undecided = [...$undecided, ...$pending->decisions];
                     continue;
