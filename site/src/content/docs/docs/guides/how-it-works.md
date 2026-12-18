@@ -37,7 +37,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **Sanctum 4, Cashier 15**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
 - **Passport 11**: `Passport::routes()` goes, the package registers its routes itself.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
-- **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, Doctrine DBAL usage found for the agent.
+- **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, Doctrine's `registerDoctrineTypeMapping()` removed from migrations, other Doctrine DBAL usage found for the agent.
 - **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`).
 - **Laravel 13**: `array_first()`/`array_last()` helpers → `Arr::first()`/`Arr::last()` (also for PHP 8.5); the Bootstrap 3 pagination views' new names, published copies kept.
 - **Contracts**: methods Laravel 9, 11 and 13 added to its interfaces are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`.

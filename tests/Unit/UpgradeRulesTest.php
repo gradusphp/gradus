@@ -535,6 +535,20 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
     }
 
+    public function testDoctrinesEnumMappingLeavesMigrationsAndCommentsAreNotCode(): void
+    {
+        $this->file('database/migrations/a.php', "<?php\nclass A {\n    function up() {\n        DB::getDoctrineSchemaManager()\n            ->getDatabasePlatform()->registerDoctrineTypeMapping('enum', 'string');\n        Schema::table('t', fn (\$t) => \$t->text('x')->change());\n        // \$p = Schema::getConnection()->getDoctrineSchemaManager();\n    }\n}\n");
+        $this->file('database/migrations/b.php', "<?php\n\$p = DB::getDoctrineSchemaManager()->getDatabasePlatform();\n\$p->registerDoctrineTypeMapping('enum', 'string');\n");
+
+        $outcome = (new \Gradus\Upgrade\Rule\DoctrineTypeMappingRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['database/migrations/a.php'], $outcome->changedFiles);
+        self::assertStringContainsString("up() {\n        Schema::table", $this->read('database/migrations/a.php'));
+        $left = array_merge(...array_map(fn ($m) => $m->residueIn($this->dir), \Gradus\Upgrade\Migration::installed(['laravel/framework' => 'v12.0.0'])));
+        self::assertNotSame([], $left);
+        self::assertSame([], array_filter($left, static fn (string $l) => str_contains($l, 'a.php')), 'the commented line does not stop the upgrade');
+    }
+
     public function testSanctumAndCashierMigrationsBelongToTheApp(): void
     {
         $this->file('app/Providers/AuthServiceProvider.php', "<?php\nclass A {\n    function register() {\n        Sanctum::ignoreMigrations();\n    }\n}\n");

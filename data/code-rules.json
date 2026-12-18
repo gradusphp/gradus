@@ -40,6 +40,11 @@
         "change": "References to the old namespace or class follow, in code and in strings (data/rector.json); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
         "same": "The same classes, under their new names."
     },
+    "laravel11-doctrine-type-mapping": {
+        "when": "Laravel 11",
+        "change": "DB::getDoctrineSchemaManager()->getDatabasePlatform()->registerDoctrineTypeMapping('enum', 'string') goes from migrations.",
+        "same": "Laravel 11 changes columns without Doctrine DBAL, and knows enum columns itself."
+    },
     "carbon3-numeric-strings": {
         "when": "Carbon 3",
         "change": "now()->addMinutes(config('x')) becomes addMinutes((int) config('x')), for every add…()/sub…() whose amount is read with config() or env().",

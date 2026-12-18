@@ -37,7 +37,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **Sanctum 4, Cashier 15**: `ignoreMigrations()` sparisce, e un'app che lanciava le loro migration da `vendor/` ne riceve una copia sua.
 - **Passport 11**: `Passport::routes()` sparisce, il pacchetto registra le rotte da sé.
 - **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL; un binding `'path.public'` → `usePublicPath()`; `ulid()` mantiene il nome della sua colonna; `Redirect::home()` → `route('home')`.
-- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, `unsignedDecimal()` e simili → `decimal()->unsigned()`, uso di Doctrine DBAL trovato per l'agente.
+- **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, `unsignedDecimal()` e simili → `decimal()->unsigned()`, uso di Doctrine DBAL trovato per l'agente. `registerDoctrineTypeMapping()` di Doctrine sparisce dalle migration: Laravel 11 non ne ha più bisogno.
 - **Laravel 12**: i modelli mantengono chiavi UUIDv4 ordinate (`HasVersion4Uuids as HasUuids`).
 - **Laravel 13**: gli helper `array_first()`/`array_last()` → `Arr::first()`/`Arr::last()` (anche per PHP 8.5); i nuovi nomi delle viste di paginazione Bootstrap 3, con le copie pubblicate mantenute.
 - **Contratti**: i metodi che Laravel 9, 11 e 13 hanno aggiunto alle sue interfacce vengono aggiunti alle implementazioni dell'app, con la firma installata: un `rehashPasswordIfRequired()` vuoto per i suoi provider di utenti (nessun rehash, come prima), la colonna della password per `getAuthPasswordName()`.

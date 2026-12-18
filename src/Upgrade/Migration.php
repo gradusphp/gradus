@@ -84,7 +84,7 @@ final class Migration
                         continue;
                     }
                     $relative = substr($file->getPathname(), strlen($projectPath) + 1);
-                    foreach (file($file->getPathname()) ?: [] as $i => $line) {
+                    foreach (self::codeLines($file->getPathname()) as $i => $line) {
                         if (preg_match('#' . str_replace('#', '\#', $check['pattern']) . '#', $line)) {
                             $found["{$relative}:" . ($i + 1)] = "{$relative}:" . ($i + 1) . ': ' . trim(mb_strimwidth(trim($line), 0, 140, '…')) . " — {$check['message']}";
                             if (count($found) >= $limit) {
@@ -97,5 +97,17 @@ final class Migration
         }
 
         return array_values($found);
+    }
+
+    /** The lines of a file, with PHP comments blanked: code someone commented out no longer uses anything. @return list<string> */
+    private static function codeLines(string $file): array
+    {
+        $code = (string) file_get_contents($file);
+        if (str_ends_with($file, '.php') && !str_ends_with($file, '.blade.php')) {
+            $code = implode('', array_map(static fn (array|string $t) => is_array($t)
+                ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? (string) preg_replace('/[^\r\n]/', ' ', $t[1]) : $t[1]) : $t, @token_get_all($code)));
+        }
+
+        return preg_split('/\R/', $code) ?: [];
     }
 }
