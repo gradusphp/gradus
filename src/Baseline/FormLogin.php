@@ -25,6 +25,20 @@ final class FormLogin
     /** @return string Value for a Cookie header carrying the authenticated session. */
     public function login(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): string
     {
+        return $this->session($baseUrl, $config, $password)['Cookie'];
+    }
+
+    /**
+     * The headers a browser of this app sends once signed in: the session, and the CSRF token its JavaScript adds to
+     * API calls. With both, the API routes an app calls from its own pages answer too: Passport's CreateFreshApiToken
+     * puts the user in a cookie, and accepts it only together with that token. The token goes in both usual ways,
+     * from the page's meta tag and from the XSRF cookie (axios): Passport cannot read the second in apps that
+     * serialize their cookies (Snipe-IT).
+     *
+     * @return array{Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string}
+     */
+    public function session(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
+    {
         $baseUrl = rtrim($baseUrl, '/');
         $loginUrl = $baseUrl . '/' . ltrim($config->loginPath, '/');
         $browser = new HttpBrowser($this->http);
@@ -81,6 +95,7 @@ final class FormLogin
                 && rtrim((string) parse_url((string) $landing->getHeader('Location'), PHP_URL_PATH), '/') === $loginPath) {
                 throw new LoginFailed("The form accepted the credentials, but the first page ({$location}) sent the user back to the login: the app rejects this user on every page (inactive account, missing role, or a database column/migration the app expects).");
             }
+            $this->openFirstPage($browser, $baseUrl);
         } elseif ($status >= 400) {
             throw new LoginFailed("Submitting the login form returned HTTP {$status}" . ($status === 419 ? ' (CSRF/session expired: is SESSION_DOMAIN or APP_URL pointing elsewhere?)' : '') . '.');
         } elseif (self::loginForm($result) !== null) {
@@ -93,7 +108,47 @@ final class FormLogin
             throw new LoginFailed('Signed in, but the application set no session cookie.');
         }
 
-        return implode('; ', array_map(static fn (string $name, string $value) => "{$name}={$value}", array_keys($cookies), $cookies));
+        $headers = ['Cookie' => implode('; ', array_map(static fn (string $name, string $value) => "{$name}={$value}", array_keys($cookies), $cookies))];
+        $token = self::csrfToken($browser);
+        if ($token !== null) {
+            $headers['X-CSRF-TOKEN'] = $token;
+        }
+        // Laravel's own name for it; the cookie jar has already undone the URL encoding, as axios does.
+        if (($cookies['XSRF-TOKEN'] ?? '') !== '') {
+            $headers['X-XSRF-TOKEN'] = $cookies['XSRF-TOKEN'];
+        }
+
+        return $headers;
+    }
+
+    /**
+     * Follows the landing page's redirects ("/" to "/home") to a page that is one: Passport sets its cookie on pages,
+     * not on redirects. Stays on the app's host, and gives up quietly: the login itself already worked.
+     */
+    private function openFirstPage(HttpBrowser $browser, string $baseUrl): void
+    {
+        for ($hops = 0; $hops < 3; $hops++) {
+            $response = $browser->getInternalResponse();
+            $location = (string) $response->getHeader('Location');
+            if ($response->getStatusCode() < 300 || $response->getStatusCode() >= 400 || $location === ''
+                || (parse_url($location, PHP_URL_HOST) !== null && parse_url($location, PHP_URL_HOST) !== parse_url($baseUrl, PHP_URL_HOST))) {
+                return;
+            }
+            $browser->request('GET', $location);
+        }
+    }
+
+    /** The token in the first page's <meta name="csrf-token">, as Laravel's layouts have it. */
+    private static function csrfToken(HttpBrowser $browser): ?string
+    {
+        try {
+            $meta = $browser->getCrawler()->filter('meta[name="csrf-token"]');
+            $token = $meta->count() > 0 ? trim((string) $meta->first()->attr('content')) : '';
+        } catch (\Throwable) {
+            return null; // not HTML
+        }
+
+        return $token !== '' ? $token : null;
     }
 
     private static function loginForm(Crawler $page): ?Crawler

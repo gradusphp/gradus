@@ -13,6 +13,8 @@ Most old apps have few tests. The baseline is the safety net that covers the res
 
 **Signed in, as a test user.** Gradus copies an existing active user with the most permissions, so the copy inherits whatever roles and flags the app relies on. It gets a standard identity (`gradus@sandbox.invalid`), a **random** password stored in `.gradus/test-user.json` (mode 0600, kept out of git), no personal data and no two-factor secret. It is removed when the upgrade completes. A published default password would be an open admin login wherever a test user survived: that is why there is none.
 
+**API routes the app's own pages call.** With Laravel Passport's `CreateFreshApiToken`, the session also opens the API: Gradus sends the cookie and the CSRF token as the app's JavaScript does, so the data behind tables and lists is recorded too. API routes that accept only a token of their own answer with a redirect or a 401, and only that is compared.
+
 Spreadsheet exports (`.xlsx`) are recorded cell by cell. Other files (PDFs, images) are only checked for their type, because they embed their creation time.
 
 ## What is compared

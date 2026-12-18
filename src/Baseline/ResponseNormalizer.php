@@ -57,7 +57,7 @@ final class ResponseNormalizer
         if ($contentType !== null && str_contains($contentType, 'json')) {
             $data = json_decode($body, true);
             if ($data !== null || trim($body) === 'null') {
-                $json = json_encode(self::sortKeys(self::withoutTimings($data)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+                $json = json_encode(self::sortKeys(self::withoutTestUserDates(self::withoutTimings($data))), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
 
                 // HTML inside JSON (modals rendered on the server) carries the same tokens and noise as a page.
                 return preg_replace(array_keys(self::PATTERNS), array_values(self::PATTERNS), $json) ?? $json;
@@ -146,6 +146,26 @@ final class ResponseNormalizer
         }
 
         return array_map(self::withoutTimings(...), $data);
+    }
+
+    /**
+     * Gradus's test user in a JSON answer (the users list, /users/me): its dates are when Gradus created it and last
+     * signed in, new at every check. The other users' dates, and the rest of this one, are compared.
+     */
+    private static function withoutTestUserDates(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        if (($data['email'] ?? null) === TestUser::EMAIL || ($data['username'] ?? null) === TestUser::USERNAME) {
+            foreach ($data as $key => $value) {
+                if ($value !== null && preg_match('/^last_?(login|seen|active|activity)|_at$|At$/', (string) $key)) {
+                    $data[$key] = '{date}';
+                }
+            }
+        }
+
+        return array_map(self::withoutTestUserDates(...), $data);
     }
 
     /**

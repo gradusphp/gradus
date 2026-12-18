@@ -13,6 +13,8 @@ La registra già `init`. Gradus elenca le rotte con `artisan route:list`, richie
 
 **Con il login, come utente di test.** Gradus copia un utente attivo esistente con il massimo dei permessi, così la copia eredita ruoli e flag su cui l'app si basa. Riceve un'identità standard (`gradus@sandbox.invalid`), una password **casuale** salvata in `.gradus/test-user.json` (permessi 0600, fuori da git), nessun dato personale e nessun segreto per l'autenticazione a due fattori. Viene rimosso quando l'upgrade finisce. Una password predefinita pubblicata sarebbe un login da amministratore aperto ovunque un utente di test restasse in giro: per questo non c'è.
 
+**Le rotte API chiamate dalle pagine dell'app.** Con il `CreateFreshApiToken` di Laravel Passport la sessione apre anche le API: Gradus manda il cookie e il token CSRF come fa il JavaScript dell'app, quindi vengono registrati anche i dati di tabelle ed elenchi. Le rotte API che accettano solo un token proprio rispondono con un redirect o un 401, e viene confrontato solo quello.
+
 Gli export di fogli di calcolo (`.xlsx`) vengono registrati cella per cella. Gli altri file (PDF, immagini) vengono controllati solo nel tipo, perché contengono la data in cui sono stati creati.
 
 ## Cosa viene confrontato

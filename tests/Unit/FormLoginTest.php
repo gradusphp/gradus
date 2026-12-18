@@ -58,6 +58,27 @@ final class FormLoginTest extends TestCase
         self::assertSame(['user_fake' => '', 'password_fake' => '', 'username' => 'tester', 'password' => 'secret'], $posted);
     }
 
+    public function testTheSessionCarriesWhatTheAppsOwnApiCallsNeed(): void
+    {
+        // Passport's cookie comes with the first real page, here behind a redirect; the XSRF token goes back decoded.
+        $http = new MockHttpClient(static function (string $method, string $url) {
+            $html = 'content-type: text/html';
+
+            return match (true) {
+                $method === 'POST' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/', 'set-cookie: laravel_session=s1; path=/']]),
+                str_ends_with($url, '/login') => new MockResponse('<form method="POST" action="/login"><input name="email"><input type="password" name="password"></form>', ['response_headers' => [$html]]),
+                str_ends_with($url, '/home') => new MockResponse('<head><meta name="csrf-token" content="meta-token"></head><h1>Home</h1>', ['response_headers' => [$html, 'set-cookie: XSRF-TOKEN=abc%3D; path=/', 'set-cookie: laravel_token=jwt; path=/']]),
+                default => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/home']]),
+            };
+        });
+
+        $session = (new FormLogin($http))->session('http://app.test', new LoginConfig('/login', 'a@b.test'), 'secret');
+
+        self::assertStringContainsString('laravel_token=jwt', $session['Cookie']);
+        self::assertSame('abc=', $session['X-XSRF-TOKEN'] ?? null);
+        self::assertSame('meta-token', $session['X-CSRF-TOKEN'] ?? null);
+    }
+
     private const LOGIN_PAGE = <<<'HTML'
         <html><body>
           <form action="/search" method="GET"><input type="text" name="q"></form>

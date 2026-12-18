@@ -81,7 +81,7 @@ final class BaselineVerifier
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
-                $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
             }
             $log->mark();
             $response = $http->request('GET', $url . $requestPath, ['max_redirects' => 0, 'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $session]);
@@ -131,7 +131,7 @@ final class BaselineVerifier
                 if ($this->loginPassword === null || $this->loginPassword === '') {
                     throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so it can be recorded again.');
                 }
-                $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
             }
             [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline);
             $routes = (new RouteDiscovery($php))->discover($this->path);
@@ -166,7 +166,7 @@ final class BaselineVerifier
                 $url = $server->start($http);
                 if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
                     try {
-                        $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                        $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
                     } catch (LoginFailed) {
                         $session = [];
                     }
@@ -195,7 +195,7 @@ final class BaselineVerifier
                     throw new UpgradeFailed('The baseline signs in as ' . $baseline->login->username . ': set $GRADUS_LOGIN_PASSWORD so the upgrade can sign in too.');
                 }
                 try {
-                    $session = ['Cookie' => (new FormLogin($http))->login($url, $baseline->login, $this->loginPassword)];
+                    $session = (new FormLogin($http))->session($url, $baseline->login, $this->loginPassword);
                 } catch (LoginFailed $e) {
                     // Say what the page shows instead: a fatal error is printed there, not logged by the app.
                     $page = '';

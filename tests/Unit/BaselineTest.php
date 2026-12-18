@@ -20,6 +20,19 @@ final class BaselineTest extends TestCase
 {
     private const BASE = 'http://app.test';
 
+    public function testTheTestUsersOwnDatesAreNotComparedInJson(): void
+    {
+        $users = static fn (string $login, string $other) => (string) json_encode(['rows' => [
+            ['username' => 'gradus', 'name' => 'Upgrader', 'last_login' => ['datetime' => $login], 'updated_at' => $login],
+            ['username' => 'anna', 'last_login' => $other],
+        ]]);
+        $normalize = static fn (string $body) => (new \Gradus\Baseline\ResponseNormalizer())->normalize($body, 'application/json', 'http://app.test');
+
+        self::assertSame($normalize($users('2026-12-18 13:44:10', '2026-01-01')), $normalize($users('2026-12-18 13:44:34', '2026-01-01')));
+        self::assertNotSame($normalize($users('x', '2026-01-01')), $normalize($users('x', '2026-01-02')), 'other users are compared');
+        self::assertStringContainsString('Upgrader', $normalize($users('x', 'y')));
+    }
+
     public function testNormalizerRemovesPerRequestNoise(): void
     {
         $normalizer = new ResponseNormalizer();

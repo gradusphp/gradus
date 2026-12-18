@@ -96,12 +96,12 @@ abstract class BaselineCommand extends Command
             $password = (string) $io->askHidden("Password for test user '{$login->username}' (not saved)");
         }
 
-        $cookie = (new FormLogin($this->http()))->login($baseUrl, $login, $password);
+        $session = (new FormLogin($this->http()))->session($baseUrl, $login, $password);
         $this->sessionPassword = $password;
         // stderr: keeps stdout clean for --json consumers.
         $io->getErrorStyle()->writeln("<fg=green>✓</> Signed in as <options=bold>{$login->username}</> via {$login->loginPath}");
 
-        return ['Cookie' => $cookie];
+        return $session;
     }
 
     /** @param array<string, string> $sessionHeaders */
