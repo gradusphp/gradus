@@ -59,12 +59,20 @@ if ($user === null) {
 }
 
 $signedIn = false;
-$app->make('router')->get($path, static function () use ($guard, $user, &$signedIn) {
+$router = $app->make('router');
+$own = $router->get($path, static function () use ($guard, $user, &$signedIn) {
     Illuminate\Support\Facades\Auth::guard($guard)->login($user);
     $signedIn = true;
 
     return response('ok');
 })->middleware('web');
+// First in the list: an app that is one JavaScript page answers every address with a catch-all route of its own.
+$routes = new Illuminate\Routing\RouteCollection();
+$routes->add($own);
+foreach ($router->getRoutes()->getRoutes() as $route) {
+    $routes->add($route);
+}
+$router->setRoutes($routes);
 $response = $kernel->handle($request);
 if (!$signedIn) {
     $out(['error' => 'The app answered HTTP ' . $response->getStatusCode() . ' before signing in' . ($response->headers->get('Location') ? ' (sent to ' . $response->headers->get('Location') . ')' : '') . '.'

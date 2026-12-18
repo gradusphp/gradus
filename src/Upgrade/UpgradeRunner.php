@@ -762,7 +762,7 @@ final class UpgradeRunner
                 $this->notes[] = "{$action[1]}: no release for Laravel {$step->to} on PHP {$php}; the agent was told, install a replacement by hand.";
                 continue;
             }
-            $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+            $constraint = PackageCompatibility::caret($found->bestVersion);
             $this->composer->require($bin, [$action[1] => $constraint], false);
             if (!$this->composer->update($bin, false, [$action[1]])->ok()) {
                 $this->restoreComposerFiles();
@@ -1277,7 +1277,7 @@ final class UpgradeRunner
             if ($verdict === null || $verdict->bestVersion === null) {
                 throw new UpgradeFailed("{$r->package} must be replaced by {$r->replacement}, which has no release for Laravel {$major} on PHP {$php}: {$verdict?->note}");
             }
-            $constraints[$dev ? 'dev' : 'require'][$r->replacement] = '^' . explode('.', ltrim($verdict->bestVersion, 'v'))[0] . '.0';
+            $constraints[$dev ? 'dev' : 'require'][$r->replacement] = PackageCompatibility::caret($verdict->bestVersion);
         }
 
         return [$replacing, $constraints];
@@ -1347,7 +1347,7 @@ final class UpgradeRunner
                 $found = $this->compatibility->check([$successor => new Dependency($successor, '*', null, $isDev)], $major, $php)[$successor] ?? null;
                 if ($found !== null && $found->bestVersion !== null) {
                     $this->composer->remove($bin, [$name], $isDev);
-                    $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+                    $constraint = PackageCompatibility::caret($found->bestVersion);
                     $isDev ? $dev[$successor] = $constraint : $require[$successor] = $constraint;
                     $this->io->writeln("  {$name} → {$successor} {$constraint} (abandoned; its authors name it as the successor)");
                     $this->toReview[] = "{$name} was abandoned and replaced by {$successor} {$constraint}, the successor named on Packagist: check what the app uses from it (namespaces, configuration).";
@@ -1375,7 +1375,7 @@ final class UpgradeRunner
                     $candidate = rtrim($sm[1], '.');
                     $found = $this->compatibility->check([$candidate => new Dependency($candidate, '*', null, $verdict->dependency->dev)], $major, $php)[$candidate] ?? null;
                     if ($found !== null && $found->bestVersion !== null) {
-                        $successor = [$candidate, '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0'];
+                        $successor = [$candidate, PackageCompatibility::caret($found->bestVersion)];
                     }
                 }
                 // Every package decision of the step is shown at once, not one per run.
@@ -1481,7 +1481,7 @@ final class UpgradeRunner
         foreach ($this->compatibility->check($direct, $laravel, $php) as $name => $verdict) {
             $latest = $verdict->latestCompatible;
             if ($latest !== null && (int) $latest > (int) ltrim((string) $verdict->dependency->installed, 'v')) {
-                $bumps[$name] = '^' . (int) $latest . '.0';
+                $bumps[$name] = PackageCompatibility::caret($latest);
                 $this->toReview[] = "{$name} moved to " . (int) $latest . '.x for PHP ' . $php . ': read its upgrade notes and check what the app uses from it.';
             }
         }
@@ -1977,7 +1977,7 @@ final class UpgradeRunner
                         $this->notes[] = "{$action[1]}: no release found for Laravel {$major} on PHP {$php}; not added.";
                         break;
                     }
-                    $constraint = '^' . explode('.', ltrim($found->bestVersion, 'v'))[0] . '.0';
+                    $constraint = PackageCompatibility::caret($found->bestVersion);
                 }
                 $dev($action[1]) ? $requireDev[$action[1]] = $constraint : $require[$action[1]] = $constraint;
                 $this->composer->require($bin, [$action[1] => $constraint], $dev($action[1]));

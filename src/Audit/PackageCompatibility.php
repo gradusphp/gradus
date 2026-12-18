@@ -120,7 +120,7 @@ final class PackageCompatibility
                 $sameMajor = array_values(array_filter($insideCurrent, static fn (string $v) => self::major($v) === self::major($installed)));
                 if ($sameMajor !== []) {
                     $best = $sameMajor[0];
-                    $suggested = '^' . self::major($installed) . '.0';
+                    $suggested = self::caret($best);
                     $note = sprintf('Constraint "%s" would allow a jump to %d; %s already supports the target: pin to %s.', $dependency->constraint, self::major($latest), $best, $suggested);
                 } else {
                     $status = PackageVerdict::BUMP;
@@ -259,6 +259,14 @@ final class PackageCompatibility
             // Unparseable constraints (e.g. "self.version") are not ours to judge.
             return true;
         }
+    }
+
+    /** A whole major: "4.2.1" → "^4.0". Below 1.0 the minor is the major: "0.14.8" → "^0.14" ("^0.0" allows nothing). */
+    public static function caret(string $version): string
+    {
+        $parts = explode('.', ltrim($version, 'v'));
+
+        return $parts[0] === '0' ? '^0.' . ($parts[1] ?? '0') : "^{$parts[0]}.0";
     }
 
     /** "8.5.0" → "8.5", "4.0.7" → "4.0", "1.32.3" → "1.32" */

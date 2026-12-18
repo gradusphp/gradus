@@ -22,4 +22,10 @@ final class NewerMajorTest extends TestCase
         self::assertNull($m->invoke(null, '^7.4', '7.19.0'));
         self::assertNull($m->invoke(null, '~7.4', '7.19.0'));
     }
+
+    public function testACaretBelowOneKeepsTheMinor(): void
+    {
+        self::assertSame('^0.14', \Gradus\Audit\PackageCompatibility::caret('0.14.8'), 'brick/math: ^0.0 allows no release');
+        self::assertSame('^4.0', \Gradus\Audit\PackageCompatibility::caret('v4.2.1'));
+    }
 }
