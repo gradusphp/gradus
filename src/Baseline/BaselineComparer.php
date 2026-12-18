@@ -105,6 +105,10 @@ final class BaselineComparer
         }
 
         foreach ($old as $key => $route) {
+            $now = isset($matched[$key]) ? $new[$matched[$key]] : null;
+            if ($now?->problem !== null && $route->problem === null) {
+                yield new Difference(Difference::ERROR, 'route_broken', $key, "Laravel can no longer use this route: {$now->problem}");
+            }
             if (!isset($matched[$key])) {
                 yield $route->isApplicationRoute()
                     ? new Difference(Difference::ERROR, 'route_removed', $key, 'Application route no longer exists.')

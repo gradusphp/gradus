@@ -116,6 +116,10 @@ final class BaselineRecordCommand extends BaselineCommand
         }
 
         $io->writeln(sprintf('Found <options=bold>%d</> routes. Recording GET responses from %s …', count($routes), $url));
+        $problems = RouteDiscovery::problems($routes);
+        if ($problems !== []) {
+            $io->note(count($problems) . " route(s) already point to code that does not exist; they are not blamed on the upgrade:\n- " . implode("\n- ", array_slice($problems, 0, 10)) . (count($problems) > 10 ? "\n- …" : ''));
+        }
         $progress = $io->createProgressBar();
         $baseline = $recorder->record($routes, (string) $url, $project->laravelInstalled, static fn (Snapshot $s) => $progress->advance(), $login);
         $progress->finish();

@@ -31,6 +31,7 @@ Some things are **listed for review, never changed**:
 ## What the checks see
 
 - **Pages answered to GET requests.** The [baseline](/docs/guides/baseline/) compares every safe GET page, signed in as a test user. Forms that post, background jobs, scheduled commands and the mails they send are checked only by your tests.
+- **Data that belongs to one user.** The test user has the permissions of the user it copies, not its records. In an app where each person sees only their own data (personal finance, a social network), pages about someone else's records answer 404 and lists are empty: they are compared, but they prove little. Your tests matter more there.
 - **Outside services are off in the copy.** Mail goes to the log, queues run in the process, and keys for payments, maps and push services are blank. Pages that depend on them differ from production in the same way before and after the upgrade, so they are compared, but they are not proof that the integration works.
 - **Tests that wipe the database** (`RefreshDatabase`) run only against an in-memory database, or with `--test-db-is-disposable` when the copy's database is one you can lose. Otherwise Gradus refuses to start (`doctor` warns about it first), so set up a test database in `phpunit.xml`.
 

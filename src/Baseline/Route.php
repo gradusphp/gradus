@@ -9,6 +9,8 @@ final class Route
     /**
      * @param list<string> $methods
      * @param list<string> $middleware
+     * @param string|null $problem why Laravel cannot use the route (its controller does not exist), when it cannot
+     * @param bool|null $application whether the app defines it; null when unknown (a baseline recorded before this was kept)
      */
     public function __construct(
         public readonly array $methods,
@@ -16,6 +18,8 @@ final class Route
         public readonly ?string $name,
         public readonly string $action,
         public readonly array $middleware,
+        public readonly ?string $problem = null,
+        public readonly ?bool $application = null,
     ) {
     }
 
@@ -27,7 +31,7 @@ final class Route
     /** Routes defined by the application itself, as opposed to ones registered by packages. */
     public function isApplicationRoute(): bool
     {
-        return $this->action === 'Closure' || str_starts_with($this->action, 'App\\');
+        return $this->application ?? $this->action === 'Closure' || str_starts_with($this->action, 'App\\');
     }
 
     /** @return list<string> Names of required parameters, e.g. ["id"] for "users/{id}/{tab?}". */
@@ -41,12 +45,14 @@ final class Route
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        return ['methods' => $this->methods, 'uri' => $this->uri, 'name' => $this->name, 'action' => $this->action, 'middleware' => $this->middleware];
+        return ['methods' => $this->methods, 'uri' => $this->uri, 'name' => $this->name, 'action' => $this->action, 'middleware' => $this->middleware]
+            + ($this->problem !== null ? ['problem' => $this->problem] : [])
+            + ($this->application !== null ? ['application' => $this->application] : []);
     }
 
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        return new self($data['methods'], $data['uri'], $data['name'] ?? null, $data['action'], $data['middleware']);
+        return new self($data['methods'], $data['uri'], $data['name'] ?? null, $data['action'], $data['middleware'], $data['problem'] ?? null, $data['application'] ?? null);
     }
 }

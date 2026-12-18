@@ -30,7 +30,9 @@ final class RouteDiscovery
         if (!is_array($routes) && ($start = strpos($output, '[{')) !== false) {
             $routes = json_decode(substr($output, $start), true);
         }
-        if (!is_array($routes)) {
+        // One route whose controller no longer exists makes route:list fail for all of them.
+        $routes = is_array($routes) ? $routes : $this->listOneByOne($projectPath);
+        if ($routes === null) {
             // The cause, not the deprecation warnings an old package prints first (hundreds of lines on a new PHP).
             $text = trim($process->getErrorOutput() . "\n" . $process->getOutput());
             $lines = array_filter(preg_split('/\R/', $text) ?: [], static fn (string $l) => trim($l) !== '' && !preg_match('/^\s*(PHP )?Deprecated:/', $l));
@@ -39,12 +41,70 @@ final class RouteDiscovery
                 . mb_strimwidth(trim(implode("\n", $lines)), 0, 3000, '…') . ($deprecations > 0 ? "\n({$deprecations} deprecation warning(s) left out)" : ''));
         }
 
+        $namespaces = self::applicationNamespaces($projectPath);
+
         return array_map(static fn (array $r) => new Route(
             methods: explode('|', (string) $r['method']),
             uri: (string) $r['uri'],
             name: $r['name'] ?: null,
             action: (string) $r['action'],
             middleware: array_values((array) ($r['middleware'] ?? [])),
+            problem: $r['problem'] ?? null,
+            application: self::startsWithAny((string) $r['action'], $namespaces),
         ), $routes);
+    }
+
+    /** @param list<Route> $routes @return list<string> "/uri: why", for the routes Laravel cannot use */
+    public static function problems(array $routes): array
+    {
+        return array_values(array_map(static fn (Route $r) => '/' . ltrim($r->uri, '/') . ": {$r->problem}", array_filter($routes, static fn (Route $r) => $r->problem !== null)));
+    }
+
+    /**
+     * The namespaces of the app's own code: the PSR-4 ones in its composer.json, since not every app is App\\
+     * (Firefly III is FireflyIII\\, older apps were renamed with app:name).
+     *
+     * @return list<string>
+     */
+    private static function applicationNamespaces(string $projectPath): array
+    {
+        $composer = json_decode((string) @file_get_contents("{$projectPath}/composer.json"), true);
+        $namespaces = array_map('strval', array_keys((array) ($composer['autoload']['psr-4'] ?? [])));
+
+        return array_values(array_unique(array_filter(['App\\', ...$namespaces], static fn (string $n) => $n !== '')));
+    }
+
+    /** @param list<string> $namespaces */
+    private static function startsWithAny(string $action, array $namespaces): bool
+    {
+        if ($action === 'Closure') {
+            return true;
+        }
+        foreach ($namespaces as $namespace) {
+            if (str_starts_with($action, $namespace)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<array<string, mixed>>|null null when the app does not boot either */
+    private function listOneByOne(string $projectPath): ?array
+    {
+        // The app's own PHP runs the helper: inside the .phar it is not a file that PHP can run, so copy it out first.
+        $helper = (string) tempnam(sys_get_temp_dir(), 'gr-routes-');
+        copy(__DIR__ . '/route-list-helper.php', $helper);
+        try {
+            $process = new Process([$this->phpBinary, '-d', 'display_errors=stderr', $helper, $projectPath], $projectPath, timeout: 120);
+            \Gradus\Console\Activity::run($process, 'Listing the routes one by one');
+        } finally {
+            @unlink($helper);
+        }
+        $output = $process->getOutput();
+        $marker = strrpos($output, '@@GR@@');
+        $routes = $marker !== false ? json_decode(substr($output, $marker + 6), true) : null;
+
+        return is_array($routes) && $routes !== [] ? $routes : null;
     }
 }

@@ -230,6 +230,7 @@ if (isset($input['prefer_id']) && $input['prefer_id'] !== '' && !$db->table($tab
 $id = null;
 $before = $row;
 $collisions = [];
+$freed = [];
 for ($attempt = 0; $attempt < 15; $attempt++) {
     try {
         if (array_key_exists($pk, $row)) {
@@ -243,6 +244,11 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
         $message = $e->getMessage();
         if (preg_match("/Column '(\\w+)' cannot be null|NOT NULL constraint failed: \\w+\\.(\\w+)|null value in column \"(\\w+)\"/", $message, $m)) {
             $column = $m[1] ?: ($m[2] ?? '') ?: ($m[3] ?? '');
+            if (isset($freed[$column])) {
+                // A unique number that may not be empty either: the next free one.
+                $row[$column] = (int) $db->table($table)->max($column) + 1;
+                continue;
+            }
             // A personal column that may not be empty: an empty string, unless the column is numeric.
             $row[$column] = $template[$column] !== null && (!isset($changed[$column]) || is_numeric($template[$column])) ? $template[$column] : '';
             continue;
@@ -267,6 +273,16 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
         } elseif (preg_match('/UNIQUE constraint failed: ([\w., ]+)/', $message, $m) || preg_match('/Key \(([\w, ]+)\)=/', $message, $m)) {
             $colliding = array_map(static function (string $c) { return trim(str_contains($c, '.') ? substr($c, strrpos($c, '.') + 1) : $c); }, explode(',', $m[1]));
         }
+        // A unique number is a link to a row of the template's own (Pixelfed's users.profile_id): left empty.
+        $numeric = array_values(array_filter(array_keys($row), static function ($c) use ($row, $m, $colliding, $message, $pk, $freed) {
+            return $c !== $pk && !isset($freed[$c]) && is_numeric($row[$c])
+                && (in_array($c, $colliding, true) || ((string) $row[$c] === ($m[1] ?? null) && preg_match('/for key \S*' . preg_quote((string) $c, '/') . '/', $message)));
+        }));
+        if ($numeric !== []) {
+            $row[$numeric[0]] = null;
+            $freed[$numeric[0]] = true;
+            continue;
+        }
         $colliding = array_values(array_filter($colliding, static function ($c) use ($pk, $passwordColumn, $row) { return $c !== $pk && $c !== $passwordColumn && is_string($row[$c] ?? null) && $row[$c] !== ''; }));
         if ($colliding !== []) {
             // Not random: a test user created again (after the last upgrade removed it) gets the same values, so
@@ -280,6 +296,18 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
 }
 if ($id === null) {
     $out(['error' => 'Could not insert the test user after several attempts.']);
+}
+
+// A link left empty is the app's to fill, the way it does for a new user: saving the model runs its observers
+// (Pixelfed creates the profile there). An app that has none keeps the user as inserted.
+if ($freed !== []) {
+    try {
+        $created = $modelClass::query()->withoutGlobalScopes()->find($id);
+        if ($created !== null) {
+            $created->save();
+        }
+    } catch (Throwable $ignored) {
+    }
 }
 
 // Permissions usually live next to the user: copy the template's rows in link tables (roles, permissions, teams…).
