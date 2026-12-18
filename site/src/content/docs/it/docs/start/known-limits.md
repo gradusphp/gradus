@@ -31,7 +31,7 @@ Alcune cose vengono **elencate da rivedere, mai modificate**:
 ## Cosa vedono i controlli
 
 - **Le pagine che rispondono a richieste GET.** Il [baseline](/it/docs/guides/baseline/) confronta ogni pagina GET sicura, con l'accesso di un utente di test. I form che inviano dati, i job in background, i comandi pianificati e le email che mandano sono controllati solo dai tuoi test.
-- **I dati che appartengono a un solo utente.** L'utente di test ha i permessi dell'utente che copia, non i suoi dati. In un'app dove ognuno vede solo le proprie cose (finanza personale, un social network) le pagine sui dati di altri rispondono 404 e gli elenchi sono vuoti: vengono confrontate, ma dimostrano poco. Lì contano di più i tuoi test.
+- **I dati che appartengono a un solo utente.** L'utente di test ha i permessi dell'utente che copia, non i suoi dati. In un'app dove ognuno vede solo le proprie cose (finanza personale, un social network) le pagine sui dati di altri rispondono 404 e gli elenchi sono vuoti: vengono confrontate, ma dimostrano poco. Lì passa a `init` l'opzione `--sign-in-as=<id, email o username>`.
 - **I servizi esterni sono spenti nella copia.** Le email finiscono nel log, le code girano nel processo e le chiavi di pagamenti, mappe e notifiche push sono vuote. Le pagine che ne dipendono differiscono dalla produzione allo stesso modo prima e dopo l'upgrade: vengono confrontate, ma non dimostrano che l'integrazione funziona.
 - **I test che svuotano il database** (`RefreshDatabase`) girano solo su un database in memoria, oppure con `--test-db-is-disposable` se il database della copia è uno che puoi perdere. Altrimenti Gradus si rifiuta di partire (`doctor` lo segnala prima), quindi configura un database di test in `phpunit.xml`.
 

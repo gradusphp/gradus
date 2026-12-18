@@ -160,8 +160,7 @@ final class BaselineVerifier
         foreach (array_keys($baseline->snapshots) as $requestPath) {
             \Gradus\Console\Activity::progress('Opening the baseline\'s pages', ++$done, count($baseline->snapshots));
             [$snapshots[$requestPath], $bodies[$requestPath]] = $recorder->capture($url, $requestPath);
-            $error = (string) ($snapshots[$requestPath]->error ?? '');
-            if ($error !== '' && preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', $error)) {
+            if (BaselineRecorder::serverLost($snapshots[$requestPath])) {
                 $server->stop();
                 $url = $server->start($http);
                 if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {

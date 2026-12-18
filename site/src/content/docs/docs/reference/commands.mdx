@@ -33,6 +33,7 @@ gradus init [project] [options]
 | `--copy-database` | Copy the project's database for the working copy (MySQL/MariaDB with mysqldump, SQLite file)<br/>**When to use it:** Use it unless you already have a copy of the database. The project's own database is never written, and an existing database is never overwritten. |
 | `--db-database=…` | Name of the copy's database (with --copy-database: the new one; without: an existing copy). Default: &lt;project database&gt;_upgrade |
 | `--login-url=…` | Page with the login form, if not /login |
+| `--sign-in-as=…` | Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end |
 | `--no-login` | Record the baseline without signing in (only public pages)<br/>**When to use it:** For apps whose login has a captcha or two-factor authentication: only the public pages go in the baseline. |
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
@@ -296,6 +297,7 @@ gradus baseline:record [path] [options]
 | `--login-user-field=…` | Name of the username field, if it cannot be guessed |
 | `--login-password-field=…` | Name of the password field, if it cannot be guessed |
 | `--create-test-user` | Create Gradus's test user (gradus@sandbox.invalid, random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes |
+| `--sign-in-as=…` | Sign in as a user who exists on the copy (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end |
 | `--test-user-like=…` | Id of the user the test user copies (default: the most privileged active users, tried in order) |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.

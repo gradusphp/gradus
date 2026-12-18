@@ -20,6 +20,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'baseline:record', description: 'Record how the app behaves today (routes and GET responses), to compare after each upgrade step.')]
 final class BaselineRecordCommand extends BaselineCommand
 {
+    /** @var (\Closure(): void)|null set by init, which runs the app's server itself */
+    public ?\Closure $restartServer = null;
+
     /**
      * The GET route that ended the session while recording: for each page recorded before a redirect to the login
      * page, sign in again, visit it, and check whether the session survived. Run on the same copy, so a page with
@@ -70,6 +73,7 @@ final class BaselineRecordCommand extends BaselineCommand
         parent::configure();
         $this
             ->addOption('create-test-user', null, InputOption::VALUE_NONE, 'Create Gradus\'s test user (' . TestUser::EMAIL . ', random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes')
+            ->addOption('sign-in-as', null, InputOption::VALUE_REQUIRED, 'Sign in as a user who exists on the copy (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end')
             ->addOption('test-user-like', null, InputOption::VALUE_REQUIRED, 'Id of the user the test user copies (default: the most privileged active users, tried in order)');
     }
 
@@ -80,10 +84,18 @@ final class BaselineRecordCommand extends BaselineCommand
             throw new \InvalidArgumentException('--create-test-user needs --login-url, the page with the login form.');
         }
         $manager = new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary')));
+        $progress = static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}");
+        if ($input->getOption('sign-in-as') !== null) {
+            $user = $manager->borrow((string) $input->getOption('sign-in-as'), TestUserManager::signInCheck($this->http(), $url, (string) $loginPath), $progress);
+            $user->rememberIdForBaseline($path);
+
+            return TestUserManager::loginConfig((string) $loginPath, $user->username);
+        }
+        TestUser::signInAs($path, null);
         $user = $manager->create(
             $input->getOption('test-user-like'),
             TestUserManager::signInCheck($this->http(), $url, (string) $loginPath),
-            static fn (string $message) => $io->getErrorStyle()->writeln("<comment>›</comment> {$message}"),
+            $progress,
         );
         $user->rememberIdForBaseline($path);
         $io->getErrorStyle()->writeln("<fg=green>✓</> Test user <options=bold>{$user->email}</> ready (copy of user #{$user->templateId}); password stored in .gradus/test-user.json, removed when the upgrade completes.");
@@ -105,10 +117,11 @@ final class BaselineRecordCommand extends BaselineCommand
             $path = (string) $input->getArgument('path');
             $project = (new ProjectInspector())->inspect($path);
             $routes = (new RouteDiscovery(\Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->discover($project->path);
-            $login = $input->getOption('create-test-user')
+            $login = $input->getOption('create-test-user') || $input->getOption('sign-in-as') !== null
                 ? $this->createTestUser($input, $project->path, (string) $url, $io)
                 : $this->loginConfig($input);
             $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
+            $recorder->restartServer = $this->restartServer;
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());
 
@@ -149,6 +162,11 @@ final class BaselineRecordCommand extends BaselineCommand
 
         if ($output->isVerbose()) {
             $io->listing($baseline->skipped);
+        }
+        $uris = array_map(static fn ($r) => '/' . ltrim($r->uri, '/'), $routes);
+        $unseen = count(array_filter($baseline->snapshots, static fn (Snapshot $s) => $s->status === 404 && !in_array($s->path, $uris, true)));
+        if ($unseen >= 10 && $input->getOption('create-test-user') && $input->getOption('sign-in-as') === null) {
+            $io->note("{$unseen} pages about one record answer 404 to the test user: in this app people may see only their own data. Sign in as a user who has some with --sign-in-as=<id, email or username> (on init or baseline:record), so that those pages are compared too.");
         }
         if ($failed > 0) {
             $io->warning("{$failed} request(s) failed without an HTTP response. Is the app running at {$url}?");

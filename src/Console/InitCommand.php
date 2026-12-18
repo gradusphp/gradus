@@ -46,6 +46,7 @@ final class InitCommand extends Command
             ->addOption('copy-database', null, InputOption::VALUE_NONE, 'Copy the project\'s database for the working copy (MySQL/MariaDB with mysqldump, SQLite file)')
             ->addOption('db-database', null, InputOption::VALUE_REQUIRED, 'Name of the copy\'s database (with --copy-database: the new one; without: an existing copy). Default: <project database>_upgrade')
             ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, if not /login')
+            ->addOption('sign-in-as', null, InputOption::VALUE_REQUIRED, 'Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end')
             ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
             ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
@@ -318,10 +319,20 @@ final class InitCommand extends Command
             $args = ['path' => $target, '--url' => $url, '--php-binary' => $bin, '--param' => array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)];
             if ($login !== null) {
                 $args += ['--login-url' => $login, '--create-test-user' => true];
+                if ($input->getOption('sign-in-as') !== null) {
+                    $args['--sign-in-as'] = $input->getOption('sign-in-as');
+                }
             }
             $record = new ArrayInput($args);
             $record->setInteractive(false);
-            $code = $this->getApplication()?->find('baseline:record')->run($record, $output);
+            $command = $this->getApplication()?->find('baseline:record');
+            if ($command instanceof BaselineRecordCommand) {
+                $command->restartServer = static function () use ($server): void {
+                    $server->stop();
+                    $server->start();
+                };
+            }
+            $code = $command?->run($record, $output);
             if ($code !== 0) {
                 throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run gradus baseline:record on the copy.');
             }

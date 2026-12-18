@@ -20,6 +20,25 @@ final class BaselineTest extends TestCase
 {
     private const BASE = 'http://app.test';
 
+    public function testAPageThatTakesTheServerDownDoesNotFailTheOnesAfterIt(): void
+    {
+        $up = true;
+        $http = new \Symfony\Component\HttpClient\MockHttpClient(static function (string $method, string $url) use (&$up) {
+            $up = $up && !str_ends_with($url, '/slow');
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse($up ? 'ok' : '', $up ? [] : ['error' => 'Idle timeout reached']);
+        });
+        $recorder = new \Gradus\Baseline\BaselineRecorder($http, new \Gradus\Baseline\ResponseNormalizer());
+        $recorder->restartServer = static function () use (&$up): void {
+            $up = true;
+        };
+        $route = static fn (string $uri) => new \Gradus\Baseline\Route(['GET'], $uri, null, 'App\X', []);
+
+        $baseline = $recorder->record([$route('a'), $route('slow'), $route('b')], 'http://app.test', null);
+
+        self::assertSame([200, 0, 200], array_values(array_map(static fn ($s) => $s->status, $baseline->snapshots)));
+    }
+
     public function testTheTestUsersOwnDatesAreNotComparedInJson(): void
     {
         $users = static fn (string $login, string $other) => (string) json_encode(['rows' => [

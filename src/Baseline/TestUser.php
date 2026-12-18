@@ -108,6 +108,20 @@ final class TestUser
         return $id !== '' ? $id : null;
     }
 
+    /** The id of the existing user the baseline signs in as (--sign-in-as), kept for the next test user; null: a user of Gradus's own. */
+    public static function signsInAs(string $projectPath): ?string
+    {
+        $id = trim((string) @file_get_contents(rtrim($projectPath, '/') . '/.gradus/sign-in-as'));
+
+        return $id !== '' ? $id : null;
+    }
+
+    public static function signInAs(string $projectPath, ?string $id): void
+    {
+        $file = rtrim($projectPath, '/') . '/.gradus/sign-in-as';
+        $id === null ? @unlink($file) : file_put_contents($file, $id . "\n");
+    }
+
     public static function forget(string $projectPath): void
     {
         @unlink(self::file($projectPath));

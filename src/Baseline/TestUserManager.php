@@ -24,6 +24,10 @@ final class TestUserManager
      */
     public function create(?string $template, callable $canSignIn, ?callable $progress = null): TestUser
     {
+        $this->giveBack();
+        if ($template === null && ($as = TestUser::signsInAs($this->projectPath)) !== null) {
+            return $this->borrow($as, $canSignIn, $progress);
+        }
         $candidates = $template !== null ? [$template] : $this->call(['action' => 'candidates'])['candidates'] ?? [];
         if ($candidates === []) {
             throw new LoginFailed('No active user to copy as a test user: create one by hand and pass --login-user.');
@@ -55,9 +59,78 @@ final class TestUserManager
         throw new LoginFailed("No copied user could sign in:\n- " . implode("\n- ", $tried) . "\nPick the user to copy with --test-user-like=<id>.");
     }
 
+    /**
+     * Signs in as a user who exists on the copy, whose records only they can see: the user gets Gradus's email and a
+     * random password, and what it had is kept in .gradus/borrowed-user.json (written first) until it is given back.
+     *
+     * @param string $as the user's id, email or username
+     * @param callable(TestUser): bool $canSignIn
+     */
+    public function borrow(string $as, callable $canSignIn, ?callable $progress = null): TestUser
+    {
+        $this->giveBack();
+        $this->call(['action' => 'remove']);
+        $found = $this->call(['action' => 'borrow-look', 'as' => $as]);
+        $id = (string) $found['id'];
+        $password = bin2hex(random_bytes(16));
+        TestUser::keepOutOfGit($this->projectPath);
+        @mkdir("{$this->projectPath}/.gradus", 0700, true);
+        $old = umask(0077);
+        $written = file_put_contents($this->borrowedFile(), json_encode(['id' => $id, 'original' => $found['original']], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+        umask($old);
+        if ($written === false) {
+            throw new LoginFailed("Could not write {$this->borrowedFile()}: user #{$id} was not touched.");
+        }
+        $this->call(['action' => 'borrow', 'as' => $id, 'password' => $password]);
+        $user = new TestUser(TestUser::EMAIL, (string) ($found['username'] ?? '') ?: TestUser::USERNAME, $password, $id, $id, date(DATE_ATOM));
+        $user->save($this->projectPath);
+        TestUser::signInAs($this->projectPath, $id);
+        if ($progress !== null) {
+            $progress("Signing in as user #{$id}, on this copy only: its email and password are given back at the end");
+        }
+        try {
+            if ($canSignIn($user)) {
+                return $user;
+            }
+        } catch (LoginFailed $e) {
+            $this->remove();
+            TestUser::signInAs($this->projectPath, null);
+            throw new LoginFailed("User #{$id} could not sign in: " . $e->getMessage());
+        }
+        $this->remove();
+
+        throw new LoginFailed("User #{$id} could not sign in.");
+    }
+
+    private function borrowedFile(): string
+    {
+        return rtrim($this->projectPath, '/') . '/.gradus/borrowed-user.json';
+    }
+
+    /** @return string|null the id of the user given back its own email and password, null when none was borrowed */
+    private function giveBack(): ?string
+    {
+        if (!is_file($this->borrowedFile())) {
+            return null;
+        }
+        $borrowed = json_decode((string) file_get_contents($this->borrowedFile()), true);
+        if (!is_array($borrowed) || !isset($borrowed['id'], $borrowed['original'])) {
+            // Never fall through to deleting: the row behind Gradus's email is a real user's.
+            throw new LoginFailed("{$this->borrowedFile()} cannot be read: the user Gradus signed in as cannot be given back its email and password.");
+        }
+        $this->call(['action' => 'give-back', 'as' => (string) $borrowed['id'], 'original' => $borrowed['original']]);
+        unlink($this->borrowedFile());
+        TestUser::forget($this->projectPath);
+
+        return (string) $borrowed['id'];
+    }
+
     /** @return array<string, int> rows deleted per table */
     public function remove(): array
     {
+        if (($id = $this->giveBack()) !== null) {
+            return ["user #{$id} has its own email and password again" => 1];
+        }
         $result = $this->call(['action' => 'remove']);
         TestUser::forget($this->projectPath);
 
@@ -106,14 +179,14 @@ final class TestUserManager
     public static function signInCheck(HttpClientInterface $http, string $url, string $loginPath): callable
     {
         return static function (TestUser $user) use ($http, $url, $loginPath): bool {
-            (new FormLogin($http))->login($url, self::loginConfig($loginPath), $user->password);
+            (new FormLogin($http))->login($url, self::loginConfig($loginPath, $user->username), $user->password);
 
             return true;
         };
     }
 
-    public static function loginConfig(string $loginPath): LoginConfig
+    public static function loginConfig(string $loginPath, string $username = TestUser::USERNAME): LoginConfig
     {
-        return new LoginConfig($loginPath, TestUser::EMAIL, null, null, TestUser::USERNAME);
+        return new LoginConfig($loginPath, TestUser::EMAIL, null, null, $username);
     }
 }

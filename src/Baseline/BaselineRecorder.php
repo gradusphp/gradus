@@ -49,6 +49,14 @@ final class BaselineRecorder
     /** @var callable(int): void */
     private $sleep;
 
+    /**
+     * Starts the app's server again, when the caller runs it: PHP's built-in server is one process, so a page that
+     * hangs or kills it would fail every page after it.
+     *
+     * @var (\Closure(): void)|null
+     */
+    public ?\Closure $restartServer = null;
+
     public function __construct(
         private readonly HttpClientInterface $http,
         private readonly ResponseNormalizer $normalizer,
@@ -85,6 +93,9 @@ final class BaselineRecorder
         $bodies = [];
         foreach (array_keys($paths) as $path) {
             [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
+            if ($this->restartServer !== null && self::serverLost($snapshots[$path])) {
+                ($this->restartServer)();
+            }
             // A GET that redirects somewhere new on every visit creates something each time (seen: create-page making
             // a draft and redirecting to /draft/{id}). Visiting it again during each step would change the data the
             // other pages show: it is left out, like a delete link.
@@ -111,6 +122,12 @@ final class BaselineRecorder
         }
 
         return new Baseline(gmdate('Y-m-d\TH:i:s\Z'), $baseUrl, $laravelVersion, $routes, $snapshots, $bodies, $skipped, $login);
+    }
+
+    /** No answer at all: the page hung, or the server is gone. */
+    public static function serverLost(Snapshot $snapshot): bool
+    {
+        return preg_match('/timeout|timed out|Failed to connect|Connection refused|Empty reply/i', (string) $snapshot->error) === 1;
     }
 
     /** @return array{Snapshot, string} */

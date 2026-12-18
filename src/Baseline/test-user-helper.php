@@ -132,6 +132,42 @@ $isActive = static function (array $row): bool {
 $action = $input['action'] ?? '';
 $email = (string) ($input['email'] ?? '');
 
+if ($action === 'borrow-look' || $action === 'borrow' || $action === 'give-back') {
+    // Signing in as a user who exists, for apps where each person sees only their own records: the row keeps its id
+    // and its data, and takes Gradus's email and password until it is given back. Never deleted.
+    $as = (string) ($input['as'] ?? '');
+    $names = array_values(array_filter(['email', 'username', 'user_name', 'login'], $has));
+    $found = $db->table($table)->where($pk, $as)->first();
+    if ($found === null || (string) ((array) $found)[$pk] !== $as) { // MySQL reads "12abc" as 12
+        $found = null;
+        foreach ($action === 'borrow-look' ? $names : [] as $c) {
+            $found = $found ?? $db->table($table)->where($c, $as)->first();
+        }
+    }
+    if ($found === null) {
+        $out(['error' => "No user {$as} in {$table}."]);
+    }
+    $found = (array) $found;
+    if ($action === 'give-back') {
+        $db->table($table)->where($pk, $found[$pk])->update((array) $input['original']);
+        $out(['id' => $found[$pk]]);
+    }
+    $values = [$passwordColumn => Illuminate\Support\Facades\Hash::make((string) ($input['password'] ?? ''))];
+    if ($identity[0] !== null) {
+        $values[$identity[0]] = $identity[1];
+    }
+    foreach ($found as $c => $value) {
+        if ($value !== null && preg_match('/two_factor_(secret|recovery)|2fa_secret|google2fa|mfa_secret/i', (string) $c)) {
+            $values[$c] = null;
+        }
+    }
+    if ($action === 'borrow') {
+        $db->table($table)->where($pk, $found[$pk])->update($values);
+    }
+    $usernameColumn = array_values(array_intersect(['username', 'user_name', 'login'], array_keys($found)))[0] ?? null;
+    $out(['id' => $found[$pk], 'original' => array_intersect_key($found, $values), 'username' => $usernameColumn !== null && $usernameColumn !== $identity[0] ? $found[$usernameColumn] : null]);
+}
+
 if ($action === 'remove') {
     $out(['deleted' => $remove()]);
 }
