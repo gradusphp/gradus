@@ -2064,6 +2064,14 @@ final class UpgradeRunner
                 }
             }
         }
+        if ($raiseTo === null) {
+            foreach (self::indirectPhpNeeds($flat, array_keys($direct), $php, $maxPhp) as $owner => [$package, $minor]) {
+                if ($raiseTo === null || version_compare($minor, $raiseTo, '<')) {
+                    $raiseTo = $minor;
+                }
+                $needing[$owner] = "(through {$package}, whose secure releases need PHP {$minor})";
+            }
+        }
         if ($raiseTo !== null && $needing !== []) {
             $label = "Laravel {$next}";
             if (($found = $once($this->decisions->raisePhp($label, $php, $raiseTo, $needing, version_compare($raiseTo, $maxPhp, '<=')))) !== null) {
@@ -2128,6 +2136,33 @@ final class UpgradeRunner
         }
 
         return null;
+    }
+
+    /**
+     * The app's requirements held by a package of theirs: its older releases are blocked for vulnerabilities and the
+     * newer ones need a newer PHP (koel → saloonphp/xml-wrangler → veewee/xml 3.4+: ~8.3.0).
+     *
+     * @param list<string> $direct
+     * @return array<string, array{string, string}> requirement => [the package, the lowest PHP it needs]
+     */
+    private static function indirectPhpNeeds(string $flat, array $direct, string $php, string $maxPhp): array
+    {
+        $needs = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            if (!str_contains($problem, 'affected by security advisories') || !preg_match('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $root)
+                || !in_array($root[1], $direct, true) || $root[1] === 'laravel/framework') {
+                continue;
+            }
+            preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? php (?:\^|>=|~)\s*(\d+\.\d+)[^>]*?-> your php version#', $problem, $m, PREG_SET_ORDER);
+            foreach ($m as [, $package, $minor]) {
+                if (!str_starts_with($package, 'illuminate/') && version_compare($minor, $php, '>') && version_compare($minor, $maxPhp, '<=')
+                    && (!isset($needs[$root[1]]) || version_compare($minor, $needs[$root[1]][1], '<'))) {
+                    $needs[$root[1]] = [$package, $minor];
+                }
+            }
+        }
+
+        return $needs;
     }
 
     /** The newest PHP the plan reaches. */

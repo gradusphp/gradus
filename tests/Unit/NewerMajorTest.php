@@ -28,4 +28,16 @@ final class NewerMajorTest extends TestCase
         self::assertSame('^0.14', \Gradus\Audit\PackageCompatibility::caret('0.14.8'), 'brick/math: ^0.0 allows no release');
         self::assertSame('^4.0', \Gradus\Audit\PackageCompatibility::caret('v4.2.1'));
     }
+
+    public function testAPackageOfAPackageCanNeedANewerPhp(): void
+    {
+        $m = new \ReflectionMethod(UpgradeRunner::class, 'indirectPhpNeeds');
+        $output = 'Problem 1 - Root composer.json requires saloonphp/xml-wrangler ^1.2 -> satisfiable by saloonphp/xml-wrangler[v1.2.0, ..., v1.5.1]. '
+            . '- veewee/xml[3.2.0, ..., 3.3.0] require azjezz/psl ^3.0 -> found azjezz/psl[3.0.0, ..., 3.3.0] but these were not loaded, because they are affected by security advisories ("PKSA-x"). '
+            . '- veewee/xml[3.4.0, ..., 3.8.0] require php ~8.3.0 || ~8.4.0 || ~8.5.0 -> your php version (8.2.35; overridden via config.platform) does not satisfy that requirement. '
+            . '- illuminate/support[v5.6.0] require php ^7.1.3 -> your php version (8.2.35) does not satisfy that requirement.';
+
+        self::assertSame(['saloonphp/xml-wrangler' => ['veewee/xml', '8.3']], $m->invoke(null, $output, ['saloonphp/xml-wrangler', 'laravel/framework'], '8.2', '8.5'));
+        self::assertSame([], $m->invoke(null, $output, ['saloonphp/xml-wrangler'], '8.3', '8.5'), 'already there');
+    }
 }
