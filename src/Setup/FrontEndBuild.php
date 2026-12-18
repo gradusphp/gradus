@@ -15,15 +15,17 @@ final class FrontEndBuild
     public static function missing(string $path): ?string
     {
         $views = "{$path}/resources/views";
-        $vite = (glob("{$path}/vite.config.*") ?: []) !== [] && !is_file("{$path}/public/build/manifest.json")
-            && !is_file("{$path}/public/build/.vite/manifest.json") && !is_file("{$path}/public/hot") && self::uses($views, '/@vite\s*\(\s*[^,()]*(\[[^\]]*\])?\s*\)/');
-        $built = (glob("{$path}/public/build/{manifest.json,.vite/manifest.json}", GLOB_BRACE) ?: []) !== [];
-        $mix = !$vite && !$built && is_file("{$path}/webpack.mix.js") && !is_file("{$path}/public/mix-manifest.json") && self::uses($views, '/\bmix\s*\(/');
+        $folder = \Gradus\Project\PublicFolder::of($path) ?: '.';
+        $public = "{$path}/{$folder}";
+        $vite = (glob("{$path}/vite.config.*") ?: []) !== [] && !is_file("{$public}/build/manifest.json")
+            && !is_file("{$public}/build/.vite/manifest.json") && !is_file("{$public}/hot") && self::uses($views, '/@vite\s*\(\s*[^,()]*(\[[^\]]*\])?\s*\)/');
+        $built = (glob("{$public}/build/{manifest.json,.vite/manifest.json}", GLOB_BRACE) ?: []) !== [];
+        $mix = !$vite && !$built && is_file("{$path}/webpack.mix.js") && !is_file("{$public}/mix-manifest.json") && self::uses($views, '/\bmix\s*\(/');
         if (!$vite && !$mix) {
             return null;
         }
 
-        return 'The front-end is not built (no ' . ($vite ? 'public/build/manifest.json' : 'public/mix-manifest.json')
+        return 'The front-end is not built (no ' . ($vite ? "{$folder}/build/manifest.json" : "{$folder}/mix-manifest.json")
             . '): pages that load it answer 500, and then nothing about them can be compared. Build it in the project (npm ci && npm run '
             . ($vite ? 'build' : 'production') . '), then run init again: the build is copied.';
     }

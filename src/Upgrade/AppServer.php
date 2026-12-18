@@ -30,7 +30,7 @@ final class AppServer
             $router = "{$this->path}/server.php";
         }
         // Apps made for shared hosting keep index.php in the project root (Akaunting): serve that folder then.
-        $docroot = is_file("{$this->path}/public/index.php") || !is_file("{$this->path}/index.php") ? "{$this->path}/public" : $this->path;
+        $docroot = rtrim("{$this->path}/" . \Gradus\Project\PublicFolder::of($this->path), '/');
         // PHP's built-in server exits altogether when a request exceeds max_execution_time (a slow PDF was enough):
         // give requests time, so one slow page does not take every later page down with it.
         $command = [$this->php, '-d', 'max_execution_time=300', '-S', "127.0.0.1:{$this->port}", '-t', $docroot];

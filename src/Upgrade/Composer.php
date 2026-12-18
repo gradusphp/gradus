@@ -53,6 +53,12 @@ final class Composer
         $this->must($php, ['config', '--no-plugins', "repositories.{$name}", json_encode(['type' => 'path', 'url' => $relative, 'options' => ['symlink' => false]])]);
     }
 
+    /** Symfony Flex's own limit on the Symfony components. */
+    public function setSymfonyRequire(string $php, string $constraint): void
+    {
+        $this->must($php, ['config', '--no-plugins', 'extra.symfony.require', $constraint]);
+    }
+
     public function allowPlugin(string $php, string $plugin): void
     {
         $this->must($php, ['config', '--no-plugins', "allow-plugins.{$plugin}", 'true']);

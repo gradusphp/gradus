@@ -941,8 +941,8 @@ final class UpgradeRunner
                 $dev = $project->dependencies[$name]->dev ?? false;
                 $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
                 $composer->require($bin, [$name => $constraint], $dev);
-                $this->io->writeln("  {$name} {$constraint}: the smaller major does not resolve with Laravel {$next} (a conflict, or only releases blocked for vulnerabilities).");
-                $this->toReview[] = "{$name} moved to {$constraint}: its smaller compatible major did not resolve with Laravel {$next} (conflicting dependencies, or only releases Composer blocks for vulnerabilities). Read its upgrade notes.";
+                $this->io->writeln("  {$name} {$constraint}: the older one does not resolve with Laravel {$next} (a conflict, or only releases blocked for vulnerabilities).");
+                $this->toReview[] = "{$name} moved to {$constraint}: the older constraint did not resolve with Laravel {$next} (conflicting dependencies, or only releases Composer blocks for vulnerabilities). Read its upgrade notes.";
             }
             $result = $composer->update($bin, $allowInsecure);
         }
@@ -956,6 +956,12 @@ final class UpgradeRunner
         }
         if (!$result->ok()) {
             $this->restoreComposerFiles();
+            if (preg_match('/Could not authenticate against (\S+)|(API rate limit|curl error (?:6|7|28|35|56)\b|Could not resolve host)/i', $result->output, $m)) {
+                throw new UpgradeFailed("Composer could not download what it needs (composer.json restored): nothing is wrong with the app.\n" . $result->tail(6)
+                    . "\n\n" . (($m[1] ?? '') !== '' || stripos($m[2] ?? '', 'rate limit') !== false
+                        ? 'GitHub refused the request: without a valid token it allows few requests per hour, and composer.json takes packages from a repository there. Check with `composer diagnose`, set a token with `composer config --global --auth github-oauth.github.com <token>` (or wait an hour), then run upgrade --resume.'
+                        : 'Check the connection, then run upgrade --resume.'));
+            }
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
@@ -1041,6 +1047,21 @@ final class UpgradeRunner
      * The caret constraint for $latest when it is a newer major than $constraint allows, in semver terms: below 1.0
      * the minor is the major (^0.4 does not reach 0.5).
      */
+    /** A component released with Symfony's own version number; contracts, polyfills and Flex have theirs. */
+    private function followsSymfony(string $package): bool
+    {
+        if (!str_starts_with($package, 'symfony/')) {
+            return false;
+        }
+        foreach ($this->skeleton['_symfony']['_own_versions'] ?? [] as $pattern) {
+            if (fnmatch($pattern, $package)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static function newerMajor(string $constraint, string $latest): ?string
     {
         if (!preg_match('/(\d+)(?:\.(\d+))?/', $constraint, $c) || !preg_match('/^v?(\d+)\.(\d+)/', $latest, $l)) {
@@ -1049,6 +1070,10 @@ final class UpgradeRunner
         [$cMajor, $cMinor, $lMajor, $lMinor] = [(int) $c[1], (int) ($c[2] ?? 0), (int) $l[1], (int) $l[2]];
         if ($lMajor > $cMajor) {
             return "^{$lMajor}.0";
+        }
+        // Held on one minor ("~7.4.1", "3.5.*", "1.18.0") while a later one of the same major fits: let it move on.
+        if ($lMajor === $cMajor && $cMajor > 0 && $lMinor > $cMinor && preg_match('/^(?:~\s*v?\d+\.\d+\.\d+|v?\d+\.\d+\.(?:\*|x|\d+))$/', trim($constraint))) {
+            return "^{$cMajor}.{$cMinor}";
         }
 
         return $lMajor === 0 && $cMajor === 0 && $lMinor > $cMinor ? "^0.{$lMinor}" : null;
@@ -1251,7 +1276,7 @@ final class UpgradeRunner
             preg_match_all('/found (\S+?)\[[^\]]*\] but it conflicts with your root composer\.json require/', (string) preg_replace('/\s+/', ' ', $problem), $conflicting, PREG_SET_ORDER);
             foreach ([...$all, ...$conflicting] as $m) {
                 // Symfony components follow the framework's Symfony major (constraintsFor), not their newest one.
-                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !str_starts_with($m[1], 'symfony/')) {
+                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !$this->followsSymfony($m[1])) {
                     $candidates[$m[1]] = $project->dependencies[$m[1]];
                 }
             }
@@ -1373,11 +1398,17 @@ final class UpgradeRunner
             $lowest = '^' . ltrim(explode('||', $symfony)[0], " ^");
             foreach (['require' => false, 'require-dev' => true] as $section => $isDev) {
                 foreach ($composerJson[$section] ?? [] as $name => $constraint) {
-                    if (str_starts_with($name, 'symfony/') && !str_starts_with($name, 'symfony/polyfill') && !preg_match('/\^' . preg_quote(ltrim(explode('.', $lowest)[0], '^'), '/') . '\b/', (string) $constraint)) {
+                    if ($this->followsSymfony($name) && !preg_match('/\^' . preg_quote(ltrim(explode('.', $lowest)[0], '^'), '/') . '\b/', (string) $constraint)) {
                         $isDev ? $dev[$name] = $lowest : $require[$name] = $lowest;
                     }
                 }
             }
+        }
+        // Symfony Flex limits every Symfony component by itself ("extra.symfony.require": "^6.0"), in silence.
+        $flex = $composerJson['extra']['symfony']['require'] ?? null;
+        if ($symfony !== null && is_string($flex) && $flex !== $symfony) {
+            $this->composer->setSymfonyRequire($bin, $symfony);
+            $this->io->writeln("  extra.symfony.require {$flex} → {$symfony} (Symfony Flex: the components Laravel {$major} runs on)");
         }
         // The skeleton's tool versions win: they also agree with each other (collision ↔ phpunit).
         foreach ($this->skeleton[(string) $major] ?? [] as $name => $constraint) {
@@ -1819,7 +1850,7 @@ final class UpgradeRunner
             foreach ($json[$section] ?? [] as $package => $constraint) {
                 if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
                     $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
-                } elseif (str_starts_with($package, 'symfony/') && isset($this->skeleton['_symfony'][(string) $major]) && !str_starts_with($package, 'symfony/polyfill')) {
+                } elseif ($this->followsSymfony($package) && isset($this->skeleton['_symfony'][(string) $major])) {
                     // The new major brings newer Symfony components: a fork capped at older ones would not install.
                     $json[$section][$package] = "{$constraint} || {$this->skeleton['_symfony'][(string) $major]}";
                 } elseif (isset($widen[$package])) {
@@ -1958,6 +1989,18 @@ final class UpgradeRunner
         // 1. A known choice (data/decisions.json).
         if (($known = $this->decisions->known($output, $direct, self::locked($this->path))) !== null && ($found = $once($known[0], $known[1])) !== null) {
             return $found;
+        }
+
+        // A package from the app's own repository (its fork on GitHub, a private one): Packagist says nothing about it,
+        // Composer just did — its newest code there still asks for the old Laravel.
+        preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? (?:illuminate/[a-z-]+|laravel/framework) (.+?) ->#', $flat, $own, PREG_SET_ORDER);
+        foreach ($own as [, $package, $wants]) {
+            if (in_array($package, $project->localPackages, true) && isset($direct[$package]) && !is_dir("{$this->path}/packages/{$package}")) {
+                $installed = isset(self::locked($this->path)[$package]) && is_dir("{$this->path}/vendor/{$package}");
+                if (($found = $once($this->decisions->blockedPackage($package, "The repository composer.json takes it from still asks for Laravel {$wants}.", $next, $installed, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package)))) !== null) {
+                    return $found;
+                }
+            }
         }
 
         // 2. A secure release needs a newer PHP than this step runs on.
@@ -2105,7 +2148,7 @@ final class UpgradeRunner
             foreach (['require', 'require-dev'] as $section) {
                 foreach ($json[$section] ?? [] as $package => $constraint) {
                     $wanted = ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) ? "^{$major}.0"
-                        : (str_starts_with($package, 'symfony/') && !str_starts_with($package, 'symfony/polyfill') ? $symfony : null);
+                        : ($this->followsSymfony($package) ? $symfony : null);
                     if ($wanted === null || $section === 'require-dev' || str_contains((string) $constraint, explode(' ', $wanted)[0])) {
                         continue;
                     }

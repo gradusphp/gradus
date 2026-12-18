@@ -9,6 +9,12 @@ if (PHP_VERSION_ID < 80300) {
     exit(1);
 }
 
+// A large app's recorded pages are compared in memory: PHP's usual limit is for web requests.
+$limit = ini_parse_quantity((string) ini_get('memory_limit'));
+if ($limit > 0 && $limit < 2 ** 30) {
+    ini_set('memory_limit', '1G');
+}
+
 foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
     if (is_file($autoload)) {
         require $autoload;

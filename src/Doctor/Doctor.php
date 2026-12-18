@@ -270,7 +270,7 @@ final class Doctor
         foreach ([$composer, ...($lock['packages'] ?? [])] as $package) {
             foreach (array_keys($package['require'] ?? []) as $name) {
                 if (str_starts_with((string) $name, 'ext-')) {
-                    $needed[strtolower(substr((string) $name, 4))] = $package['name'] ?? 'composer.json';
+                    $needed[(string) preg_replace('/^zend-opcache$/', 'opcache', strtolower(substr((string) $name, 4)))] = $package['name'] ?? 'composer.json';
                 }
             }
         }

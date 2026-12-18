@@ -45,7 +45,7 @@ final class Baseline
             if ($snapshot === null) {
                 continue;
             }
-            $bodies[$path] = $normalizer->normalize($body, $snapshot->contentType, $this->baseUrl);
+            $bodies[$path] = $normalizer->normalize(ResponseNormalizer::errorPage($body, $snapshot->status), $snapshot->contentType, $this->baseUrl);
             $snapshots[$path] = new Snapshot($snapshot->path, $snapshot->status, $snapshot->location, $snapshot->contentType, sha1($bodies[$path]), $snapshot->error);
         }
 

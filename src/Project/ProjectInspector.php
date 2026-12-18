@@ -53,19 +53,26 @@ final class ProjectInspector
             autoloadedFileCount: count($composer['autoload']['files'] ?? []),
             devOnlyPackages: $devOnly,
             indirectPhpConstraints: self::indirectPhpConstraints($lock, $dependencies),
-            localPackages: self::localPackages($path, $composer),
+            localPackages: self::localPackages($path, $composer, $lock ?? []),
         );
     }
 
     /**
      * Names of the packages composer.json's repositories provide: "path" repositories (their composer.json, globs
-     * allowed) and inline "package" definitions. VCS repositories are left out: their name needs a clone.
+     * allowed), inline "package" definitions, and the VCS repositories the lock installs a package from (the app's fork
+     * of a package that Packagist also has, or a private one).
      *
      * @return list<string>
      */
-    private static function localPackages(string $path, array $composer): array
+    private static function localPackages(string $path, array $composer, array $lock = []): array
     {
         $names = [];
+        $plain = static fn (string $url): string => strtolower((string) preg_replace(['#^[a-z+]+://(?:[^@/]+@)?#i', '#^[^@/]+@([^:/]+):#', '#(?:\.git)?/?$#'], ['', '$1/', ''], $url));
+        $sources = [];
+        foreach ([...($lock['packages'] ?? []), ...($lock['packages-dev'] ?? [])] as $package) {
+            $sources[$plain((string) ($package['source']['url'] ?? ''))][] = (string) $package['name'];
+        }
+        unset($sources['']);
         foreach ((array) ($composer['repositories'] ?? []) as $repository) {
             if (!is_array($repository)) {
                 continue;
@@ -78,6 +85,8 @@ final class ProjectInspector
                         $names[] = $name;
                     }
                 }
+            } elseif (in_array($repository['type'] ?? null, ['vcs', 'git', 'github', 'gitlab', 'bitbucket', 'git-bitbucket'], true) && is_string($repository['url'] ?? null)) {
+                $names = [...$names, ...($sources[$plain($repository['url'])] ?? [])];
             } elseif (($repository['type'] ?? null) === 'package') {
                 foreach (isset($repository['package']['name']) ? [$repository['package']] : (array) ($repository['package'] ?? []) as $package) {
                     if (is_string($package['name'] ?? null)) {

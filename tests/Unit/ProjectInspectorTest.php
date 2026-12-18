@@ -78,13 +78,18 @@ final class ProjectInspectorTest extends TestCase
                 ['type' => 'path', 'url' => 'packages/*/*'],
                 ['type' => 'package', 'package' => ['name' => 'vendor/inline', 'version' => '1.0']],
                 ['type' => 'vcs', 'url' => 'https://example.invalid/fork.git'],
+                ['type' => 'vcs', 'url' => 'https://github.com/me/their-package'],
             ],
         ]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [
+            ['name' => 'their/package', 'version' => 'dev-main', 'source' => ['type' => 'git', 'url' => 'git@github.com:Me/their-package.git']],
+            ['name' => 'vendor/public', 'version' => '2.0.0', 'source' => ['type' => 'git', 'url' => 'https://github.com/vendor/public.git']],
+        ]]));
 
         $project = (new ProjectInspector())->inspect($dir);
         exec('rm -rf ' . escapeshellarg($dir));
 
-        self::assertSame(['vendor/forked', 'vendor/inline'], $project->localPackages);
+        self::assertSame(['vendor/forked', 'vendor/inline', 'their/package'], $project->localPackages);
         self::assertSame(['vendor/public'], array_keys($project->upgradablePackages()));
     }
 }

@@ -6,7 +6,8 @@
         "10": "^6.2",
         "11": "^7.0",
         "12": "^7.0",
-        "13": "^7.4 || ^8.0"
+        "13": "^7.4 || ^8.0",
+        "_own_versions": ["symfony/polyfill*", "symfony/*contracts", "symfony/flex", "symfony/thanks", "symfony/*-bundle", "symfony/ux-*", "symfony/panther", "symfony/swiftmailer*"]
     },
     "11": {
         "laravel/tinker": "^2.9",

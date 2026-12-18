@@ -6,6 +6,7 @@ namespace Gradus\Tests\Unit;
 
 use Gradus\Baseline\Baseline;
 use Gradus\Baseline\Coverage;
+use Gradus\Baseline\ResponseNormalizer;
 use Gradus\Baseline\Snapshot;
 use PHPUnit\Framework\TestCase;
 
@@ -33,6 +34,15 @@ final class CoverageTest extends TestCase
 
         self::assertFalse(self::coverage([200 => 189, 302 => 30, 404 => 1])->isWeak());
         self::assertTrue(self::coverage([])->isWeak());
+    }
+
+    public function testAnErrorPageIsKeptAsItsMessage(): void
+    {
+        $page = '<html><head><title>Undefined variable $x</title></head>' . str_repeat('<pre>frame</pre>', 1000);
+
+        self::assertSame("<title>Undefined variable \$x</title>\n", ResponseNormalizer::errorPage($page, 500));
+        self::assertSame($page, ResponseNormalizer::errorPage($page, 200));
+        self::assertSame('{"message":"x"}', ResponseNormalizer::errorPage('{"message":"x"}', 500));
     }
 
     public function testTheAdviceFollowsTheLargestGroup(): void

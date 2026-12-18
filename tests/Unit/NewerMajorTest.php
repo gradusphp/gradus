@@ -18,5 +18,8 @@ final class NewerMajorTest extends TestCase
         self::assertSame('^3.0', $m->invoke(null, '^2.0', 'v3.1.0'));
         self::assertNull($m->invoke(null, '^2.0', 'v2.9.0'));
         self::assertSame('^1.0', $m->invoke(null, '^0.9', '1.2.0'));
+        self::assertSame('^7.4', $m->invoke(null, '~7.4.1', '7.19.0'), 'held on one minor');
+        self::assertNull($m->invoke(null, '^7.4', '7.19.0'));
+        self::assertNull($m->invoke(null, '~7.4', '7.19.0'));
     }
 }

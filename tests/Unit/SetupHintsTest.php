@@ -7,8 +7,11 @@ namespace Gradus\Tests\Unit;
 use Gradus\Baseline\FormLogin;
 use Gradus\Baseline\LoginConfig;
 use Gradus\Project\PackageUsages;
+use Gradus\Project\PublicFolder;
 use Gradus\Setup\FrontEndBuild;
 use Gradus\Setup\LockPhp;
+use Gradus\Setup\WorkingCopy;
+use Gradus\Upgrade\Shell;
 use Gradus\Upgrade\Decision\DecisionCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -27,6 +30,29 @@ final class SetupHintsTest extends TestCase
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    public function testFindsTheFolderTheWebServerPointsAt(): void
+    {
+        self::assertSame('public', PublicFolder::of($this->dir));
+        mkdir("{$this->dir}/html");
+        file_put_contents("{$this->dir}/html/index.php", "<?php \$app = require __DIR__ . '/../bootstrap/app.php';");
+        self::assertSame('html', PublicFolder::of($this->dir));
+        file_put_contents("{$this->dir}/index.php", '<?php');
+        self::assertSame('', PublicFolder::of($this->dir));
+    }
+
+    public function testFilesThatDifferOnlyByCaseLeaveTheCopyClean(): void
+    {
+        $git = 'cd ' . escapeshellarg($this->dir) . ' && ';
+        exec($git . 'git init -q -b main && echo one > README.md && git add README.md && blob=$(echo two | git hash-object -w --stdin) && git -c core.ignorecase=false update-index --add --cacheinfo 100644,$blob,readme.md && git -c user.name=t -c user.email=t@example.invalid commit -qm x 2>&1', $out, $code);
+        self::assertSame(0, $code, implode("\n", $out));
+
+        $copy = (new WorkingCopy(new Shell()))->create($this->dir, "{$this->dir}-copy");
+        exec('cd ' . escapeshellarg($copy) . ' && git status --porcelain', $status);
+        exec('rm -rf ' . escapeshellarg("{$this->dir}-copy"));
+
+        self::assertSame([], $status);
     }
 
     public function testSaysWhichPhpTheLockInstallsOn(): void

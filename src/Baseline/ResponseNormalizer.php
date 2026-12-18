@@ -47,6 +47,16 @@ final class ResponseNormalizer
     /** Illuminate's errors::minimal layout: a short title, normalize.css inlined, and nothing from the app. */
     private const FRAMEWORK_ERROR_PAGE = '#\A\s*<!DOCTYPE html>.{0,600}?<title>([^<]{1,60})</title>(?=.*normalize\.css v8)(?=.*class="antialiased")#si';
 
+
+    /**
+     * An error page as its message only: in debug mode the page is the stack trace, megabytes of framework code
+     * that differ with every version and say nothing about the app.
+     */
+    public static function errorPage(string $body, int $status): string
+    {
+        return $status >= 500 && preg_match('#<title[^>]*>(.*?)</title>#is', $body, $m) ? '<title>' . trim($m[1]) . "</title>\n" : $body;
+    }
+
     public function normalize(string $body, ?string $contentType, string $baseUrl): string
     {
         // Absolute URLs to the instance itself become relative (HTML and JSON alike), so a baseline compares across hosts.

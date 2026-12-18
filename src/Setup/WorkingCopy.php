@@ -44,12 +44,32 @@ final class WorkingCopy
         }
         // Built front-end assets are left out of git, yet pages need them (Mix's manifest, Vite's build): the
         // project's build, as it is. Generated files, not secrets.
-        foreach (['public/build', 'public/mix-manifest.json'] as $asset) {
+        $public = ltrim(\Gradus\Project\PublicFolder::of($source) . '/', '/');
+        foreach (["{$public}build", "{$public}mix-manifest.json"] as $asset) {
             if (file_exists("{$source}/{$asset}") && !file_exists("{$target}/{$asset}")) {
                 $this->shell->run(['cp', '-R', "{$source}/{$asset}", "{$target}/{$asset}"], $target, 300);
             }
         }
+        $this->ignoreCaseClashes($target);
 
         return $target;
+    }
+
+    /**
+     * Two tracked files whose names differ only by case (README.md, readme.md) are one file on a Mac or on Windows:
+     * git reports a change nobody made, forever. Told to leave them alone, the copy is clean.
+     */
+    private function ignoreCaseClashes(string $target): void
+    {
+        $byName = [];
+        foreach (array_filter(explode("\0", $this->shell->run(['git', 'ls-files', '-z'], $target, 60)->output)) as $file) {
+            $byName[mb_strtolower($file)][] = $file;
+        }
+        foreach ($byName as $files) {
+            // On a file system that tells them apart both exist, each with its own content.
+            if (count($files) > 1 && fileinode("{$target}/{$files[0]}") === fileinode("{$target}/{$files[1]}")) {
+                $this->shell->run(['git', 'update-index', '--skip-worktree', '--', ...$files], $target, 30);
+            }
+        }
     }
 }

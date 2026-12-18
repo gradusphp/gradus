@@ -155,7 +155,7 @@ final class BaselineRecorder
         }
 
         $contentType = $responseHeaders['content-type'][0] ?? null;
-        $normalized = $this->normalizer->normalize($body, $contentType, $baseUrl);
+        $normalized = $this->normalizer->normalize(ResponseNormalizer::errorPage($body, $status), $contentType, $baseUrl);
 
         return [
             new Snapshot(
