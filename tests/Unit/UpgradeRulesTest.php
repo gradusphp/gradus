@@ -134,6 +134,7 @@ final class UpgradeRulesTest extends TestCase
 
         $rule = new LaravelNineBuiltinMiddlewareRule();
         self::assertFalse($rule->appliesTo(self::laravelStep(9, 10)));
+        self::assertTrue($rule->appliesTo(self::laravelStep(9, 12, ['fruitcake/laravel-cors' => 'v3.0.0'], ['laravel/framework' => 'v12.0.0'])), 'the package leaves later');
         $outcome = $rule->apply($this->dir, self::laravelStep(8, 10));
 
         self::assertEqualsCanonicalizing(['app/Http/Middleware/TrustProxies.php', 'app/Http/Kernel.php'], $outcome->changedFiles);
@@ -532,6 +533,22 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("DB::connection('mysql')->statement('SET x = 1');", $code);
         self::assertStringContainsString("->select(DB::raw('count(*) as n'))", $code, 'the query builder still takes expressions');
         self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
+    }
+
+    public function testPassportElevenRegistersItsOwnRoutes(): void
+    {
+        $this->file('app/Providers/AuthServiceProvider.php', "<?php\nuse Laravel\\Passport\\Passport;\nclass A {\n    function boot() {\n        Passport::routes();\n        Passport::tokensCan([]);\n    }\n}\n");
+        $this->file('app/Providers/OwnProvider.php', "<?php\nclass B {\n    function boot() {\n        Passport::routes(null, ['prefix' => 'auth']);\n    }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\PassportRoutesRule();
+        $step = self::laravelStep(8, 12, ['laravel/passport' => 'v10.4.1'], ['laravel/passport' => 'v12.4.2']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['app/Providers/AuthServiceProvider.php'], $outcome->changedFiles);
+        self::assertStringNotContainsString('Passport::routes', $this->read('app/Providers/AuthServiceProvider.php'));
+        self::assertStringContainsString('Passport::tokensCan([]);', $this->read('app/Providers/AuthServiceProvider.php'));
+        self::assertStringContainsString('OwnProvider.php calls Passport::routes() with arguments', implode($outcome->notes));
     }
 
     public function testPassportTwelveMigrationsBelongToTheApp(): void

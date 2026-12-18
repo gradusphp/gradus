@@ -141,7 +141,7 @@ final class DecisionCatalog
      *
      * @param list<string> $usages
      */
-    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null): Decision
+    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null, bool $vulnerable = false): Decision
     {
         $via = $through !== null ? " (through {$through})" : '';
         $options = [];
@@ -166,7 +166,7 @@ final class DecisionCatalog
         }
 
         return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}{$via}, the upgrade moves it to {$newConstraint}",
-            "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. "
+            "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. " . ($vulnerable ? "Every {$other} it accepts has known vulnerabilities, so Composer refuses to install them. " : '')
             . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
             $options, $recommended, $why);
     }

@@ -15,6 +15,12 @@ declare(strict_types=1);
 $input = json_decode((string) file_get_contents($argv[2]), true);
 chdir($argv[1]);
 require 'vendor/autoload.php';
+if (!function_exists('str_contains')) { // PHP 7, in an app without Symfony's polyfill (Laravel 6)
+    function str_contains(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 

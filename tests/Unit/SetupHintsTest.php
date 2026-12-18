@@ -9,6 +9,7 @@ use Gradus\Baseline\LoginConfig;
 use Gradus\Project\PackageUsages;
 use Gradus\Project\PublicFolder;
 use Gradus\Setup\FrontEndBuild;
+use Gradus\Setup\InstalledMarkers;
 use Gradus\Setup\LockPhp;
 use Gradus\Setup\WorkingCopy;
 use Gradus\Upgrade\Shell;
@@ -53,6 +54,17 @@ final class SetupHintsTest extends TestCase
         exec('rm -rf ' . escapeshellarg("{$this->dir}-copy"));
 
         self::assertSame([], $status);
+    }
+
+    public function testTheInstallersMarkerIsCopied(): void
+    {
+        mkdir("{$this->dir}/storage");
+        file_put_contents("{$this->dir}/storage/install.lock", '');
+        mkdir("{$this->dir}/copy/.git/info", 0777, true);
+
+        self::assertSame(['storage/install.lock'], InstalledMarkers::copy($this->dir, "{$this->dir}/copy"));
+        self::assertFileExists("{$this->dir}/copy/storage/install.lock");
+        self::assertStringContainsString('/storage/install.lock', (string) file_get_contents("{$this->dir}/copy/.git/info/exclude"));
     }
 
     public function testSaysWhichPhpTheLockInstallsOn(): void

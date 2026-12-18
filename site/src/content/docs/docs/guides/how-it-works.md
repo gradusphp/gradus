@@ -18,7 +18,7 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 1. **Rules that need the old version**, before anything moves (duplicate route names keep pointing to the route they resolve to today).
 2. **Dependencies.** `laravel/framework`, the packages found incompatible, and the skeleton's tool versions, then one `composer update -W`. Composer never runs with `--no-security-blocking`.
 3. **Code rules** for each major crossed. They edit the exact spots found through the PHP syntax tree, so diffs stay minimal; what they find but cannot change safely is listed for review.
-4. **PHP steps** resolve the lock for the lowest PHP of the step and check that it installs on both versions, so the code can be deployed before the servers switch PHP.
+4. **PHP steps** resolve the lock for the lowest PHP of the step and check that it installs on both versions, so the code can be deployed before the servers switch PHP. When no set of packages covers both ends (each release of `openspout/openspout` or `lcobucci/clock` runs on a few PHP versions only), the step is split: PHP 8.2 → 8.5 becomes 8.2 → 8.3 → 8.5.
 5. **Verification**: migrations the step brought (a package's, or one your agent wrote) run first on the copy's database only, and the summary lists them to run in production with the deploy; then tests by name, baseline page by page, code still on a removed API, errors the app logged.
 6. **Your AI agent**, if something broke and `--agent` is set. See [Your AI agent](/docs/guides/agent/).
 
@@ -34,6 +34,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
+- **Passport 11**: `Passport::routes()` goes, the package registers its routes itself.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, Doctrine DBAL usage found for the agent.
 - **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`).

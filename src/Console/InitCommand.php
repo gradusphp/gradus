@@ -95,10 +95,12 @@ final class InitCommand extends Command
             $io->section('Copy');
             if ($withGit) {
                 $target = (new WorkingCopy($shell))->create($source, $target);
+                \Gradus\Setup\InstalledMarkers::copy($source, $target);
                 $io->writeln('Cloned with git (the branch the project is on); pushing from the copy is disabled; .env and untracked files are not copied.');
             } else {
                 $files = new \Gradus\Setup\FileCopy($shell);
                 $target = $files->create($source, $target);
+                \Gradus\Setup\InstalledMarkers::copy($source, $target);
                 $io->writeln("Copied {$files->copied} file(s); git started in the copy only, with one commit of the project as it was. The project is not changed.");
                 $this->listLeftOut($io, $files->left);
             }

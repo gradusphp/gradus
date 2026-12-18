@@ -44,6 +44,12 @@ final class StepContext
         return $before !== null && $after !== null && $before < $major && $after >= $major;
     }
 
+    /** True when the package is installed before the step and no longer after it. */
+    public function packageLeaves(string $package): bool
+    {
+        return isset($this->lockedBefore[$package]) && $this->lockedAfter !== [] && !isset($this->lockedAfter[$package]);
+    }
+
     private static function majorOf(?string $version): ?int
     {
         return $version !== null && preg_match('/^v?(\d+)\./', $version, $m) ? (int) $m[1] : null;

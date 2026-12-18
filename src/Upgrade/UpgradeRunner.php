@@ -42,6 +42,7 @@ use Gradus\Upgrade\Rule\InterventionImageCacheRule;
 use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use Gradus\Upgrade\Rule\PackageNamespaceRule;
 use Gradus\Upgrade\Rule\PassportMigrationsRule;
+use Gradus\Upgrade\Rule\PassportRoutesRule;
 use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
@@ -397,6 +398,7 @@ final class UpgradeRunner
                         continue;
                     } catch (SplitPhpStep $split) {
                         $this->io->writeln("No lock installs on both PHP {$step->from} and {$step->to}: going through PHP {$split->via} first.");
+                        $this->toReview[] = "No dependencies install on both PHP {$step->from} and {$step->to}: the branch goes through PHP {$split->via}. On servers that cannot switch PHP and code at the same moment, deploy the commit for PHP {$split->via} first, switch to it, then deploy the rest.";
                         array_splice($state->steps, $i, 1, [
                             new UpgradeStep(UpgradeStep::PHP, $step->from, $split->via, $step->reason),
                             new UpgradeStep(UpgradeStep::PHP, $split->via, $step->to, $step->reason),
@@ -1120,10 +1122,24 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
+    }
+
+    /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
+    private function phpBetween(string $from, string $to): ?string
+    {
+        $supported = $this->catalog->phpSupportedBy($this->laravelMajorNow());
+        usort($supported, 'version_compare');
+        foreach ($supported as $php) {
+            if (version_compare($php, $from, '>') && version_compare($php, $to, '<')) {
+                return $php;
+            }
+        }
+
+        return null;
     }
 
     private function phpStep(UpgradeStep $step, string $oldBin, string $newBin): void
@@ -1188,6 +1204,12 @@ final class UpgradeRunner
             } elseif ($attempt === 1) {
                 $bumps = $this->bumpsUnblocking($inspector->inspect($path), $failing, $laravel, $step->to);
                 if ($bumps === []) {
+                    // Each release of some packages runs on two or three PHP versions only (lcobucci/clock, openspout):
+                    // none covers both ends, but one does for each half of the way.
+                    if (($middle = $this->phpBetween($step->from, $step->to)) !== null) {
+                        $this->restoreComposerFiles();
+                        throw new SplitPhpStep($middle);
+                    }
                     throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
                         . ".\nConsider --target-php with an older PHP that is still supported.");
                 }
@@ -1197,6 +1219,10 @@ final class UpgradeRunner
                 }
                 $only = [...$only, ...array_keys($bumps)];
             } else {
+                if (($middle = $this->phpBetween($step->from, $step->to)) !== null) {
+                    $this->restoreComposerFiles();
+                    throw new SplitPhpStep($middle);
+                }
                 throw new UpgradeFailed('Still not installable on PHP ' . $step->to . ': ' . implode(', ', $failing));
             }
             $result = $composer->update($newBin, false, $only);
@@ -2074,6 +2100,25 @@ final class UpgradeRunner
                 }
                 $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");
                 if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through))) !== null) {
+                    return $found;
+                }
+            }
+        }
+
+        // 4. One of the app's requirements, in every release, asks for a dependency whose releases are all vulnerable.
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $problem, $m, PREG_SET_ORDER);
+            foreach ($m as [, $package, $other, $old]) {
+                if (!isset($direct[$package]) || $package === 'laravel/framework' || isset($direct[$other])) {
+                    continue;
+                }
+                $latest = $this->compatibility->check([$other => new Dependency($other, '*', null, false)], $next, $php)[$other]->latestCompatible ?? null;
+                $new = $latest !== null ? self::newerMajor($old, $latest) : null;
+                if ($new === null) {
+                    continue;
+                }
+                $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");
+                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), null, true))) !== null) {
                     return $found;
                 }
             }

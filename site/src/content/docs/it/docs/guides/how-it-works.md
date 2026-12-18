@@ -18,7 +18,7 @@ I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vin
 1. **Le regole che hanno bisogno della versione vecchia**, prima che si muova qualcosa (i nomi di rotta duplicati continuano a puntare alla rotta a cui puntano oggi).
 2. **Dipendenze.** `laravel/framework`, i pacchetti trovati incompatibili e le versioni degli strumenti dello skeleton, poi un solo `composer update -W`. Composer non gira mai con `--no-security-blocking`.
 3. **Regole di codice** per ogni major attraversata. Modificano i punti esatti trovati attraverso l'albero sintattico di PHP, così i diff restano minimi; ciò che trovano ma non possono cambiare con sicurezza viene elencato da rivedere.
-4. **I passi PHP** risolvono il lock per il PHP più basso del passo e controllano che si installi su entrambe le versioni, così il codice può andare in produzione prima che i server cambino PHP.
+4. **I passi PHP** risolvono il lock per il PHP più basso del passo e controllano che si installi su entrambe le versioni, così il codice può andare in produzione prima che i server cambino PHP. Quando nessun insieme di pacchetti copre entrambe le versioni (ogni release di `openspout/openspout` o `lcobucci/clock` gira solo su alcune versioni di PHP), il passo viene diviso: PHP 8.2 → 8.5 diventa 8.2 → 8.3 → 8.5.
 5. **Verifica**: le migration portate dal passo (di un pacchetto, o scritte dal tuo agente) girano prima sul solo database della copia, e il riepilogo le elenca da eseguire in produzione con il deploy; poi test per nome, baseline pagina per pagina, codice rimasto su API rimosse, errori registrati dall'app.
 6. **Il tuo agente AI**, se qualcosa si è rotto e c'è `--agent`. Vedi [Il tuo agente AI](/it/docs/guides/agent/).
 
@@ -34,6 +34,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
 - **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`; la regola di validazione `password` → `current_password`; gli eventi Vue come `@selected="…"` protetti dalle nuove direttive Blade; `schema` di Postgres → `search_path`.
+- **Passport 11**: `Passport::routes()` sparisce, il pacchetto registra le rotte da sé.
 - **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL; un binding `'path.public'` → `usePublicPath()`; `ulid()` mantiene il nome della sua colonna; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, `unsignedDecimal()` e simili → `decimal()->unsigned()`, uso di Doctrine DBAL trovato per l'agente.
 - **Laravel 12**: i modelli mantengono chiavi UUIDv4 ordinate (`HasVersion4Uuids as HasUuids`).

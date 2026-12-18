@@ -210,7 +210,7 @@ final class BaselineVerifier
                         $page = $http->request('GET', $url . $baseline->login->loginPath)->getContent(false);
                     } catch (\Throwable) {
                     }
-                    $text = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($page))));
+                    $text = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) preg_replace('#<(script|style)\b.*?</\1>#is', ' ', $page)))));
                     throw new LoginFailed($e->getMessage() . ($text !== '' ? ' The page shows: ' . mb_strimwidth($text, 0, 300, '…') : ''));
                 }
             }

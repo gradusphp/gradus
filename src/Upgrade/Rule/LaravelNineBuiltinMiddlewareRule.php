@@ -31,7 +31,8 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
 
     public function appliesTo(StepContext $step): bool
     {
-        return $step->reachesLaravel(9);
+        // Also an app already past Laravel 9 that kept the old packages until now: they leave in this step.
+        return $step->reachesLaravel(9) || $step->packageLeaves('fideloper/proxy') || $step->packageLeaves('fruitcake/laravel-cors');
     }
 
     public function apply(string $projectPath, StepContext $step): RuleOutcome
