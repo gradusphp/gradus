@@ -1654,6 +1654,22 @@ final class UpgradeRunner
         return $sha;
     }
 
+    /** "No problem found" means little when little was looked at: says so, or null when the checks cover the app. */
+    private function weakVerification(): ?string
+    {
+        $coverage = $this->verifier->coverage();
+        if ($coverage !== null && !$coverage->isWeak()) {
+            return null;
+        }
+        $pages = $coverage === null
+            ? 'no baseline was recorded, so no page was compared. Record one on the next copy (gradus init does it).'
+            : "{$coverage->describe()}: the others were compared only by their answer. {$coverage->advice()}";
+
+        return $this->tests === null
+            ? "This upgrade is barely verified: the app's tests did not run, and {$pages}\nTry the app by hand before merging."
+            : "The app's tests ran, but the pages say little: {$pages}\nTry by hand what the tests do not cover.";
+    }
+
     private function summary(string $branch, string $startBranch): void
     {
         \Gradus\Console\Activity::context('');
@@ -1684,6 +1700,9 @@ final class UpgradeRunner
             // Information, not problems: what Gradus did on its own, and what to keep in mind later.
             $this->io->section('Good to know');
             $this->io->listing(array_values(array_unique($this->notes)));
+        }
+        if (($weak = $this->weakVerification()) !== null) {
+            $this->io->warning($weak);
         }
         $projectGit = \Gradus\Setup\WorkingCopies::projectHasGit($this->path);
         $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then " . ($projectGit ? "merge into {$startBranch}" : 'export it (the project has no git)') . ". Deploy the code before switching the server's PHP.");

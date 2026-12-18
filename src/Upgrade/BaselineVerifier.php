@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gradus\Upgrade;
 
 use Gradus\Baseline\Baseline;
+use Gradus\Baseline\Coverage;
 use Gradus\Baseline\BaselineComparer;
 use Gradus\Baseline\BaselineRecorder;
 use Gradus\Baseline\Difference;
@@ -33,6 +34,12 @@ final class BaselineVerifier
     public function available(): bool
     {
         return is_file("{$this->baselineDir}/baseline.json");
+    }
+
+    /** How much of the app the baseline watches; null without a baseline. */
+    public function coverage(): ?Coverage
+    {
+        return $this->available() ? Coverage::of(Baseline::load($this->baselineDir)) : null;
     }
 
     /**

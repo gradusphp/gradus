@@ -289,6 +289,8 @@ Package checks use each package's Packagist metadata: its `illuminate/*` and PHP
 
 The baseline is only as good as the data behind it: if many routes already fail when recording, the local database probably does not match the app (tables created outside migrations, MySQL-only SQL on SQLite). Use a copy of the development database. Pending migrations in that copy are another common cause: run them on the copy before recording.
 
+When fewer than half of the recorded pages showed their content (the others redirected, were not found or failed), `doctor` warns that the baseline proves little and why, and `upgrade` says at the end that the result is barely verified if the app's tests did not run either.
+
 **With real data, the copy can reach real people.** Recording visits every safe GET page, and old apps sometimes send mail or call APIs from GET routes. Before recording, point the copy's mail settings to nowhere (e.g. `MAIL_MAILER=log`, and `MAIL_HOST=sandbox.invalid` if the app uses PHPMailer or SMTP directly) and disable outgoing integrations.
 
 Spreadsheet exports (`.xlsx`) are recorded as their cell values, sheet by sheet, so an export that returns different data after a step is reported; other files (PDFs, images) are only checked for their type, because they embed their creation time.

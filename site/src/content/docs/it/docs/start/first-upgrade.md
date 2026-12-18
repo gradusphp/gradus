@@ -38,7 +38,7 @@ Se per sbaglio lanci un comando dalla cartella del progetto, Gradus se ne accorg
 | Database | Con `--copy-database`, il database del progetto viene esportato e caricato in `<database>_upgrade` (`--db-database` per dargli un nome). Il database del progetto viene solo letto; un database esistente non viene mai sovrascritto. Senza l'opzione, passa `--db-database=<una copia esistente>`. |
 | Dipendenze | `composer install` dal lock del progetto, con il PHP che hai indicato. Se quel PHP non è installato, `init` propone prima di installarlo (vedi [Requisiti](/it/docs/start/requirements/#lasciale-installare-a-gradus)). |
 | Migrazioni | Se il database copiato ha migration non ancora eseguite, `init` propone di lanciarle sul database della copia (`--migrate` le lancia senza chiedere). Altrimenti le pagine che usano quelle tabelle falliscono nella baseline e non vengono mai verificate. Il database del progetto non viene toccato. |
-| Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`gradus@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.gradus/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. |
+| Baseline | Le pagine che l'app risponde oggi. `init` trova la pagina di login (`/login`, oppure `--login-url`), crea un **utente di test** (`gradus@sandbox.invalid`) copiando un utente con privilegi del database copiato, con una password casuale salvata in `.gradus/test-user.json`, e fa login con quello. I parametri delle rotte (`/contacts/{contact}`) prendono la prima riga della loro tabella. Dove ognuno vede solo i propri dati, usa [`--sign-in-as`](#app-dove-ognuno-vede-solo-i-propri-dati). |
 | Controlli | Parte `doctor`, che propone di installare le versioni di PHP e le estensioni che servono ancora al piano. Sistema ciò che segna con ✗ prima dell'upgrade. |
 
 La copia resta sul branch del progetto (`main`, `master`…) senza commit nuovi: la baseline registra l'app com'è **prima** dell'upgrade. Il branch dell'upgrade lo crea `upgrade`, al passo 3.
@@ -46,6 +46,17 @@ La copia resta sul branch del progetto (`main`, `master`…) senza commit nuovi:
 Lanciato in seguito, anche `doctor` propone di eseguire le migration in sospeso della copia (`--migrate` senza chiedere). Dopo non serve registrare di nuovo la baseline: `upgrade` la registra di nuovo sulla versione attuale prima di cambiare qualsiasi cosa.
 
 Se un passo fallisce, `init` dice perché e tiene ciò che ha fatto; sistema la causa e rilancialo su una cartella nuova.
+
+### App dove ognuno vede solo i propri dati
+
+Finanza personale, social network, aree riservate: lì l'utente di test di Gradus non ha dati, quindi quasi tutte le pagine sarebbero vuote o risponderebbero 404, e la baseline proverebbe poco. Di' a `init` di entrare come un utente che ne ha, con id, email o username:
+
+```bash
+gradus init ~/code/myapp --copy-database --php=8.1 --sign-in-as=1
+gradus init ~/code/myapp --copy-database --php=8.1 --sign-in-as=anna@example.com
+```
+
+Email e password di quell'utente cambiano solo nel database della copia, e gli vengono restituite quando l'upgrade finisce. Su una copia che esiste già, la stessa opzione funziona con `gradus baseline:record`.
 
 ## 2. Guarda il piano
 

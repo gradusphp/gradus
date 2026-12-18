@@ -31,6 +31,10 @@ What changes on its own is left out: CSRF tokens, nonces, asset hashes, clocks, 
 
 After each step, removed routes, new server errors and status changes are errors; changed content is a difference to review, with a line diff in `.gradus/review/`. `gradus page /the/page` shows any page as the test user, with the errors it logged.
 
+## When the baseline proves little
+
+A page recorded as a redirect, a 404 or an error compares as "the same" without having shown anything. When fewer than half of the recorded pages showed their content, `doctor` says so before you start, with the likely cause, and `upgrade` repeats it at the end: *"This upgrade is barely verified"* if the app's tests did not run either. The usual remedies: a database with real data, or `--sign-in-as` a user who has some.
+
 ## Before recording: real data can reach real people
 
 Recording visits every safe GET page, and old apps sometimes send mail or call APIs from GET routes. `init` writes a `.env` with mail to the log, queues in the process and external keys blank. If you prepare a copy by hand, do the same.

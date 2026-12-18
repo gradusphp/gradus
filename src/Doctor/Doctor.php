@@ -8,6 +8,7 @@ use Gradus\Agent\AgentAdapter;
 use Gradus\Audit\UpgradePlanner;
 use Gradus\Audit\UpgradeStep;
 use Gradus\Baseline\Baseline;
+use Gradus\Baseline\Coverage;
 use Gradus\Baseline\TestUser;
 use Gradus\Console\BaselineCommand;
 use Gradus\Data\VersionCatalog;
@@ -414,6 +415,10 @@ final class Doctor
         $ok = count(array_filter($baseline->snapshots, static fn ($s) => !$s->failed() && $s->status < 400));
         $checks = [Check::ok(self::BASELINE, sprintf('Recorded %s: %d response(s), %d answering 2xx/3xx%s', substr($baseline->createdAt, 0, 10), count($baseline->snapshots), $ok,
             $baseline->laravelVersion !== null ? ", Laravel {$baseline->laravelVersion}" : ''))];
+        $coverage = Coverage::of($baseline);
+        if ($coverage->isWeak()) {
+            $checks[] = Check::warn(self::BASELINE, ucfirst($coverage->describe()) . ': the baseline proves little', $coverage->advice() . ' Then record it again with baseline:record.');
+        }
         $port = (int) (parse_url($baseline->baseUrl, PHP_URL_PORT) ?: 0);
         if ($port > 0 && !AppServer::isFree($port)) {
             $checks[] = Check::warn(self::BASELINE, "Port {$port}, where the baseline was recorded, is in use", 'Stop the server running there (a leftover `artisan serve`?): Gradus serves the app on that port, so that pages printing APP_URL match the baseline.');

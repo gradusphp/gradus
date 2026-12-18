@@ -31,6 +31,10 @@ Ciò che cambia da solo viene ignorato: token CSRF, nonce, hash degli asset, oro
 
 Dopo ogni passo, rotte rimosse, nuovi errori del server e cambi di stato sono errori; il contenuto cambiato è una differenza da rivedere, con un diff per righe in `.gradus/review/`. `gradus page /la/pagina` mostra qualsiasi pagina come la vede l'utente di test, con gli errori che ha registrato.
 
+## Quando la baseline prova poco
+
+Una pagina registrata come redirect, 404 o errore risulta "uguale" senza aver mostrato niente. Quando meno di metà delle pagine registrate ha mostrato il suo contenuto, `doctor` lo dice prima di partire, con la causa probabile, e `upgrade` lo ripete alla fine: *"This upgrade is barely verified"* se non sono girati nemmeno i test dell'app. I rimedi più comuni: un database con dati veri, oppure `--sign-in-as` con un utente che ne ha.
+
 ## Prima di registrare: i dati reali possono raggiungere persone reali
 
 La registrazione visita ogni pagina GET sicura, e le app vecchie a volte mandano mail o chiamano API da rotte GET. `init` scrive un `.env` con le mail nel log, le code nel processo e le chiavi esterne vuote. Se prepari una copia a mano, fai lo stesso.
