@@ -535,6 +535,22 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
     }
 
+    public function testSanctumAndCashierMigrationsBelongToTheApp(): void
+    {
+        $this->file('app/Providers/AuthServiceProvider.php', "<?php\nclass A {\n    function register() {\n        Sanctum::ignoreMigrations();\n    }\n}\n");
+        $this->file('vendor/laravel/sanctum/database/migrations/2019_12_14_000001_create_personal_access_tokens_table.php', '<?php');
+        $this->file('vendor/laravel/cashier/database/migrations/2019_05_03_000001_create_customer_columns.php', '<?php');
+        $this->file('database/migrations/2020_01_01_000000_x.php', '<?php');
+        $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
+        $step = self::laravelStep(10, 12, ['laravel/sanctum' => 'v3.3.3', 'laravel/cashier' => 'v14.0.0'], ['laravel/sanctum' => 'v4.1.0', 'laravel/cashier' => 'v15.6.0']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['app/Providers/AuthServiceProvider.php', 'database/migrations/2019_05_03_000001_create_customer_columns.php'], $outcome->changedFiles);
+        self::assertStringNotContainsString('ignoreMigrations', $this->read('app/Providers/AuthServiceProvider.php'));
+    }
+
     public function testCarbonThreeAmountsFromSettingsAreNumbersAlsoInModules(): void
     {
         $this->file('composer.json', (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/', 'Acme\\Shop\\' => './packages/Acme/Shop/src', 'Root\\' => '']]]));

@@ -34,6 +34,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
 - **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`; la regola di validazione `password` → `current_password`; gli eventi Vue come `@selected="…"` protetti dalle nuove direttive Blade; `schema` di Postgres → `search_path`.
+- **Sanctum 4, Cashier 15**: `ignoreMigrations()` sparisce, e un'app che lanciava le loro migration da `vendor/` ne riceve una copia sua.
 - **Passport 11**: `Passport::routes()` sparisce, il pacchetto registra le rotte da sé.
 - **Laravel 10**: `DB::raw()` passato alle chiamate di connessione riceve la stringa SQL; un binding `'path.public'` → `usePublicPath()`; `ulid()` mantiene il nome della sua colonna; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: nomi di rotta duplicati, migrazioni di Passport, `unsignedDecimal()` e simili → `decimal()->unsigned()`, uso di Doctrine DBAL trovato per l'agente.

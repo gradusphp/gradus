@@ -45,7 +45,7 @@ final class RouteDiscovery
 
         return array_map(static fn (array $r) => new Route(
             methods: explode('|', (string) $r['method']),
-            uri: (string) $r['uri'],
+            uri: Route::plainUri((string) $r['uri']),
             name: $r['name'] ?: null,
             action: (string) $r['action'],
             middleware: array_values((array) ($r['middleware'] ?? [])),

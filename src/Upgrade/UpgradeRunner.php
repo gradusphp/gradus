@@ -23,6 +23,7 @@ use Gradus\Upgrade\Decision\Decision;
 use Gradus\Upgrade\Decision\DecisionCatalog;
 use Gradus\Upgrade\Decision\DecisionOption;
 use Gradus\Upgrade\Decision\NeedsDecision;
+use Gradus\Upgrade\Rule\FirstPartyMigrationsRule;
 use Gradus\Upgrade\Rule\ArrayFirstLastRule;
 use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
@@ -1123,7 +1124,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];

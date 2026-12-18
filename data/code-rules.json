@@ -45,6 +45,11 @@
         "change": "now()->addMinutes(config('x')) becomes addMinutes((int) config('x')), for every add…()/sub…() whose amount is read with config() or env().",
         "same": "Carbon 2 accepted the numeric strings .env gives; Carbon 3 throws a TypeError on them."
     },
+    "first-party-migrations": {
+        "when": "Sanctum 4, Cashier 15",
+        "change": "Sanctum::ignoreMigrations() and Cashier::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names.",
+        "same": "The migrations table already lists those files, so nothing runs again."
+    },
     "passport11-routes": {
         "when": "Passport 11",
         "change": "Passport::routes() goes: Passport registers its routes itself. A call with arguments is listed.",

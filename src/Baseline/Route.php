@@ -23,6 +23,12 @@ final class Route
     ) {
     }
 
+    /** Laravel 13 lists the binding field too, "posts/{post:slug}", where earlier versions list "posts/{post}": the same route. */
+    public static function plainUri(string $uri): string
+    {
+        return (string) preg_replace('/\{(\w+):\w+(\??)\}/', '{$1$2}', $uri);
+    }
+
     public function key(): string
     {
         return implode('|', $this->methods) . ' /' . ltrim($this->uri, '/');
@@ -53,6 +59,6 @@ final class Route
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        return new self($data['methods'], $data['uri'], $data['name'] ?? null, $data['action'], $data['middleware'], $data['problem'] ?? null, $data['application'] ?? null);
+        return new self($data['methods'], self::plainUri((string) $data['uri']), $data['name'] ?? null, $data['action'], $data['middleware'], $data['problem'] ?? null, $data['application'] ?? null);
     }
 }

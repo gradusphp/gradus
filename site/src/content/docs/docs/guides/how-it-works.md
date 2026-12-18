@@ -34,6 +34,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
+- **Sanctum 4, Cashier 15**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
 - **Passport 11**: `Passport::routes()` goes, the package registers its routes itself.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, Doctrine DBAL usage found for the agent.

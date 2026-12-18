@@ -82,4 +82,10 @@ final class RouteDiscoveryTest extends TestCase
         self::assertSame(['route_broken'], array_map(static fn ($d) => $d->kind, $differences));
         self::assertSame('GET /a', $differences[0]->subject);
     }
+
+    public function testTheBindingFieldLaravelThirteenListsIsNotAnotherRoute(): void
+    {
+        self::assertSame('api/mounts/{mount}/eggs/{egg?}', \Gradus\Baseline\Route::plainUri('api/mounts/{mount:id}/eggs/{egg:uuid?}'));
+        self::assertSame('a/{b}/{c?}', \Gradus\Baseline\Route::plainUri('a/{b}/{c?}'));
+    }
 }
