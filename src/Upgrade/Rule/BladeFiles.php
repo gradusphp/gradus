@@ -10,9 +10,11 @@ final class BladeFiles
     public static function in(string $projectPath): iterable
     {
         $found = [];
-        $root = "{$projectPath}/resources/views";
-        if (is_dir($root)) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+        foreach (\Gradus\Project\AppFolders::with($projectPath, ['resources/views']) as $directory) {
+            if (!is_dir("{$projectPath}/{$directory}")) {
+                continue;
+            }
+            foreach (\Gradus\Project\AppFolders::files("{$projectPath}/{$directory}") as $file) {
                 if ($file->isFile() && str_ends_with($file->getFilename(), '.blade.php')) {
                     $found[substr($file->getPathname(), strlen($projectPath) + 1)] = $file->getPathname();
                 }

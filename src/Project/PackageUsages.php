@@ -29,12 +29,11 @@ final class PackageUsages
             return [];
         }
         $files = array_values(array_filter(array_map(static fn (string $c) => "config/{$c}", $configs), static fn (string $f) => is_file("{$path}/{$f}")));
-        foreach (self::DIRS as $dir) {
+        foreach (AppFolders::with($path, self::DIRS) as $dir) {
             if (!is_dir("{$path}/{$dir}")) {
                 continue;
             }
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$path}/{$dir}", \FilesystemIterator::SKIP_DOTS));
-            foreach ($iterator as $file) {
+            foreach (AppFolders::files("{$path}/{$dir}") as $file) {
                 if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
                     continue;
                 }

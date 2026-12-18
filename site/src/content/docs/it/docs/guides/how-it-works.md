@@ -26,11 +26,11 @@ L'esecuzione si ferma alla prima regressione che non riesce a correggere e lasci
 
 ## Cosa cambia Gradus da solo
 
-Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale.
+Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale. Leggono le cartelle di Laravel e quelle che `composer.json` carica: i moduli in `packages/`, `Modules/` o altrove sono anch'essi codice dell'app.
 
 - **Deprecazioni di PHP con [Rector](https://getrector.com)**, solo regole di compatibilità: parametri implicitamente nullable (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backtick (8.5)… Ogni correzione vale anche sul PHP che i server lasciano. Le regole che possono cambiare il comportamento vengono solo proposte, come diff.
 - **API di Laravel rimosse con [rector-laravel](https://github.com/driftingly/rector-laravel)**, selezionate: mail da Swift a Symfony (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), colonne spaziali (11)… La sua conversione `dispatch_now()` → `dispatch_sync()` è esclusa apposta: `dispatch_sync()` serializza i job in coda, la regola di Gradus li tiene nel processo.
-- **Carbon 3**: `diffIn*()` ora restituisce float con segno; le chiamate vengono avvolte per tenere i risultati di Carbon 2.
+- **Carbon 3**: `diffIn*()` ora restituisce float con segno; le chiamate vengono avvolte per tenere i risultati di Carbon 2. I valori letti da `config()` o `env()` (`addMinutes(config('x'))`) ricevono un `(int)`: Carbon 3 rifiuta le stringhe.
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
 - **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`; la regola di validazione `password` → `current_password`; gli eventi Vue come `@selected="…"` protetti dalle nuove direttive Blade; `schema` di Postgres → `search_path`.

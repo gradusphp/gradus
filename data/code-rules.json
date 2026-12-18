@@ -40,6 +40,11 @@
         "change": "References to the old namespace or class follow, in code and in strings (data/rector.json); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
         "same": "The same classes, under their new names."
     },
+    "carbon3-numeric-strings": {
+        "when": "Carbon 3",
+        "change": "now()->addMinutes(config('x')) becomes addMinutes((int) config('x')), for every add…()/sub…() whose amount is read with config() or env().",
+        "same": "Carbon 2 accepted the numeric strings .env gives; Carbon 3 throws a TypeError on them."
+    },
     "passport11-routes": {
         "when": "Passport 11",
         "change": "Passport::routes() goes: Passport registers its routes itself. A call with arguments is listed.",

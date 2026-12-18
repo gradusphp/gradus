@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Gradus\Project;
+
+/**
+ * Where the app keeps its own code. Besides Laravel's folders, apps built from modules autoload others from
+ * composer.json (packages/Webkul/Admin/src, Modules/, LibreNMS/): the same code, with the same changes to make.
+ */
+final class AppFolders
+{
+    private const STANDARD = ['app', 'bootstrap', 'config', 'database', 'resources', 'routes', 'src', 'storage', 'tests', 'public'];
+
+    /** @return list<string> folders composer.json autoloads outside Laravel's own, relative to the app */
+    public static function modules(string $path): array
+    {
+        $json = json_decode((string) @file_get_contents("{$path}/composer.json"), true);
+        $folders = [];
+        foreach ((array) ($json['autoload']['psr-4'] ?? []) as $dirs) {
+            foreach ((array) $dirs as $dir) {
+                $dir = trim((string) preg_replace('#^\./#', '', (string) $dir), '/');
+                $first = explode('/', $dir)[0];
+                if ($dir === '' || $dir === '.' || str_contains($dir, '..') || in_array($first, [...self::STANDARD, 'vendor', 'node_modules'], true) || !is_dir("{$path}/{$dir}")) {
+                    continue;
+                }
+                $folders[] = $dir;
+            }
+        }
+        sort($folders);
+
+        // A folder inside another one of the list is already there.
+        return array_values(array_filter(array_unique($folders), static fn (string $f) => array_filter($folders, static fn (string $o) => str_starts_with($f, "{$o}/")) === []));
+    }
+
+    /**
+     * The folders a check looks in, and the app's modules when it looks at the app's code, migrations or views.
+     *
+     * @param list<string> $directories
+     * @return list<string>
+     */
+    public static function with(string $path, array $directories): array
+    {
+        return array_intersect($directories, ['app', 'database', 'resources/views']) === []
+            ? $directories
+            : array_values(array_unique([...$directories, ...self::modules($path)]));
+    }
+
+    /** Every file below a folder, without the vendor/ and node_modules/ a module may carry. @return iterable<\SplFileInfo> */
+    public static function files(string $root): iterable
+    {
+        $own = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+            static fn (\SplFileInfo $f) => !$f->isDir() || !in_array($f->getFilename(), ['vendor', 'node_modules'], true) || str_contains($f->getPathname(), '/resources/views/'));
+
+        return new \RecursiveIteratorIterator($own);
+    }
+}

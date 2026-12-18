@@ -33,6 +33,7 @@ use Gradus\Upgrade\Rule\PublicPathBindingRule;
 use Gradus\Upgrade\Rule\UlidAndRedirectHomeRule;
 use Gradus\Upgrade\Rule\UnsignedFloatColumnsRule;
 use Gradus\Upgrade\Rule\CarbonDiffInRule;
+use Gradus\Upgrade\Rule\CarbonNumericStringsRule;
 use Gradus\Upgrade\Rule\CodeRule;
 use Gradus\Upgrade\Rule\ContractMethodsRule;
 use Gradus\Upgrade\Rule\DispatchNowRule;
@@ -1121,7 +1122,7 @@ final class UpgradeRunner
     /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
     private static function laravelRules(): array
     {
-        return [new CarbonDiffInRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
+        return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
@@ -1588,7 +1589,8 @@ final class UpgradeRunner
             $left = $migration->residueIn($this->path);
             if ($left !== []) {
                 $residue[$migration->title] = $left;
-                $problems[] = "{$migration->title}: " . count($left) . " place(s) still use what the new major removed (guide: {$migration->guide})";
+                $problems[] = "{$migration->title}: " . count($left) . " place(s) still use what the new major removed (guide: {$migration->guide}):\n  - "
+                    . implode("\n  - ", array_slice($left, 0, 8)) . (count($left) > 8 ? "\n  - … and " . (count($left) - 8) . ' more' : '');
                 $details[] = "### {$migration->title}: code still using the removed API\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $left))
                     . "\n\nHow to migrate:\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $migration->instructions));
             }

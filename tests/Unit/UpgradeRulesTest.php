@@ -535,6 +535,18 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("\$other->statement(\$db->raw('kept'))", $code);
     }
 
+    public function testCarbonThreeAmountsFromSettingsAreNumbersAlsoInModules(): void
+    {
+        $this->file('composer.json', (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/', 'Acme\\Shop\\' => './packages/Acme/Shop/src', 'Root\\' => '']]]));
+        $this->file('packages/Acme/Shop/src/Provider.php', "<?php\n\$a = now()->addSeconds(config('api.ttl'))->subDays(env('DAYS', 3));\n\$b = now()->addMinutes(\$minutes)->addHours(2);\n\$c = \$cart->addItem(config('x'));\n");
+        $this->file('packages/Acme/Shop/src/vendor/x.php', "<?php\nnow()->addSeconds(config('api.ttl'));\n");
+
+        $outcome = (new \Gradus\Upgrade\Rule\CarbonNumericStringsRule())->apply($this->dir, self::laravelStep(11, 12));
+
+        self::assertSame(['packages/Acme/Shop/src/Provider.php'], $outcome->changedFiles);
+        self::assertSame("<?php\n\$a = now()->addSeconds((int) config('api.ttl'))->subDays((int) env('DAYS', 3));\n\$b = now()->addMinutes(\$minutes)->addHours(2);\n\$c = \$cart->addItem(config('x'));\n", $this->read('packages/Acme/Shop/src/Provider.php'));
+    }
+
     public function testPassportElevenRegistersItsOwnRoutes(): void
     {
         $this->file('app/Providers/AuthServiceProvider.php', "<?php\nuse Laravel\\Passport\\Passport;\nclass A {\n    function boot() {\n        Passport::routes();\n        Passport::tokensCan([]);\n    }\n}\n");

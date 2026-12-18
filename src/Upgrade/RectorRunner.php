@@ -69,7 +69,7 @@ final class RectorRunner
     public function run(string $projectPath, array $rules, bool $dryRun, ?string $targetPhp = null): array
     {
         $empty = ['files' => [], 'rules' => [], 'diffs' => []];
-        $paths = array_values(array_filter(array_map(static fn (string $d) => "{$projectPath}/{$d}", ['app', 'src', 'database', 'routes', 'config', 'tests', 'modules', 'Modules']), 'is_dir'));
+        $paths = array_values(array_filter(array_map(static fn (string $d) => "{$projectPath}/{$d}", \Gradus\Project\AppFolders::with($projectPath, ['app', 'src', 'database', 'routes', 'config', 'tests', 'modules', 'Modules'])), 'is_dir'));
         if ($rules === [] || $paths === []) {
             return $empty;
         }

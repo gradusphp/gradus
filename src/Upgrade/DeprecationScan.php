@@ -20,12 +20,11 @@ final class DeprecationScan
     public function scan(string $projectPath, string $php): array
     {
         $found = [];
-        foreach (self::DIRS as $dir) {
+        foreach (\Gradus\Project\AppFolders::with($projectPath, self::DIRS) as $dir) {
             if (!is_dir("{$projectPath}/{$dir}")) {
                 continue;
             }
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$projectPath}/{$dir}", \FilesystemIterator::SKIP_DOTS));
-            foreach ($iterator as $file) {
+            foreach (\Gradus\Project\AppFolders::files("{$projectPath}/{$dir}") as $file) {
                 if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php') || str_ends_with($file->getFilename(), '.blade.php')) {
                     continue;
                 }

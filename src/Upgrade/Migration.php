@@ -74,11 +74,11 @@ final class Migration
     {
         $found = [];
         foreach ($this->residue as $check) {
-            foreach ($check['paths'] as $dir) {
+            foreach (\Gradus\Project\AppFolders::with($projectPath, $check['paths']) as $dir) {
                 if (!is_dir("{$projectPath}/{$dir}")) {
                     continue;
                 }
-                $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$projectPath}/{$dir}", \FilesystemIterator::SKIP_DOTS));
+                $files = \Gradus\Project\AppFolders::files("{$projectPath}/{$dir}");
                 foreach ($files as $file) {
                     if (!in_array($file->getExtension(), $check['extensions'], true)) {
                         continue;

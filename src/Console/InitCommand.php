@@ -158,8 +158,12 @@ final class InitCommand extends Command
             // 4. vendor/.
             $io->section('Dependencies');
             $composer = new Composer($target, $shell, $input->getOption('composer'));
+            $hadLock = is_file("{$target}/composer.lock");
             $result = $composer->install($bin);
             if (!$result->ok()) {
+                if (!$hadLock) {
+                    throw new UpgradeFailed("The project has no composer.lock, so nothing says which versions production runs, and the newest ones composer.json allows do not install on PHP {$php}. Take composer.lock from the server (or run composer install in the project on PHP {$php}), then run init again.\n\n" . $result->tail(12));
+                }
                 $hint = \Gradus\Setup\LockPhp::hint($target, $php, $result->output . $result->errorOutput);
                 throw new UpgradeFailed("composer install failed on PHP {$php}" . ($hint !== null ? ". {$hint}\n\n" : ":\n") . $result->tail());
             }

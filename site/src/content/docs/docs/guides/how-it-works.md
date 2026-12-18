@@ -26,11 +26,11 @@ The run stops at the first regression it cannot fix and leaves the branch with e
 
 ## What Gradus changes on its own
 
-Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app.
+Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app. They read Laravel's folders and the ones `composer.json` autoloads: modules in `packages/`, `Modules/` or elsewhere are the app's code too.
 
 - **PHP deprecations with [Rector](https://getrector.com)**, compatibility rules only: implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backticks (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior are only proposed, as a diff.
 - **Removed Laravel APIs with [rector-laravel](https://github.com/driftingly/rector-laravel)**, curated: Swift → Symfony mail (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), spatial columns (11)… Its `dispatch_now()` → `dispatch_sync()` is left out on purpose: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process.
-- **Carbon 3**: `diffIn*()` now returns signed floats; calls are wrapped to keep Carbon 2's results.
+- **Carbon 3**: `diffIn*()` now returns signed floats; calls are wrapped to keep Carbon 2's results. Amounts read from `config()` or `env()` (`addMinutes(config('x'))`) get an `(int)`: Carbon 3 refuses strings.
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.

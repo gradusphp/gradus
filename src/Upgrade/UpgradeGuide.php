@@ -82,11 +82,11 @@ final class UpgradeGuide
             return $found;
         }
         $found = [];
-        foreach ($check['paths'] ?? [] as $dir) {
+        foreach (\Gradus\Project\AppFolders::with($projectPath, $check['paths'] ?? []) as $dir) {
             if (!is_dir("{$projectPath}/{$dir}")) {
                 continue;
             }
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$projectPath}/{$dir}", \FilesystemIterator::SKIP_DOTS)) as $file) {
+            foreach (\Gradus\Project\AppFolders::files("{$projectPath}/{$dir}") as $file) {
                 if ($file->getExtension() !== 'php') {
                     continue;
                 }
