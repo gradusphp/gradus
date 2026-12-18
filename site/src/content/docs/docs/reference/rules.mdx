@@ -191,3 +191,19 @@ The packages for the new Laravel (&#123;dependents&#125;) need intervention/imag
   - The forked packages (&#123;dependents&#125;) become the app's to maintain
 
 **Recommended:** `upgrade`. security first: intervention/image 2 no longer gets fixes and it decodes files users upload.
+
+### `laravel-websockets`: beyondcode/laravel-websockets has no release for this Laravel
+
+beyondcode/laravel-websockets is abandoned: its last release supports Laravel 10 and depends on cboden/ratchet, which cannot be installed with the Symfony version newer Laravel needs, so a local fork does not help. Laravel Reverb, Laravel's own WebSocket server, speaks the same Pusher protocol: the app's events and its Laravel Echo front-end keep working.
+
+**Options**
+
+- `reverb` (recommended): Replace it with laravel/reverb, Laravel's own WebSocket server
+  - The app's events, channels and Echo front-end stay; config/broadcasting.php gets the reverb connection (by the coding agent, or by hand)
+  - On the server, php artisan reverb:start takes the place of websockets:serve: update the process manager and the proxy
+  - The package's dashboard and statistics are gone
+- `remove`: Remove it: the app does not use real-time events, or uses a hosted service (Pusher, Ably)
+  - The WebSocket server goes; events broadcast to a hosted service keep working
+  - Code that uses the package's classes is rewritten without it by the coding agent, or reported failing
+
+**Recommended:** `reverb`. it is the maintained replacement and keeps what users see.

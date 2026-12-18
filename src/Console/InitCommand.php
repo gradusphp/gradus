@@ -168,6 +168,11 @@ final class InitCommand extends Command
                 throw new UpgradeFailed("composer install failed on PHP {$php}" . ($hint !== null ? ". {$hint}\n\n" : ":\n") . $result->tail());
             }
             $io->writeln('composer install done, from the project\'s composer.lock.');
+            if ((new \Gradus\Upgrade\GitWorkspace($target, $shell))->untrackVendor()) {
+                @mkdir("{$target}/.gradus", 0700, true);
+                touch("{$target}/.gradus/vendor-untracked");
+                $io->warning('The project keeps vendor/ in git. In the copy it is out of git (a commit of its own), so that each step shows only what changes in the app. After you merge the upgrade, every server must run composer install.');
+            }
             $passport = PassportKeys::create($target, $bin, $shell);
             if ($passport !== null) {
                 $io->writeln($passport);
@@ -193,6 +198,10 @@ final class InitCommand extends Command
             if (!$input->getOption('no-baseline')) {
                 $io->section('Baseline');
                 $this->baseline($input, $io, $output, $target, $bin, $port, $url);
+            }
+            $rewritten = (new \Gradus\Upgrade\GitWorkspace($target, $shell))->ignoreRuntimeChanges();
+            if ($rewritten !== []) {
+                $io->writeln('Files of storage/ that the app rewrites while it runs, left out of the upgrade\'s commits: ' . implode(', ', array_slice($rewritten, 0, 5)) . (count($rewritten) > 5 ? ', …' : '') . '.');
             }
         } catch (UpgradeFailed | \RuntimeException $e) {
             $io->error($e->getMessage());

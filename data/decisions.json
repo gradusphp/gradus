@@ -1,5 +1,5 @@
 {
-    "_comment": "Known choices an upgrade leaves to the app's owner. Each entry applies when the app requires `package` below major `below` and Composer's failure names the package. {needs} is the constraint the new dependencies ask for (e.g. ^4.0), {dependents} the packages asking for it. Option actions are listed in src/Upgrade/Decision/DecisionOption.php; the action fork-dependents forks {dependents} at their installed versions. Recommendations follow the order in src/Upgrade/Decision/Decision.php.",
+    "_comment": "Known choices an upgrade leaves to the app's owner. Each entry applies when the app requires `package` below major `below` and Composer's failure names the package. {needs} is the constraint the new dependencies ask for (e.g. ^4.0), {dependents} the packages asking for it. Option actions are listed in src/Upgrade/Decision/DecisionOption.php; the action fork-dependents forks {dependents} at their installed versions. Recommendations follow the order in src/Upgrade/Decision/Decision.php. An entry with \"blocked\": true applies when the package has no release for the new Laravel, instead of the generic choice (fork or remove).",
     "intervention-image": {
         "package": "intervention/image",
         "below": 3,
@@ -49,5 +49,54 @@
         ],
         "recommended": "upgrade",
         "why": "security first: intervention/image 2 no longer gets fixes and it decodes files users upload."
+    },
+    "laravel-websockets": {
+        "package": "beyondcode/laravel-websockets",
+        "below": 2,
+        "blocked": true,
+        "title": "beyondcode/laravel-websockets has no release for this Laravel",
+        "problem": "beyondcode/laravel-websockets is abandoned: its last release supports Laravel 10 and depends on cboden/ratchet, which cannot be installed with the Symfony version newer Laravel needs, so a local fork does not help. Laravel Reverb, Laravel's own WebSocket server, speaks the same Pusher protocol: the app's events and its Laravel Echo front-end keep working.",
+        "options": [
+            {
+                "id": "reverb",
+                "label": "Replace it with laravel/reverb, Laravel's own WebSocket server",
+                "consequences": [
+                    "The app's events, channels and Echo front-end stay; config/broadcasting.php gets the reverb connection (by the coding agent, or by hand)",
+                    "On the server, php artisan reverb:start takes the place of websockets:serve: update the process manager and the proxy",
+                    "The package's dashboard and statistics are gone"
+                ],
+                "actions": [
+                    [
+                        "remove",
+                        "beyondcode/laravel-websockets"
+                    ],
+                    [
+                        "require",
+                        "laravel/reverb",
+                        "{latest}"
+                    ],
+                    [
+                        "agent",
+                        "beyondcode/laravel-websockets was replaced by laravel/reverb: add config/reverb.php and the reverb connection in config/broadcasting.php with the host, port and app credentials the old config/websockets.php used (from .env), remove config/websockets.php, its service providers, routes and dashboard, and keep the events and channels as they are."
+                    ]
+                ]
+            },
+            {
+                "id": "remove",
+                "label": "Remove it: the app does not use real-time events, or uses a hosted service (Pusher, Ably)",
+                "consequences": [
+                    "The WebSocket server goes; events broadcast to a hosted service keep working",
+                    "Code that uses the package's classes is rewritten without it by the coding agent, or reported failing"
+                ],
+                "actions": [
+                    [
+                        "remove",
+                        "beyondcode/laravel-websockets"
+                    ]
+                ]
+            }
+        ],
+        "recommended": "reverb",
+        "why": "it is the maintained replacement and keeps what users see."
     }
 }

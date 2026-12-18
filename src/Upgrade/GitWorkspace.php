@@ -54,6 +54,40 @@ final class GitWorkspace
         return trim($this->git(['status', '--porcelain', '--untracked-files=no'])->output) !== '';
     }
 
+    /**
+     * vendor/ kept in git (shared hosting, old deploys) would make every Composer run a change of thousands of files:
+     * out of git in this copy, in a commit of its own. The files stay on disk. False when it was not tracked.
+     */
+    public function untrackVendor(): bool
+    {
+        if (trim($this->git(['ls-files', '--', 'vendor'])->output) === '') {
+            return false;
+        }
+        $this->mustGit(['rm', '-r', '--quiet', '--cached', '--', 'vendor']);
+        $ignore = (string) @file_get_contents("{$this->path}/.gitignore");
+        if (!preg_match('#^/?vendor/?\s*$#m', $ignore)) {
+            file_put_contents("{$this->path}/.gitignore", rtrim($ignore) . "\n/vendor/\n");
+        }
+        $this->mustGit(['add', '--force', '--', '.gitignore']);
+        $this->commit("vendor/ out of git: Composer installs it from composer.lock\n\nServers that got vendor/ from git must run composer install.");
+
+        return true;
+    }
+
+    /**
+     * Files of storage/ that are in git and that the app rewrites while it runs (a cached list, a settings file): git
+     * leaves them alone in this copy. @return list<string>
+     */
+    public function ignoreRuntimeChanges(): array
+    {
+        $files = array_values(array_filter(explode("\0", $this->git(['diff', '--name-only', '-z', '--diff-filter=M', '--', 'storage'])->output)));
+        if ($files !== []) {
+            $this->mustGit(['update-index', '--skip-worktree', '--', ...$files]);
+        }
+
+        return $files;
+    }
+
     /** New files to include in the next commit (a local fork of a package). @param list<string> $paths */
     public function add(array $paths): void
     {

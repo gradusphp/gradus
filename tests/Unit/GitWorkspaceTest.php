@@ -34,4 +34,30 @@ final class GitWorkspaceTest extends TestCase
         self::assertSame('a.php', $files);
         self::assertStringContainsString('b.php', $left);
     }
+
+    public function testVendorKeptInGitAndFilesTheAppRewritesDoNotDirtyTheCopy(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-git-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/vendor/a", 0777, true);
+        mkdir("{$dir}/storage/app", 0777, true);
+        file_put_contents("{$dir}/vendor/a/x.php", '1');
+        file_put_contents("{$dir}/storage/app/list.json", '1');
+        file_put_contents("{$dir}/.gitignore", "/node_modules\n");
+        $shell = new Shell();
+        foreach ([['init', '-q'], ['add', '.'], ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init']] as $args) {
+            $shell->mustRun(['git', ...$args], $dir);
+        }
+        $git = new GitWorkspace($dir, $shell);
+
+        self::assertTrue($git->untrackVendor());
+        file_put_contents("{$dir}/vendor/a/x.php", '2');
+        file_put_contents("{$dir}/storage/app/list.json", '2');
+        self::assertSame(['storage/app/list.json'], $git->ignoreRuntimeChanges());
+
+        self::assertSame('', trim($shell->run(['git', 'status', '--porcelain'], $dir)->output));
+        self::assertFileExists("{$dir}/vendor/a/x.php");
+        self::assertSame("/node_modules\n/vendor/\n", file_get_contents("{$dir}/.gitignore"));
+        self::assertFalse($git->untrackVendor(), 'nothing left to take out');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }

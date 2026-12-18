@@ -256,6 +256,7 @@ final class UpgradeRunner
             $this->state = $previous;
             ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions]
                 = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => [], 'agentDecisions' => []];
+            $this->mergedFromPhp = $previous->log['mergedFrom'] ?? null;
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
             if ($this->tests !== null && $this->before === null) {
@@ -376,6 +377,7 @@ final class UpgradeRunner
                     try {
                         $this->laravelStep($step, $this->binaries->for($php), $php, $this->options->allowInsecureIntermediate && $step->insecureTarget);
                         $this->raisedPhp = null;
+                        $this->mergedFromPhp = null;
                     } catch (RaiseStepPhp $raise) {
                         $this->raiseStepPhp($i, $raise->php);
                         $php = version_compare($raise->php, $php, '>') ? $raise->php : $php;
@@ -474,7 +476,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions, 'mergedFrom' => $this->mergedFromPhp];
         $this->state->save($this->path);
     }
 
@@ -844,8 +846,13 @@ final class UpgradeRunner
                 }
             }
         }
+        // Raised to a newer PHP for its dependencies: the code as it is now was last seen working on the one before
+        // (an older Carbon does not boot on PHP 8.2).
+        $lastPhp = $this->state->phpAfterDone();
+        if ($this->mergedFromPhp === null && version_compare($lastPhp, $php, '<') && in_array($lastPhp, $this->catalog->phpSupportedBy((int) $step->from), true)) {
+            $this->mergedFromPhp = $lastPhp;
+        }
         $oldBin = $this->mergedFromPhp !== null ? $this->binaries->for($this->mergedFromPhp) : $bin;
-        $this->mergedFromPhp = null;
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, [], $oldBin);
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
@@ -960,7 +967,7 @@ final class UpgradeRunner
         }
         if (!$result->ok()) {
             $this->restoreComposerFiles();
-            if (preg_match('/Could not authenticate against (\S+)|(API rate limit|curl error (?:6|7|28|35|56)\b|Could not resolve host)/i', $result->output, $m)) {
+            if (preg_match('/Could not authenticate against (\S+)|(API rate limit|curl error (?:6|7|28|35|56)\b|Could not resolve host)/i', $result->output . "\n" . $result->errorOutput, $m)) {
                 throw new UpgradeFailed("Composer could not download what it needs (composer.json restored): nothing is wrong with the app.\n" . $result->tail(6)
                     . "\n\n" . (($m[1] ?? '') !== '' || stripos($m[2] ?? '', 'rate limit') !== false
                         ? 'GitHub refused the request: without a valid token it allows few requests per hour, and composer.json takes packages from a repository there. Check with `composer diagnose`, set a token with `composer config --global --auth github-oauth.github.com <token>` (or wait an hour), then run upgrade --resume.'
@@ -1381,7 +1388,7 @@ final class UpgradeRunner
                 }
                 // Every package decision of the step is shown at once, not one per run.
                 try {
-                    $option = $this->decide($this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor, PackageUsages::loadsItself($this->path, $name)));
+                    $option = $this->decide($this->decisions->forBlocked($name) ?? $this->decisions->blockedPackage($name, $verdict->note, $major, $installed, $this->usagesOf($name), $reachable, $successor, PackageUsages::loadsItself($this->path, $name)));
                 } catch (NeedsDecision $pending) {
                     $undecided = [...$undecided, ...$pending->decisions];
                     continue;
@@ -1749,6 +1756,9 @@ final class UpgradeRunner
                 ? "No deprecated code left for PHP {$finalPhp} (php -l on the app's code)."
                 : count($left) . " deprecation(s) left for PHP {$finalPhp} (they break on the next major PHP), e.g.:\n- " . implode("\n- ", array_slice($left, 0, 8));
         }
+        if (is_file("{$this->path}/.gradus/vendor-untracked")) {
+            $this->toReview[] = 'vendor/ was in git and is not on this branch: after the merge, every server must run composer install, or the app has no packages.';
+        }
         if ($this->decided !== []) {
             $this->io->section('Your decisions');
             $this->io->listing($this->decided);
@@ -2113,6 +2123,25 @@ final class UpgradeRunner
                 if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through))) !== null) {
                     return $found;
                 }
+            }
+        }
+
+        // A requirement with no Laravel constraint of its own, held by a package of its family that has one
+        // (arcanedev/log-viewer → arcanedev/support: illuminate/support ^11.0).
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            if (!preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $roots) || !str_contains($problem, 'Only one of these can be installed: ')) {
+                continue;
+            }
+            $owners = array_values(array_filter($roots[1], static fn (string $r) => isset($direct[$r]) && $r !== 'laravel/framework'));
+            $owner = $owners[0] ?? null;
+            if (count($owners) !== 1 || !preg_match('#' . preg_quote($owner, '#') . '(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) #', $problem, $via)
+                || !preg_match('#' . preg_quote($via[1], '#') . '(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? (?:illuminate/[a-z-]+|laravel/framework) (\S+)#', $problem, $wants)
+                || !isset($locked[$owner], $locked[$via[1]])) {
+                continue;
+            }
+            $decision = $this->decisions->blockedPackage($owner, "It needs {$via[1]}, whose newest release still asks for Laravel {$wants[1]}.", $next, true, $this->usagesOf($owner), null, null, PackageUsages::loadsItself($this->path, $owner), $via[1]);
+            if (($found = $once($decision)) !== null) {
+                return $found;
             }
         }
 

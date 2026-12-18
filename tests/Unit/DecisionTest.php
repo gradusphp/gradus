@@ -141,4 +141,12 @@ final class DecisionTest extends TestCase
         self::assertStringContainsString('Implement this choice', $d->option('2')->actions[0][1]);
         self::assertNull(\Gradus\Upgrade\AgentFixer::decisionIn('Fixed 3 files.'));
     }
+
+    public function testAPackageHeldByOneOfItsOwnIsForkedWithIt(): void
+    {
+        $d = (new DecisionCatalog())->blockedPackage('arcanedev/log-viewer', 'It needs arcanedev/support.', 12, true, ['config/log-viewer.php'], null, null, true, 'arcanedev/support');
+
+        self::assertSame('fork', $d->recommended);
+        self::assertSame([['fork', 'arcanedev/log-viewer'], ['fork', 'arcanedev/support']], $d->option('fork')?->actions);
+    }
 }

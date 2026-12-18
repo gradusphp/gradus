@@ -37,7 +37,7 @@ final class DecisionCatalog
         foreach ($this->known as $id => $entry) {
             $package = (string) $entry['package'];
             $installed = $locked[$package] ?? null;
-            if (!isset($direct[$package]) || $installed === null || (int) ltrim($installed, 'v') >= (int) $entry['below'] || !str_contains($flat, $package)) {
+            if (($entry['blocked'] ?? false) || !isset($direct[$package]) || $installed === null || (int) ltrim($installed, 'v') >= (int) $entry['below'] || !str_contains($flat, $package)) {
                 continue;
             }
             // "laravolt/avatar[6.5.0, 6.5.1] require intervention/image ^4.0", "x/y v1.2 requires intervention/image ^3"
@@ -79,6 +79,18 @@ final class DecisionCatalog
         return null;
     }
 
+    /** A known decision for a package with no release for the new major ("blocked" in data/decisions.json). */
+    public function forBlocked(string $package): ?Decision
+    {
+        foreach ($this->known as $id => $entry) {
+            if ($entry['package'] === $package && ($entry['blocked'] ?? false)) {
+                return self::fromEntry($id, $entry, '', []);
+            }
+        }
+
+        return null;
+    }
+
     /** @param array<string, mixed> $entry @param list<string> $dependents */
     private static function fromEntry(string $id, array $entry, string $needs, array $dependents): Decision
     {
@@ -103,15 +115,15 @@ final class DecisionCatalog
      * @param array{string, string}|null $successor the replacement its authors suggest, and its constraint for the new major
      * @param bool $loadsItself Laravel discovers its provider: no mention in the code does not mean no use
      */
-    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable, ?array $successor = null, bool $loadsItself = false): Decision
+    public function blockedPackage(string $package, string $note, int $laravel, bool $installed, array $usages, ?int $reachable, ?array $successor = null, bool $loadsItself = false, ?string $through = null): Decision
     {
         $used = $usages === [] ? 'Nothing in the app\'s code refers to it' . ($loadsItself ? ', but Laravel loads it by itself: it may still add routes, middleware or macros.' : '.') : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.';
         $options = [];
         if ($installed) {
-            $options[] = new DecisionOption('fork', "Keep it as a local fork in packages/{$package}, its Laravel constraint widened", [
+            $options[] = new DecisionOption('fork', $through === null ? "Keep it as a local fork in packages/{$package}, its Laravel constraint widened" : "Keep it and {$through} as local forks in packages/, their Laravel constraints widened", [
                 'The app keeps working as today if its code runs on Laravel ' . $laravel . ' (the tests and the baseline check it)',
                 'The fork gets no fixes from its authors: the app maintains it from now on',
-            ], [['fork', $package]]);
+            ], $through === null ? [['fork', $package]] : [['fork', $package], ['fork', $through]]);
         }
         if ($successor !== null && $usages !== []) {
             [$name, $constraint] = $successor;
