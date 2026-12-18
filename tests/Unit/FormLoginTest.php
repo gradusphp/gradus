@@ -35,6 +35,29 @@ final class FormLoginTest extends TestCase
         self::assertSame('secret', $posted['password'] ?? null);
     }
 
+    public function testHiddenDecoyFieldsAreNotTheOnesFilled(): void
+    {
+        // Snipe-IT puts fields nobody sees before the real ones, for browsers that autofill the first they find.
+        $page = '<form method="POST" action="/login">'
+            . '<input type="text" name="user_fake" value="" style="display:none;" aria-hidden="true">'
+            . '<input type="password" name="password_fake" value="" style="display: none" aria-hidden="true">'
+            . '<input type="text" name="username"><input type="password" name="password"></form>';
+        $posted = null;
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use ($page, &$posted) {
+            if ($method === 'POST') {
+                parse_str((string) ($options['body'] ?? ''), $posted);
+
+                return new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/home', 'set-cookie: laravel_session=s1; path=/']]);
+            }
+
+            return new MockResponse(str_ends_with($url, '/home') ? '<h1>Home</h1>' : $page, ['response_headers' => ['content-type: text/html']]);
+        });
+
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/login', 'tester'), 'secret');
+
+        self::assertSame(['user_fake' => '', 'password_fake' => '', 'username' => 'tester', 'password' => 'secret'], $posted);
+    }
+
     private const LOGIN_PAGE = <<<'HTML'
         <html><body>
           <form action="/search" method="GET"><input type="text" name="q"></form>

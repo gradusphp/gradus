@@ -113,7 +113,7 @@ final class FormLogin
      */
     private static function passwordInputs(Crawler $form): Crawler
     {
-        return $form->filter('input')->reduce(static function (Crawler $input) {
+        $inputs = $form->filter('input')->reduce(static function (Crawler $input) {
             $type = strtolower((string) ($input->attr('type') ?? ''));
             if ($type === 'password') {
                 return true;
@@ -129,6 +129,21 @@ final class FormLogin
 
             return (bool) preg_match('/^(password|passwd|pwd)$/i', (string) ($input->attr('name') ?? $input->attr('id')));
         });
+
+        return self::visible($inputs);
+    }
+
+    /**
+     * Without the decoys some forms put first so that browsers autofill them instead of the real fields (Snipe-IT's
+     * password_fake, style="display:none"). All of them when every one is hidden: a form that JavaScript reveals.
+     */
+    private static function visible(Crawler $inputs): Crawler
+    {
+        $visible = $inputs->reduce(static fn (Crawler $input) => $input->attr('hidden') === null
+            && strtolower((string) $input->attr('aria-hidden')) !== 'true'
+            && !preg_match('/display\s*:\s*none|visibility\s*:\s*hidden/i', (string) $input->attr('style')));
+
+        return $visible->count() > 0 ? $visible : $inputs;
     }
 
     private static function guessUserField(Crawler $form): ?string
@@ -139,6 +154,8 @@ final class FormLogin
 
             return in_array($type, ['text', 'email'], true) && $input->attr('name') !== null && !in_array($input->getNode(0), $passwords, true);
         });
+
+        $candidates = self::visible($candidates);
 
         // Prefer an obviously named field, else the first visible text input.
         foreach ($candidates as $node) {

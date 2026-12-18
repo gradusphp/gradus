@@ -14,6 +14,8 @@ final class CopyEnvironment
 {
     /** Values that would let the copy act on real services: blanked. */
     private const SERVICE_SECRET = '/(SECRET|TOKEN|API_KEY|_KEY$|_KEY_ID$|PASSWORD|PASSPHRASE|DSN$|WEBHOOK)/i';
+    /** Settings named after a secret (PASSWORD_CONFIRM_TIMEOUT=10800): kept when the value is a plain number. */
+    private const SETTING = '/(TIMEOUT|TTL|LIFETIME|LENGTH|EXPIR(E|ES|Y|ATION)|YEARS|DAYS|HOURS|MINUTES|SECONDS|ATTEMPTS|PER_MIN(UTE)?)$/i';
     /** What the copy needs to keep: its own key and the database it connects to. */
     private const KEEP = ['APP_KEY', 'DB_PASSWORD', 'REDIS_PASSWORD'];
 
@@ -27,18 +29,23 @@ final class CopyEnvironment
         $blanked = [];
         $seen = [];
         $out = [];
-        foreach ($lines as $line) {
+        for ($i = 0, $count = count($lines); $i < $count; $i++) {
+            $line = $lines[$i];
             if (!preg_match('/^\s*(export\s+)?([A-Z0-9_]+)\s*=(.*)$/', $line, $m)) {
                 $out[] = $line;
                 continue;
             }
             $name = $m[2];
             $seen[$name] = true;
+            // A quoted value over several lines (a private key) is one value: blanked or kept whole.
+            $end = self::lastLineOfValue($lines, $i, $m[3]);
+            $line = implode("\n", array_slice($lines, $i, $end - $i + 1));
+            $i = $end;
             if (array_key_exists($name, $overrides)) {
                 $out[] = "{$name}=" . self::quote($overrides[$name]);
                 continue;
             }
-            if (!in_array($name, self::KEEP, true) && preg_match(self::SERVICE_SECRET, $name) && trim($m[3], " \"'") !== '') {
+            if (!in_array($name, self::KEEP, true) && preg_match(self::SERVICE_SECRET, $name) && ($line !== $m[0] || trim($m[3], " \"'") !== '') && !self::isSetting($name, $m[3])) {
                 $out[] = "{$name}=";
                 $blanked[] = $name;
                 continue;
@@ -99,6 +106,38 @@ final class CopyEnvironment
         }
 
         return $vars;
+    }
+
+    /** A plain number under a name that only looks like a secret's (API_TOKEN_EXPIRATION_YEARS=15). */
+    public static function isSetting(string $name, string $value): bool
+    {
+        return preg_match(self::SETTING, $name) === 1 && preg_match('/^\s*(["\']?)\d{1,9}\1\s*(#.*)?$/', $value) === 1;
+    }
+
+    /**
+     * The line where the value that starts at $start ends: the same one, unless a quote opened there closes later.
+     *
+     * @param list<string> $lines
+     */
+    private static function lastLineOfValue(array $lines, int $start, string $value): int
+    {
+        $value = ltrim($value);
+        $quote = $value[0] ?? '';
+        if ($quote !== '"' && $quote !== "'") {
+            return $start;
+        }
+        $closes = '/(?<!\\\\)' . $quote . '/';
+        if (preg_match($closes, substr($value, 1))) {
+            return $start;
+        }
+        for ($i = $start + 1, $count = count($lines); $i < $count; $i++) {
+            if (preg_match($closes, $lines[$i])) {
+                return $i;
+            }
+        }
+
+        // Never closed: a typo, not a value that swallows the rest of the file.
+        return $start;
     }
 
     private static function quote(string $value): string

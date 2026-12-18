@@ -347,7 +347,7 @@ final class Doctor
 
         $live = [];
         foreach ($env as $name => $value) {
-            if ($value !== '' && preg_match(self::SERVICE_KEY, $name) && !preg_match(self::NOT_A_SERVICE, $name)) {
+            if ($value !== '' && preg_match(self::SERVICE_KEY, $name) && !preg_match(self::NOT_A_SERVICE, $name) && !\Gradus\Setup\CopyEnvironment::isSetting($name, $value)) {
                 $live[] = $name;
             }
         }

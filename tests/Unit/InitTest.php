@@ -6,6 +6,7 @@ namespace Gradus\Tests\Unit;
 
 use Gradus\Baseline\Route;
 use Gradus\Setup\CopyEnvironment;
+use Gradus\Setup\PassportKeys;
 use Gradus\Setup\RouteParameters;
 use PHPUnit\Framework\TestCase;
 
@@ -47,6 +48,53 @@ final class InitTest extends TestCase
         }
         self::assertSame('on', $env['FEATURE_FLAG']);
         self::assertSame('14', $env['REDIS_DB']);
+    }
+
+    public function testSettingsNamedAfterASecretAreKept(): void
+    {
+        file_put_contents("{$this->dir}/source.env", implode("\n", [
+            'PASSWORD_CONFIRM_TIMEOUT=10800', 'API_TOKEN_EXPIRATION_YEARS="15"', 'PASSWORD_RESET_MAX_ATTEMPTS_PER_MIN=50', 'RESET_PASSWORD_LINK_EXPIRES=900 # minutes',
+            'MAIL_PASSWORD=123456', 'TOKEN_TTL=abc123',
+        ]));
+        $blanked = CopyEnvironment::write("{$this->dir}/source.env", "{$this->dir}/.env", []);
+        $env = CopyEnvironment::read("{$this->dir}/.env");
+
+        self::assertSame(['MAIL_PASSWORD', 'TOKEN_TTL'], $blanked, 'a numeric password is still a password');
+        self::assertSame('10800', $env['PASSWORD_CONFIRM_TIMEOUT']);
+        self::assertSame('15', $env['API_TOKEN_EXPIRATION_YEARS']);
+        self::assertSame('900', $env['RESET_PASSWORD_LINK_EXPIRES']);
+    }
+
+    public function testAPrivateKeyOverSeveralLinesIsBlankedWhole(): void
+    {
+        file_put_contents("{$this->dir}/source.env", implode("\n", [
+            'PASSPORT_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----', 'c2VjcmV0', 'QUJD=', '-----END RSA PRIVATE KEY-----"',
+            'STRIPE_SECRET="', 'sk_live_x"', 'WELCOME="Hello', 'there"', "TYPO='never closed", 'FEATURE_FLAG=on',
+        ]));
+        $blanked = CopyEnvironment::write("{$this->dir}/source.env", "{$this->dir}/.env", []);
+        $written = (string) file_get_contents("{$this->dir}/.env");
+
+        self::assertSame(['PASSPORT_PRIVATE_KEY', 'STRIPE_SECRET'], $blanked);
+        foreach (['c2VjcmV0', 'QUJD', 'END RSA', 'sk_live_x'] as $secret) {
+            self::assertStringNotContainsString($secret, $written);
+        }
+        self::assertStringContainsString("WELCOME=\"Hello\nthere\"\nTYPO='never closed\nFEATURE_FLAG=on\n", $written);
+    }
+
+    public function testACopyOfAPassportAppGetsKeysOfItsOwnOutOfGit(): void
+    {
+        self::assertNull(PassportKeys::create($this->dir, PHP_BINARY), 'no Passport, nothing to do');
+
+        mkdir("{$this->dir}/vendor/laravel/passport", 0777, true);
+        mkdir("{$this->dir}/storage");
+        exec('git init -q ' . escapeshellarg($this->dir));
+        file_put_contents("{$this->dir}/artisan", '<?php if ($argv[1] !== "passport:keys") { exit(1); } foreach (["private", "public"] as $k) { file_put_contents(__DIR__ . "/storage/oauth-{$k}.key", $k); }');
+
+        self::assertStringContainsString('new encryption keys', (string) PassportKeys::create($this->dir, PHP_BINARY));
+        self::assertFileExists("{$this->dir}/storage/oauth-private.key");
+        exec('git -C ' . escapeshellarg($this->dir) . ' status --porcelain -uall', $status);
+        self::assertStringNotContainsString('oauth', implode("\n", $status));
+        self::assertNull(PassportKeys::create($this->dir, PHP_BINARY), 'existing keys are left alone');
     }
 
     public function testRouteParametersComeFromTheFirstRowOfTheirTable(): void

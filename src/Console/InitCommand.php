@@ -11,6 +11,7 @@ use Gradus\Project\ProjectInspector;
 use Gradus\Setup\CopyEnvironment;
 use Gradus\Setup\DatabaseCopy;
 use Gradus\Setup\Migrations;
+use Gradus\Setup\PassportKeys;
 use Gradus\Setup\RouteParameters;
 use Gradus\Setup\WorkingCopy;
 use Gradus\Upgrade\AppServer;
@@ -154,6 +155,10 @@ final class InitCommand extends Command
                 throw new UpgradeFailed("composer install failed on PHP {$php}:\n" . $result->tail());
             }
             $io->writeln('composer install done, from the project\'s composer.lock.');
+            $passport = PassportKeys::create($target, $bin, $shell);
+            if ($passport !== null) {
+                $io->writeln($passport);
+            }
 
             // 5. Pending migrations, run on the copy's database before recording: otherwise the pages that need the
             // new tables fail in the baseline, and are never verified.

@@ -61,7 +61,10 @@ final class Migrations
 
     public static function count(string $status, string $word, string $tableValue): int
     {
-        return preg_match_all('/\b' . $word . '\b/', $status) ?: preg_match_all('/^\|\s*' . $tableValue . '\s*\|/m', $status);
+        // The table of Laravel 8 first: its header ("Ran?") contains the word too.
+        return str_contains($status, '| Ran?')
+            ? (int) preg_match_all('/^\|\s*' . $tableValue . '\s*\|/m', $status)
+            : (int) preg_match_all('/\b' . $word . '\b/', $status);
     }
 
     public function run(): ShellResult

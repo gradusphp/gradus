@@ -21,6 +21,8 @@ final class MigrationsTest extends TestCase
         self::assertSame(1, Migrations::count($laravel10, 'Ran', 'Yes'));
         self::assertSame(2, Migrations::count($laravel8, 'Pending', 'No'));
         self::assertSame(1, Migrations::count($laravel8, 'Ran', 'Yes'));
+        $two = str_replace('| No   | 2024_01_01', '| Yes  | 2024_01_01', $laravel8);
+        self::assertSame(2, Migrations::count($two, 'Ran', 'Yes'), 'the header "Ran?" is not a migration');
     }
 
     public function testReadsThePendingNames(): void
