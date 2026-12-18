@@ -136,8 +136,7 @@ final class UpgradeRunner
         } catch (UpgradeFailed $e) {
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
-                $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions];
-                $this->state->save($path);
+                $this->saveState();
                 if (!$e instanceof NeedsDecision) {
                     $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: gradus upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
                 }
