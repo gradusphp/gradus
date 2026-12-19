@@ -18,7 +18,23 @@ final class TestSuite
 
     public function exists(): bool
     {
-        return is_file("{$this->path}/vendor/bin/phpunit") && (is_file("{$this->path}/phpunit.xml") || is_file("{$this->path}/phpunit.xml.dist"));
+        return is_file("{$this->path}/vendor/bin/phpunit") && (is_file("{$this->path}/phpunit.xml") || is_file("{$this->path}/phpunit.xml.dist")) && $this->folders() !== [];
+    }
+
+    /** @return list<string> tests/ and the folders phpunit.xml names, those that exist: a CMS may keep its tests in its modules, or ship none */
+    private function folders(): array
+    {
+        $config = (string) @file_get_contents(is_file("{$this->path}/phpunit.xml") ? "{$this->path}/phpunit.xml" : "{$this->path}/phpunit.xml.dist");
+        $suites = preg_match('/<testsuites>.*?<\/testsuites>/s', (string) preg_replace('/<!--.*?-->/s', '', $config), $m) ? $m[0] : '';
+        preg_match_all('/<directory[^>]*>\s*([^<]+?)\s*<\/directory>/', $suites, $named);
+        $folders = [];
+        foreach (['tests', ...$named[1]] as $folder) {
+            foreach (glob("{$this->path}/" . preg_replace('/^\.\//', '', $folder), GLOB_ONLYDIR) ?: [] as $found) {
+                $folders[(string) realpath($found)] = $found;
+            }
+        }
+
+        return array_values($folders);
     }
 
     /**
@@ -30,7 +46,10 @@ final class TestSuite
     public function unsafeReason(bool $databaseIsDisposable): ?string
     {
         $resetting = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$this->path}/tests", \FilesystemIterator::SKIP_DOTS));
+        $files = new \AppendIterator();
+        foreach ($this->folders() as $folder) {
+            $files->append(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)));
+        }
         foreach ($files as $file) {
             if ($file->getExtension() !== 'php') {
                 continue;

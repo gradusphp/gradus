@@ -26,6 +26,23 @@ final class DoctorTest extends TestCase
         (new Shell())->run(['rm', '-rf', $this->dir], sys_get_temp_dir());
     }
 
+    public function testTheSuiteIsWherePhpunitXmlSaysOrNowhere(): void
+    {
+        mkdir("{$this->dir}/vendor/bin", 0777, true);
+        touch("{$this->dir}/vendor/bin/phpunit");
+        file_put_contents("{$this->dir}/phpunit.xml", '<phpunit><testsuites><testsuite name="x"><directory suffix="Test.php">./modules/*/Tests</directory></testsuite></testsuites></phpunit>');
+        $suite = new \Gradus\Upgrade\TestSuite($this->dir, new Shell());
+
+        self::assertFalse($suite->exists(), 'phpunit.xml alone is no suite');
+        self::assertNull($suite->unsafeReason(false));
+
+        mkdir("{$this->dir}/modules/Cms/Tests", 0777, true);
+        file_put_contents("{$this->dir}/modules/Cms/Tests/ATest.php", "<?php\nclass ATest { use RefreshDatabase; }\n");
+
+        self::assertTrue($suite->exists());
+        self::assertStringContainsString('RefreshDatabase', (string) $suite->unsafeReason(false), 'tests outside tests/ can wipe the database too');
+    }
+
     public function testEnvIsReadWithoutRunningItAndValuesAreNeverShown(): void
     {
         file_put_contents("{$this->dir}/.env", "APP_ENV=local\n# comment\nMAIL_MAILER=smtp\nMAIL_HOST=smtp.example.com\nDB_HOST=10.0.0.7\n"
