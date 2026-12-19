@@ -697,18 +697,21 @@ final class UpgradeRulesTest extends TestCase
         $this->file('app/Own.php', $own = $head . "class Own extends Authenticatable {\n    use HasApiTokens;\n    function tokens() {}\n}\n");
         $this->file('app/Providers/AppServiceProvider.php', "<?php\nclass AppServiceProvider {\n    function boot() {}\n}\n");
 
-        $outcome = $rule->apply($this->dir, $step);
-        self::assertSame(['app/Admin.php', 'app/User.php'], $outcome->changedFiles);
-        self::assertStringContainsString('Passport::authorizationView', $outcome->notes[0]);
+        $this->file('resources/views/vendor/passport/authorize.twig', 'x');
+        self::assertSame(['app/Admin.php', 'app/User.php', 'app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles, 'the app has its own page');
         self::assertStringContainsString("implements A, B, \\Laravel\\Passport\\Contracts\\OAuthenticatable\n", $this->read('app/User.php'));
         self::assertStringContainsString('extends Authenticatable implements \Laravel\Passport\Contracts\OAuthenticatable {', $this->read('app/Admin.php'));
         self::assertSame($own, $this->read('app/Own.php'), 'its own tokens() may not match the contract');
-
-        $this->file('resources/views/vendor/passport/authorize.blade.php', 'x');
-        self::assertSame(['app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles);
         self::assertStringContainsString("\\Laravel\\Passport\\Passport::authorizationView('vendor.passport.authorize');", $this->read('app/Providers/AppServiceProvider.php'));
         self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($this->read('app/Providers/AppServiceProvider.php')));
         self::assertEquals(new \Gradus\Upgrade\Rule\RuleOutcome(), $rule->apply($this->dir, $step), 'once');
+
+        unlink("{$this->dir}/resources/views/vendor/passport/authorize.twig");
+        unlink("{$this->dir}/app/Providers/AppServiceProvider.php");
+        $outcome = $rule->apply($this->dir, $step);
+        self::assertSame(['resources/views/vendor/passport/authorize.blade.php'], $outcome->changedFiles, 'Passport 12\'s own page');
+        self::assertStringContainsString('MIT License', $this->read('resources/views/vendor/passport/authorize.blade.php'));
+        self::assertStringContainsString('Passport::authorizationView', $outcome->notes[0]);
     }
 
     public function testLivewireThreeFieldsKeepUpdating(): void
@@ -757,6 +760,28 @@ final class UpgradeRulesTest extends TestCase
 
         self::assertCount(1, $left);
         self::assertStringStartsWith('resources/js/Cart.vue:2', $left[0]);
+    }
+
+    public function testMiddlewareSetsHeadersOnAnyResponse(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\PassportMiddlewareResponsesRule();
+        $step = self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']);
+        $middleware = static fn (string $body) => "<?php\nclass M {\n    public function handle(\$request, \\Closure \$next)\n    {\n        {$body}\n    }\n}\n";
+        foreach ([
+            "return \$next(\$request)\n        ->header('A', '*')\n        ->header('B', \$this->b);" => "return tap(\$next(\$request), fn (\$answer) => [\$answer->headers->set('A', '*'), \$answer->headers->set('B', \$this->b)]);",
+            "\$response = \$next(\$request);\n        \$response->cookie('locale', \$locale, 120);\n        return \$response;" => "\$response = \$next(\$request);\n        tap(\$response, fn (\$answer) => \$answer->headers->setCookie(cookie('locale', \$locale, 120)));\n        return \$response;",
+            "return \$next(\$request)->withHeaders(['A' => 'b']);" => "return tap(\$next(\$request), fn (\$answer) => \$answer->headers->add(['A' => 'b']));",
+            "\$x = \$request->header('A');\n        return response('no')->header('A', 'b');" => null,
+            "\$response = \$next(\$request);\n        \$response = response('x');\n        return \$response->header('A', 'b');" => null,
+        ] as $before => $after) {
+            $this->file('app/Http/Middleware/M.php', $middleware($before));
+            $outcome = $rule->apply($this->dir, $step);
+            self::assertSame($middleware($after ?? $before), $this->read('app/Http/Middleware/M.php'));
+            self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($this->read('app/Http/Middleware/M.php')));
+            self::assertSame([], $outcome->notes);
+        }
+        $this->file('app/Http/Middleware/M.php', $middleware('return $next($request)->withHeaders($headers);'));
+        self::assertStringContainsString('app/Http/Middleware/M.php:5', $rule->apply($this->dir, $step)->notes[0]);
     }
 
     public function testSpatiePermissionSixMiddlewareFollow(): void

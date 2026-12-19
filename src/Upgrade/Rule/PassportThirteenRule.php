@@ -11,7 +11,7 @@ use PhpParser\Node\Stmt;
 /**
  * Passport 13 (its upgrade guide): the model that has HasApiTokens also implements OAuthenticatable, and Passport no
  * longer brings the page where a user lets an app in. The page the app published is named as its own; an app that used
- * Passport's needs one, so it is said.
+ * Passport's gets that page, as it was in Passport 12 (Passport 13 gives it the same data).
  */
 final class PassportThirteenRule implements CodeRule
 {
@@ -60,12 +60,19 @@ final class PassportThirteenRule implements CodeRule
         if ($named) {
             return new RuleOutcome($changed);
         }
-        $published = (glob("{$projectPath}/resources/views/vendor/passport/authorize.*") ?: []) !== [];
-        if ($published && ProviderBoot::prepend($projectPath, 'Passport 13 no longer looks for this page by itself.', "\\Laravel\\Passport\\Passport::authorizationView('vendor.passport.authorize');")) {
-            return new RuleOutcome([...$changed, ProviderBoot::FILE]);
+        $page = 'resources/views/vendor/passport/authorize.blade.php';
+        $written = [];
+        if ((glob("{$projectPath}/resources/views/vendor/passport/authorize.*") ?: []) === []) {
+            @mkdir(dirname("{$projectPath}/{$page}"), 0755, true);
+            file_put_contents("{$projectPath}/{$page}", (string) file_get_contents(dirname(__DIR__, 3) . '/data/stubs/passport12-authorize.blade.php'));
+            $written[] = $page;
+        }
+        $line = "\\Laravel\\Passport\\Passport::authorizationView('vendor.passport.authorize');";
+        if (ProviderBoot::prepend($projectPath, 'The page where users let another app in: Passport 13 no longer looks for it by itself.', $line)) {
+            return new RuleOutcome([...$changed, ...$written, ProviderBoot::FILE]);
         }
 
-        return new RuleOutcome($changed, ["Passport 13 no longer brings the page where users let another app in (/oauth/authorize answers 500 without it). If the app signs users in to others, make the page and name it in the boot() of a service provider: Passport::authorizationView('auth.oauth.authorize')."]);
+        return new RuleOutcome([...$changed, ...$written], ["Passport 13 no longer finds by itself the page where users let another app in (/oauth/authorize answers 500 without it). Put this in the boot() of a service provider: {$line}"]);
     }
 
     /** The contract is also Laravel's Authenticatable: the model must be one already. */

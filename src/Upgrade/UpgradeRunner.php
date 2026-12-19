@@ -47,6 +47,7 @@ use Gradus\Upgrade\Rule\GuestRedirectRule;
 use Gradus\Upgrade\Rule\InterventionImageCacheRule;
 use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use Gradus\Upgrade\Rule\PackageNamespaceRule;
+use Gradus\Upgrade\Rule\PassportMiddlewareResponsesRule;
 use Gradus\Upgrade\Rule\PassportMigrationsRule;
 use Gradus\Upgrade\Rule\PassportKeyPermissionsRule;
 use Gradus\Upgrade\Rule\PassportRoutesRule;
@@ -1148,7 +1149,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LivewireConfigRule(), new LivewireModelRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
