@@ -1236,7 +1236,14 @@ final class UpgradeRunner
                     $this->restoreComposerFiles();
                     throw new SplitPhpStep($middle);
                 }
-                throw new UpgradeFailed('Still not installable on PHP ' . $step->to . ': ' . implode(', ', $failing));
+                $owners = [];
+                $indirect = $inspector->inspect($path)->indirectPhpConstraints;
+                foreach ($failing as $package) {
+                    $by = $indirect[$package]['requiredBy'] ?? [];
+                    $owners[] = $package . ($by !== [] ? ' (required by ' . implode(', ', $by) . ')' : '');
+                }
+                throw new UpgradeFailed("These packages have no release for PHP {$step->to} that the app's other packages accept: " . implode(', ', $owners)
+                    . ".\nGo on with the PHP you have, if the target Laravel runs on it: start again with --target-php={$step->from}. Or move the package that requires them to a newer major first.");
             }
             $result = $composer->update($newBin, false, $only);
             if (!$result->ok()) {
