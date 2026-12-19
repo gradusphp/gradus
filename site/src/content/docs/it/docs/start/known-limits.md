@@ -17,8 +17,8 @@ Gradus 0.1 è un'anteprima pubblica. Non tocca mai il tuo progetto, solo una sua
 
 Le regole gestiscono ciò che si può cambiare con la garanzia dello stesso comportamento. Coprono 38 delle 149 voci delle guide di upgrade ufficiali da Laravel 9 a 13, e rector-laravel, Composer e i dati di Gradus coprono la maggior parte delle altre ([la tabella completa](/it/docs/reference/upgrade-guides/)). Ciò che nessuna regola può cambiare in modo sicuro va al [tuo agente AI](/it/docs/guides/agent/) con `--agent`, e il risultato viene verificato come ogni altra modifica:
 
-- **Doctrine DBAL rimosso in Laravel 11**: il codice che usa `getDoctrineSchemaManager()` e chiamate simili va riscritto con la facade `Schema`.
-- **Livewire 2 → 3**: il tuo agente riceve le istruzioni di migrazione, e Gradus controlla che non resti nessuna API rimossa.
+- **Doctrine DBAL rimosso in Laravel 11**: i controlli su tabelle, colonne e indici passano da soli alla facade `Schema`. Il codice che usa gli oggetti di Doctrine (colonne, tipi, chiavi esterne) va riscritto.
+- **Livewire 2 → 3**: i campi (`wire:model`, `@entangle`) e i vecchi valori predefiniti vengono convertiti dalle regole. Gli eventi (`emit()`, `dispatchBrowserEvent()`) restano al tuo agente, che riceve le istruzioni di migrazione, e Gradus controlla che non resti nessuna API rimossa.
 - **Errori che trovano solo i tuoi test**: qualsiasi cosa cambiata da una libreria che nessuna regola copre ancora. Quando il tuo agente ne corregge uno, Gradus propone di [inviarlo come nuova regola](/it/docs/guides/contributing-rules/).
 
 Senza `--agent`, l'upgrade si ferma al primo di questi casi, conservando tutti i commit fatti fino a lì. Lo correggi nella copia e riprendi con `--resume`. Tutte e quattro le app pubbliche su cui facciamo le prove (BookStack, Koel, Monica e Akaunting) si fermano a Laravel 8 → 12 senza un agente.

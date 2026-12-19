@@ -126,6 +126,15 @@ Rimuove la cartella della copia, il database che `init` ha creato per lei (mai q
 
 **Si rifiuta** finché la copia contiene lavoro che il progetto non ha: un branch il cui ultimo commit non è su nessun branch o tag del progetto, modifiche non committate, uno stash. In quel caso stampa il `git fetch` da lanciare (per un progetto senza git, `gradus export`) e non rimuove niente. Per rinunciare apposta a un upgrade, `gradus cleanup --discard-upgrade` chiede di scrivere il nome della cartella. Con `-n` non rimuove mai niente.
 
+## Più app insieme
+
+Puoi lanciare più upgrade insieme, un terminale per ogni app. Ogni copia ha la sua cartella, il suo database, il suo utente di test, il suo indirizzo locale e il suo prefisso Redis, quindi non si toccano tra loro. Un secondo lancio sulla **stessa** copia viene rifiutato finché il primo è al lavoro.
+
+Tre cose da sapere:
+- **Database dei test.** Se due app eseguono i test sullo stesso database (quello in `phpunit.xml`), i test di una lo svuotano mentre l'altra lo usa. Danne uno a ciascuna, oppure aggiornale una dopo l'altra.
+- **Velocità.** Composer, i test e le pagine usano processore e memoria: oltre tre o quattro upgrade insieme si rallentano a vicenda, e una pagina che risponde troppo tardi può sembrare rotta.
+- **Il tuo agente AI.** Ogni upgrade con `--agent` consuma il tuo piano per conto suo: due insieme raggiungono i limiti in metà tempo.
+
 ## Un progetto senza git
 
 Le app vecchie spesso non sono mai state messe in git. **Mettere prima il progetto in git è la strada migliore**: un minuto di lavoro, e da lì in poi hai lo storico, un branch da unire e deploy sicuri. Controlla che `.gitignore` tenga fuori `.env`, i dump del database e i backup, poi:

@@ -126,6 +126,15 @@ It removes the copy's folder, the database `init` created for it (never the proj
 
 **It refuses** while the copy holds work the project does not have: a branch whose last commit is on no branch or tag of the project, changes not committed, a stash. It then prints the `git fetch` to run (for a project without git, `gradus export`) and removes nothing. To give up on an upgrade on purpose, `gradus cleanup --discard-upgrade` asks you to type the folder's name. With `-n` it never removes anything.
 
+## More than one app at a time
+
+You can run several upgrades at once, one terminal for each app. Every copy has its own folder, database, test user, local address and Redis prefix, so they do not touch each other. A second run on the **same** copy is refused while the first is working.
+
+Three things to know:
+- **Test databases.** If two apps run their tests on the same database (the one in `phpunit.xml`), the tests of one empty it under the other's. Give each app its own, or upgrade them one after the other.
+- **Speed.** Composer, the tests and the pages use processor and memory: more than three or four upgrades at once slow each other down, and a page that answers too late can look broken.
+- **Your AI agent.** Each upgrade with `--agent` uses your plan on its own: two at once reach its limits twice as fast.
+
 ## A project without git
 
 Old apps often were never put in git. **Putting the project in git first is the better way**: a minute's work, and from then on you have history, a branch to merge, and safe deploys. Check that `.gitignore` keeps out `.env`, database dumps and backups, then:

@@ -106,4 +106,22 @@ final class WorkingCopiesTest extends TestCase
         }
         self::assertSame(['path' => '/login', 'username' => 'gradus@sandbox.invalid', 'alternate_username' => 'gradus'], $data['login']);
     }
+
+    public function testCopiesMadeAtTheSameTimeAreAllListed(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-registry-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents("{$dir}/remember.php", '<?php require $argv[1]; for ($i = 0; $i < 10; $i++) { $c = "{$argv[2]}/copy-{$argv[3]}-{$i}"; mkdir($c); \Gradus\Setup\WorkingCopies::remember($argv[2], $c, "8.3", "{$argv[2]}/copies.json"); }');
+        $running = [];
+        foreach (range(1, 6) as $n) {
+            $running[] = $p = new \Symfony\Component\Process\Process([PHP_BINARY, "{$dir}/remember.php", dirname(__DIR__, 2) . '/vendor/autoload.php', $dir, (string) $n]);
+            $p->start();
+        }
+        foreach ($running as $p) {
+            self::assertSame(0, $p->wait(), $p->getErrorOutput());
+        }
+
+        self::assertCount(60, json_decode((string) file_get_contents("{$dir}/copies.json"), true));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }

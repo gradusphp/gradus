@@ -187,14 +187,27 @@ final class RectorRunner
         if (is_file($bin)) {
             return $bin;
         }
+        // Installed aside, then moved into place: another upgrade starting now must not find half of it.
+        $final = $dir;
+        $dir .= '.' . getmypid() . '.part';
         @mkdir($dir, 0755, true);
         // Copied out of Gradus's folder (it may be inside the .phar): Composer works in the cache only.
         file_put_contents("{$dir}/composer.json", $json);
         file_put_contents("{$dir}/composer.lock", $lock);
         $composer = ComposerBinary::resolve($this->composer);
         $install = $this->shell->run([$php, $composer, 'install', '--no-dev', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--working-dir', $dir], $dir, 600);
-        if (!$install->ok() || !is_file($bin)) {
-            throw new UpgradeFailed("Rector could not be installed into {$dir}:\n" . $install->tail());
+        $installed = $install->ok() && is_file("{$dir}/vendor/bin/rector");
+        if ($installed && !is_file($bin)) {
+            if (is_dir($final)) { // what an interrupted install left there
+                $this->shell->run(['rm', '-rf', $final], sys_get_temp_dir(), 60);
+            }
+            @rename($dir, $final);
+        }
+        if (is_dir($dir)) {
+            $this->shell->run(['rm', '-rf', $dir], sys_get_temp_dir(), 60);
+        }
+        if (!$installed || !is_file($bin)) {
+            throw new UpgradeFailed("Rector could not be installed into {$final}:\n" . $install->tail());
         }
 
         return $bin;

@@ -31,10 +31,32 @@ final class WorkingCopies
         if ($registry === null) {
             return;
         }
-        $all = array_values(array_filter(self::load($registry), static fn (array $e) => ($e['copy'] ?? '') !== $entry['copy']));
-        $all[] = $entry;
         @mkdir(dirname($registry), 0700, true);
-        file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        self::change($registry, static fn (array $all) => [...array_filter($all, static fn (array $e) => ($e['copy'] ?? '') !== $entry['copy']), $entry]);
+    }
+
+    /**
+     * Reads the list, changes it and writes it, one run of Gradus at a time: two that read it together would each write
+     * back a list without the other's copy.
+     *
+     * @param callable(list<array<string, mixed>>): array<array<string, mixed>> $change
+     */
+    private static function change(string $registry, callable $change): void
+    {
+        $lock = @fopen("{$registry}.lock", 'c');
+        if ($lock !== false) {
+            flock($lock, LOCK_EX);
+        }
+        try {
+            $partial = "{$registry}." . getmypid() . '.part';
+            file_put_contents($partial, json_encode(array_values($change(self::load($registry))), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+            rename($partial, $registry);
+        } finally {
+            if ($lock !== false) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
     }
 
     /** What init recorded in the copy (.gradus/copy.json), or null for a folder init did not make. @return array<string, mixed>|null */
@@ -151,8 +173,7 @@ final class WorkingCopies
             return;
         }
         $copy = self::real($copy);
-        $all = array_values(array_filter(self::load($registry), static fn (array $e) => ($e['copy'] ?? '') !== $copy));
-        file_put_contents($registry, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        self::change($registry, static fn (array $all) => array_filter($all, static fn (array $e) => ($e['copy'] ?? '') !== $copy));
     }
 
     /** A folder Gradus works in: made by init, or one with a recorded baseline (a copy prepared by hand). */
