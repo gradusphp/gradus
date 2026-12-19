@@ -119,9 +119,14 @@ final class BaselineRecordCommand extends BaselineCommand
             $path = (string) $input->getArgument('path');
             $project = (new ProjectInspector())->inspect($path);
             $routes = (new RouteDiscovery(\Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->discover($project->path);
-            $login = $input->getOption('create-test-user') || $input->getOption('sign-in-as') !== null
-                ? $this->createTestUser($input, $project->path, (string) $url, $io)
-                : $this->loginConfig($input);
+            try {
+                $login = $input->getOption('create-test-user') || $input->getOption('sign-in-as') !== null
+                    ? $this->createTestUser($input, $project->path, (string) $url, $io)
+                    : $this->loginConfig($input);
+            } catch (\Gradus\Baseline\NoUsersTable $e) {
+                $io->writeln($e->getMessage());
+                $login = null;
+            }
             $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
             $recorder->restartServer = $this->restartServer;
         } catch (\InvalidArgumentException | \RuntimeException $e) {

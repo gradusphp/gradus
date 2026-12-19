@@ -34,9 +34,13 @@ final class TestUserManager
         if ($template === null && ($as = TestUser::signsInAs($this->projectPath)) !== null) {
             return $this->borrow($as, $canSignIn, $progress, $canSignInDirectly);
         }
-        $candidates = $template !== null ? [$template] : $this->call(['action' => 'candidates'])['candidates'] ?? [];
+        $found = $template !== null ? ['candidates' => [$template]] : $this->call(['action' => 'candidates']);
+        if (isset($found['no_table'])) {
+            throw new NoUsersTable("The app has no table of users ({$found['no_table']}): only the pages open without signing in are recorded.");
+        }
+        $candidates = $found['candidates'] ?? [];
         if ($candidates === []) {
-            throw new LoginFailed('No active user to copy as a test user: create one by hand and pass --login-user.');
+            throw new LoginFailed('No active user to copy as a test user: create one by hand and pass --login-user, or record only the pages open to everybody with --no-login.');
         }
 
         $tried = [];

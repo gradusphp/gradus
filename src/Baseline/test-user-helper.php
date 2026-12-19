@@ -75,6 +75,24 @@ $db = $model->getConnection();
 $schema = $db->getSchemaBuilder();
 $columns = $schema->getColumnListing($table);
 $has = static function (string $c) use ($columns) { return in_array($c, $columns, true); };
+if ($columns === []) { // Laravel's own User model, in an app that never made the table: it signs nobody in, or not with users
+    $out(['no_table' => $table, 'candidates' => [], 'deleted' => []]);
+}
+/** A key like the app's own: the next number, or a new UUID or ULID where the others are. */
+$newKey = static function ($max) {
+    if (is_numeric($max)) {
+        return (int) $max + 1;
+    }
+    $hex = bin2hex(random_bytes(16));
+    if (preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', (string) $max)) {
+        return substr($hex, 0, 8) . '-' . substr($hex, 8, 4) . '-4' . substr($hex, 13, 3) . '-a' . substr($hex, 17, 3) . '-' . substr($hex, 20, 12);
+    }
+    if (preg_match('/^[0-7][0-9a-hjkmnp-tv-z]{25}$/i', (string) $max)) {
+        return ctype_lower((string) preg_replace('/[0-9]/', '', (string) $max)) ? '01' . substr($hex, 0, 24) : strtoupper('01' . substr($hex, 0, 24));
+    }
+
+    return uniqid('lu');
+};
 try {
     $morphTypes = array_values(array_unique([$modelClass, $model->getMorphClass()]));
 } catch (Throwable $e) { // the app enforces a morph map, and its users are not in it
@@ -337,8 +355,7 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
             }
         }
         if (preg_match("/Field '(\\w+)' doesn't have a default value/", $message, $m) && $m[1] === $pk) {
-            $max = $db->table($table)->max($pk);
-            $row[$pk] = is_numeric($max) ? (int) $max + 1 : uniqid('lu');
+            $row[$pk] = $newKey($db->table($table)->max($pk));
             continue;
         }
         // Duplicate: MySQL names the value, SQLite the columns ("UNIQUE constraint failed: users.alias"), Postgres the key.
