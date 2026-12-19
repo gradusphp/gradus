@@ -42,6 +42,7 @@ final class GitWorkspaceTest extends TestCase
         mkdir("{$dir}/storage/app", 0777, true);
         file_put_contents("{$dir}/vendor/a/x.php", '1');
         file_put_contents("{$dir}/storage/app/list.json", '1');
+        file_put_contents("{$dir}/.env", 'APP_ENV=production');
         file_put_contents("{$dir}/.gitignore", "/node_modules\n");
         $shell = new Shell();
         foreach ([['init', '-q'], ['add', '.'], ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init']] as $args) {
@@ -52,7 +53,8 @@ final class GitWorkspaceTest extends TestCase
         self::assertTrue($git->untrackVendor());
         file_put_contents("{$dir}/vendor/a/x.php", '2');
         file_put_contents("{$dir}/storage/app/list.json", '2');
-        self::assertSame(['storage/app/list.json'], $git->ignoreRuntimeChanges());
+        file_put_contents("{$dir}/.env", 'APP_ENV=local');
+        self::assertSame(['.env', 'storage/app/list.json'], $git->ignoreRuntimeChanges());
 
         self::assertSame('', trim($shell->run(['git', 'status', '--porcelain'], $dir)->output));
         self::assertFileExists("{$dir}/vendor/a/x.php");

@@ -234,6 +234,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
 | spatie/laravel-permission 6 | `Spatie\Permission\Middlewares` → `Spatie\Permission\Middleware` |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
+| Passport 13 | The user model implements `OAuthenticatable`; the published authorization page is named with `Passport::authorizationView()` |
 | Passport 13 | Scope middleware renamed (`CheckScopes` → `CheckToken`); `passport:hash` is listed when client secrets are stored in plain text; encryption keys readable by others (as Passport up to 11 created them) make every API call fail: fixed in the copy, and the command for the servers is listed |
 | Laravel 11 (Passport 12) | `Passport::ignoreMigrations()` removed; an app that ran Passport's migrations from `vendor/` gets them copied under the same names |
 | Laravel 10 | `DB::statement(DB::raw(…))`, `$db->select($db->raw(…))` and other connection calls get the SQL string (expressions no longer cast to strings); the query builder's `select(DB::raw(…))` is left alone |

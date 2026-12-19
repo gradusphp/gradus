@@ -65,6 +65,11 @@
         "change": "AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose middleware or exception handler does not say it already.",
         "same": "Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401."
     },
+    "passport13-contract-view": {
+        "when": "Passport 13",
+        "change": "The model that uses Passport's HasApiTokens also implements OAuthenticatable; a published authorization page is named with Passport::authorizationView(). An app that used Passport's own page is told to make one.",
+        "same": "The trait already gives what the contract asks, and the page is the same file."
+    },
     "passport13-key-permissions": {
         "when": "Passport 13",
         "change": "storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed, with php artisan passport:hash when client secrets are stored in plain text.",

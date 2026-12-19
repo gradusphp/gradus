@@ -678,6 +678,30 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'the framework does it');
     }
 
+    public function testPassportThirteenContractAndAuthorizationPage(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\PassportThirteenRule();
+        $step = self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']);
+        $head = "<?php\nuse Illuminate\\Foundation\\Auth\\User as Authenticatable;\nuse Laravel\\Passport\\HasApiTokens;\n";
+        $this->file('app/User.php', $head . "class User extends Authenticatable implements A, B\n{\n    use HasApiTokens;\n}\n");
+        $this->file('app/Admin.php', $head . "class Admin extends Authenticatable {\n    use HasApiTokens;\n}\n");
+        $this->file('app/Own.php', $own = $head . "class Own extends Authenticatable {\n    use HasApiTokens;\n    function tokens() {}\n}\n");
+        $this->file('app/Providers/AppServiceProvider.php', "<?php\nclass AppServiceProvider {\n    function boot() {}\n}\n");
+
+        $outcome = $rule->apply($this->dir, $step);
+        self::assertSame(['app/Admin.php', 'app/User.php'], $outcome->changedFiles);
+        self::assertStringContainsString('Passport::authorizationView', $outcome->notes[0]);
+        self::assertStringContainsString("implements A, B, \\Laravel\\Passport\\Contracts\\OAuthenticatable\n", $this->read('app/User.php'));
+        self::assertStringContainsString('extends Authenticatable implements \Laravel\Passport\Contracts\OAuthenticatable {', $this->read('app/Admin.php'));
+        self::assertSame($own, $this->read('app/Own.php'), 'its own tokens() may not match the contract');
+
+        $this->file('resources/views/vendor/passport/authorize.blade.php', 'x');
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertStringContainsString("\\Laravel\\Passport\\Passport::authorizationView('vendor.passport.authorize');", $this->read('app/Providers/AppServiceProvider.php'));
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($this->read('app/Providers/AppServiceProvider.php')));
+        self::assertEquals(new \Gradus\Upgrade\Rule\RuleOutcome(), $rule->apply($this->dir, $step), 'once');
+    }
+
     public function testSpatiePermissionSixMiddlewareFollow(): void
     {
         $this->file('app/Http/Kernel.php', "<?php\nuse Spatie\\Permission\\Middlewares\\RoleMiddleware;\n\$a = ['role' => RoleMiddleware::class, 'permission' => \\Spatie\\Permission\\Middlewares\\PermissionMiddleware::class];\n");

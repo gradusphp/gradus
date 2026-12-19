@@ -76,11 +76,11 @@ final class GitWorkspace
 
     /**
      * Files of storage/ that are in git and that the app rewrites while it runs (a cached list, a settings file): git
-     * leaves them alone in this copy. @return list<string>
+     * leaves them alone in this copy. So for a .env kept in git: the copy has its own. @return list<string>
      */
     public function ignoreRuntimeChanges(): array
     {
-        $files = array_values(array_filter(explode("\0", $this->git(['diff', '--name-only', '-z', '--diff-filter=M', '--', 'storage'])->output)));
+        $files = array_values(array_filter(explode("\0", $this->git(['diff', '--name-only', '-z', '--diff-filter=M', '--', 'storage', '.env'])->output)));
         if ($files !== []) {
             $this->mustGit(['update-index', '--skip-worktree', '--', ...$files]);
         }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Gradus\Upgrade\Rule;
 
 use Gradus\Upgrade\StepContext;
-use PhpParser\Node\Stmt;
 
 /**
  * Up to Laravel 12 a guest that nothing sent elsewhere went to the route named "login"; Laravel 13 answers an empty 401.
@@ -51,22 +50,8 @@ final class GuestRedirectRule implements CodeRule
         if (!$login || ($middleware && !$thrown)) {
             return new RuleOutcome();
         }
-        $provider = 'app/Providers/AppServiceProvider.php';
-        $code = (string) @file_get_contents("{$projectPath}/{$provider}");
-        foreach (SourceEdits::walk(SourceEdits::parse($code) ?? []) as $node) {
-            if (!$node instanceof Stmt\ClassMethod || $node->name->toLowerString() !== 'boot' || $node->stmts === null) {
-                continue;
-            }
-            $after = $node->returnType ?? ($node->params !== [] ? $node->params[array_key_last($node->params)] : $node->name);
-            $brace = strpos($code, '{', $after->getEndFilePos() + 1);
-            if ($brace === false) {
-                break;
-            }
-            $edits = new SourceEdits();
-            $edits->insert($brace + 1, "\n        // Guests go to the login page, as before Laravel 13.\n        " . self::LINE . ($node->stmts === [] ? '' : "\n"));
-            file_put_contents("{$projectPath}/{$provider}", $edits->applyTo($code));
-
-            return new RuleOutcome([$provider]);
+        if (ProviderBoot::prepend($projectPath, 'Guests go to the login page, as before Laravel 13.', self::LINE)) {
+            return new RuleOutcome([ProviderBoot::FILE]);
         }
 
         return new RuleOutcome([], ['Laravel 13 answers an empty 401 to guests instead of sending them to the login page. Put this in the boot() of a service provider: ' . self::LINE]);
