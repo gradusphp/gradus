@@ -2179,6 +2179,19 @@ final class UpgradeRunner
             }
         }
 
+        // A package of one of them still asks for the old Laravel's components ("arcanedev/support 11.0.0 requires
+        // illuminate/contracts ^11.0 … laravel/framework replaces illuminate/contracts"): the same choice as for a package
+        // without a release, for the two of them.
+        foreach (self::heldToOldLaravel($flat, $next, array_keys($project->dependencies)) as $owner => $through) {
+            if (is_dir("{$this->path}/packages/{$owner}")) {
+                continue;
+            }
+            $installed = isset(self::locked($this->path)[$owner]) && is_dir("{$this->path}/vendor/{$owner}") && is_dir("{$this->path}/vendor/{$through}");
+            if (($found = $once($this->decisions->blockedPackage($owner, "It requires {$through}, which has no release for Laravel {$next}.", $next, $installed, $this->usagesOf($owner), null, null, PackageUsages::loadsItself($this->path, $owner), $through))) !== null) {
+                return $found;
+            }
+        }
+
         // 3. One of the app's requirements only works with an older major of a package the step moves — itself, or
         // through its own dependencies (pragmarx/countries-laravel → ia-collection → carbon 2 → symfony/translation ≤6).
         $locked = self::locked($this->path);
@@ -2285,6 +2298,35 @@ final class UpgradeRunner
         }
 
         return $needs;
+    }
+
+    /**
+     * @param list<string> $direct the app's requirements
+     * @return array<string, string> requirement => the package of its that accepts only older Laravel components
+     */
+    private static function heldToOldLaravel(string $flat, int $laravel, array $direct): array
+    {
+        $held = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            if (!preg_match('#laravel/framework replaces illuminate/#', $problem)) {
+                continue;
+            }
+            preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? illuminate/[a-z-]+ ([^>]+?) ->#', $problem, $m, PREG_SET_ORDER);
+            foreach ($m as [, $package, $wants]) {
+                try {
+                    if (in_array($package, $direct, true) || \Composer\Semver\Semver::satisfies("{$laravel}.99.0", $wants)) {
+                        continue;
+                    }
+                } catch (\UnexpectedValueException) {
+                    continue;
+                }
+                if (preg_match('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? ' . preg_quote($package, '#') . ' #', $problem, $owner) && in_array($owner[1], $direct, true)) {
+                    $held[$owner[1]] = $package;
+                }
+            }
+        }
+
+        return $held;
     }
 
     /** @return list<string> the constraints other packages put on this one in a Composer problem ("cashier v16.0 requires stripe/stripe-php ^17.4|^18.0 -> …") */

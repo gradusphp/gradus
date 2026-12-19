@@ -79,22 +79,30 @@ final class RectorRunner
         $php = PHP_BINARY;
         $rector = $this->install($php);
         $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
+        // A cache of its own, new each time: Rector skips files it saw in an earlier run (a dry run with other rules
+        // included), and its usual cache is one folder for the whole computer, which two upgrades at once (or the
+        // app's own Rector) empty under each other's feet.
+        $cache = "{$config}.cache";
         file_put_contents($config, "<?php\n// Written by Gradus: compatibility rules only.\nreturn Rector\\Config\\RectorConfig::configure()\n"
             . '    ->withPaths(' . var_export($paths, true) . ")\n"
+            . '    ->withCache(' . var_export($cache, true) . ")\n"
             // No autoload of the app: its autoload "files" would run its own code; the rules here need none.
             // The target PHP, not the app's config.platform.php (the step's lower end): rules about deprecations of a
             // newer PHP are skipped otherwise.
             . ($targetPhp !== null && preg_match('/^(\d+)\.(\d+)/', $targetPhp, $v) ? '    ->withPhpVersion(' . ((int) $v[1] * 10000 + (int) $v[2] * 100) . ")\n" : '')
             . self::rulesConfig($rules) . ";\n");
-        // --clear-cache: Rector skips files it saw in an earlier run (a dry run with other rules included).
         try {
-            $result = $this->shell->run([$php, '-d', 'memory_limit=2G', $rector, 'process', "--config={$config}", '--output-format=json', '--no-progress-bar', '--clear-cache', ...($dryRun ? ['--dry-run'] : [])], $projectPath, 1800);
+            $result = $this->shell->run([$php, '-d', 'memory_limit=2G', $rector, 'process', "--config={$config}", '--output-format=json', '--no-progress-bar', ...($dryRun ? ['--dry-run'] : [])], $projectPath, 1800);
         } finally {
             @unlink($config);
+            @unlink(substr($config, 0, -4));
+            $this->shell->run(['rm', '-rf', $cache], sys_get_temp_dir(), 60);
         }
         $json = json_decode(trim($result->output), true);
         if (!is_array($json)) {
-            throw new UpgradeFailed("Rector did not run:\n" . $result->tail());
+            // Symfony Console prints the command's whole usage after the error: the error is what helps.
+            $why = preg_match('/^\s*In \S+ line \d+:\s*\R(.+?)\R\s*\R/ms', $result->output . "\n" . $result->errorOutput, $e) ? trim((string) preg_replace('/\s+/', ' ', $e[1])) : $result->tail();
+            throw new UpgradeFailed("Rector did not run:\n" . $why);
         }
         // Files Rector could not process would pass as "nothing to change": say so instead.
         $errors = array_values(array_filter(array_map(static fn ($e) => is_array($e) ? (string) ($e['message'] ?? '') : (string) $e, $json['errors'] ?? [])));

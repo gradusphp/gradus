@@ -110,4 +110,15 @@ final class NewerMajorTest extends TestCase
         self::assertSame('4.2.0', $limit->invoke(null, '4.2.0', []), 'nobody asks');
         self::assertSame('2.5.0', $limit->invoke(null, '4.0.0', ['>=1.2 <3.0', '~2.5.3']), 'an upper bound is not a version to take');
     }
+
+    public function testARequirementHeldToOldLaravelComponentsByItsOwnPackage(): void
+    {
+        $problem = 'Problem 1 - Root composer.json requires arcanedev/log-viewer ^11.0 -> satisfiable by arcanedev/log-viewer[11.0.0, 11.0.1]. - arcanedev/log-viewer[11.0.0, ..., 11.0.1] require arcanedev/support ^11.0 -> satisfiable by arcanedev/support[11.0.0].'
+            . ' - arcanedev/support 11.0.0 requires illuminate/contracts ^11.0 -> satisfiable by illuminate/contracts[v11.0.0, ..., 11.x-dev]. - Only one of these can be installed: illuminate/contracts[v11.0.0], laravel/framework[v12.77.0]. laravel/framework replaces illuminate/contracts and thus cannot coexist with it.';
+        $held = static fn (int $laravel, array $direct) => (new \ReflectionMethod(UpgradeRunner::class, 'heldToOldLaravel'))->invoke(null, $problem, $laravel, $direct);
+
+        self::assertSame(['arcanedev/log-viewer' => 'arcanedev/support'], $held(12, ['arcanedev/log-viewer']));
+        self::assertSame([], $held(11, ['arcanedev/log-viewer']), 'it accepts this Laravel');
+        self::assertSame([], $held(12, ['acme/other']));
+    }
 }
