@@ -62,7 +62,7 @@
     },
     "laravel13-guest-redirect": {
         "when": "Laravel 13",
-        "change": "AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose middleware or exception handler does not say it already.",
+        "change": "AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose exception handler does not decide it.",
         "same": "Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401."
     },
     "passport13-contract-view": {

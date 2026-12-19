@@ -671,9 +671,9 @@ final class UpgradeRulesTest extends TestCase
 
         $this->file('app/Providers/AppServiceProvider.php', $provider);
         $this->file('app/Http/Middleware/Authenticate.php', "<?php\nuse Illuminate\\Auth\\Middleware\\Authenticate as Middleware;\nclass Authenticate extends Middleware { protected function redirectTo(\$r) { return route('login'); } }\n");
-        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'its middleware says it');
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles, 'a package may have a middleware of its own');
 
-        unlink("{$this->dir}/app/Http/Middleware/Authenticate.php");
+        $this->file('app/Providers/AppServiceProvider.php', $provider);
         $this->file('bootstrap/app.php', '<?php return Application::configure()->create();');
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'the framework does it');
     }

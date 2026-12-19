@@ -9,8 +9,9 @@ use Gradus\Upgrade\StepContext;
 /**
  * Up to Laravel 12 a guest that nothing sent elsewhere went to the route named "login"; Laravel 13 answers an empty 401.
  * Apps with the bootstrap/app.php of Laravel 11 get that redirect from the framework, the older ones do not: it is
- * written in AppServiceProvider::boot(). Left alone: an app whose own Authenticate middleware or exception handler
- * already says where guests go, and one without a login route (there it was an error 500).
+ * written in AppServiceProvider::boot(). Also where the app's Authenticate middleware names the page, because packages
+ * have their own (a Filament panel without a login page). Left alone: an app whose exception handler decides, and one
+ * without a login route (there it was an error 500).
  */
 final class GuestRedirectRule implements CodeRule
 {
@@ -37,17 +38,14 @@ final class GuestRedirectRule implements CodeRule
             return new RuleOutcome();
         }
         $login = is_dir("{$projectPath}/vendor/laravel/fortify");
-        $thrown = $middleware = false;
         foreach (PhpFiles::in($projectPath, ['app', 'routes', 'src']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
             if (str_contains($code, 'AuthenticationException::redirectUsing') || preg_match('/function\s+unauthenticated\s*\(/', $code)) {
                 return new RuleOutcome();
             }
             $login = $login || preg_match('/(?:name\(|[\'"]as[\'"]\s*=>)\s*[\'"]login[\'"]|Auth::routes\(/', $code) === 1;
-            $thrown = $thrown || preg_match('/new\s+\\\\?(?:[\w\\\\]+\\\\)?AuthenticationException\b/', $code) === 1;
-            $middleware = $middleware || (preg_match('/extends\s+\\\\?(?:Middleware|[\w\\\\]*Authenticate)\b/', $code) && preg_match('/function\s+redirectTo\s*\(/', $code));
         }
-        if (!$login || ($middleware && !$thrown)) {
+        if (!$login) {
             return new RuleOutcome();
         }
         if (ProviderBoot::prepend($projectPath, 'Guests go to the login page, as before Laravel 13.', self::LINE)) {
