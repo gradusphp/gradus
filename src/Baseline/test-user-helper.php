@@ -14,7 +14,8 @@ declare(strict_types=1);
 
 $input = json_decode((string) file_get_contents($argv[2]), true);
 chdir($argv[1]);
-require 'vendor/autoload.php';
+// The class loader the app itself starts with: usually vendor/autoload.php, but artisan may name its own (Juzaweb).
+require preg_match('/^\s*require(?:_once)?\b[\s(]*__DIR__\s*\.\s*[\'"]\/([\w.\/-]*autoload\.php)[\'"]/m', (string) @file_get_contents('artisan'), $autoload) && is_file($autoload[1]) ? $autoload[1] : 'vendor/autoload.php';
 if (!function_exists('str_contains')) { // PHP 7, in an app without Symfony's polyfill (Laravel 6)
     function str_contains(string $haystack, string $needle): bool
     {

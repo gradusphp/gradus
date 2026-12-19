@@ -245,4 +245,15 @@ final class PackageCompatibilityTest extends TestCase
         );
         self::assertSame('0.5.0', $zero->bestVersion);
     }
+
+    public function testASuccessorIsADropInOnlyWithTheSameNamespaces(): void
+    {
+        self::assertTrue(PackageCompatibility::sameNamespaces(['Dingo\\Api\\'], ['Dingo\\Api\\']));
+        self::assertTrue(PackageCompatibility::sameNamespaces(['Jose\\Component\\Signature\\Algorithm\\'], ['Jose\\Component\\']), 'a package merged into a larger one');
+        self::assertFalse(PackageCompatibility::sameNamespaces(['Laragear\\WebAuthn\\'], ['Laravel\\Passkeys\\']));
+        self::assertFalse(PackageCompatibility::sameNamespaces(['Acme\\Pay\\'], ['Acme\\Payments\\']), 'a prefix of the text, not of the namespace');
+        self::assertFalse(PackageCompatibility::sameNamespaces(['Acme\\A\\', 'Acme\\B\\'], ['Acme\\A\\']));
+        self::assertFalse(PackageCompatibility::sameNamespaces([], ['Acme\\']), 'not known');
+        self::assertFalse(PackageCompatibility::sameNamespaces(['Acme\\'], []), 'not known');
+    }
 }

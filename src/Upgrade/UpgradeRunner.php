@@ -1347,13 +1347,20 @@ final class UpgradeRunner
         $undecided = [];
         foreach ($this->compatibility->check($project->upgradablePackages(), $major, $php) as $name => $verdict) {
             // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json —
-            // unless the data says that successor is not a drop-in (laravelcollective/html → spatie/laravel-html).
+            // unless the data says that successor is not a drop-in (laravelcollective/html → spatie/laravel-html), or the app
+            // uses the package and the successor has other namespaces: its code would look for classes that are gone.
+            $kept = false;
             if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && !($replacements[$name]->keep ?? false) && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
                 && !isset($project->dependencies[$m[1]])) {
                 $successor = $m[1];
                 $isDev = $verdict->dependency->dev;
                 $found = $this->compatibility->check([$successor => new Dependency($successor, '*', null, $isDev)], $major, $php)[$successor] ?? null;
-                if ($found !== null && $found->bestVersion !== null) {
+                if ($found !== null && $found->bestVersion !== null && ($uses = $this->usagesOf($name)) !== [] && !$this->sameApi($name, $successor)) {
+                    // Abandoned is not broken: with a release for this Laravel the package stays. Without one, it is a decision.
+                    if ($kept = $verdict->status === PackageVerdict::ABANDONED && $verdict->bestVersion !== null) {
+                        $this->toReview[] = "{$name} is abandoned but still has a release for Laravel {$major}, so it stays. Its authors name {$successor}, which has another API: moving to it means rewriting " . count($uses) . ' file(s) (' . implode(', ', array_slice($uses, 0, 3)) . (count($uses) > 3 ? '…' : '') . ').';
+                    }
+                } elseif ($found !== null && $found->bestVersion !== null) {
                     $this->composer->remove($bin, [$name], $isDev);
                     $constraint = PackageCompatibility::caret($found->bestVersion);
                     $isDev ? $dev[$successor] = $constraint : $require[$successor] = $constraint;
@@ -1362,7 +1369,7 @@ final class UpgradeRunner
                     continue;
                 }
             }
-            if (in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+            if (!$kept && in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
                 // How far the app can go with it: a target the package supports is part of the choice.
                 $reachable = null;
                 // Majors the plan skips have no secure release: stopping there is no way out.
@@ -2242,6 +2249,15 @@ final class UpgradeRunner
     private function usagesOf(string $package): array
     {
         return PackageUsages::find($this->path, $package);
+    }
+
+    /** True when the app's code finds the same classes in the package's successor. */
+    private function sameApi(string $package, string $successor): bool
+    {
+        $json = json_decode((string) @file_get_contents("{$this->path}/vendor/{$package}/composer.json"), true);
+        $own = array_map('strval', array_keys(($json['autoload']['psr-4'] ?? []) + ($json['autoload']['psr-0'] ?? [])));
+
+        return PackageCompatibility::sameNamespaces($own, $this->compatibility->namespaces($successor));
     }
 
     /**

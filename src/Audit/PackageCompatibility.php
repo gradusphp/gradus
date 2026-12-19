@@ -72,6 +72,33 @@ final class PackageCompatibility
         return $verdicts;
     }
 
+    /** @return list<string> the namespaces a package's newest release gives its classes ("Dingo\\Api\\"); empty when not known */
+    public function namespaces(string $package): array
+    {
+        try {
+            $newest = MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? [])[0] ?? [];
+        } catch (\Throwable) {
+            return [];
+        }
+        $autoload = is_array($newest['autoload'] ?? null) ? $newest['autoload'] : [];
+
+        return array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? [])));
+    }
+
+    /**
+     * True when a successor gives every namespace of the package it follows (dingo/api → api-ecosystem-for-laravel/dingo-api):
+     * the code that uses it stays as it is. Another namespace is another API (paypal-checkout-sdk → paypal-server-sdk).
+     *
+     * @param list<string> $old
+     * @param list<string> $new
+     */
+    public static function sameNamespaces(array $old, array $new): bool
+    {
+        $covered = static fn (string $namespace) => array_filter($new, static fn (string $n) => trim($n, '\\') !== '' && str_starts_with(strtolower(trim($namespace, '\\') . '\\'), strtolower(trim($n, '\\') . '\\'))) !== [];
+
+        return $old !== [] && array_filter($old, static fn (string $n) => !$covered($n)) === [];
+    }
+
     /**
      * @param list<array<string, mixed>> $versions Expanded Packagist metadata, newest first.
      * @param array<string, mixed>|null $frameworkRelease Metadata of the target laravel/framework release:

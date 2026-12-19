@@ -19,7 +19,8 @@ $out = static function (array $data) {
     echo "\n@@LU@@" . json_encode($data);
     exit(0);
 };
-require 'vendor/autoload.php';
+// The class loader the app itself starts with: usually vendor/autoload.php, but artisan may name its own (Juzaweb).
+require preg_match('/^\s*require(?:_once)?\b[\s(]*__DIR__\s*\.\s*[\'"]\/([\w.\/-]*autoload\.php)[\'"]/m', (string) @file_get_contents('artisan'), $autoload) && is_file($autoload[1]) ? $autoload[1] : 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 $path = '/gradus-sign-in-' . bin2hex(random_bytes(8));
