@@ -51,4 +51,26 @@ final class NewerMajorTest extends TestCase
         self::assertSame(['lychee-org/phpstan-lychee' => ['slam/phpstan-extensions', '8.3']], $needs($problem));
         self::assertSame([], $needs($problem . ' - acme/x 1.0 requires acme/y ^1 -> found acme/y[1.0] but it conflicts with your root composer.json require (^2).'), 'a newer PHP would not be enough');
     }
+
+    public function testAPackageKeptAsALocalForkIsNotMovedToANewerMajor(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-fork-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/packages/acme/admin", 0777, true);
+        file_put_contents("{$dir}/composer.json", (string) json_encode(['require' => ['laravel/framework' => '^10.0', 'acme/admin' => '^3.0', 'acme/other' => '^1.0']]));
+        $versions = [['version' => '5.0.0', 'require' => ['php' => '^8.1']]];
+        $http = new \Symfony\Component\HttpClient\MockHttpClient(static function (string $method, string $url) use ($versions) {
+            $name = substr((string) parse_url($url, PHP_URL_PATH), 4, -5);
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse((string) json_encode(['packages' => [$name => $versions]]));
+        });
+        $runner = (new \ReflectionClass(UpgradeRunner::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($runner, 'compatibility'))->setValue($runner, new \Gradus\Audit\PackageCompatibility($http));
+        (new \ReflectionProperty($runner, 'skeleton'))->setValue($runner, ['_symfony' => []]);
+        $output = "\n  Problem 1\n    - Root composer.json requires acme/admin ^3.0, it conflicts\n    - Root composer.json requires acme/other ^1.0, it conflicts\n";
+
+        $bumps = (new \ReflectionMethod($runner, 'securityBumps'))->invoke($runner, (new \Gradus\Project\ProjectInspector())->inspect($dir), $output, 12, '8.2', []);
+
+        self::assertSame(['acme/other' => '^5.0'], $bumps);
+        (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
+    }
 }

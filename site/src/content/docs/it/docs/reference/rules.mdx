@@ -144,7 +144,7 @@ Guida di upgrade: [https://livewire.laravel.com/docs/upgrading](https://livewire
 - $this-&gt;dispatchBrowserEvent('name', $data) → $this-&gt;dispatch('name', $data). Browser listeners keep working; event data is now spread as named parameters: a listener reading event.detail.foo keeps working only if the data was an associative array.
 - Livewire.emit(...) / Livewire.emitTo(...) in JavaScript → Livewire.dispatch(...) / Livewire.dispatchTo(...); $wire.emit(...) and @this.emit(...) → $wire.dispatch(...); Livewire.on(...) keeps working. In Blade: wire:click="$emit('x')" → wire:click="$dispatch('x')".
 - wire:model was deferred by default in Livewire 3: wire:model (no modifier, live in v2) → wire:model.live; wire:model.defer → wire:model; wire:model.lazy → wire:model.blur; wire:model.debounce.500ms → wire:model.live.debounce.500ms. This keeps the exact v2 behavior.
-- Livewire 3 ships Alpine and its scripts: if a layout loads Alpine itself (a CDN script tag or an Alpine import in resources/js), remove only that load, so Alpine does not start twice. Keep @livewireStyles/@livewireScripts.
+- Livewire 3 ships Alpine and its scripts: if a layout loads Alpine itself (a CDN script tag or an Alpine import in resources/js), remove only that load, so Alpine does not start twice. Keep @livewireStyles/@livewireScripts; Livewire::styles() and Livewire::scripts() no longer exist: use those directives.
 - wire:click.prefetch was removed: drop .prefetch. Lifecycle hooks: updatingFoo/updatedFoo still work.
 - Pagination: WithPagination keeps working; a custom pagination view set via paginationView() still works.
 - public/vendor/livewire holds Livewire 2 assets published by hand: Livewire 3 serves its own. Do not edit those files; mention them in your summary if a layout references them directly.
@@ -155,6 +155,7 @@ Guida di upgrade: [https://livewire.laravel.com/docs/upgrading](https://livewire
 - (Livewire\.emit(To\|Self\|Up)?\s*\(\|\$wire\.emit\s*\(\|@this\.emit\s*\(\|(?&lt;![\w.$])\$emit(To\|Self\|Up)?\s*\()
 - wire:model\.(defer\|lazy)\b
 - wire:click\.prefetch\b
+- Livewire::(styles\|scripts)\s*\(
 
 ### Laravel 11: Doctrine DBAL removed
 

@@ -1311,8 +1311,9 @@ final class UpgradeRunner
             // moneyphp/money 4, the app requires ^3.1): "found moneyphp/money[…] but it conflicts with your root composer.json require".
             preg_match_all('/found (\S+?)\[[^\]]*\] but it conflicts with your root composer\.json require/', (string) preg_replace('/\s+/', ' ', $problem), $conflicting, PREG_SET_ORDER);
             foreach ([...$all, ...$conflicting] as $m) {
-                // Symfony components follow the framework's Symfony major (constraintsFor), not their newest one.
-                if (isset($project->dependencies[$m[1]]) && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !$this->followsSymfony($m[1])) {
+                // Symfony components follow the framework's Symfony major (constraintsFor), not their newest one. A package
+                // kept as a local fork stays at the version that was forked: no other one can install beside it.
+                if (isset($project->dependencies[$m[1]]) && !is_dir("{$project->path}/packages/{$m[1]}") && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !$this->followsSymfony($m[1])) {
                     $candidates[$m[1]] = $project->dependencies[$m[1]];
                 }
             }
