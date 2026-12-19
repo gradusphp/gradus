@@ -722,6 +722,25 @@ final class UpgradeRulesTest extends TestCase
         self::assertFalse((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(11, 12, ['livewire/livewire' => 'v3.1.0'], ['livewire/livewire' => 'v3.8.15'])));
     }
 
+    public function testLivewireTwoDefaultsAreWrittenDown(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\LivewireConfigRule();
+        $step = self::laravelStep(10, 12, ['livewire/livewire' => 'v2.12.6'], ['livewire/livewire' => 'v3.8.15']);
+        mkdir("{$this->dir}/config", 0777, true);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'no components of its own');
+
+        $this->file('app/Http/Livewire/Search.php', '<?php');
+        self::assertSame(['config/livewire.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame(['class_namespace' => 'App\Http\Livewire', 'layout' => 'layouts.app'], require "{$this->dir}/config/livewire.php");
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'once');
+
+        $this->file('resources/views/a.blade.php', '<input wire:model.defer="post.title">');
+        self::assertSame(['config/livewire.php'], $rule->apply($this->dir, $step)->changedFiles);
+        $config = eval('?>' . $this->read('config/livewire.php'));
+        self::assertTrue($config['legacy_model_binding']);
+        self::assertSame('App\Http\Livewire', $config['class_namespace']);
+    }
+
     public function testVuesOwnEmitIsNotLivewire(): void
     {
         $this->file('resources/js/Cart.vue', "<button @click=\"\$emit('close')\">\n<a @click=\"Livewire.emit('x')\">\n");

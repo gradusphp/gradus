@@ -5,9 +5,7 @@
             "title": "Livewire 2 → 3",
             "guide": "https://livewire.laravel.com/docs/upgrading",
             "instructions": [
-                "Keep the component namespace the app uses today: set 'class_namespace' in config/livewire.php to it (Livewire 2 default: App\\Http\\Livewire) instead of moving classes.",
-                "Keep the layout the app uses today: set 'layout' in config/livewire.php (Livewire 3 default is components.layouts.app; Livewire 2 default was layouts.app).",
-                "If components bind inputs directly to Eloquent model properties (wire:model=\"post.title\" on a public model property), set 'legacy_model_binding' => true in config/livewire.php instead of rewriting the components.",
+                "config/livewire.php already holds the Livewire 2 defaults the app relied on (class_namespace, layout, legacy_model_binding when fields are bound to models), written by a rule: do not move the components or rewrite model bindings.",
                 "$this->emit('event', ...) and $this->emitSelf(...) → $this->dispatch('event', ...); $this->emitTo('component', 'event', ...) → $this->dispatch('event', ...)->to('component'); $this->emitUp(...) → $this->dispatch(...) (and listen with #[On] or $listeners as before).",
                 "$this->dispatchBrowserEvent('name', $data) → $this->dispatch('name', $data). Browser listeners keep working; event data is now spread as named parameters: a listener reading event.detail.foo keeps working only if the data was an associative array.",
                 "Livewire.emit(...) / Livewire.emitTo(...) in JavaScript → Livewire.dispatch(...) / Livewire.dispatchTo(...); $wire.emit(...) and @this.emit(...) → $wire.dispatch(...); Livewire.on(...) keeps working. In Blade: wire:click=\"$emit('x')\" → wire:click=\"$dispatch('x')\".",

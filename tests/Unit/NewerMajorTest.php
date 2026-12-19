@@ -88,4 +88,11 @@ final class NewerMajorTest extends TestCase
         self::assertSame(['pestphp/pest-plugin-laravel', 'pestphp/together'], (new \ReflectionMethod(UpgradeRunner::class, 'heldTo'))->invoke(null, $dir, ['pestphp/pest' => '^5.0']));
         (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
     }
+
+    public function testAForkWithKnownVulnerabilitiesIsNamed(): void
+    {
+        $output = "Problem 1\n - Root composer.json requires dcat/laravel-admin ^1.7, found dcat/laravel-admin[1.7.9] but these\n were not loaded, because they are affected by security advisories (\"PKSA-a\", \"PKSA-b\").\n - x requires acme/y ^1 -> found acme/y[1.0] but these were not loaded, because they are affected by security advisories (\"PKSA-c\").";
+
+        self::assertSame(['dcat/laravel-admin' => 'PKSA-a, PKSA-b'], (new \ReflectionMethod(UpgradeRunner::class, 'vulnerableForks'))->invoke(null, $output, ['/app/packages/dcat/laravel-admin']));
+    }
 }

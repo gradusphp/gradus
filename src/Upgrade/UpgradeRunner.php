@@ -28,6 +28,7 @@ use Gradus\Upgrade\Rule\FirstPartyMigrationsRule;
 use Gradus\Upgrade\Rule\ArrayFirstLastRule;
 use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
+use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
 use Gradus\Upgrade\Rule\OrderedUuidsRule;
 use Gradus\Upgrade\Rule\PaginationViewNamesRule;
@@ -970,7 +971,14 @@ final class UpgradeRunner
             $this->toReview[] = "Laravel {$next} was installed with --no-security-blocking (--allow-insecure-intermediate): never deploy this commit.";
         }
         if (!$result->ok()) {
+            $vulnerable = self::vulnerableForks($result->output . ' ' . $result->errorOutput, $this->forks);
             $this->restoreComposerFiles();
+            if ($vulnerable !== []) {
+                throw new UpgradeFailed('Composer refuses a package kept as a local fork (composer.json restored), because its version has known vulnerabilities: '
+                    . implode('; ', array_map(static fn (string $p, string $ids) => "{$p} ({$ids})", array_keys($vulnerable), $vulnerable))
+                    . ".\nLook them up on https://packagist.org/security-advisories/. The safe way is another option for that package: start over with --decide=package-" . array_key_first($vulnerable)
+                    . "=remove (or replace it). If they do not touch your app, or you fix them in the fork, tell Composer so with policy.advisories.ignore-id in composer.json, commit, and run upgrade --resume.");
+            }
             if (preg_match('/Could not authenticate against (\S+)|(API rate limit|curl error (?:6|7|28|35|56)\b|Could not resolve host)/i', $result->output . "\n" . $result->errorOutput, $m)) {
                 throw new UpgradeFailed("Composer could not download what it needs (composer.json restored): nothing is wrong with the app.\n" . $result->tail(6)
                     . "\n\n" . (($m[1] ?? '') !== '' || stripos($m[2] ?? '', 'rate limit') !== false
@@ -1136,7 +1144,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LivewireModelRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LivewireConfigRule(), new LivewireModelRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
     }
@@ -2265,6 +2273,25 @@ final class UpgradeRunner
         }
 
         return $needs;
+    }
+
+    /**
+     * Local forks Composer does not install because the version forked has security advisories.
+     *
+     * @param list<string> $forks their folders
+     * @return array<string, string> package => advisories
+     */
+    private static function vulnerableForks(string $output, array $forks): array
+    {
+        preg_match_all('/found ([a-z0-9_.-]+\/[a-z0-9_.-]+)\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)/', (string) preg_replace('/\s+/', ' ', $output), $m, PREG_SET_ORDER);
+        $found = [];
+        foreach ($m as [, $package, $ids]) {
+            if (array_filter($forks, static fn (string $f) => str_ends_with($f, "packages/{$package}")) !== []) {
+                $found[$package] = str_replace('"', '', $ids);
+            }
+        }
+
+        return $found;
     }
 
     /** @return array<string, string> the versions of the project as it was before the upgrade */

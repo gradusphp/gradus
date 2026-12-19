@@ -233,6 +233,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
 | spatie/laravel-permission 6 | `Spatie\Permission\Middlewares` → `Spatie\Permission\Middleware` |
+| Livewire 3 | Livewire 2's defaults (components in `App\Http\Livewire`, layout, model binding) kept in `config/livewire.php` |
 | Livewire 3 | `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise: fields keep updating as with Livewire 2 |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | The user model implements `OAuthenticatable`; the published authorization page is named with `Passport::authorizationView()` |
