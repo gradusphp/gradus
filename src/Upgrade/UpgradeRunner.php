@@ -1219,6 +1219,7 @@ final class UpgradeRunner
                 $only[] = 'laravel/framework';
             }
         }
+        $moved = [];
         for ($attempt = 0; ; $attempt++) {
             $failing = self::platformFailures($composer->checkPlatformReqs($newBin));
             if ($failing === []) {
@@ -1227,8 +1228,10 @@ final class UpgradeRunner
             if ($attempt === 0) {
                 // First try newer releases of just the blocking packages, within the current constraints.
                 $only = array_values(array_filter($failing, static fn (string $p) => str_contains($p, '/')));
-            } elseif ($attempt === 1) {
-                $bumps = $this->bumpsUnblocking($inspector->inspect($path), $failing, $laravel, $step->to);
+            } elseif ($attempt === 1 || ($attempt < 6 && array_diff($failing, $moved) !== [] && $this->bumpsUnblocking($inspector->inspect($path), array_values(array_diff($failing, $moved)), $laravel, $step->to) !== [])) {
+                // Composer names the next package only once the one before is out of the way.
+                $bumps = $this->bumpsUnblocking($inspector->inspect($path), array_values(array_diff($failing, $moved)), $laravel, $step->to);
+                $moved = [...$moved, ...$failing];
                 if ($bumps === []) {
                     // Each release of some packages runs on two or three PHP versions only (lcobucci/clock, openspout):
                     // none covers both ends, but one does for each half of the way.
