@@ -18,6 +18,8 @@ final class CopyEnvironment
     private const SETTING = '/(TIMEOUT|TTL|LIFETIME|LENGTH|EXPIR(E|ES|Y|ATION)|YEARS|DAYS|HOURS|MINUTES|SECONDS|ATTEMPTS|PER_MIN(UTE)?)$/i';
     /** What the copy needs to keep: its own key and the database it connects to. */
     private const KEEP = ['APP_KEY', 'DB_PASSWORD', 'REDIS_PASSWORD'];
+    /** What the app signs its own tokens with: no service behind it, and empty the whole API fails. The copy gets a new one. */
+    private const OWN_SIGNING = '/^JWT_(?:\w+_)?SECRET$/';
 
     /**
      * @param array<string, string> $overrides set as given (DB_DATABASE for the copy's database, APP_URL…)
@@ -43,6 +45,10 @@ final class CopyEnvironment
             $i = $end;
             if (array_key_exists($name, $overrides)) {
                 $out[] = "{$name}=" . self::quote($overrides[$name]);
+                continue;
+            }
+            if (preg_match(self::OWN_SIGNING, $name) && trim($m[3], " \"'") !== '') {
+                $out[] = "{$name}=" . bin2hex(random_bytes(32));
                 continue;
             }
             if (!in_array($name, self::KEEP, true) && preg_match(self::SERVICE_SECRET, $name) && ($line !== $m[0] || trim($m[3], " \"'") !== '') && !self::isSetting($name, $m[3])) {

@@ -1590,6 +1590,17 @@ final class UpgradeRunner
     }
 
     /**
+     * Blade compiles a page again only when its template changes, not when a package does: what @livewireStyles became
+     * with Livewire 2 would be run on Livewire 3, and a healthy page would look broken. Laravel makes the files again.
+     */
+    public static function forgetCompiledViews(string $path): void
+    {
+        foreach (glob("{$path}/storage/framework/views/*.php") ?: [] as $file) {
+            @unlink($file);
+        }
+    }
+
+    /**
      * Tests (by name), the baseline, and code left on an API the step removed. Everything broken is reported at once,
      * with what is needed to fix it: diffs, the app's log, the places to migrate.
      *
@@ -1600,6 +1611,7 @@ final class UpgradeRunner
         $problems = [];
         $details = [];
         $this->log->mark();
+        self::forgetCompiledViews($this->path);
         [$failures, $missingTests, $pages, $residue, $suiteError] = [[], [], [], [], null];
 
         foreach (Migration::installed(self::locked($this->path)) as $migration) {
@@ -1784,7 +1796,7 @@ final class UpgradeRunner
             $this->io->warning($weak);
         }
         $projectGit = \Gradus\Setup\WorkingCopies::projectHasGit($this->path);
-        $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then " . ($projectGit ? "merge into {$startBranch}" : 'export it (the project has no git)') . ". Deploy the code before switching the server's PHP.");
+        $this->io->success("Upgrade applied on branch {$branch}. Review the commits, then " . ($projectGit ? "merge into {$startBranch}" : 'export it (the project has no git)') . ". Deploy the code before switching the server's PHP, and run php artisan view:clear with it.");
         if ($finalPhp !== null) {
             $this->io->section('1. Try it');
             $appUrl = (string) ((\Gradus\Doctor\Doctor::readEnv("{$this->path}/.env") ?? [])['APP_URL'] ?? '');

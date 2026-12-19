@@ -117,4 +117,33 @@ final class InitTest extends TestCase
         self::assertSame('3', $values['category'], 'category → categories');
         self::assertArrayNotHasKey('year', $values, 'no table: those pages are skipped');
     }
+
+    public function testTheCopySignsItsTokensWithAKeyOfItsOwn(): void
+    {
+        $from = (string) tempnam(sys_get_temp_dir(), 'lu-env-');
+        $to = (string) tempnam(sys_get_temp_dir(), 'lu-env-');
+        file_put_contents($from, "JWT_SECRET=real-signing-secret\nJWT_REFRESH_SECRET=\nSTRIPE_SECRET=sk_live_x\n");
+
+        $blanked = \Gradus\Setup\CopyEnvironment::write($from, $to, []);
+        $env = \Gradus\Setup\CopyEnvironment::read($to);
+
+        self::assertSame(['STRIPE_SECRET'], $blanked);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $env['JWT_SECRET'], 'not empty, and not the real one');
+        self::assertSame('', $env['JWT_REFRESH_SECRET']);
+        @unlink($from);
+        @unlink($to);
+    }
+
+    public function testCompiledPagesAreMadeAgainAfterAPackageChanges(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-views-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/storage/framework/views", 0777, true);
+        touch("{$dir}/storage/framework/views/abc.php");
+        touch("{$dir}/storage/framework/views/.gitignore");
+
+        \Gradus\Upgrade\UpgradeRunner::forgetCompiledViews($dir);
+
+        self::assertSame(['.gitignore'], array_values(array_diff(scandir("{$dir}/storage/framework/views") ?: [], ['.', '..'])));
+        (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
+    }
 }
