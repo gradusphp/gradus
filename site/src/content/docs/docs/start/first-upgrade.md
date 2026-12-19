@@ -33,7 +33,7 @@ If you run a command from the project's folder by mistake, Gradus notices: it sa
 | Step | What happens |
 |---|---|
 | Copy | `git clone` into `~/code/myapp-upgrade` (`--into` to choose), on the branch the project is on. Pushing from the copy is disabled. `.env`, `sftp-config.json` and untracked files are **not** copied; `composer.lock` and the built front-end assets (`public/build`, `public/mix-manifest.json`) are, and so is the small file a web installer leaves (`storage/installed`, `storage/install.lock`), without which every page would redirect to the installer. A `vendor/` kept in git is taken out of git in the copy, in a commit of its own: after the merge, servers must run `composer install`. A project without git: [its files are copied](#a-project-without-git). |
-| `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `APP_KEY` is kept: encrypted data must still read. Plain numbers such as `PASSWORD_CONFIRM_TIMEOUT` are settings, not secrets, and are kept too. Values are never printed. |
+| `.env` | Written for the copy: its own database, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, Redis databases 14/15 with their own prefix, `APP_URL` on a local port. Keys, secrets and tokens of external services (Stripe, AWS, Pusher, Sentry…) are **blank**, so the copy cannot charge, send or sync anything. `JWT_SECRET` gets a new value of its own. `APP_KEY` is kept: encrypted data must still read. Plain numbers such as `PASSWORD_CONFIRM_TIMEOUT` are settings, not secrets, and are kept too. Values are never printed. |
 | Passport keys | Apps with Laravel Passport get a new pair in `storage/oauth-*.key`, for the copy only and never committed. The project's private key is not copied, so access tokens it issued do not work in the copy. |
 | Database | With `--copy-database`, the project's database is dumped and loaded into `<database>_upgrade` (`--db-database` to name it). The project's database is only read; an existing database is never overwritten. Without the option, pass `--db-database=<an existing copy>`. |
 | Dependencies | `composer install` from the project's lock, with the PHP you gave. If that PHP is not installed, `init` offers to install it first (see [Requirements](/docs/start/requirements/#let-gradus-install-them)). |
@@ -114,7 +114,7 @@ git log --oneline main..gradus/laravel-12                              # read it
 git merge gradus/laravel-12                                            # or push it and open a pull request
 ```
 
-Write the branch name twice (`name:name`): without it git only keeps the commits until its next clean-up, and `cleanup` does not count them as saved. Then deploy the code, run the new migrations the summary lists (`php artisan migrate`), and switch the servers' PHP with that deploy, as the summary says.
+Write the branch name twice (`name:name`): without it git only keeps the commits until its next clean-up, and `cleanup` does not count them as saved. Then deploy the code, run the new migrations the summary lists (`php artisan migrate`), clear the compiled pages (`php artisan view:clear`: Blade does not notice that a package changed), and switch the servers' PHP with that deploy, as the summary says.
 
 ## 5. Clean up
 
