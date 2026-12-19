@@ -146,6 +146,15 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $outcome->notes);
     }
 
+    public function testTheCorsMiddlewareIsAlsoFoundWhenImported(): void
+    {
+        $this->file('app/Http/Kernel.php', "<?php\nuse Fruitcake\\Cors\\HandleCors;\n\$m = [HandleCors::class];\n");
+        $outcome = (new LaravelNineBuiltinMiddlewareRule())->apply($this->dir, self::laravelStep(8, 10));
+
+        self::assertSame("<?php\nuse Illuminate\\Http\\Middleware\\HandleCors;\n\$m = [HandleCors::class];\n", $this->read('app/Http/Kernel.php'));
+        self::assertSame([], $outcome->notes);
+    }
+
     public function testTheOldProxyConfigNoLongerStopsTheApp(): void
     {
         $this->file('config/trustedproxy.php', "<?php\nreturn [\n    'proxies' => '*',\n    // 'HEADER_X_FORWARDED_ALL' (use all)\n    'headers' => Illuminate\\Http\\Request::HEADER_X_FORWARDED_ALL,\n];\n");

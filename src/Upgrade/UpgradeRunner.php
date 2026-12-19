@@ -1099,6 +1099,11 @@ final class UpgradeRunner
             return "^{$cMajor}.{$cMinor}";
         }
 
+        // One exact release, with a later patch of the same minor ("v3.3.0" and 3.3.4).
+        if ($lMajor === $cMajor && $cMajor > 0 && $lMinor === $cMinor && preg_match('/^v?\d+\.\d+\.\d+$/', trim($constraint)) && version_compare(ltrim($latest, 'v'), ltrim(trim($constraint), 'v'), '>')) {
+            return "^{$cMajor}.{$cMinor}";
+        }
+
         return $lMajor === 0 && $cMajor === 0 && $lMinor > $cMinor ? "^0.{$lMinor}" : null;
     }
 
@@ -1321,6 +1326,7 @@ final class UpgradeRunner
     private function securityBumps(Project $project, string $output, int $laravel, string $php, array $chosen): array
     {
         $candidates = [];
+        $asked = [];
         foreach (preg_split('/^\s*Problem \d+\s*$/m', $output) ?: [] as $problem) {
             // Any direct requirement in a problem: its chosen major does not fit (only releases blocked for
             // vulnerabilities, or a conflict with the new major's dependencies, like doctrine/dbal 2 under Laravel 12).
@@ -1333,6 +1339,7 @@ final class UpgradeRunner
                 // kept as a local fork stays at the version that was forked: no other one can install beside it.
                 if (isset($project->dependencies[$m[1]]) && !is_dir("{$project->path}/packages/{$m[1]}") && !in_array($m[1], ['laravel/framework', 'phpunit/phpunit'], true) && !str_starts_with($m[1], 'ext-') && !$this->followsSymfony($m[1])) {
                     $candidates[$m[1]] = $project->dependencies[$m[1]];
+                    $asked[$m[1]] = [...$asked[$m[1]] ?? [], ...self::constraintsAsked((string) preg_replace('/\s+/', ' ', $problem), $m[1])];
                 }
             }
         }
@@ -1340,6 +1347,8 @@ final class UpgradeRunner
         foreach ($candidates === [] ? [] : $this->compatibility->check($candidates, $laravel, $php) as $name => $verdict) {
             $latest = $verdict->latestCompatible;
             $current = $chosen[$name] ?? $verdict->dependency->constraint;
+            // Its newest major may be too new for the package that asks for it (Cashier 16 takes stripe-php up to 21, not 24).
+            $latest = $latest === null ? null : self::noNewerThanAsked($latest, $asked[$name] ?? []);
             if ($latest !== null && ($bump = self::newerMajor($current, $latest)) !== null) {
                 $bumps[$name] = $bump;
             }
@@ -2273,6 +2282,40 @@ final class UpgradeRunner
         }
 
         return $needs;
+    }
+
+    /** @return list<string> the constraints other packages put on this one in a Composer problem ("cashier v16.0 requires stripe/stripe-php ^17.4|^18.0 -> …") */
+    private static function constraintsAsked(string $problem, string $package): array
+    {
+        preg_match_all('/(?<!composer\.json) requires? ' . preg_quote($package, '/') . ' ([^>]+?) ->/', $problem, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    /**
+     * @param string $latest the newest release compatible with the step
+     * @param list<string> $asked constraints of the packages that need it
+     * @return string $latest, or the newest version those packages accept when none accepts $latest
+     */
+    private static function noNewerThanAsked(string $latest, array $asked): string
+    {
+        $newest = null;
+        foreach ($asked as $constraint) {
+            try {
+                if (\Composer\Semver\Semver::satisfies($latest, $constraint)) {
+                    return $latest;
+                }
+            } catch (\UnexpectedValueException) {
+                return $latest;
+            }
+            preg_match_all('/(\d+)(?:\.(\d+))?/', (string) preg_replace('/<\s*[\d.]+|(\d+\.\d+)\.\d+/', '$1', $constraint), $versions, PREG_SET_ORDER);
+            foreach ($versions as $v) {
+                $version = $v[1] . '.' . ($v[2] ?? '0');
+                $newest = $newest === null || version_compare($version, $newest, '>') ? $version : $newest;
+            }
+        }
+
+        return $newest !== null && version_compare($newest, $latest, '<') ? "{$newest}.0" : $latest;
     }
 
     /**

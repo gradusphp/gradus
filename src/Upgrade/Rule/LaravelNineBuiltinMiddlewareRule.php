@@ -72,7 +72,8 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
         $kernel = "{$projectPath}/app/Http/Kernel.php";
         if (is_file($kernel)) {
             $code = (string) file_get_contents($kernel);
-            $new = str_replace(['\Fruitcake\Cors\HandleCors::class', 'Fruitcake\Cors\HandleCors::class'], ['\Illuminate\Http\Middleware\HandleCors::class', 'Illuminate\Http\Middleware\HandleCors::class'], $code);
+            // Named in full or imported: the short name is the same.
+            $new = str_replace('Fruitcake\Cors\HandleCors', 'Illuminate\Http\Middleware\HandleCors', $code);
             if ($new !== $code) {
                 file_put_contents($kernel, $new);
                 $changed[] = 'app/Http/Kernel.php';

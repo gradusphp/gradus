@@ -20,6 +20,8 @@ final class NewerMajorTest extends TestCase
         self::assertSame('^1.0', $m->invoke(null, '^0.9', '1.2.0'));
         self::assertSame('^7.4', $m->invoke(null, '~7.4.1', '7.19.0'), 'held on one minor');
         self::assertSame('^1.24', $m->invoke(null, '1.24', '1.30.1'), 'one exact release');
+        self::assertSame('^3.3', $m->invoke(null, 'v3.3.0', '3.3.4'), 'a later patch');
+        self::assertNull($m->invoke(null, 'v3.3.4', '3.3.4'));
         self::assertNull($m->invoke(null, '^7.4', '7.19.0'));
         self::assertNull($m->invoke(null, '~7.4', '7.19.0'));
     }
@@ -94,5 +96,18 @@ final class NewerMajorTest extends TestCase
         $output = "Problem 1\n - Root composer.json requires dcat/laravel-admin ^1.7, found dcat/laravel-admin[1.7.9] but these\n were not loaded, because they are affected by security advisories (\"PKSA-a\", \"PKSA-b\").\n - x requires acme/y ^1 -> found acme/y[1.0] but these were not loaded, because they are affected by security advisories (\"PKSA-c\").";
 
         self::assertSame(['dcat/laravel-admin' => 'PKSA-a, PKSA-b'], (new \ReflectionMethod(UpgradeRunner::class, 'vulnerableForks'))->invoke(null, $output, ['/app/packages/dcat/laravel-admin']));
+    }
+
+    public function testADependencyMovesNoFurtherThanThePackageThatNeedsItTakes(): void
+    {
+        $asked = new \ReflectionMethod(UpgradeRunner::class, 'constraintsAsked');
+        $limit = new \ReflectionMethod(UpgradeRunner::class, 'noNewerThanAsked');
+        $problem = ' - Root composer.json requires stripe/stripe-php ^10.13 -> satisfiable by stripe/stripe-php[v10.13.0]. - laravel/cashier[v16.0.0, ..., v16.5.0] require stripe/stripe-php ^17.4|^18.0|^21.0 -> found stripe/stripe-php[v17.4.0, ..., v21.1.0] but it conflicts with your root composer.json require (^10.13).';
+
+        self::assertSame(['^17.4|^18.0|^21.0'], $asked->invoke(null, $problem, 'stripe/stripe-php'));
+        self::assertSame('21.0.0', $limit->invoke(null, '24.1.0', ['^17.4|^18.0|^21.0']));
+        self::assertSame('21.3.0', $limit->invoke(null, '21.3.0', ['^17.4|^21.0']), 'accepted as it is');
+        self::assertSame('4.2.0', $limit->invoke(null, '4.2.0', []), 'nobody asks');
+        self::assertSame('2.5.0', $limit->invoke(null, '4.0.0', ['>=1.2 <3.0', '~2.5.3']), 'an upper bound is not a version to take');
     }
 }
