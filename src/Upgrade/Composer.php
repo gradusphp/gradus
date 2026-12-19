@@ -77,6 +77,11 @@ final class Composer
         // As with install: the scripts run in a fresh process, after the new vendor/ is in place (an old framework's
         // ComposerScripts loaded by Composer itself break on the new one's classes).
         $update = $this->run($php, ['update', ...$packages, '--with-all-dependencies', '--no-interaction', '--no-progress', '--no-scripts', ...($allowInsecure ? ['--no-security-blocking'] : [])]);
+        // Composer's plugins load the app's own functions, and then their new version ("Cannot redeclare Amp\\delay()"): the
+        // process dies half way, with the new lock already written. A fresh one installs it.
+        if (!$update->ok() && preg_match('/Cannot (?:redeclare|declare class)/', $update->output . $update->errorOutput)) {
+            $update = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
+        }
         if (!$update->ok()) {
             return $update;
         }

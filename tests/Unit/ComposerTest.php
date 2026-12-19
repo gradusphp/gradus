@@ -56,4 +56,19 @@ final class ComposerTest extends TestCase
 
         self::assertSame($original, file_get_contents("{$this->dir}/seen-install.json"), 'the owner\'s choice is kept, even a refusal');
     }
+
+    public function testAnUpdateThatDiesOnItsOwnPluginsIsFinishedByAFreshInstall(): void
+    {
+        file_put_contents("{$this->dir}/composer.json", '{}');
+        $composer = fn (string $message) => file_put_contents("{$this->dir}/fake-composer", '<?php touch(getcwd() . "/ran-" . $argv[1]); if ($argv[1] === "update") { echo "' . $message . '"; exit(255); }');
+
+        $composer('Fatal error: Cannot redeclare Amp\\delay() (previously declared in x)');
+        self::assertTrue((new Composer($this->dir, new Shell(), "{$this->dir}/fake-composer"))->update(PHP_BINARY)->ok());
+        self::assertFileExists("{$this->dir}/ran-install");
+
+        unlink("{$this->dir}/ran-install");
+        $composer('Your requirements could not be resolved');
+        self::assertFalse((new Composer($this->dir, new Shell(), "{$this->dir}/fake-composer"))->update(PHP_BINARY)->ok());
+        self::assertFileDoesNotExist("{$this->dir}/ran-install", 'a real conflict is reported as it is');
+    }
 }
