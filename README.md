@@ -227,8 +227,8 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | PHP steps | Deprecated code fixed with [Rector](https://getrector.com), compatibility rules only (`data/rector.json`): implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), `get_class()` without arguments (8.3), backticks and `case …;` (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior (`ldap_connect()` with a port, `null` to string functions) are only proposed, as a diff to review. Rector is installed on first use into `~/.cache/gradus`, never into the app, at the exact versions of `data/rector/composer.lock` (CI runs every rule on them; Dependabot proposes updates) |
 | Laravel steps | Removed and renamed Laravel APIs fixed with [rector-laravel](https://github.com/driftingly/rector-laravel), curated (`data/rector.json`): Swift → Symfony mail methods (9), `assertDeleted()` (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), `expectsJobs()`/`withoutEvents()` → fakes (10), spatial columns (11), `VerifyCsrfToken` → `PreventRequestForgery` (13). Its optional modernizations are left out, and so is its `dispatch_now()` → `dispatch_sync()`: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process. `Request::get()` → `input()` is only proposed (`input()` also reads JSON bodies) |
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
-| Laravel 11 | Doctrine DBAL removed: code still on `getDoctrineSchemaManager()` and friends is found and migrated to the `Schema` facade (by the agent, with the instructions) |
-| Laravel 11 | `registerDoctrineTypeMapping('enum', 'string')` removed from migrations: columns are changed without Doctrine DBAL |
+| Laravel 11 | Doctrine DBAL removed: code that uses Doctrine's own objects (columns, types, foreign keys) is found and migrated to the `Schema` facade (by the agent, with the instructions) |
+| Laravel 11 | `getDoctrineSchemaManager()` → the `Schema` facade, also through variables: index, column and table checks, table names; `registerDoctrineTypeMapping()` removed |
 | Sanctum 4, Cashier 15 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
@@ -327,7 +327,7 @@ Gradus 0.1 is a public preview. In short:
 - the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
 - Windows native is in preview (WSL 2 recommended);
-- Doctrine DBAL code (Laravel 11) and Livewire 2 → 3 need your agent or you;
+- code that uses Doctrine DBAL's own objects (Laravel 11) and Livewire 2 → 3 need your agent or you;
 - unused packages, broken routes and database settings come in 0.2.0, dead code in 0.3.0 (see the roadmap).
 
 The full list, and what Gradus has been tested on: [Known limits](https://getgradus.dev/docs/start/known-limits/).

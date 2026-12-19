@@ -40,10 +40,10 @@
         "change": "References to the old namespace or class follow, in code and in strings (data/rector.json); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
         "same": "The same classes, under their new names."
     },
-    "laravel11-doctrine-type-mapping": {
+    "laravel11-doctrine-schema": {
         "when": "Laravel 11",
-        "change": "DB::getDoctrineSchemaManager()->getDatabasePlatform()->registerDoctrineTypeMapping('enum', 'string') goes from migrations.",
-        "same": "Laravel 11 changes columns without Doctrine DBAL, and knows enum columns itself."
+        "change": "Calls on getDoctrineSchemaManager() become the Schema facade's, also through variables ($sm, $platform): registerDoctrineTypeMapping() goes, listTableDetails('t')->hasIndex('i') becomes Schema::hasIndex('t', 'i'), listTableIndexes() read by name becomes Schema::getIndexListing(), tablesExist() becomes Schema::hasTable(), listTableNames() becomes Schema::getTableListing() of the app's own database (Laravel 12).",
+        "same": "The same question to the same database, answered by Laravel itself. Code that uses Doctrine's own objects (columns, types, foreign keys) is not changed: it is listed for your agent or you."
     },
     "carbon3-numeric-strings": {
         "when": "Carbon 3",

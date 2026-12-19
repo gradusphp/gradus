@@ -74,7 +74,7 @@
             "guide": "https://laravel.com/docs/11.x/upgrade#doctrine-dbal-removal",
             "instructions": [
                 "getDoctrineSchemaManager(), getDoctrineConnection() and getDoctrineColumn() no longer exist: read the schema with the Schema facade: Schema::getTables(), Schema::getColumns($table), Schema::getIndexes($table), Schema::getForeignKeys($table). They return arrays (name, type_name, type, nullable, default, …), not Doctrine objects: adapt the code that reads them.",
-                "Schema::getAllTables(), getAllViews() and getAllTypes() became Schema::getTables(), getViews() and getTypes().",
+                "Schema::getAllTables(), getAllViews() and getAllTypes() became Schema::getTables(), getViews() and getTypes(). From Laravel 12 on, without arguments they cover every database (schema) the user can see: pass Schema::getCurrentSchemaName() to stay in the app's own, above all where the list is used to empty or drop tables.",
                 "registerDoctrineType() and the 'dbal' types in config/database.php are gone: remove them; column types are native now.",
                 "->change() in migrations keeps only the modifiers it lists: when a migration changes a column, list every attribute the column must keep (nullable, default, comment, unsigned…). Do not edit migrations that already ran unless a test runs them.",
                 "doctrine/dbal is no longer needed by the framework: keep it only if the app uses it directly."

@@ -538,15 +538,72 @@ final class UpgradeRulesTest extends TestCase
     public function testDoctrinesEnumMappingLeavesMigrationsAndCommentsAreNotCode(): void
     {
         $this->file('database/migrations/a.php', "<?php\nclass A {\n    function up() {\n        DB::getDoctrineSchemaManager()\n            ->getDatabasePlatform()->registerDoctrineTypeMapping('enum', 'string');\n        Schema::table('t', fn (\$t) => \$t->text('x')->change());\n        // \$p = Schema::getConnection()->getDoctrineSchemaManager();\n    }\n}\n");
-        $this->file('database/migrations/b.php', "<?php\n\$p = DB::getDoctrineSchemaManager()->getDatabasePlatform();\n\$p->registerDoctrineTypeMapping('enum', 'string');\n");
+        $this->file('database/migrations/b.php', "<?php\n\$p = DB::getDoctrineSchemaManager()->getDatabasePlatform();\n\$p->registerDoctrineTypeMapping('enum', 'string');\n\$x = 1;\n");
+        $this->file('database/migrations/c.php', "<?php\n\$p = DB::getDoctrineSchemaManager()->getDatabasePlatform();\n\$p->registerDoctrineTypeMapping('enum', 'string');\necho \$p->getName();\n");
 
-        $outcome = (new \Gradus\Upgrade\Rule\DoctrineTypeMappingRule())->apply($this->dir, self::laravelStep(10, 12));
+        $outcome = $this->doctrine(12);
 
-        self::assertSame(['database/migrations/a.php'], $outcome->changedFiles);
+        self::assertSame(['database/migrations/a.php', 'database/migrations/b.php', 'database/migrations/c.php'], $outcome->changedFiles);
         self::assertStringContainsString("up() {\n        Schema::table", $this->read('database/migrations/a.php'));
+        self::assertSame("<?php\n\$x = 1;\n", $this->read('database/migrations/b.php'));
+        self::assertSame("<?php\n\$p = DB::getDoctrineSchemaManager()->getDatabasePlatform();\necho \$p->getName();\n", $this->read('database/migrations/c.php'), 'still read: the assignment stays');
         $left = array_merge(...array_map(fn ($m) => $m->residueIn($this->dir), \Gradus\Upgrade\Migration::installed(['laravel/framework' => 'v12.0.0'])));
         self::assertNotSame([], $left);
         self::assertSame([], array_filter($left, static fn (string $l) => str_contains($l, 'a.php')), 'the commented line does not stop the upgrade');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function doctrineCode(): iterable
+    {
+        yield 'index of a table, through variables (Pixelfed)' => [
+            "Schema::table('stories', function (\$table) {\n    \$sm = Schema::getConnection()->getDoctrineSchemaManager();\n    \$details = \$sm->listTableDetails('stories');\n    if (\$details->hasIndex('Stories_index')) {\n        \$table->dropIndex('Stories_index');\n    }\n});",
+            "Schema::table('stories', function (\$table) {\n    if (Schema::hasIndex('stories', 'stories_index')) {\n        \$table->dropIndex('Stories_index');\n    }\n});"];
+        yield 'the prefix is added by Laravel (Akaunting)' => [
+            "\$connection = Schema::getConnection();\n\$d = \$connection->getDoctrineSchemaManager()->listTableDetails(\$connection->getTablePrefix() . 'items');\n\$a = \$d->hasIndex(\$name) || \$d->hasColumn('sku');",
+            "\$connection = Schema::getConnection();\n\$a = Schema::hasIndex('items', strtolower(\$name)) || Schema::hasColumn('items', 'sku');"];
+        yield 'names of the indexes' => [
+            "\$i = Schema::getConnection()->getDoctrineSchemaManager()->listTableIndexes('users');\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);",
+            "\$i = array_flip(Schema::getIndexListing('users'));\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);"];
+        yield 'only the tables of this database (Snipe-IT)' => [
+            "\$t = DB::connection()->getDoctrineSchemaManager()->listTableNames();",
+            "\$t = \\Illuminate\\Support\\Facades\\Schema::getTableListing(\\Illuminate\\Support\\Facades\\Schema::getCurrentSchemaName(), false);"];
+        yield 'another connection' => [
+            "Schema::hasTable('x');\n\$t = DB::connection('old')->getDoctrineSchemaManager()->tablesExist(['posts']);",
+            "Schema::hasTable('x');\n\$t = Schema::connection('old')->hasTable('posts');"];
+        foreach ([
+            'index objects are Doctrine\'s' => "foreach (Schema::getConnection()->getDoctrineSchemaManager()->listTableIndexes('users') as \$index) {\n    echo \$index->getName();\n}",
+            'a name that may carry the prefix' => "\$n = \$prefix . 'users';\n\$a = DB::getDoctrineSchemaManager()->listTableDetails(\$n)->hasIndex('x');",
+            'several tables at once' => "\$a = DB::getDoctrineSchemaManager()->tablesExist(['a', 'b']);",
+            'not known which connection' => "\$a = \$this->connection->getDoctrineSchemaManager()->listTableNames();",
+            'a variable with two meanings' => "\$d = DB::getDoctrineSchemaManager()->listTableDetails('a');\n\$d = DB::getDoctrineSchemaManager()->listTableDetails('b');\necho \$d->hasIndex('x');",
+            'read inside another function' => "\$sm = DB::getDoctrineSchemaManager();\n\$f = function () use (\$sm) {\n    return \$sm->listTableNames();\n};",
+        ] as $name => $same) {
+            yield $name => [$same, $same];
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('doctrineCode')]
+    public function testDoctrinesSchemaManagerBecomesTheSchemaFacade(string $before, string $after): void
+    {
+        $this->file('app/a.php', "<?php\n{$before}\n");
+
+        $this->doctrine(12);
+
+        self::assertSame("<?php\n{$after}\n", $this->read('app/a.php'));
+    }
+
+    public function testTableNamesAreLeftWhenTheStepStopsAtLaravelEleven(): void
+    {
+        $this->file('app/a.php', $code = "<?php\n\$t = DB::getDoctrineSchemaManager()->listTableNames();\n");
+
+        $this->doctrine(11);
+
+        self::assertSame($code, $this->read('app/a.php'), 'getCurrentSchemaName() is of Laravel 12');
+    }
+
+    private function doctrine(int $to): \Gradus\Upgrade\Rule\RuleOutcome
+    {
+        return (new \Gradus\Upgrade\Rule\DoctrineSchemaRule())->apply($this->dir, self::laravelStep(10, $to));
     }
 
     public function testSanctumAndCashierMigrationsBelongToTheApp(): void

@@ -23,7 +23,7 @@ use Gradus\Upgrade\Decision\Decision;
 use Gradus\Upgrade\Decision\DecisionCatalog;
 use Gradus\Upgrade\Decision\DecisionOption;
 use Gradus\Upgrade\Decision\NeedsDecision;
-use Gradus\Upgrade\Rule\DoctrineTypeMappingRule;
+use Gradus\Upgrade\Rule\DoctrineSchemaRule;
 use Gradus\Upgrade\Rule\FirstPartyMigrationsRule;
 use Gradus\Upgrade\Rule\ArrayFirstLastRule;
 use Gradus\Upgrade\Rule\BladeVueEventsRule;
@@ -1130,7 +1130,7 @@ final class UpgradeRunner
     /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
     private static function laravelRules(): array
     {
-        return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineTypeMappingRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
+        return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
