@@ -2087,7 +2087,7 @@ final class UpgradeRunner
                 if ($raiseTo === null || version_compare($minor, $raiseTo, '<')) {
                     $raiseTo = $minor;
                 }
-                $needing[$owner] = "(through {$package}, whose secure releases need PHP {$minor})";
+                $needing[$owner] = "(through {$package}, whose usable releases need PHP {$minor})";
             }
         }
         if ($raiseTo !== null && $needing !== []) {
@@ -2177,7 +2177,8 @@ final class UpgradeRunner
 
     /**
      * The app's requirements held by a package of theirs: its older releases are blocked for vulnerabilities and the
-     * newer ones need a newer PHP (koel → saloonphp/xml-wrangler → veewee/xml 3.4+: ~8.3.0).
+     * newer ones need a newer PHP (koel → saloonphp/xml-wrangler → veewee/xml 3.4+: ~8.3.0), or they all need one
+     * (Lychee → phpstan-lychee → slam/phpstan-extensions: ~8.3.0 at least).
      *
      * @param list<string> $direct
      * @return array<string, array{string, string}> requirement => [the package, the lowest PHP it needs]
@@ -2186,7 +2187,9 @@ final class UpgradeRunner
     {
         $needs = [];
         foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
-            if (!str_contains($problem, 'affected by security advisories') || !preg_match('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $root)
+            // Without blocked releases, PHP must be the only obstacle: any other conflict would still be there after it.
+            $onlyPhp = !preg_match('/but (?:it|these|they) (?:conflicts?|were not loaded|does not match|do not match)|could not be found|conflicts? with/', $problem);
+            if ((!str_contains($problem, 'affected by security advisories') && !$onlyPhp) || !preg_match('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $root)
                 || !in_array($root[1], $direct, true) || $root[1] === 'laravel/framework') {
                 continue;
             }

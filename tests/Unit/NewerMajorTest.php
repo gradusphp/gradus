@@ -40,4 +40,15 @@ final class NewerMajorTest extends TestCase
         self::assertSame(['saloonphp/xml-wrangler' => ['veewee/xml', '8.3']], $m->invoke(null, $output, ['saloonphp/xml-wrangler', 'laravel/framework'], '8.2', '8.5'));
         self::assertSame([], $m->invoke(null, $output, ['saloonphp/xml-wrangler'], '8.3', '8.5'), 'already there');
     }
+
+    public function testAnIndirectPackageWhoseEveryReleaseNeedsANewerPhp(): void
+    {
+        $needs = static fn (string $flat) => (new \ReflectionMethod(UpgradeRunner::class, 'indirectPhpNeeds'))->invoke(null, $flat, ['lychee-org/phpstan-lychee'], '8.2', '8.5');
+        $problem = 'Problem 1 - Root composer.json requires lychee-org/phpstan-lychee ^2.0 -> satisfiable by lychee-org/phpstan-lychee[v2.0.0, ..., 2.0.6]. - lychee-org/phpstan-lychee[v2.0.0, ..., 2.0.6] require slam/phpstan-extensions ^6.6 -> satisfiable by slam/phpstan-extensions[v6.6.0, ..., v6.10.0].'
+            . ' - slam/phpstan-extensions v6.10.0 requires php ~8.5.0 || ~8.6.0 -> your php version (8.2.35; overridden via config.platform, same as actual) does not satisfy that requirement.'
+            . ' - slam/phpstan-extensions v6.6.0 requires php ~8.3.0 || ~8.4.0 -> your php version (8.2.35; overridden via config.platform, same as actual) does not satisfy that requirement.';
+
+        self::assertSame(['lychee-org/phpstan-lychee' => ['slam/phpstan-extensions', '8.3']], $needs($problem));
+        self::assertSame([], $needs($problem . ' - acme/x 1.0 requires acme/y ^1 -> found acme/y[1.0] but it conflicts with your root composer.json require (^2).'), 'a newer PHP would not be enough');
+    }
 }
