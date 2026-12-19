@@ -27,7 +27,8 @@ Gradus's own rules. Each one edits the exact spots found through the PHP syntax 
 | `carbon3-numeric-strings` | Carbon 3 | now()-&gt;addMinutes(config('x')) becomes addMinutes((int) config('x')), for every add…()/sub…() whose amount is read with config() or env(). | Carbon 2 accepted the numeric strings .env gives; Carbon 3 throws a TypeError on them. |
 | `first-party-migrations` | Sanctum 4, Cashier 15 | Sanctum::ignoreMigrations() and Cashier::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names. | The migrations table already lists those files, so nothing runs again. |
 | `passport11-routes` | Passport 11 | Passport::routes() goes: Passport registers its routes itself. A call with arguments is listed. | The same routes, registered by the package. |
-| `passport13-key-permissions` | Passport 13 | storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed. | The same keys. Passport 13 answers 500 when other users can read them, and Passport up to 11 created them that way. |
+| `laravel13-guest-redirect` | Laravel 13 | AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose middleware or exception handler does not say it already. | Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401. |
+| `passport13-key-permissions` | Passport 13 | storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed, with php artisan passport:hash when client secrets are stored in plain text. | The same keys. Passport 13 answers 500 when other users can read them, and Passport up to 11 created them that way. |
 | `passport12-migrations` | Passport 12 | Passport::ignoreMigrations() goes; an app that ran Passport's migrations from vendor/ gets them copied under the same file names. | The migrations table already lists those files, so nothing runs again. |
 | `intervention-imagecache` | When intervention/imagecache is removed | Image::cache() callbacks run their intervention/image chain directly; a callback of another shape is listed. | The same image data, computed on each call instead of read from the cache. |
 | `laravel-excel4-return-types` | Laravel Excel 4 | Exports and imports get the native return types the concerns now declare; styles() also gets return null. | Only the types PHP now demands; the methods' code does not change. |
@@ -105,6 +106,8 @@ Applied on the Laravel step named in the first column.
 |---|---|---|
 | `barryvdh/laravel-debugbar` | 4 | laravel-debugbar 4 moved from the Barryvdh\Debugbar namespace to Fruitcake\LaravelDebugbar |
 | `barryvdh/laravel-dompdf` | 2 | laravel-dompdf 2 removed the Barryvdh\DomPDF\Facade class: Facade\Pdf is the same facade (same accessor, a new PDF each call), there since 1.0 |
+| `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
+| `spatie/laravel-permission` | 6 | laravel-permission 6 renamed the namespace of its middleware (same classes) |
 
 ## Packages replaced or removed
 

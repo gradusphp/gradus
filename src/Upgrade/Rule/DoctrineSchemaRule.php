@@ -50,7 +50,8 @@ final class DoctrineSchemaRule implements CodeRule
 
     public function appliesTo(StepContext $step): bool
     {
-        return $step->reachesLaravel(11);
+        // Also for an app already on 11: calls nobody ran may still be there, and the check of every later step lists them.
+        return array_filter([11, 12, 13], $step->reachesLaravel(...)) !== [];
     }
 
     public function apply(string $projectPath, StepContext $step): RuleOutcome

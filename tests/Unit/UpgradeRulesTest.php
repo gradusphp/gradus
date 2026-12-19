@@ -640,14 +640,62 @@ final class UpgradeRulesTest extends TestCase
         $step = self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']);
         self::assertTrue($rule->appliesTo($step));
         self::assertFalse($rule->appliesTo(self::laravelStep(10, 12, ['laravel/passport' => 'v11.0.0'], ['laravel/passport' => 'v12.4.2'])));
+        $this->file('app/Providers/AuthServiceProvider.php', "<?php\nPassport::hashClientSecrets();\n");
         self::assertSame([], $rule->apply($this->dir, $step)->notes, 'no key files: they are in .env');
+        unlink("{$this->dir}/app/Providers/AuthServiceProvider.php");
+        self::assertStringContainsString('passport:hash', $rule->apply($this->dir, $step)->notes[0]);
 
         $this->file('storage/oauth-private.key', 'x');
         chmod("{$this->dir}/storage/oauth-private.key", 0644);
 
-        self::assertStringContainsString('chmod 600 storage/oauth-*.key', $rule->apply($this->dir, $step)->notes[0]);
+        self::assertStringContainsString('chmod 600 storage/oauth-*.key', implode(' ', $rule->apply($this->dir, $step)->notes));
         clearstatcache();
         self::assertSame(0600, fileperms("{$this->dir}/storage/oauth-private.key") & 0777);
+    }
+
+    public function testGuestsStillGoToTheLoginPageOnLaravelThirteen(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\GuestRedirectRule();
+        $step = self::laravelStep(12, 13);
+        $provider = "<?php\nclass AppServiceProvider {\n    public function boot(): void\n    {\n        \$a = 1;\n    }\n}\n";
+        $this->file('bootstrap/app.php', '<?php $app = new Illuminate\Foundation\Application();');
+        $this->file('app/Providers/AppServiceProvider.php', $provider);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'no login route');
+
+        $this->file('routes/web.php', "<?php\nRoute::get('login', 'X')->name('login');\n");
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles);
+        $code = $this->read('app/Providers/AppServiceProvider.php');
+        self::assertStringContainsString("\\Illuminate\\Auth\\AuthenticationException::redirectUsing(static fn () => route('login'));\n\n        \$a = 1;", $code);
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($code));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'once');
+
+        $this->file('app/Providers/AppServiceProvider.php', $provider);
+        $this->file('app/Http/Middleware/Authenticate.php', "<?php\nuse Illuminate\\Auth\\Middleware\\Authenticate as Middleware;\nclass Authenticate extends Middleware { protected function redirectTo(\$r) { return route('login'); } }\n");
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'its middleware says it');
+
+        unlink("{$this->dir}/app/Http/Middleware/Authenticate.php");
+        $this->file('bootstrap/app.php', '<?php return Application::configure()->create();');
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'the framework does it');
+    }
+
+    public function testSpatiePermissionSixMiddlewareFollow(): void
+    {
+        $this->file('app/Http/Kernel.php', "<?php\nuse Spatie\\Permission\\Middlewares\\RoleMiddleware;\n\$a = ['role' => RoleMiddleware::class, 'permission' => \\Spatie\\Permission\\Middlewares\\PermissionMiddleware::class];\n");
+
+        (new \Gradus\Upgrade\Rule\PackageNamespaceRule())->apply($this->dir, self::laravelStep(10, 12, ['spatie/laravel-permission' => '5.11.1'], ['spatie/laravel-permission' => '6.21.0']));
+
+        self::assertSame("<?php\nuse Spatie\\Permission\\Middleware\\RoleMiddleware;\n\$a = ['role' => RoleMiddleware::class, 'permission' => \\Spatie\\Permission\\Middleware\\PermissionMiddleware::class];\n", $this->read('app/Http/Kernel.php'));
+    }
+
+    public function testPassportThirteenScopeMiddlewareFollow(): void
+    {
+        $this->file('app/Http/Kernel.php', "<?php\nclass Kernel {\n    protected \$a = [\n        'scope' => \\Laravel\\Passport\\Http\\Middleware\\CheckForAnyScope::class,\n        'scopes' => \\Laravel\\Passport\\Http\\Middleware\\CheckScopes::class,\n    ];\n}\n");
+
+        (new \Gradus\Upgrade\Rule\PackageNamespaceRule())->apply($this->dir, self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']));
+
+        $code = $this->read('app/Http/Kernel.php');
+        self::assertStringContainsString("'scope' => \\Laravel\\Passport\\Http\\Middleware\\CheckTokenForAnyScope::class", $code);
+        self::assertStringContainsString("'scopes' => \\Laravel\\Passport\\Http\\Middleware\\CheckToken::class", $code);
     }
 
     public function testPassportElevenRegistersItsOwnRoutes(): void

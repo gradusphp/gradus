@@ -60,9 +60,14 @@
         "change": "Passport::routes() goes: Passport registers its routes itself. A call with arguments is listed.",
         "same": "The same routes, registered by the package."
     },
+    "laravel13-guest-redirect": {
+        "when": "Laravel 13",
+        "change": "AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose middleware or exception handler does not say it already.",
+        "same": "Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401."
+    },
     "passport13-key-permissions": {
         "when": "Passport 13",
-        "change": "storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed.",
+        "change": "storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed, with php artisan passport:hash when client secrets are stored in plain text.",
         "same": "The same keys. Passport 13 answers 500 when other users can read them, and Passport up to 11 created them that way."
     },
     "passport12-migrations": {

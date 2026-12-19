@@ -313,6 +313,25 @@
                 "Barryvdh\\DomPDF\\Facade": "Barryvdh\\DomPDF\\Facade\\Pdf"
             },
             "why": "laravel-dompdf 2 removed the Barryvdh\\DomPDF\\Facade class: Facade\\Pdf is the same facade (same accessor, a new PDF each call), there since 1.0"
+        },
+        {
+            "package": "laravel/passport",
+            "major": 13,
+            "auto": true,
+            "rename_class": {
+                "Laravel\\Passport\\Http\\Middleware\\CheckScopes": "Laravel\\Passport\\Http\\Middleware\\CheckToken",
+                "Laravel\\Passport\\Http\\Middleware\\CheckForAnyScope": "Laravel\\Passport\\Http\\Middleware\\CheckTokenForAnyScope"
+            },
+            "why": "Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares)"
+        },
+        {
+            "package": "spatie/laravel-permission",
+            "major": 6,
+            "auto": true,
+            "rename_namespace": {
+                "Spatie\\Permission\\Middlewares": "Spatie\\Permission\\Middleware"
+            },
+            "why": "laravel-permission 6 renamed the namespace of its middleware (same classes)"
         }
     ]
 }

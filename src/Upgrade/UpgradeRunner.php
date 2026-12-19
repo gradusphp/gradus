@@ -41,6 +41,7 @@ use Gradus\Upgrade\Rule\ContractMethodsRule;
 use Gradus\Upgrade\Rule\DispatchNowRule;
 use Gradus\Upgrade\Rule\DuplicateRouteNamesRule;
 use Gradus\Upgrade\Rule\LaravelExcel4Rule;
+use Gradus\Upgrade\Rule\GuestRedirectRule;
 use Gradus\Upgrade\Rule\InterventionImageCacheRule;
 use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use Gradus\Upgrade\Rule\PackageNamespaceRule;
@@ -1134,7 +1135,7 @@ final class UpgradeRunner
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
-            new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
+            new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
     }
 
