@@ -232,6 +232,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Sanctum 4, Cashier 15 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
+| Passport 13 | Encryption keys readable by others (as Passport up to 11 created them) make every API call fail: fixed in the copy, and the command for the servers is listed |
 | Laravel 11 (Passport 12) | `Passport::ignoreMigrations()` removed; an app that ran Passport's migrations from `vendor/` gets them copied under the same names |
 | Laravel 10 | `DB::statement(DB::raw(…))`, `$db->select($db->raw(…))` and other connection calls get the SQL string (expressions no longer cast to strings); the query builder's `select(DB::raw(…))` is left alone |
 | Any step | `--fork-unmaintained`: a package with no release for the new major (only its Laravel constraint is old) becomes a local `path` fork in `packages/`, its `illuminate/*` constraint widened, verified by tests and baseline. Packages from the app's own `path`/`package` repositories are not judged on Packagist |

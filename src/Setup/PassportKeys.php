@@ -40,6 +40,9 @@ final class PassportKeys
         // No --force: keys the app reads from a place of its own are never overwritten.
         $result = $shell->run([$php, 'artisan', 'passport:keys', '--no-interaction', '--no-ansi'], $path, 120);
         if (!self::missing($path)) {
+            // Passport up to 11 writes them readable by all, and 13 refuses them so.
+            \Gradus\Upgrade\Rule\PassportKeyPermissionsRule::protect($path);
+
             return 'Passport: new encryption keys made for the copy (the project\'s are not copied, so access tokens it issued do not work here).';
         }
 

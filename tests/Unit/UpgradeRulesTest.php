@@ -634,6 +634,22 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame("<?php\n\$a = now()->addSeconds((int) config('api.ttl'))->subDays((int) env('DAYS', 3));\n\$b = now()->addMinutes(\$minutes)->addHours(2);\n\$c = \$cart->addItem(config('x'));\n", $this->read('packages/Acme/Shop/src/Provider.php'));
     }
 
+    public function testPassportThirteenWantsItsKeysToItself(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\PassportKeyPermissionsRule();
+        $step = self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(self::laravelStep(10, 12, ['laravel/passport' => 'v11.0.0'], ['laravel/passport' => 'v12.4.2'])));
+        self::assertSame([], $rule->apply($this->dir, $step)->notes, 'no key files: they are in .env');
+
+        $this->file('storage/oauth-private.key', 'x');
+        chmod("{$this->dir}/storage/oauth-private.key", 0644);
+
+        self::assertStringContainsString('chmod 600 storage/oauth-*.key', $rule->apply($this->dir, $step)->notes[0]);
+        clearstatcache();
+        self::assertSame(0600, fileperms("{$this->dir}/storage/oauth-private.key") & 0777);
+    }
+
     public function testPassportElevenRegistersItsOwnRoutes(): void
     {
         $this->file('app/Providers/AuthServiceProvider.php', "<?php\nuse Laravel\\Passport\\Passport;\nclass A {\n    function boot() {\n        Passport::routes();\n        Passport::tokensCan([]);\n    }\n}\n");
