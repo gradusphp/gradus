@@ -51,7 +51,7 @@ final class AgentLoopTest extends TestCase
 
         $where = array_map(static fn (string $l) => strstr($l, ':', true) . ':' . explode(':', $l)[1], $left);
         sort($where);
-        self::assertSame(['app/Form.php:4', 'app/Form.php:6', 'resources/views/form.blade.php:1', 'resources/views/form.blade.php:3'], $where);
+        self::assertSame(['app/Form.php:4', 'app/Form.php:6', 'resources/views/form.blade.php:3'], $where, '.defer changes nothing in Livewire 3, and its rule drops it');
     }
 
     public function testStateSurvivesASaveAndLoad(): void

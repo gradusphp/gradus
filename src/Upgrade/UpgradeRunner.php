@@ -28,6 +28,7 @@ use Gradus\Upgrade\Rule\FirstPartyMigrationsRule;
 use Gradus\Upgrade\Rule\ArrayFirstLastRule;
 use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
+use Gradus\Upgrade\Rule\LivewireModelRule;
 use Gradus\Upgrade\Rule\OrderedUuidsRule;
 use Gradus\Upgrade\Rule\PaginationViewNamesRule;
 use Gradus\Upgrade\Rule\PostgresSearchPathRule;
@@ -1135,7 +1136,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LivewireModelRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
     }
@@ -1529,8 +1530,13 @@ final class UpgradeRunner
         $held = [];
         foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
             foreach (array_intersect_key($bumps, (array) ($package['require'] ?? [])) as $name => $constraint) {
-                if (!\Composer\Semver\Intervals::haveIntersections((new \Composer\Semver\VersionParser())->parseConstraints($constraint), (new \Composer\Semver\VersionParser())->parseConstraints((string) $package['require'][$name]))) {
-                    $held[] = (string) $package['name'];
+                try {
+                    $parser = new \Composer\Semver\VersionParser();
+                    if (!\Composer\Semver\Intervals::haveIntersections($parser->parseConstraints($constraint), $parser->parseConstraints((string) $package['require'][$name]))) {
+                        $held[] = (string) $package['name'];
+                    }
+                } catch (\UnexpectedValueException) {
+                    $held[] = (string) $package['name']; // "self.version": released together, so they move together
                 }
             }
         }
@@ -1646,9 +1652,13 @@ final class UpgradeRunner
         self::forgetCompiledViews($this->path);
         [$failures, $missingTests, $pages, $residue, $suiteError] = [[], [], [], [], null];
 
+        // An app that was already on that major worked with what is left in it: something to clean up, not what broke.
+        $already = array_map(static fn (Migration $m) => $m->title, Migration::installed($this->lockedAtStart()));
         foreach (Migration::installed(self::locked($this->path)) as $migration) {
             $left = $migration->residueIn($this->path);
-            if ($left !== []) {
+            if ($left !== [] && in_array($migration->title, $already, true)) {
+                $this->toReview[] = "{$migration->title}: the app was already on it before the upgrade, and " . count($left) . ' place(s) look like the older version (' . strtok($left[0], ' ') . (count($left) > 1 ? ' …' : '') . '). Nobody may run them, or they still work.';
+            } elseif ($left !== []) {
                 $residue[$migration->title] = $left;
                 $problems[] = "{$migration->title}: " . count($left) . " place(s) still use what the new major removed (guide: {$migration->guide}):\n  - "
                     . implode("\n  - ", array_slice($left, 0, 8)) . (count($left) > 8 ? "\n  - … and " . (count($left) - 8) . ' more' : '');
@@ -2248,6 +2258,18 @@ final class UpgradeRunner
         }
 
         return $needs;
+    }
+
+    /** @return array<string, string> the versions of the project as it was before the upgrade */
+    private function lockedAtStart(): array
+    {
+        $lock = $this->state === null ? null : json_decode($this->shell->run(['git', 'show', "{$this->state->startBranch}:composer.lock"], $this->path, 30)->output, true);
+        $versions = [];
+        foreach (is_array($lock) ? [...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] : [] as $package) {
+            $versions[(string) $package['name']] = ltrim((string) $package['version'], 'v');
+        }
+
+        return $versions;
     }
 
     /** The newest PHP the plan reaches. */

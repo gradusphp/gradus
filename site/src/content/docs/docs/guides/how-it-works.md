@@ -35,6 +35,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
 - **Sanctum 4, Cashier 15**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
+- **Livewire 3**: `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise, so fields keep updating; `emit()` and the rest are for the agent.
 - **Passport 11**: `Passport::routes()` goes, the package registers its routes itself. **Passport 13**: the scope middleware have new names, client secrets must be hashed, and encryption keys that other users can read are refused; Gradus fixes the copy's and lists the command for your servers.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, `getDoctrineSchemaManager()` → the `Schema` facade (index, column and table checks, table names; `registerDoctrineTypeMapping()` removed), code that uses Doctrine's own objects found for the agent.

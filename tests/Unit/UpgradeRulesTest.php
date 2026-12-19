@@ -702,6 +702,35 @@ final class UpgradeRulesTest extends TestCase
         self::assertEquals(new \Gradus\Upgrade\Rule\RuleOutcome(), $rule->apply($this->dir, $step), 'once');
     }
 
+    public function testLivewireThreeFieldsKeepUpdating(): void
+    {
+        $convert = \Gradus\Upgrade\Rule\LivewireModelRule::convert(...);
+        foreach ([
+            '<input wire:model="q">' => '<input wire:model.live="q">',
+            '<input wire:model.debounce.500ms="q">' => '<input wire:model.live.debounce.500ms="q">',
+            '<x-input wire:model.defer="state.name" />' => '<x-input wire:model="state.name" />',
+            '<input wire:model.lazy="q">' => '<input wire:model.lazy="q">',
+            '<input wire:model.live="q" :wire:model="$x">' => '<input wire:model.live="q" :wire:model="$x">',
+            "{ open: @entangle('open'), b: @entangle('b').defer }" => "{ open: @entangle('open').live, b: @entangle('b') }",
+            "{ show: @entangle(\$attributes->wire('model')) }" => "{ show: @entangle(\$attributes->wire('model')) }",
+            "\$wire.entangle('a.b')" => "\$wire.entangle('a.b').live",
+            'wire:model in a sentence' => 'wire:model in a sentence',
+        ] as $before => $after) {
+            self::assertSame($after, $convert($before));
+        }
+        self::assertTrue((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(10, 12, ['livewire/livewire' => 'v2.12.6'], ['livewire/livewire' => 'v3.8.15'])));
+        self::assertFalse((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(11, 12, ['livewire/livewire' => 'v3.1.0'], ['livewire/livewire' => 'v3.8.15'])));
+    }
+
+    public function testVuesOwnEmitIsNotLivewire(): void
+    {
+        $this->file('resources/js/Cart.vue', "<button @click=\"\$emit('close')\">\n<a @click=\"Livewire.emit('x')\">\n");
+        $left = \Gradus\Upgrade\Migration::installed(['livewire/livewire' => 'v3.6.4'])[0]->residueIn($this->dir);
+
+        self::assertCount(1, $left);
+        self::assertStringStartsWith('resources/js/Cart.vue:2', $left[0]);
+    }
+
     public function testSpatiePermissionSixMiddlewareFollow(): void
     {
         $this->file('app/Http/Kernel.php', "<?php\nuse Spatie\\Permission\\Middlewares\\RoleMiddleware;\n\$a = ['role' => RoleMiddleware::class, 'permission' => \\Spatie\\Permission\\Middlewares\\PermissionMiddleware::class];\n");

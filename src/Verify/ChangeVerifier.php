@@ -139,7 +139,7 @@ final class ChangeVerifier
                     $result->problems[] = "The pages could not be compared on {$head} with PHP {$phpAfter}: " . $e->getMessage();
                 }
             }
-            foreach (Migration::installed($lockAfter) as $migration) {
+            foreach (Migration::active($lockBefore, $lockAfter) as $migration) {
                 if (($left = $migration->residueIn($this->path)) !== []) {
                     $result->residue[$migration->title] = $left;
                 }

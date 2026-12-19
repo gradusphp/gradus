@@ -28,6 +28,7 @@ Gradus's own rules. Each one edits the exact spots found through the PHP syntax 
 | `first-party-migrations` | Sanctum 4, Cashier 15 | Sanctum::ignoreMigrations() and Cashier::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names. | The migrations table already lists those files, so nothing runs again. |
 | `passport11-routes` | Passport 11 | Passport::routes() goes: Passport registers its routes itself. A call with arguments is listed. | The same routes, registered by the package. |
 | `laravel13-guest-redirect` | Laravel 13 | AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose exception handler does not decide it. | Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401. |
+| `livewire3-model-live` | Livewire 3 | In Blade files: wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model, @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x'). | Livewire 3 turned the default around: a plain wire:model no longer tells the server at every change, without any error. |
 | `passport13-contract-view` | Passport 13 | The model that uses Passport's HasApiTokens also implements OAuthenticatable; a published authorization page is named with Passport::authorizationView(). An app that used Passport's own page is told to make one. | The trait already gives what the contract asks, and the page is the same file. |
 | `passport13-key-permissions` | Passport 13 | storage/oauth-private.key and storage/oauth-public.key of the working copy get permissions 600; the same command for the servers is listed, with php artisan passport:hash when client secrets are stored in plain text. | The same keys. Passport 13 answers 500 when other users can read them, and Passport up to 11 created them that way. |
 | `passport12-migrations` | Passport 12 | Passport::ignoreMigrations() goes; an app that ran Passport's migrations from vendor/ gets them copied under the same file names. | The migrations table already lists those files, so nothing runs again. |
@@ -147,7 +148,7 @@ Upgrade guide: [https://livewire.laravel.com/docs/upgrading](https://livewire.la
 - $this-&gt;emit('event', ...) and $this-&gt;emitSelf(...) → $this-&gt;dispatch('event', ...); $this-&gt;emitTo('component', 'event', ...) → $this-&gt;dispatch('event', ...)-&gt;to('component'); $this-&gt;emitUp(...) → $this-&gt;dispatch(...) (and listen with #[On] or $listeners as before).
 - $this-&gt;dispatchBrowserEvent('name', $data) → $this-&gt;dispatch('name', $data). Browser listeners keep working; event data is now spread as named parameters: a listener reading event.detail.foo keeps working only if the data was an associative array.
 - Livewire.emit(...) / Livewire.emitTo(...) in JavaScript → Livewire.dispatch(...) / Livewire.dispatchTo(...); $wire.emit(...) and @this.emit(...) → $wire.dispatch(...); Livewire.on(...) keeps working. In Blade: wire:click="$emit('x')" → wire:click="$dispatch('x')".
-- wire:model was deferred by default in Livewire 3: wire:model (no modifier, live in v2) → wire:model.live; wire:model.defer → wire:model; wire:model.lazy → wire:model.blur; wire:model.debounce.500ms → wire:model.live.debounce.500ms. This keeps the exact v2 behavior.
+- wire:model and @entangle in Blade files are already converted by a rule (wire:model → wire:model.live, .defer dropped): do not convert them again. If PHP code builds such attributes in strings, convert those the same way. wire:model.lazy still works as it did.
 - Livewire 3 ships Alpine and its scripts: if a layout loads Alpine itself (a CDN script tag or an Alpine import in resources/js), remove only that load, so Alpine does not start twice. Keep @livewireStyles/@livewireScripts; Livewire::styles() and Livewire::scripts() no longer exist: use those directives.
 - wire:click.prefetch was removed: drop .prefetch. Lifecycle hooks: updatingFoo/updatedFoo still work.
 - Pagination: WithPagination keeps working; a custom pagination view set via paginationView() still works.
@@ -157,7 +158,7 @@ Upgrade guide: [https://livewire.laravel.com/docs/upgrading](https://livewire.la
 
 - -&gt;(emit\|emitTo\|emitSelf\|emitUp\|dispatchBrowserEvent)\s*\(
 - (Livewire\.emit(To\|Self\|Up)?\s*\(\|\$wire\.emit\s*\(\|@this\.emit\s*\(\|(?&lt;![\w.$])\$emit(To\|Self\|Up)?\s*\()
-- wire:model\.(defer\|lazy)\b
+- (Livewire\.emit(To\|Self\|Up)?\s*\(\|\$wire\.emit\s*\(\|@this\.emit\s*\()
 - wire:click\.prefetch\b
 - Livewire::(styles\|scripts)\s*\(
 

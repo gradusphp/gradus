@@ -82,9 +82,10 @@ final class NewerMajorTest extends TestCase
         file_put_contents("{$dir}/composer.lock", (string) json_encode(['packages' => [['name' => 'a/free', 'require' => ['pestphp/pest' => '^3.0|^4.0|^5.0']]], 'packages-dev' => [
             ['name' => 'pestphp/pest', 'require' => ['php' => '^8.2']],
             ['name' => 'pestphp/pest-plugin-laravel', 'require' => ['pestphp/pest' => '^3.8.2']],
+            ['name' => 'pestphp/together', 'require' => ['pestphp/pest' => 'self.version']],
         ]]));
 
-        self::assertSame(['pestphp/pest-plugin-laravel'], (new \ReflectionMethod(UpgradeRunner::class, 'heldTo'))->invoke(null, $dir, ['pestphp/pest' => '^5.0']));
+        self::assertSame(['pestphp/pest-plugin-laravel', 'pestphp/together'], (new \ReflectionMethod(UpgradeRunner::class, 'heldTo'))->invoke(null, $dir, ['pestphp/pest' => '^5.0']));
         (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
     }
 }
