@@ -62,4 +62,29 @@ final class GitWorkspaceTest extends TestCase
         self::assertFalse($git->untrackVendor(), 'nothing left to take out');
         exec('rm -rf ' . escapeshellarg($dir));
     }
+
+    public function testPublishedAssetsGoBackAndForksAreAddedAlsoWhenIgnored(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-git-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/public/js", 0777, true);
+        mkdir("{$dir}/packages/acme/x", 0777, true);
+        file_put_contents("{$dir}/public/js/app.js", '1');
+        file_put_contents("{$dir}/a.php", '1');
+        file_put_contents("{$dir}/.gitignore", "packages\n");
+        $shell = new Shell();
+        foreach ([['init', '-q'], ['add', '.'], ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init']] as $args) {
+            $shell->mustRun(['git', ...$args], $dir);
+        }
+        file_put_contents("{$dir}/public/js/app.js", '2');
+        file_put_contents("{$dir}/a.php", '2');
+        file_put_contents("{$dir}/packages/acme/x/b.php", '1');
+        $git = new GitWorkspace($dir, $shell);
+
+        self::assertSame(['public/js/app.js'], $git->restorePublishedAssets());
+        self::assertSame('2', file_get_contents("{$dir}/a.php"), 'only public/');
+        $git->add(['packages/acme/x']);
+
+        self::assertSame("A  packages/acme/x/b.php", trim($shell->run(['git', 'status', '--porcelain', 'packages'], $dir)->output));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }

@@ -1085,8 +1085,8 @@ final class UpgradeRunner
         if ($lMajor > $cMajor) {
             return "^{$lMajor}.0";
         }
-        // Held on one minor ("~7.4.1", "3.5.*", "1.18.0") while a later one of the same major fits: let it move on.
-        if ($lMajor === $cMajor && $cMajor > 0 && $lMinor > $cMinor && preg_match('/^(?:~\s*v?\d+\.\d+\.\d+|v?\d+\.\d+\.(?:\*|x|\d+))$/', trim($constraint))) {
+        // Held on one minor ("~7.4.1", "3.5.*", "1.18.0", "1.24") while a later one of the same major fits: let it move on.
+        if ($lMajor === $cMajor && $cMajor > 0 && $lMinor > $cMinor && preg_match('/^(?:~\s*v?\d+\.\d+\.\d+|v?\d+\.\d+(?:\.(?:\*|x|\d+))?)$/', trim($constraint))) {
             return "^{$cMajor}.{$cMinor}";
         }
 

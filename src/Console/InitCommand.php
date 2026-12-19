@@ -199,7 +199,9 @@ final class InitCommand extends Command
                 $io->section('Baseline');
                 $this->baseline($input, $io, $output, $target, $bin, $port, $url);
             }
-            $rewritten = (new \Gradus\Upgrade\GitWorkspace($target, $shell))->ignoreRuntimeChanges();
+            $git = new \Gradus\Upgrade\GitWorkspace($target, $shell);
+            $git->restorePublishedAssets();
+            $rewritten = $git->ignoreRuntimeChanges();
             if (in_array('.env', $rewritten, true)) {
                 $io->writeln("<comment>The project keeps .env in git</comment>: the copy's own .env stays out of the upgrade's commits. Anyone with the repository can read its passwords and keys: take it out of git (git rm --cached .env) and change them.");
                 $rewritten = array_values(array_diff($rewritten, ['.env']));

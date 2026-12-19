@@ -88,11 +88,27 @@ final class GitWorkspace
         return $files;
     }
 
-    /** New files to include in the next commit (a local fork of a package). @param list<string> $paths */
+    /**
+     * Files of public/ that are in git and that Composer's scripts published again while the copy was made (Filament's
+     * assets): back to what the project has. The upgrade's own installs publish those of the new version, and commit them.
+     *
+     * @return list<string>
+     */
+    public function restorePublishedAssets(): array
+    {
+        $files = array_values(array_filter(explode("\0", $this->git(['diff', '--name-only', '-z', '--diff-filter=MD', '--', 'public'])->output)));
+        if ($files !== []) {
+            $this->mustGit(['checkout', '--', ...$files]);
+        }
+
+        return $files;
+    }
+
+    /** New files to include in the next commit (a local fork of a package), also where .gitignore names their folder. @param list<string> $paths */
     public function add(array $paths): void
     {
         if ($paths !== []) {
-            $this->mustGit(['add', '--', ...$paths]);
+            $this->mustGit(['add', '--force', '--', ...$paths]);
         }
     }
 
