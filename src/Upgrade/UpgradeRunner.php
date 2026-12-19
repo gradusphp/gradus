@@ -1504,8 +1504,38 @@ final class UpgradeRunner
                 $this->toReview[] = "{$name} moved to " . (int) $latest . '.x for PHP ' . $php . ': read its upgrade notes and check what the app uses from it.';
             }
         }
+        // What goes with them goes along: Pest's plugins ask for Pest's own major.
+        $companions = array_intersect_key($project->dependencies, array_flip(self::heldTo($project->path, $bumps)));
+        foreach ($companions === [] ? [] : $this->compatibility->check($companions, $laravel, $php) as $name => $verdict) {
+            $latest = $verdict->latestCompatible;
+            if (!isset($bumps[$name]) && $latest !== null && (int) $latest > (int) ltrim((string) $verdict->dependency->installed, 'v')) {
+                $bumps[$name] = PackageCompatibility::caret($latest);
+                $this->toReview[] = "{$name} moved to " . (int) $latest . '.x, with the package it belongs to.';
+            }
+        }
 
         return $bumps;
+    }
+
+    /**
+     * Locked packages that require one of these at an older major than it moves to.
+     *
+     * @param array<string, string> $bumps package => new constraint
+     * @return list<string>
+     */
+    private static function heldTo(string $path, array $bumps): array
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $held = [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+            foreach (array_intersect_key($bumps, (array) ($package['require'] ?? [])) as $name => $constraint) {
+                if (!\Composer\Semver\Intervals::haveIntersections((new \Composer\Semver\VersionParser())->parseConstraints($constraint), (new \Composer\Semver\VersionParser())->parseConstraints((string) $package['require'][$name]))) {
+                    $held[] = (string) $package['name'];
+                }
+            }
+        }
+
+        return array_values(array_unique($held));
     }
 
     /** What the official guides of the majors reached say to check, found in the app: listed for review, never blocking. */

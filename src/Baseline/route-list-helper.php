@@ -25,7 +25,7 @@ foreach ($router->getRoutes() as $route) {
     try {
         $middleware = $router->gatherRouteMiddleware($route);
     } catch (Throwable $e) {
-        $problem = strtok($e->getMessage(), "\n");
+        $problem = (string) strtok($e->getMessage(), "\n") ?: get_class($e); // some exceptions say nothing
         $middleware = (array) ($route->getAction('middleware') ?? []);
     }
     $routes[] = [
