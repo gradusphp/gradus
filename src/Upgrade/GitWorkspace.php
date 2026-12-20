@@ -137,7 +137,14 @@ final class GitWorkspace
     /** @param list<string> $args */
     private function git(array $args): ShellResult
     {
-        return $this->shell->run(['git', ...$this->identity(), ...$args], $this->path, 120);
+        // An editor or a git client open on the copy refreshes its status now and then, and holds the index for a moment.
+        for ($try = 0; ; $try++) {
+            $result = $this->shell->run(['git', ...$this->identity(), ...$args], $this->path, 120);
+            if ($result->ok() || $try >= 20 || !str_contains($result->output . $result->errorOutput, 'index.lock')) {
+                return $result;
+            }
+            usleep(500_000);
+        }
     }
 
     /** @param list<string> $args */

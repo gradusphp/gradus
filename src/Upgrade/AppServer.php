@@ -39,6 +39,9 @@ final class AppServer
         }
         // One process: no forked workers to leave behind.
         $this->process = new Process($command, $docroot, ['PHP_CLI_SERVER_WORKERS' => false], null, null);
+        // Its output goes nowhere: in a pipe nobody reads it fills up (64 KB), and the server stops for good in the middle of
+        // a page. An app that logs to stdout or stderr (Firefly III, most Docker setups) gets there within a few pages.
+        $this->process->disableOutput();
         $this->process->start();
 
         $url = "http://127.0.0.1:{$this->port}";
@@ -48,7 +51,7 @@ final class AppServer
             \Gradus\Console\Activity::status('Starting the app');
             if (!$this->process->isRunning()) {
                 \Gradus\Console\Activity::done();
-                throw new UpgradeFailed("The app could not be served on port {$this->port}:\n" . trim($this->process->getErrorOutput() . $this->process->getOutput()));
+                throw new UpgradeFailed("The app could not be served on port {$this->port}:\n" . self::whyNot($command, $docroot));
             }
             try {
                 $http->request('GET', $url . '/', ['max_redirects' => 0, 'timeout' => 5])->getStatusCode();
@@ -62,6 +65,19 @@ final class AppServer
         $this->stop();
         \Gradus\Console\Activity::done();
         throw new UpgradeFailed("The app did not answer on {$url} within 30 seconds.");
+    }
+
+    /** What the server says when it does not start. @param list<string> $command */
+    private static function whyNot(array $command, string $docroot): string
+    {
+        $again = new Process($command, $docroot, ['PHP_CLI_SERVER_WORKERS' => false], null, 3);
+        try {
+            $again->run();
+        } catch (\Symfony\Component\Process\Exception\ProcessTimedOutException) {
+            return 'it stopped before answering; started again, it stays up. Try once more.';
+        }
+
+        return trim($again->getErrorOutput() . $again->getOutput());
     }
 
     public function stop(): void

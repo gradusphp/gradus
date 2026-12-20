@@ -89,4 +89,21 @@ final class GitWorkspaceTest extends TestCase
         self::assertSame("A  packages/acme/x/b.php", trim($shell->run(['git', 'status', '--porcelain', 'packages'], $dir)->output));
         exec('rm -rf ' . escapeshellarg($dir));
     }
+
+    public function testItWaitsForAnotherGitToLetTheIndexGo(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-git-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $shell = new Shell();
+        $shell->mustRun(['git', 'init', '-q'], $dir);
+        file_put_contents("{$dir}/a.php", "a\n");
+        touch("{$dir}/.git/index.lock");
+        $other = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', 'usleep(800000); unlink($argv[1]);', "{$dir}/.git/index.lock"]);
+        $other->start();
+
+        $sha = (new GitWorkspace($dir, $shell))->commit('one', ['a.php']);
+        $other->wait();
+        exec('rm -rf ' . escapeshellarg($dir));
+        self::assertNotNull($sha);
+    }
 }
