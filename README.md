@@ -247,6 +247,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | spatie/laravel-permission 5, 6, 7 | Its cached permissions, kept in the old version's shape, are emptied on the copy; the report says to run `permission:cache-reset` on the servers |
 | Filament 3, 4, 5 | The changes of Filament's own upgrade script (`filament/upgrade`, pinned versions, run from your cache: nothing is added to the app), on the files that use Filament; the defaults it changed are listed to review |
 | Any step | Properties an app class declares again get the type its library parent now has (Filament 4's `$navigationIcon`): PHP demands the same one |
+| Jetstream 2+ | `navigation-dropdown` → `navigation-menu`; the auth pages it now names, copied from its own stubs |
 | Cashier 13, 15 | The migration their guides give for the renamed columns (`stripe_plan` → `stripe_price`, `name` → `type`), only where the old columns are still there |
 | Laravel 12 (Carbon 3) | `formatLocalized('%d %B')` → `translatedFormat('d F')` (`format()` where the app never calls `setlocale()`) |
 | Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |

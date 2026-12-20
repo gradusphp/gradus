@@ -45,6 +45,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **Laravel 12**: i modelli mantengono chiavi UUIDv4 ordinate (`HasVersion4Uuids as HasUuids`); `route('nome', '')`, che ora è un errore, dà lo stesso indirizzo di prima.
 - **Filament 3, 4 e 5**: le modifiche dello script di upgrade ufficiale di Filament (`filament/upgrade`, a versioni fissate e dalla tua cache: nell'app non viene aggiunto nulla), sui file che usano Filament. I valori predefiniti che ha cambiato vengono elencati da rivedere. Il nuovo panel provider di Filament 3 resta a te o al tuo agente IA.
 - **Tipi delle proprietà**: una proprietà che una classe dell'app dichiara di nuovo prende il tipo che ha ora nella libreria (`$navigationIcon` di Filament 4), perché PHP pretende lo stesso.
+- **Jetstream 2 e successivi**: `navigation-dropdown` diventa `navigation-menu`, e le pagine di autenticazione che ora nomina arrivano dai suoi stub.
 - **Cashier 13 e 15**: una migration rinomina le colonne come dicono le loro guide (`stripe_plan` → `stripe_price`, `name` → `type`), solo dove ci sono ancora quelle vecchie.
 - **Carbon 3**: `formatLocalized('%d %B')` diventa `translatedFormat('d F')`, o `format()` dove l'app non chiama mai `setlocale()`.
 - **laravel-permission 5, 6, 7**: i permessi che tiene in cache, nel formato della versione vecchia, vengono svuotati nella copia, e il rapporto dice di lanciare `permission:cache-reset` sui server.

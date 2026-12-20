@@ -770,6 +770,26 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testJetstreamTwoNavigationAndTheAuthPagesItNames(): void
+    {
+        $this->file('resources/views/navigation-dropdown.blade.php', '<nav></nav>');
+        $this->file('resources/views/layouts/app.blade.php', "@livewire('navigation-dropdown')");
+        $this->file('config/jetstream.php', "<?php return ['stack' => 'livewire'];");
+        $this->file('vendor/laravel/jetstream/src/JetstreamServiceProvider.php', "<?php Fortify::confirmPasswordView(fn () => view('auth.confirm-password')); Fortify::loginView(fn () => view('auth.login'));");
+        $this->file('vendor/laravel/jetstream/stubs/livewire/resources/views/auth/confirm-password.blade.php', 'confirm');
+        $this->file('resources/views/auth/login.blade.php', 'mine');
+        $rule = new \Gradus\Upgrade\Rule\JetstreamViewsRule();
+        $step = self::laravelStep(8, 12, ['laravel/jetstream' => 'v1.6.6'], ['laravel/jetstream' => 'v5.6.0']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertEqualsCanonicalizing(['resources/views/navigation-menu.blade.php', 'resources/views/layouts/app.blade.php', 'resources/views/auth/confirm-password.blade.php'], $outcome->changedFiles);
+        self::assertSame("@livewire('navigation-menu')", $this->read('resources/views/layouts/app.blade.php'));
+        self::assertSame('mine', $this->read('resources/views/auth/login.blade.php'));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

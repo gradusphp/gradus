@@ -145,6 +145,10 @@ final class InitCommand extends Command
             $url = "http://127.0.0.1:{$port}";
             $prefix = substr((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(basename($target))), 0, 30);
             $overrides = ['DB_DATABASE' => $database] + CopyEnvironment::safeOverrides($url, $prefix);
+            // Laravel 8's .env.example says null: packages that check their sender at start (laravel-backup 9) stop the app.
+            if (in_array(strtolower(trim($sourceEnv['MAIL_FROM_ADDRESS'] ?? '')), ['', 'null'], true)) {
+                $overrides['MAIL_FROM_ADDRESS'] = 'copy@sandbox.invalid';
+            }
             if (str_contains((string) @file_get_contents("{$target}/composer.lock"), '"name": "laravel/sanctum"')) {
                 // The API answers the session of pages on these hosts: the copy's own address, whatever its port.
                 $overrides['SANCTUM_STATEFUL_DOMAINS'] = '127.0.0.1:*,127.0.0.1,localhost';

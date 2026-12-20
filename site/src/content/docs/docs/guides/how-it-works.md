@@ -45,6 +45,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`); `route('name', '')`, now an error, gives the same address as before.
 - **Filament 3, 4 and 5**: the changes of Filament's own upgrade script (`filament/upgrade`, at pinned versions and from your cache: nothing is added to the app), on the files that use Filament. The defaults it changed are listed to review. Filament 3's new panel provider is left to you or your AI agent.
 - **Property types**: a property an app class declares again gets the type its library parent now has (Filament 4's `$navigationIcon`), because PHP demands the same one.
+- **Jetstream 2 and later**: `navigation-dropdown` becomes `navigation-menu`, and the auth pages it now names come from its own stubs.
 - **Cashier 13 and 15**: a migration renames the columns as their guides say (`stripe_plan` → `stripe_price`, `name` → `type`), only where the old ones are still there.
 - **Carbon 3**: `formatLocalized('%d %B')` becomes `translatedFormat('d F')`, or `format()` where the app never calls `setlocale()`.
 - **laravel-permission 5, 6, 7**: the permissions it keeps in the cache, in the old version's shape, are emptied on the copy, and the report says to run `permission:cache-reset` on the servers.

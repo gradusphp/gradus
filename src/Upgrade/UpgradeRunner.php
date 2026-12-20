@@ -32,6 +32,7 @@ use Gradus\Upgrade\Rule\ArrayFirstLastRule;
 use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
 use Gradus\Upgrade\Rule\JetstreamComponentsRule;
+use Gradus\Upgrade\Rule\JetstreamViewsRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
@@ -1058,6 +1059,7 @@ final class UpgradeRunner
         $this->applyRules(self::laravelRules(), $context);
         $this->applyFilamentUpgrade($context);
         $this->resetPermissionCache($context, $bin);
+        $this->backupSender($context);
         $this->reviewGuide($context);
         $this->applyRectorLaravel($step, $bin, $php);
     }
@@ -1238,7 +1240,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];
     }
@@ -1826,6 +1828,17 @@ final class UpgradeRunner
 
                 return;
             }
+        }
+    }
+
+    /**
+     * laravel-backup 9 checks its configuration when the app starts, every artisan command included: without a sender
+     * for its notification mails (MAIL_FROM_ADDRESS, null in Laravel 8's .env.example) nothing starts.
+     */
+    private function backupSender(StepContext $context): void
+    {
+        if ($context->packageReachesMajor('spatie/laravel-backup', 9)) {
+            $this->toReview[] = 'laravel-backup 9 refuses to start without a sender for its mails: make sure MAIL_FROM_ADDRESS (or backup.notifications.mail.from.address) is set on every server, or no artisan command and no page works there.';
         }
     }
 
