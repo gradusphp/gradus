@@ -77,6 +77,30 @@ final class NewerMajorTest extends TestCase
         (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
     }
 
+    public function testAFileARuleBreaksGoesBackAsItWas(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-guard-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $shell = new \Gradus\Upgrade\Shell();
+        file_put_contents("{$dir}/a.php", "<?php\n\$a = 1;\n");
+        file_put_contents("{$dir}/b.php", "<?php\n\$b = 1;\n");
+        foreach ([['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'x']] as $git) {
+            $shell->mustRun(['git', ...$git], $dir);
+        }
+        file_put_contents("{$dir}/a.php", "<?php\n\$a = ;\n");
+        file_put_contents("{$dir}/b.php", "<?php\n\$b = 2;\n");
+        $runner = (new \ReflectionClass(UpgradeRunner::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($runner, 'path'))->setValue($runner, $dir);
+        (new \ReflectionProperty($runner, 'shell'))->setValue($runner, $shell);
+
+        $kept = (new \ReflectionMethod($runner, 'withoutBrokenFiles'))->invoke($runner, new \Gradus\Upgrade\Rule\LoopLineBreaksRule(), ['a.php', 'b.php']);
+
+        self::assertSame(['b.php'], $kept);
+        self::assertSame("<?php\n\$a = 1;\n", file_get_contents("{$dir}/a.php"));
+        self::assertStringContainsString('a.php: the rule laravel10-loop-line-breaks', (new \ReflectionProperty($runner, 'toReview'))->getValue($runner)[0]);
+        $shell->run(['rm', '-rf', $dir], sys_get_temp_dir());
+    }
+
     public function testCompanionsOfAPackageThatMovesAreFound(): void
     {
         $dir = sys_get_temp_dir() . '/lu-held-' . bin2hex(random_bytes(4));

@@ -90,6 +90,20 @@ final class SetupHintsTest extends TestCase
         self::assertNull(FrontEndBuild::missing($this->dir));
     }
 
+    public function testAPackageThatListsItsClassesByFileIsUsed(): void
+    {
+        $vendor = "{$this->dir}/vendor/acme/parser";
+        mkdir("{$vendor}/lib", 0777, true);
+        mkdir("{$this->dir}/app");
+        file_put_contents("{$vendor}/composer.json", (string) json_encode(['autoload' => ['files' => ['Parser.php'], 'classmap' => ['lib/']]]));
+        file_put_contents("{$vendor}/Parser.php", "<?php\nnamespace Acme\\Parser;\nclass Parser {}\n");
+        file_put_contents("{$vendor}/lib/Markup.php", "<?php\nclass Markup {}\n");
+        file_put_contents("{$this->dir}/app/A.php", "<?php\nuse Acme\\Parser\\Parser;\n");
+        file_put_contents("{$this->dir}/app/B.php", "<?php\n\$x = new \\Markup();\n");
+        file_put_contents("{$this->dir}/app/C.php", "<?php\n\$x = new MyMarkup(); \$y->Markup();\n");
+        self::assertSame(['app/A.php', 'app/B.php'], PackageUsages::find($this->dir, 'acme/parser'));
+    }
+
     public function testAPackageUsedWithoutNamingItsClassesIsUsed(): void
     {
         $vendor = "{$this->dir}/vendor/acme/vite";

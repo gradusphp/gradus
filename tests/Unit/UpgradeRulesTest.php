@@ -149,8 +149,9 @@ final class UpgradeRulesTest extends TestCase
         $this->file('composer.json', '{"autoload": {"psr-4": {"Acme\\\\": "src"}}}');
         $this->file('src/Http/Middleware/TrustProxies.php', "<?php\nnamespace Acme\\Http\\Middleware;\n\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\n\nclass TrustProxies extends Middleware {}\n");
         self::assertSame(['src/Http/Middleware/TrustProxies.php'], $rule->apply($this->dir, self::laravelStep(8, 10))->changedFiles);
-        $this->file('app/Http/Middleware/TrustProxies.php', "<?php\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\nclass TrustProxies extends Middleware {\n    public function __construct(\$config)\n    {\n        parent::__construct(\$config);\n\n        \$this->proxies = config('x');\n    }\n}\n");
+        $this->file('app/Http/Middleware/TrustProxies.php', "<?php\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\nclass TrustProxies extends Middleware {\n    // protected \$headers = Request::HEADER_X_FORWARDED_ALL;\n    public function __construct(\$config)\n    {\n        parent::__construct(\$config);\n\n        \$this->proxies = config('x');\n    }\n}\n");
         $rule->apply($this->dir, self::laravelStep(8, 10));
+        self::assertStringContainsString("    // protected \$headers = Request::HEADER_X_FORWARDED_ALL;\n", $this->read('app/Http/Middleware/TrustProxies.php'), 'a comment stays one line');
         self::assertStringContainsString("{\n        \$this->proxies = config('x');", $this->read('app/Http/Middleware/TrustProxies.php'), 'a constructor the framework\'s class does not have');
         $this->file('app/Http/Middleware/HandleCors.php', "<?php\nuse Asm89\\Stack\\CorsService;\nclass HandleCors extends \\Fruitcake\\Cors\\HandleCors {\n    function __construct(\$c) { parent::__construct(\$cors, \$c); }\n}\n");
         $rule->apply($this->dir, self::laravelStep(8, 10));

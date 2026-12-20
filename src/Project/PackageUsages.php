@@ -23,8 +23,13 @@ final class PackageUsages
         foreach (array_keys($json['extra']['laravel']['aliases'] ?? []) as $alias) {
             $needles[] = "{$alias}::";
         }
+        [$named, $global] = self::listedClasses("{$path}/vendor/{$package}", $json);
+        $needles = [...$needles, ...$named];
         $needles = array_values(array_filter($needles, static fn (string $n) => strlen($n) > 3));
         [$patterns, $configs] = self::traces("{$path}/vendor/{$package}", $json);
+        if ($global !== []) {
+            $patterns[] = '/(?<![\w\\\\$>:])\\\\?(?:' . implode('|', array_map('preg_quote', $global)) . ')(?=::|\s*\(|\s*;|\s+as\b)/';
+        }
         if ($needles === [] && $patterns === [] && $configs === []) {
             return [];
         }
@@ -139,6 +144,40 @@ final class PackageUsages
         $json = json_decode((string) @file_get_contents("{$path}/vendor/{$package}/composer.json"), true);
 
         return ($json['extra']['laravel']['providers'] ?? []) !== [];
+    }
+
+    /**
+     * Classes of a package that autoloads them file by file (older ones): no namespace in composer.json tells them.
+     *
+     * @param array<string, mixed> $json its composer.json
+     * @return array{list<string>, list<string>} full names, and names without a namespace
+     */
+    private static function listedClasses(string $dir, array $json): array
+    {
+        $files = [];
+        foreach ([...(array) ($json['autoload']['files'] ?? []), ...(array) ($json['autoload']['classmap'] ?? [])] as $entry) {
+            $at = rtrim("{$dir}/{$entry}", '/');
+            if (is_file($at)) {
+                $files[] = $at;
+            } elseif (is_dir($at)) {
+                foreach (AppFolders::files($at) as $file) {
+                    if ($file->isFile() && $file->getExtension() === 'php' && !preg_match('#/tests?/#i', $file->getPathname())) {
+                        $files[] = $file->getPathname();
+                    }
+                }
+            }
+        }
+        $named = $global = [];
+        foreach (array_slice($files, 0, 1000) as $file) {
+            $code = (string) file_get_contents($file);
+            $namespace = preg_match('/^\s*(?:<\?php\s+)?namespace\s+([\w\\\\]+)\s*[;{]/m', $code, $m) ? $m[1] : null;
+            preg_match_all('/^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+(\w{4,})/m', $code, $m);
+            foreach ($m[1] as $class) {
+                $namespace !== null ? $named[] = "{$namespace}\\{$class}" : $global[] = $class;
+            }
+        }
+
+        return [array_values(array_unique($named)), array_values(array_unique($global))];
     }
 
     /**

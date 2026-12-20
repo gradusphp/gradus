@@ -62,6 +62,7 @@ use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
 use Gradus\Upgrade\Rule\RemovedProvidersRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
+use Gradus\Upgrade\Rule\SourceEdits;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
 use Gradus\Upgrade\Rule\VendorMethodParametersRule;
 use Gradus\Upgrade\Rule\FlysystemThreeRule;
@@ -1726,6 +1727,31 @@ final class UpgradeRunner
         }
     }
 
+    /**
+     * A file that was PHP before a rule changed it and is not after it goes back as it was, and is listed for review.
+     *
+     * @param list<string> $files
+     * @return list<string> the files the change stays in
+     */
+    private function withoutBrokenFiles(CodeRule $rule, array $files): array
+    {
+        $kept = [];
+        foreach ($files as $file) {
+            $absolute = "{$this->path}/{$file}";
+            if (str_ends_with($file, '.php') && !str_ends_with($file, '.blade.php') && is_file($absolute) && SourceEdits::parse((string) file_get_contents($absolute)) === null) {
+                $before = $this->shell->run(['git', 'show', "HEAD:./{$file}"], $this->path, 30);
+                if ($before->ok() && SourceEdits::parse($before->output) !== null) {
+                    file_put_contents($absolute, $before->output);
+                    $this->toReview[] = "{$file}: the rule {$rule->id()} could not change it without breaking it, so it was left as it was. Make the change by hand: {$rule->title()}.";
+                    continue;
+                }
+            }
+            $kept[] = $file;
+        }
+
+        return $kept;
+    }
+
     /** @param list<CodeRule> $rules */
     private function applyRules(array $rules, StepContext $context): void
     {
@@ -1737,9 +1763,10 @@ final class UpgradeRunner
             foreach ($outcome->notes as $note) {
                 $this->notes[] = "[{$rule->id()}] {$note}";
             }
-            if ($outcome->changedFiles !== []) {
-                $this->io->writeln(sprintf('  <info>%s</info>: %d file(s)', $rule->id(), count($outcome->changedFiles)));
-                $this->commit($rule->title() . "\n\nRule {$rule->id()}, files:\n- " . implode("\n- ", $outcome->changedFiles));
+            $changed = $this->withoutBrokenFiles($rule, $outcome->changedFiles);
+            if ($changed !== []) {
+                $this->io->writeln(sprintf('  <info>%s</info>: %d file(s)', $rule->id(), count($changed)));
+                $this->commit($rule->title() . "\n\nRule {$rule->id()}, files:\n- " . implode("\n- ", $changed));
             }
         }
     }
@@ -2196,6 +2223,10 @@ final class UpgradeRunner
     private function decide(Decision $decision): DecisionOption
     {
         $answer = $this->options->decisions[$decision->id] ?? $this->answers[$decision->id] ?? null;
+        // An answer of an earlier run that this decision no longer offers (the package turned out not to be forkable).
+        if ($answer !== null && !isset($this->options->decisions[$decision->id]) && $decision->option($answer) === null) {
+            $answer = null;
+        }
         if ($answer === null && $this->options->forkUnmaintained && str_starts_with($decision->id, 'package-') && $decision->option('fork') !== null) {
             $answer = 'fork';
         }
@@ -2216,7 +2247,7 @@ final class UpgradeRunner
         if ($option === null) {
             throw new UpgradeFailed("--decide={$decision->id}={$answer}: there is no option \"{$answer}\".\n\n" . $decision->describe());
         }
-        if (!isset($this->answers[$decision->id])) {
+        if (($this->answers[$decision->id] ?? null) !== $answer) {
             $this->answers[$decision->id] = $answer;
             $line = "{$decision->title}: you chose \"{$option->label}\"" . ($answer === $decision->recommended ? ' (the recommended option)' : " (recommended: {$decision->recommended})");
             $this->decided[] = $line;
