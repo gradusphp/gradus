@@ -173,6 +173,9 @@ final class InitCommand extends Command
                 touch("{$target}/.gradus/vendor-untracked");
                 $io->warning('The project keeps vendor/ in git. In the copy it is out of git (a commit of its own), so that each step shows only what changes in the app. After you merge the upgrade, every server must run composer install.');
             }
+            if ((new \Gradus\Upgrade\GitWorkspace($target, $shell))->untrackCompiledCaches()) {
+                $io->writeln('The project keeps Laravel\'s compiled caches in git (bootstrap/cache). In the copy they are out of git, in a commit of its own: cached routes or settings of the old version would break the upgraded app. Servers that used them run php artisan optimize after the deploy.');
+            }
             $passport = PassportKeys::create($target, $bin, $shell);
             if ($passport !== null) {
                 $io->writeln($passport);

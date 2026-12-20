@@ -38,6 +38,11 @@ final class WorkingCopy
         if (!is_file("{$target}/composer.lock") && is_file("{$source}/composer.lock")) {
             copy("{$source}/composer.lock", "{$target}/composer.lock");
         }
+        // Compiled caches kept in git: with a cached config the copy would not read its own .env, and so use the
+        // project's database. Gone before anything runs.
+        foreach (glob("{$target}/bootstrap/cache/*.php") ?: [] as $compiled) {
+            unlink($compiled);
+        }
         // Laravel's runtime folders, which git does not keep when the project has no .gitkeep in them.
         foreach (['storage/framework/sessions', 'storage/framework/views', 'storage/framework/cache/data', 'storage/logs', 'storage/app/public', 'bootstrap/cache'] as $dir) {
             @mkdir("{$target}/{$dir}", 0775, true);

@@ -108,7 +108,9 @@ final class RectorRunner
         }
         // Files Rector could not process would pass as "nothing to change": say so instead.
         $errors = array_values(array_filter(array_map(static fn ($e) => is_array($e) ? (string) ($e['message'] ?? '') . (isset($e['file']) ? " in {$e['file']}" . (isset($e['line']) ? ":{$e['line']}" : '') : '') : (string) $e, $json['errors'] ?? [])));
-        if ($errors !== [] && ($json['file_diffs'] ?? []) === []) {
+        // One file it cannot read (broken in the app itself) says nothing about the others, which it did look at.
+        $general = array_filter($json['errors'] ?? [], static fn ($e) => !is_array($e) || !isset($e['file']));
+        if ($errors !== [] && $general !== [] && ($json['file_diffs'] ?? []) === []) {
             throw new UpgradeFailed('Rector could not process the code: ' . mb_strimwidth(trim($errors[0]), 0, 300, '…'));
         }
         $out = $empty;

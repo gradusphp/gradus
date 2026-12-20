@@ -68,6 +68,26 @@ final class GitWorkspaceTest extends TestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    public function testCompiledCachesKeptInGitLeaveIt(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-git-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/bootstrap/cache", 0777, true);
+        file_put_contents("{$dir}/bootstrap/cache/routes-v7.php", '1');
+        file_put_contents("{$dir}/bootstrap/cache/.gitignore", "*\n!.gitignore\n");
+        $shell = new Shell();
+        foreach ([['init', '-q'], ['add', '-f', '.'], ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init']] as $args) {
+            $shell->mustRun(['git', ...$args], $dir);
+        }
+        $git = new GitWorkspace($dir, $shell);
+
+        self::assertTrue($git->untrackCompiledCaches());
+        file_put_contents("{$dir}/bootstrap/cache/routes-v7.php", '2');
+        self::assertSame('', trim($shell->run(['git', 'status', '--porcelain'], $dir)->output));
+        self::assertSame("bootstrap/cache/.gitignore", trim($shell->run(['git', 'ls-files', 'bootstrap'], $dir)->output));
+        self::assertFalse($git->untrackCompiledCaches(), 'nothing left to take out');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testPublishedAssetsGoBackAndForksAreAddedAlsoWhenIgnored(): void
     {
         $dir = sys_get_temp_dir() . '/lu-git-' . bin2hex(random_bytes(4));

@@ -75,6 +75,28 @@ final class GitWorkspace
     }
 
     /**
+     * Laravel's compiled caches kept in git (bootstrap/cache: config, routes, packages): the routes of the old version
+     * would break the upgraded app wherever the branch is merged. Out of git, in a commit of its own. False when none was.
+     */
+    public function untrackCompiledCaches(): bool
+    {
+        $files = array_values(array_filter(
+            explode("\0", $this->git(['ls-files', '-z', '--', 'bootstrap/cache'])->output),
+            static fn (string $f) => $f !== '' && !str_starts_with(basename($f), '.'),
+        ));
+        if ($files === []) {
+            return false;
+        }
+        $this->mustGit(['rm', '--quiet', '--cached', '--', ...$files]);
+        $ignore = (string) @file_get_contents("{$this->path}/.gitignore");
+        file_put_contents("{$this->path}/.gitignore", ltrim(rtrim($ignore) . "\n/bootstrap/cache/*\n!/bootstrap/cache/.gitignore\n!/bootstrap/cache/.gitkeep\n"));
+        $this->mustGit(['add', '--force', '--', '.gitignore']);
+        $this->commit("bootstrap/cache out of git: Laravel writes it on every server\n\nServers that used the cached config or routes run php artisan optimize after the deploy.");
+
+        return true;
+    }
+
+    /**
      * Files of storage/ that are in git and that the app rewrites while it runs (a cached list, a settings file): git
      * leaves them alone in this copy. So for bootstrap/cache, which Composer's scripts write again at every install, for a .env kept in git: the copy has its own. And for a file the app deletes when
      * it first runs (LinkStack's INSTALLING marker): putting it back would start its installer again. @return list<string>
