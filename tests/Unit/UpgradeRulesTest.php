@@ -152,6 +152,9 @@ final class UpgradeRulesTest extends TestCase
         $this->file('app/Http/Middleware/TrustProxies.php', "<?php\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\nclass TrustProxies extends Middleware {\n    public function __construct(\$config)\n    {\n        parent::__construct(\$config);\n\n        \$this->proxies = config('x');\n    }\n}\n");
         $rule->apply($this->dir, self::laravelStep(8, 10));
         self::assertStringContainsString("{\n        \$this->proxies = config('x');", $this->read('app/Http/Middleware/TrustProxies.php'), 'a constructor the framework\'s class does not have');
+        $this->file('app/Http/Middleware/HandleCors.php', "<?php\nuse Asm89\\Stack\\CorsService;\nclass HandleCors extends \\Fruitcake\\Cors\\HandleCors {\n    function __construct(\$c) { parent::__construct(\$cors, \$c); }\n}\n");
+        $rule->apply($this->dir, self::laravelStep(8, 10));
+        self::assertStringContainsString("use Fruitcake\\Cors\\CorsService;\nclass HandleCors extends \\Illuminate\\Http\\Middleware\\HandleCors {\n    function __construct(\$c) { parent::__construct(\$c, \$cors); }", $this->read('app/Http/Middleware/HandleCors.php'));
     }
 
     public function testTheCorsMiddlewareIsAlsoFoundWhenImported(): void
@@ -870,6 +873,21 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame(['resources/views/components/jet-dialog-modal.blade.php', 'resources/views/components/jet-modal.blade.php'], $rule->apply($this->dir, $step)->changedFiles);
         self::assertSame('the published modal', $this->read('resources/views/components/jet-modal.blade.php'));
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles);
+    }
+
+    public function testConstantsAPackageDroppedKeepTheirValueInConfig(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Lib\\\\' => [dirname(__DIR__) . '/lib/src']];\n");
+        $this->file('vendor/lib/src/Up.php', "<?php\nnamespace Lib;\nclass Up { const ADD = 'increment'; const KEEP = 2; }\n");
+        $this->file('vendor/lib/src/Gone.php', "<?php\nnamespace Lib;\nclass Gone { const A = 1; }\n");
+        $this->file('config/up.php', "<?php\nuse Lib\\Up;\nreturn ['a' => Up::ADD, 'b' => Up::KEEP, 'c' => \\Lib\\Gone::A, 'd' => Up::class, 'e' => \\PDO::ATTR_CASE];\n");
+        $rule = new \Gradus\Upgrade\Rule\ConfigConstantsRule();
+        $rule::setAside($this->dir);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(8, 12))->changedFiles);
+        $this->file('vendor/lib/src/Up.php', "<?php\nnamespace Lib;\nclass Up { const KEEP = 2; }\n");
+        unlink("{$this->dir}/vendor/lib/src/Gone.php");
+        self::assertSame(['config/up.php'], $rule->apply($this->dir, self::laravelStep(8, 12))->changedFiles);
+        self::assertStringContainsString("['a' => 'increment', 'b' => Up::KEEP, 'c' => 1, 'd' => Up::class, 'e' => \\PDO::ATTR_CASE]", $this->read('config/up.php'));
     }
 
     public function testRouteWithAnEmptyParameter(): void

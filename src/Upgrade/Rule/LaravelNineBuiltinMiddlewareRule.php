@@ -77,13 +77,19 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
         }
 
         foreach (PhpFiles::in($projectPath, ['app']) as $relative => $absolute) {
-            if (basename($relative) !== 'Kernel.php') {
+            $code = (string) file_get_contents($absolute);
+            $extends = str_contains($code, 'Fruitcake\Cors\HandleCors') && preg_match('/\bclass\s+\w+\s+extends\b/', $code) && basename($relative) !== 'Kernel.php';
+            if (!$extends && basename($relative) !== 'Kernel.php') {
                 continue;
             }
-            $code = (string) file_get_contents($absolute);
+            if ($extends) {
+                // The app's own version of the middleware: the framework's takes the container first, and fruitcake/php-cors' service.
+                $code = (string) preg_replace('/parent::__construct\(\s*(\$\w+)\s*,\s*(\$\w+)\s*\)/', 'parent::__construct($2, $1)', $code);
+                $code = str_replace('Asm89\Stack\CorsService', 'Fruitcake\Cors\CorsService', $code);
+            }
             // Named in full or imported: the short name is the same.
             $new = str_replace('Fruitcake\Cors\HandleCors', 'Illuminate\Http\Middleware\HandleCors', $code);
-            if ($new !== $code) {
+            if ($new !== $code || $extends) {
                 file_put_contents($absolute, $new);
                 $changed[] = $relative;
             }

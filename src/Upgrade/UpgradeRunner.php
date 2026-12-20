@@ -44,6 +44,7 @@ use Gradus\Upgrade\Rule\UnsignedFloatColumnsRule;
 use Gradus\Upgrade\Rule\CarbonDiffInRule;
 use Gradus\Upgrade\Rule\CarbonNumericStringsRule;
 use Gradus\Upgrade\Rule\CodeRule;
+use Gradus\Upgrade\Rule\ConfigConstantsRule;
 use Gradus\Upgrade\Rule\ContractMethodsRule;
 use Gradus\Upgrade\Rule\DispatchNowRule;
 use Gradus\Upgrade\Rule\DuplicateRouteNamesRule;
@@ -871,6 +872,7 @@ final class UpgradeRunner
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         JetstreamComponentsRule::setAside($path);
+        ConfigConstantsRule::setAside($path);
 
         $this->widenLocalForks($next);
         $project = $inspector->inspect($path);
@@ -1194,7 +1196,7 @@ final class UpgradeRunner
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule()];
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule()];
     }
 
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
@@ -2440,6 +2442,20 @@ final class UpgradeRunner
                 continue;
             }
             $decision = $this->decisions->blockedPackage($owner, "It needs {$via[1]}, whose newest release still asks for Laravel {$wants[1]}.", $next, true, $this->usagesOf($owner), null, null, PackageUsages::loadsItself($this->path, $owner), $via[1]);
+            if (($found = $once($decision)) !== null) {
+                return $found;
+            }
+        }
+
+        // A requirement that only asks for an older psr/log than Laravel's Monolog: a fork takes the newer one, whose only
+        // change is types that matter to who writes a logger.
+        preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? psr/log ((?:(?! -> ).)+?) -> satisfiable#', $flat, $m, PREG_SET_ORDER);
+        foreach (preg_match('/only one of these can be installed: psr\/log\[/', $flat) ? $m : [] as [, $package, $wants]) {
+            if (!isset($direct[$package], $locked[$package]) || is_dir("{$this->path}/packages/{$package}") || !is_dir("{$this->path}/vendor/{$package}")
+                || \Composer\Semver\Semver::satisfies('3.0.0', $wants) || self::implementsLogger("{$this->path}/vendor/{$package}")) {
+                continue;
+            }
+            $decision = $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
             if (($found = $once($decision)) !== null) {
                 return $found;
             }
