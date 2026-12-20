@@ -921,6 +921,13 @@ final class UpgradeRunner
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = $result->output . "\n" . $result->errorOutput;
             $flat = (string) preg_replace('/\s+/', ' ', $output);
+            // A local fork asks for the major of a sister package that this step leaves behind.
+            $forks = self::widenForksFor($path, $require + $requireDev);
+            if ($forks !== []) {
+                $this->io->writeln('  ' . implode(', ', $forks) . ': local fork now accepts the versions this step moves to.');
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             // Keeping the older PHPUnit does not resolve either (Collision 8, needed from Laravel 11, needs PHPUnit 11):
             // the dev package that holds PHPUnit back goes, and the tests that used it are fixed like any failing test.
             if ($phpunitHeldBy !== null && $skeletonPhpunit !== null && str_contains($flat, 'phpunit/phpunit')) {
@@ -2164,8 +2171,14 @@ final class UpgradeRunner
             if (!is_array($json) || !isset($json['version'])) {
                 continue; // not a fork Gradus made (those carry the version they were copied at)
             }
-            foreach (array_intersect_key($bumps, $json['require'] ?? []) as $package => $constraint) {
-                $json['require'][$package] .= " || {$constraint}";
+            $before = $json['require'] ?? [];
+            foreach (array_intersect_key($bumps, $before) as $package => $constraint) {
+                if (!in_array($constraint, array_map('trim', explode('||', $json['require'][$package])), true)) {
+                    $json['require'][$package] .= " || {$constraint}";
+                }
+            }
+            if ($json['require'] === $before) {
+                continue;
             }
             file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
             $changed[] = $fork;
