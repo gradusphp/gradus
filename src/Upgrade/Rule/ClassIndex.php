@@ -175,6 +175,47 @@ final class ClassIndex
         return null;
     }
 
+    /**
+     * The nearest declaration of a property above the class, in library code: its parents and the traits they use.
+     *
+     * @return array{property: Stmt\Property, owner: string}|null
+     */
+    public function libraryProperty(Stmt\Class_ $class, string $property): ?array
+    {
+        $name = $class->extends === null ? null : self::resolved($class->extends);
+        for ($depth = 0; $name !== null && $depth < 15; $depth++) {
+            $declaration = $this->declaration($name);
+            if ($declaration === null || !$declaration['node'] instanceof Stmt\Class_) {
+                return null;
+            }
+            $library = str_contains(str_replace('\\', '/', $declaration['file']), '/vendor/');
+            $found = $this->propertyIn($declaration['node'], $property, 0);
+            if ($found !== null && !$found->isPrivate() && $library) {
+                return ['property' => $found, 'owner' => $name];
+            }
+            $name = $declaration['node']->extends === null ? null : self::resolved($declaration['node']->extends);
+        }
+
+        return null;
+    }
+
+    private function propertyIn(Stmt\ClassLike $node, string $property, int $depth): ?Stmt\Property
+    {
+        if (($own = $node->getProperty($property)) !== null) {
+            return $own;
+        }
+        foreach ($depth > 8 ? [] : $node->getTraitUses() as $use) {
+            foreach ($use->traits as $trait) {
+                $declaration = $this->declaration(self::resolved($trait));
+                if ($declaration !== null && ($found = $this->propertyIn($declaration['node'], $property, $depth + 1)) !== null) {
+                    return $found;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** @return array{method: Stmt\ClassMethod, owner: string}|null */
     private function libraryMethodIn(string $name, string $method, int $depth): ?array
     {

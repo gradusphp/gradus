@@ -104,7 +104,7 @@ final class PackageUsages
                 $removed[$package] = ['version' => (string) $locked['version'], 'dev' => false, 'namespaces' => array_values(array_filter(
                     array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
                     static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
-                ))];
+                )), 'aliases' => array_map('strval', array_keys($locked['extra']['laravel']['aliases'] ?? []))];
             }
         }
         @mkdir(dirname($file), 0700, true);
@@ -146,7 +146,27 @@ final class PackageUsages
             }));
         }
 
+        // Facades called by their global alias (\Nexmo::message()), which no namespace shows.
+        foreach ($removed as $package => $data) {
+            foreach (($data['aliases'] ?? []) === [] || self::isInstalled($path, (string) $package) ? [] : AppFolders::with($path, ['app', 'routes', 'database', 'resources/views', 'src']) as $dir) {
+                foreach (is_dir("{$path}/{$dir}") ? AppFolders::files("{$path}/{$dir}") : [] as $file) {
+                    if ($file->isFile() && str_ends_with($file->getFilename(), '.php')
+                        && preg_match('/(?<![\w\\\\$>])\\\\?(?:' . implode('|', array_map(static fn (string $a) => preg_quote($a, '/'), $data['aliases'])) . ')::/', self::withoutComments((string) file_get_contents($file->getPathname())))) {
+                        $using[$package][] = substr($file->getPathname(), strlen($path) + 1);
+                    }
+                }
+            }
+            $using[$package] = array_values(array_unique($using[$package] ?? []));
+        }
+
         return array_filter($using);
+    }
+
+    private static function isInstalled(string $path, string $package): bool
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+
+        return in_array($package, array_column([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []], 'name'), true);
     }
 
     /**

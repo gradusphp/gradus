@@ -73,6 +73,7 @@ use Gradus\Upgrade\Rule\FlysystemThreeRule;
 use Gradus\Upgrade\Rule\TranslationLoadPathsRule;
 use Gradus\Upgrade\Rule\DomCrawlerBooleanAttributesRule;
 use Gradus\Upgrade\Rule\VendorMethodVisibilityRule;
+use Gradus\Upgrade\Rule\VendorPropertyTypesRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -1203,7 +1204,7 @@ final class UpgradeRunner
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];
     }
 
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */

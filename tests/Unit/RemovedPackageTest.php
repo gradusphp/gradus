@@ -15,7 +15,7 @@ final class RemovedPackageTest extends TestCase
         mkdir("{$dir}/app", 0777, true);
         mkdir("{$dir}/config", 0777, true);
         file_put_contents("{$dir}/composer.json", '{"require": {"acidjazz/humble": "^3.0"}}');
-        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'acidjazz/humble', 'version' => 'v3.2.0', 'autoload' => ['psr-4' => ['Fumeapp\\Humble\\' => 'src/']]]]]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'acidjazz/humble', 'version' => 'v3.2.0', 'autoload' => ['psr-4' => ['Fumeapp\\Humble\\' => 'src/']], 'extra' => ['laravel' => ['aliases' => ['Humble' => 'X']]]]]]));
         PackageUsages::rememberRemoved($dir, 'acidjazz/humble');
         file_put_contents("{$dir}/composer.lock", '{"packages": []}');
         file_put_contents("{$dir}/config/humble.php", "<?php\nreturn ['m' => \\Fumeapp\\Humble\\Session::class];\n");
@@ -24,6 +24,8 @@ final class RemovedPackageTest extends TestCase
 
         file_put_contents("{$dir}/app/User.php", "<?php\nuse Fumeapp\\Humble\\Traits\\Humble;\nclass User { use Humble; }\n");
         self::assertSame(['acidjazz/humble' => ['app/User.php']], PackageUsages::stillUsingRemoved($dir));
+        file_put_contents("{$dir}/app/User.php", "<?php\n\\Humble::message(); // Humble::x()\nMyHumble::a();\n");
+        self::assertSame(['acidjazz/humble' => ['app/User.php']], PackageUsages::stillUsingRemoved($dir), 'by its facade alias');
         exec('rm -rf ' . escapeshellarg($dir));
     }
 }

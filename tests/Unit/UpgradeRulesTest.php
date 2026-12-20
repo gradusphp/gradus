@@ -736,6 +736,21 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame("{{ \$d->translatedFormat('d F') }}", $this->read('resources/views/b.blade.php'));
     }
 
+    public function testPropertiesSetAgainGetTheLibrarysType(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Lib\\\\' => ['{$this->dir}/vendor/acme/lib/src']];\n");
+        $this->file('vendor/acme/lib/src/HasIcon.php', "<?php\nnamespace Lib;\nuse BackedEnum;\ntrait HasIcon { protected static string | BackedEnum | null \$icon = null; protected int \$n = 0; }\n");
+        $this->file('vendor/acme/lib/src/Resource.php', "<?php\nnamespace Lib;\nclass Resource { use HasIcon; protected ?string \$same = null; public \$free; protected string \$view = ''; private int \$own = 1; }\n");
+        $this->file('app/PostResource.php', "<?php\nnamespace App;\nclass PostResource extends \\Lib\\Resource {\n    protected static ?string \$icon = 'x';\n    protected null|string \$same = 'a';\n    public string \$free = 'b';\n    protected \$view = 'c';\n    protected string \$n = 'no';\n    private string \$own = 'd';\n    protected ?string \$mine = null;\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\VendorPropertyTypesRule();
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(12, 13));
+
+        self::assertSame("<?php\nnamespace App;\nclass PostResource extends \\Lib\\Resource {\n    protected static string|\\BackedEnum|null \$icon = 'x';\n    protected null|string \$same = 'a';\n    public \$free = 'b';\n    protected string \$view = 'c';\n    protected string \$n = 'no';\n    private string \$own = 'd';\n    protected ?string \$mine = null;\n}\n", $this->read('app/PostResource.php'));
+        self::assertCount(1, $outcome->notes);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'idempotent');
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
