@@ -42,6 +42,10 @@ final class RouteDiscovery
         }
 
         $namespaces = self::applicationNamespaces($projectPath);
+        $routeFiles = '';
+        foreach (glob("{$projectPath}/routes/*.php") ?: [] as $file) {
+            $routeFiles .= (string) file_get_contents($file);
+        }
 
         return array_map(static fn (array $r) => new Route(
             methods: explode('|', (string) $r['method']),
@@ -50,7 +54,7 @@ final class RouteDiscovery
             action: (string) $r['action'],
             middleware: array_values((array) ($r['middleware'] ?? [])),
             problem: $r['problem'] ?? null,
-            application: self::startsWithAny((string) $r['action'], $namespaces),
+            application: self::startsWithAny((string) $r['action'], $namespaces) && ((string) $r['action'] !== 'Closure' || self::inRouteFiles(Route::plainUri((string) $r['uri']), $routeFiles)),
         ), $routes);
     }
 
@@ -72,6 +76,17 @@ final class RouteDiscovery
         $namespaces = array_map('strval', array_keys((array) ($composer['autoload']['psr-4'] ?? [])));
 
         return array_values(array_unique(array_filter(['App\\', ...$namespaces], static fn (string $n) => $n !== '')));
+    }
+
+    /**
+     * A closure route is the app's when its routes/ files name its first segment: a package's closures (Filament 2's
+     * filament/logout) are not, and their moving is the package's business.
+     */
+    private static function inRouteFiles(string $uri, string $routeFiles): bool
+    {
+        $first = explode('/', trim($uri, '/'))[0];
+
+        return $first === '' || str_starts_with($first, '{') || str_contains($routeFiles, $first);
     }
 
     /** @param list<string> $namespaces */

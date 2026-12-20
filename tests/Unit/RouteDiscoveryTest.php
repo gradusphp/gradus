@@ -32,12 +32,14 @@ final class RouteDiscoveryTest extends TestCase
     {
         $row = static fn (string $uri, string $action) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => $action, 'middleware' => ['web']];
         file_put_contents("{$this->dir}/artisan", '<?php echo ' . var_export(json_encode([
-            $row('bills', 'FireflyIII\Http\BillController@index'), $row('old', 'App\Http\OldController'), $row('ping', 'Closure'), $row('oauth/tokens', 'Laravel\Passport\Http\TokenController'),
+            $row('bills', 'FireflyIII\Http\BillController@index'), $row('old', 'App\Http\OldController'), $row('ping', 'Closure'), $row('oauth/tokens', 'Laravel\Passport\Http\TokenController'), $row('filament/logout', 'Closure'),
         ]), true) . ';');
+        mkdir("{$this->dir}/routes");
+        file_put_contents("{$this->dir}/routes/web.php", "<?php Route::get('ping', fn () => 'pong');");
 
         $routes = (new RouteDiscovery(PHP_BINARY))->discover($this->dir);
 
-        self::assertSame([true, true, true, false], array_map(static fn (Route $r) => $r->isApplicationRoute(), $routes));
+        self::assertSame([true, true, true, false, false], array_map(static fn (Route $r) => $r->isApplicationRoute(), $routes));
         self::assertEquals($routes, array_map(static fn (Route $r) => Route::fromArray($r->toArray()), $routes), 'kept in the baseline file');
     }
 
