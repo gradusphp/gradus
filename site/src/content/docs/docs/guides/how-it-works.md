@@ -37,19 +37,22 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
 - **Sanctum 4, Cashier 15**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
-- **Livewire 3**: the old defaults kept in `config/livewire.php` (components in `App\Http\Livewire`), `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise, so fields keep updating; `emit()` and the rest are for the agent.
+- **Livewire 3**: the old defaults kept in `config/livewire.php` (components in `App\Http\Livewire`), `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise, so fields keep updating; `emit()` and `dispatchBrowserEvent()` → `dispatch()`, with the listeners in JavaScript that now get their arguments in one list. What the code does not tell (data that may not be an array) is for the agent.
+- **Jetstream 3**: the `<x-jet-…>` components the app uses become files of its own, as they were.
 - **Passport 11**: `Passport::routes()` goes, the package registers its routes itself. **Passport 13**: the scope middleware have new names, the app's own middleware sets headers in a way that works on Passport's new responses, client secrets must be hashed, and encryption keys that other users can read are refused; Gradus fixes the copy's and lists the command for your servers.
 - **Laravel 10**: `DB::raw()` passed to connection calls gets the SQL string; a `'path.public'` binding → `usePublicPath()`; `ulid()` keeps its column name; `Redirect::home()` → `route('home')`.
 - **Laravel 11**: duplicate route names, Passport's migrations, `unsignedDecimal()` and friends → `decimal()->unsigned()`, `getDoctrineSchemaManager()` → the `Schema` facade (index, column and table checks, table names; `registerDoctrineTypeMapping()` removed), code that uses Doctrine's own objects found for the agent.
-- **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`).
+- **Laravel 12**: models keep ordered UUIDv4 keys (`HasVersion4Uuids as HasUuids`); `route('name', '')`, now an error, gives the same address as before.
 - **Laravel 13**: `array_first()`/`array_last()` helpers → `Arr::first()`/`Arr::last()` (also for PHP 8.5); the Bootstrap 3 pagination views' new names, published copies kept.
 - **Contracts**: methods Laravel 9, 11 and 13 added to its interfaces are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`.
 - **Framework strings** reworded by a major keep the app's translation.
-- **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads.
+- **Return types** that libraries now declare are added to the app's overrides, or the class no longer loads; a method the library made public is made public too.
+- **Constants in `config/`** that a package no longer has are replaced by the value they had.
 - **Flysystem 3** (Laravel 9): `getMimetype()`, `getTimestamp()` and `getSize()` on a Storage disk become `mimeType()`, `lastModified()` and `size()`, and `Util::normalizePath()` becomes `WhitespacePathNormalizer`. **Laravel 10**: translation loaders extending `FileLoader` call `loadPaths()`. **Packages and tests**: laravel-dompdf's `Facade` becomes `Facade\Pdf`, and test selectors like `[checked=checked]` become `[checked]` for DomCrawler's HTML5 parser. These rules were first proposed by an agent, during an upgrade of BookStack.
 - **Parameters** that libraries add to a method the app overrides (`createTestResponse($response, $request)` in Laravel 11, `validated($key, $default)`, `touch($attribute)`…) are added to the override, optional: its code ignores them, as before, and every existing call keeps working.
 - **Packages** renamed or abandoned are replaced by their successor, unless the app uses them and the successor has another API: then they stay at a compatible release, or you decide; Composer plugins the lock uses are allowed.
-- **Livewire 2 → 3**: instructions to your agent, and a check that no removed API is left.
+- **Livewire 2 → 3**: for what the rules leave, instructions to your agent, and a check that no removed API is left.
+- **A safety net**: if a rule would leave a PHP file that no longer parses, the file goes back as it was and is listed for review.
 
 The full, generated list is in [Rules and data](/docs/reference/rules/). Every item of the official Laravel 9–13 upgrade guides, and who covers it, is in [Laravel upgrade guides](/docs/reference/upgrade-guides/): what no rule can change safely (a behavior that changed, an API used in a way no rule can rewrite) is looked for in your code after each step and listed for review, without stopping the upgrade. New rules come from upgrades like yours: when your agent fixes something every app would need, [you can propose it](/docs/guides/contributing-rules/).
 

@@ -18,7 +18,7 @@ Gradus 0.1 is a public preview. It never touches your project, only a copy of it
 Rules handle what can be changed with the same behavior guaranteed: 38 of the 149 items in the official upgrade guides for Laravel 9 to 13, plus rector-laravel, Composer and data for most of the others ([the full table](/docs/reference/upgrade-guides/)). What no rule can change safely goes to [your AI agent](/docs/guides/agent/) with `--agent`, and the result is verified like any other change:
 
 - **Doctrine DBAL removed in Laravel 11**: checks on tables, columns and indexes move to the `Schema` facade by themselves. Code that uses Doctrine's own objects (columns, types, foreign keys) must be rewritten.
-- **Livewire 2 → 3**: fields (`wire:model`, `@entangle`) and the old defaults are converted by rules. Events (`emit()`, `dispatchBrowserEvent()`) are for your agent, which gets the migration instructions, and Gradus checks that no removed API is left.
+- **Livewire 2 → 3**: fields (`wire:model`, `@entangle`) and the old defaults are converted by rules. So are events (`emit()`, `dispatchBrowserEvent()`, `Livewire.on()` in JavaScript), except where the code does not tell what they carry: those places are for your agent, which gets the migration instructions, or for you, and Gradus checks that no removed API is left.
 - **Errors only your tests find**: anything a library changed that no rule covers yet. When your agent fixes one of them, Gradus offers to [propose it as a new rule](/docs/guides/contributing-rules/).
 
 Without `--agent`, the run stops at the first of these, with every commit so far kept. You fix it in the copy and continue with `--resume`. All four public apps we test on (BookStack, Koel, Monica and Akaunting) stop at Laravel 8 → 12 without an agent.

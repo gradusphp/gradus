@@ -237,6 +237,12 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | spatie/laravel-permission 6 | `Spatie\Permission\Middlewares` → `Spatie\Permission\Middleware` |
 | Livewire 3 | Livewire 2's defaults (components in `App\Http\Livewire`, layout, model binding) kept in `config/livewire.php` |
 | Livewire 3 | `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise: fields keep updating as with Livewire 2 |
+| Livewire 3 | `emit()`, `dispatchBrowserEvent()`, `$emit()` and `Livewire.emit()` → `dispatch()`; `Livewire.on()` listeners take their arguments from one list; `livewire:load` → `livewire:initialized` |
+| Jetstream 3 | The `<x-jet-…>` components the app uses, copied into `resources/views/components` as they were |
+| Laravel 12 | `route('name', '')`, now an error, gives the same address as before |
+| Laravel 10 | A line break next to `as` in `@foreach` ("Malformed @foreach statement") becomes a space |
+| Any step | Constants in `config/` that a package no longer has → the value they had; overrides of methods a library made public become public |
+| Any step | A PHP file that a rule would leave unreadable goes back as it was, and is listed for review |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | Middleware that calls `header()` or `cookie()` on the response (hand-written CORS) works on Passport's answers too, tokens included |
 | Passport 13 | The user model implements `OAuthenticatable`; the authorization page (the app's, or Passport 12's copied into the app) is named with `Passport::authorizationView()` |
@@ -266,7 +272,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | PHPUnit 12 | Doc-comment annotations (`@test`, `@dataProvider`, `@depends`, `@group`) → attributes, without duplicating the ones already there |
 | Laravel Excel 4 | Return types of the export concerns |
 | PHP 8.5 | `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too |
-| Livewire 2 → 3 | With `--agent`: migration instructions to your agent, and a check that no removed API is left (`emit`, `dispatchBrowserEvent`, `wire:model.defer`…) (`data/migrations.json`) |
+| Livewire 2 → 3 | For what the rules leave: a check that no removed API is left, and with `--agent` the migration instructions to your agent (`data/migrations.json`) |
 | Any step | Abandoned packages whose authors name a successor on Packagist are replaced by it, when it has the same namespaces or the app's code does not use the package; otherwise the package stays at a release for the new Laravel, or it is a decision (Akaunting: 10 packages, `dingo/api` → `api-ecosystem-for-laravel/dingo-api`…); listed for review |
 | Any step | A package the app uses without requiring it, because another package brought it (Laravel Excel through Yajra's buttons), is required by the app itself when an update would take it away; listed for review |
 | Any step | The service provider of a package that left goes from `config/app.php` and `bootstrap/providers.php`: with it, nothing starts |
@@ -339,7 +345,7 @@ Gradus 0.1 is a public preview. In short:
 - the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
 - Windows native is in preview (WSL 2 recommended);
-- code that uses Doctrine DBAL's own objects (Laravel 11) and Livewire 2 → 3 need your agent or you;
+- code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
 - unused packages, broken routes and database settings come in 0.2.0, dead code in 0.3.0 (see the roadmap).
 
 The full list, and what Gradus has been tested on: [Known limits](https://getgradus.dev/docs/start/known-limits/).
