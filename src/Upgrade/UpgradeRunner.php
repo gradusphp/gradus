@@ -2483,7 +2483,9 @@ final class UpgradeRunner
         preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? psr/log ((?:(?! -> ).)+?) -> satisfiable#', $flat, $m, PREG_SET_ORDER);
         foreach (preg_match('/only one of these can be installed: psr\/log\[/', $flat) ? $m : [] as [, $package, $wants]) {
             if (!isset($direct[$package], $locked[$package]) || is_dir("{$this->path}/packages/{$package}") || !is_dir("{$this->path}/vendor/{$package}")
-                || \Composer\Semver\Semver::satisfies('3.0.0', $wants) || self::implementsLogger("{$this->path}/vendor/{$package}")) {
+                || \Composer\Semver\Semver::satisfies('3.0.0', $wants) || self::implementsLogger("{$this->path}/vendor/{$package}")
+                // The release installed now is the one a fork keeps: it must be the one asking, not another package under it.
+                || !str_contains((string) @file_get_contents("{$this->path}/vendor/{$package}/composer.json"), '"psr/log"')) {
                 continue;
             }
             $decision = $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
