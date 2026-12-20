@@ -161,4 +161,13 @@ final class NewerMajorTest extends TestCase
         self::assertTrue($says('class A { use LoggerTrait; }'));
         exec('rm -rf ' . escapeshellarg($dir));
     }
+
+    public function testExtensionsThatComeWithPhpDoNotHoldTheOldOne(): void
+    {
+        $m = new \ReflectionMethod(UpgradeRunner::class, 'extensionsHeldTo');
+        $require = ['php' => '^7.4', 'ext-curl' => '^7.4', 'ext-gd' => '*', 'ext-mbstring' => '^7.4 || ^8.0', 'ext-redis' => '^5.3', 'ext-zip' => '>=7.2'];
+
+        self::assertSame(['ext-curl'], $m->invoke(null, $require, '7.4', '8.2'), 'ext-redis has versions of its own');
+        self::assertSame([], $m->invoke(null, $require, '7.4', '7.4'));
+    }
 }

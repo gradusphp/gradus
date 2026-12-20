@@ -456,7 +456,7 @@ final class UpgradeRunner
             return null;
         }
         $start = $this->state?->startBranch;
-        $known = $start !== null ? explode("\n", $this->shell->run(['git', 'ls-tree', '-r', '--name-only', $start, '--', 'database/migrations'], $this->path, 60)->output) : [];
+        $known = $start !== null ? explode("\n", $this->shell->run(['git', 'ls-tree', '-r', '--name-only', $start], $this->path, 60)->output) : []; // wherever the app keeps them (OpenDominion: app/database)
         $known = array_map(static fn (string $f) => basename($f, '.php'), array_filter($known));
         $new = array_values(array_diff($pending, $known));
         if ($new === []) {
@@ -877,6 +877,7 @@ final class UpgradeRunner
             $this->restoreComposerFiles();
             throw $e;
         }
+        $this->extensionsFollowPhp($this->mergedFromPhp ?? $this->state->phpAfterDone(), $php, $bin);
         $require += $replacementConstraints['require'];
         $requireDev += $replacementConstraints['dev'];
         $this->io->writeln('Constraints: ' . implode(', ', array_map(static fn ($n, $c) => "{$n} {$c}", array_keys($require + $requireDev), $require + $requireDev)));
@@ -1181,6 +1182,7 @@ final class UpgradeRunner
         $indirectBefore = PackageUsages::indirect($path);
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
+        $this->extensionsFollowPhp($step->from, $step->to, $newBin);
         $composer->setPlatformPhp($newBin, $this->platformVersion($step->from));
         $hash = $composer->updateLockHash($newBin);
         // roave/security-advisories conflicts with every PHP patch that has known vulnerabilities, the old PHP included:
@@ -1298,6 +1300,49 @@ final class UpgradeRunner
         $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()], $context);
         $this->applyRector($step, $newBin);
         $this->vendorDeprecations($step, $newBin);
+    }
+
+    /**
+     * Extensions that come with PHP have its version: a constraint on them like "^7.4" names the old PHP, and would stop
+     * every install on the new one. The app's own "php" constraint says which versions it runs on.
+     */
+    private function extensionsFollowPhp(string $from, string $to, string $bin): void
+    {
+        $json = json_decode((string) @file_get_contents("{$this->path}/composer.json"), true) ?: [];
+        foreach (['require' => false, 'require-dev' => true] as $section => $dev) {
+            $held = self::extensionsHeldTo($json[$section] ?? [], $from, $to);
+            if ($held === []) {
+                continue;
+            }
+            $this->composer->require($bin, array_fill_keys($held, '*'), $dev);
+            $this->io->writeln('  ' . implode(', ', $held) . ": any version (they come with PHP, and asked for PHP {$from}'s).");
+        }
+    }
+
+    /**
+     * @param array<string, string> $require
+     * @return list<string> the extensions whose constraint accepts the old PHP's version and not the new one's
+     */
+    private static function extensionsHeldTo(array $require, string $from, string $to): array
+    {
+        $parser = new \Composer\Semver\VersionParser();
+        $held = [];
+        foreach ($require as $name => $constraint) {
+            if (!str_starts_with((string) $name, 'ext-') || version_compare($from, $to, '>=')) {
+                continue;
+            }
+            try {
+                $wanted = $parser->parseConstraints((string) $constraint);
+                if (\Composer\Semver\Intervals::haveIntersections($wanted, $parser->parseConstraints("{$from}.*"))
+                    && !\Composer\Semver\Intervals::isSubsetOf($parser->parseConstraints("{$to}.*"), $wanted)) {
+                    $held[] = (string) $name;
+                }
+            } catch (\UnexpectedValueException) {
+                continue;
+            }
+        }
+
+        return $held;
     }
 
     /**
@@ -2345,7 +2390,14 @@ final class UpgradeRunner
         // 4. One of the app's requirements, in every release, asks for a dependency whose releases are all vulnerable.
         foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
             preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $problem, $m, PREG_SET_ORDER);
-            foreach ($m as [, $package, $other, $old]) {
+            preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $roots);
+            $owners = array_values(array_unique(array_filter($roots[1], static fn (string $r) => isset($direct[$r]) && $r !== 'laravel/framework')));
+            foreach (array_reverse($m) as [, $package, $other, $old]) { // the newest releases come last
+                $through = null;
+                // Further down (Monica: countries-laravel → coollection → ia-collection → Carbon 2): the requirement of the app it starts from.
+                if (!isset($direct[$package]) && count($owners) === 1) {
+                    [$through, $package] = [$package, $owners[0]];
+                }
                 if (!isset($direct[$package]) || $package === 'laravel/framework' || isset($direct[$other])) {
                     continue;
                 }
@@ -2355,7 +2407,7 @@ final class UpgradeRunner
                     continue;
                 }
                 $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");
-                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), null, true))) !== null) {
+                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through, true))) !== null) {
                     return $found;
                 }
             }

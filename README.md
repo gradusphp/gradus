@@ -232,6 +232,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Sanctum 4, Cashier 15 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
+| intervention/image 3 | Its Laravel provider and facade by their names in `intervention/image-laravel` |
 | spatie/laravel-permission 6 | `Spatie\Permission\Middlewares` → `Spatie\Permission\Middleware` |
 | Livewire 3 | Livewire 2's defaults (components in `App\Http\Livewire`, layout, model binding) kept in `config/livewire.php` |
 | Livewire 3 | `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise: fields keep updating as with Livewire 2 |
@@ -267,6 +268,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Livewire 2 → 3 | With `--agent`: migration instructions to your agent, and a check that no removed API is left (`emit`, `dispatchBrowserEvent`, `wire:model.defer`…) (`data/migrations.json`) |
 | Any step | Abandoned packages whose authors name a successor on Packagist are replaced by it, when it has the same namespaces or the app's code does not use the package; otherwise the package stays at a release for the new Laravel, or it is a decision (Akaunting: 10 packages, `dingo/api` → `api-ecosystem-for-laravel/dingo-api`…); listed for review |
 | Any step | A package the app uses without requiring it, because another package brought it (Laravel Excel through Yajra's buttons), is required by the app itself when an update would take it away; listed for review |
+| Any step | Extensions that come with PHP and are tied to the old one (`ext-curl: ^7.4`) accept any version: they follow PHP |
 | Any step | Composer plugins the lock already uses are allowed in `config.allow-plugins` (Composer 2.2+ blocks them), as their own commit |
 | Before a PHP step | `laravel/framework` moves to the newest release of its major: early releases do not run newer PHP (Laravel 8.25 on PHP 8.1) |
 | Laravel 8 apps | Laravel 9, 10 and 11 have no release free of known vulnerabilities: crossed in one step (8 → 12), with the PHP upgrade in the same deploy when no PHP runs both ends |

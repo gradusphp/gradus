@@ -314,6 +314,7 @@
             },
             "why": "laravel-dompdf 2 removed the Barryvdh\\DomPDF\\Facade class: Facade\\Pdf is the same facade (same accessor, a new PDF each call), there since 1.0"
         },
+        {"package": "intervention/image", "major": 3, "auto": true, "rename_class": {"Intervention\\Image\\ImageServiceProvider": "Intervention\\Image\\Laravel\\ServiceProvider", "Intervention\\Image\\Facades\\Image": "Intervention\\Image\\Laravel\\Facades\\Image"}, "why": "intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start"},
         {
             "package": "laravel/passport",
             "major": 13,
