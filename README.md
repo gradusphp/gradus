@@ -245,7 +245,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Any step | Constants in `config/` that a package no longer has → the value they had; overrides of methods a library made public become public |
 | Any step | A PHP file that a rule would leave unreadable goes back as it was, and is listed for review |
 | spatie/laravel-permission 5, 6, 7 | Its cached permissions, kept in the old version's shape, are emptied on the copy; the report says to run `permission:cache-reset` on the servers |
-| Filament 4, 5 | The changes of Filament's own upgrade script (`filament/upgrade`, pinned versions, run from your cache: nothing is added to the app), on the files that use Filament; the defaults it changed are listed to review |
+| Filament 3, 4, 5 | The changes of Filament's own upgrade script (`filament/upgrade`, pinned versions, run from your cache: nothing is added to the app), on the files that use Filament; the defaults it changed are listed to review |
 | Any step | Properties an app class declares again get the type its library parent now has (Filament 4's `$navigationIcon`): PHP demands the same one |
 | Laravel 12 (Carbon 3) | `formatLocalized('%d %B')` → `translatedFormat('d F')` (`format()` where the app never calls `setlocale()`) |
 | Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |

@@ -16,7 +16,8 @@ final class FilamentUpgradeTest extends TestCase
         self::assertSame([4, 5], $at('v3.3.34', 'v5.12.7'));
         self::assertSame([5], $at('v4.1.0', 'v5.12.7'));
         self::assertSame([], $at('v5.0.0', 'v5.12.7'));
-        self::assertSame([], $at('v2.17.0', 'v5.12.7'), 'no rules lead from 2 to 3');
+        self::assertSame([3, 4, 5], $at('v2.17.0', 'v5.12.7'));
+        self::assertSame([], $at('v1.9.0', 'v2.17.0'));
         self::assertSame([], FilamentUpgrade::majorsFor([], ['filament/support' => 'v5.0.0']));
     }
 

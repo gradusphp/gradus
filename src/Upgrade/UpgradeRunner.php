@@ -1186,9 +1186,11 @@ final class UpgradeRunner
             }
             $this->io->writeln(sprintf("  <info>filament/upgrade</info> (Filament %d's own rules): %d file(s)", $major, count($files)));
             $this->commit("Filament {$major}: the changes of Filament's own upgrade script (filament/upgrade)\n\nFiles:\n- " . implode("\n- ", $files), $files);
-            $this->toReview[] = $major === 4
-                ? 'Filament 4 changed some defaults, which its rules do not turn back: files uploaded to a disk that is not local are private, table filters wait for a button, Section, Grid and Fieldset take one column, unique() ignores the current record. Its guide gives a configureUsing() line for each: https://filamentphp.com/docs/4.x/upgrade-guide. A theme of your own needs Tailwind 4.'
-                : 'Filament 5 comes with Livewire 4: read https://filamentphp.com/docs/5.x/upgrade-guide for the components you wrote yourself.';
+            $this->toReview[] = match ($major) {
+                3 => 'Filament 3 moved the admin panel\'s configuration into a panel provider (php artisan filament:install --panels) and changed its themes: its rules change the code, not that setup. Read https://filamentphp.com/docs/3.x/panels/upgrade-guide.',
+                4 => 'Filament 4 changed some defaults, which its rules do not turn back: files uploaded to a disk that is not local are private, table filters wait for a button, Section, Grid and Fieldset take one column, unique() ignores the current record. Its guide gives a configureUsing() line for each: https://filamentphp.com/docs/4.x/upgrade-guide. A theme of your own needs Tailwind 4.',
+                default => 'Filament 5 comes with Livewire 4: read https://filamentphp.com/docs/5.x/upgrade-guide for the components you wrote yourself.',
+            };
         }
         if (isset($files)) {
             $this->applyRules([new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule()], $context);
@@ -1750,8 +1752,17 @@ final class UpgradeRunner
                 $this->toReview[] = "{$name} was held to {$verdict->dependency->constraint}, which does not run on PHP {$php}: now {$bumps[$name]}. If it was held for a reason, check it.";
             }
         }
-        // What goes with them goes along: Pest's plugins ask for Pest's own major.
+        // What goes with them goes along: Pest's plugins ask for Pest's own major, and Psalm 7 for its Laravel plugin's next one.
         $companions = array_intersect_key($project->dependencies, array_flip(self::heldTo($project->path, $bumps)));
+        foreach ($bumps as $name => $constraint) {
+            $latest = $this->compatibility->check([$name => $project->dependencies[$name]], $laravel, $php)[$name]->latestCompatible ?? null;
+            foreach ($latest === null ? [] : $this->compatibility->requiresOf($name, $latest) as $other => $wanted) {
+                $mine = $project->dependencies[$other] ?? null;
+                if ($mine !== null && !isset($bumps[$other]) && $mine->installed !== null && self::heldBelow($wanted, ltrim($mine->installed, 'v'))) {
+                    $companions[$other] = $mine;
+                }
+            }
+        }
         foreach ($companions === [] ? [] : $this->compatibility->check($companions, $laravel, $php) as $name => $verdict) {
             $latest = $verdict->latestCompatible;
             if (!isset($bumps[$name]) && $latest !== null && (int) $latest > (int) ltrim((string) $verdict->dependency->installed, 'v')) {

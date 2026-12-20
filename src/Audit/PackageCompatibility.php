@@ -99,6 +99,23 @@ final class PackageCompatibility
         return $old !== [] && array_filter($old, static fn (string $n) => !$covered($n)) === [];
     }
 
+    /** @return array<string, string> what a release of the package requires; empty when it is not known */
+    public function requiresOf(string $package, string $version): array
+    {
+        try {
+            $versions = MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? []);
+        } catch (\Throwable) {
+            return [];
+        }
+        foreach ($versions as $release) {
+            if (ltrim((string) $release['version'], 'v') === ltrim($version, 'v')) {
+                return is_array($release['require'] ?? null) ? array_map('strval', $release['require']) : [];
+            }
+        }
+
+        return [];
+    }
+
     /**
      * The nearest major that leaves the app's other packages where they are, when the newest one does not: a Filament
      * plugin fixed in 2.x (Filament 3) and in 4.x (Filament 5) must not take the whole admin panel to Filament 5.

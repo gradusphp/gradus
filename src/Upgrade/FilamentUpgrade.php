@@ -13,7 +13,7 @@ use Gradus\Project\AppFolders;
  */
 final class FilamentUpgrade
 {
-    public const MAJORS = [4, 5];
+    public const MAJORS = [3, 4, 5];
 
     public function __construct(private readonly Shell $shell = new Shell(), private readonly ?string $composer = null)
     {
@@ -31,8 +31,7 @@ final class FilamentUpgrade
         $major = static fn (array $locked): ?int => preg_match('/^v?(\d+)\./', $locked['filament/support'] ?? $locked['filament/filament'] ?? '', $m) ? (int) $m[1] : null;
         [$from, $to] = [$major($before), $major($after)];
 
-        // Filament 2 has no script of this kind to 3: its code is not what the rules for 4 expect.
-        return $from === null || $to === null || $from < 3 ? [] : array_values(array_filter(self::MAJORS, static fn (int $m) => $m > $from && $m <= $to));
+        return $from === null || $to === null || $from < 2 ? [] : array_values(array_filter(self::MAJORS, static fn (int $m) => $m > $from && $m <= $to));
     }
 
     /** @return list<string> the app's PHP files that name Filament, relative */
