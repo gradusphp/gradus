@@ -1904,6 +1904,13 @@ final class UpgradeRunner
             }
         }
 
+        // Removed by a decision, with code that still calls it: broken, whether a page shows it or not.
+        foreach (PackageUsages::stillUsingRemoved($this->path) as $package => $files) {
+            $residue["{$package} removed"] = $files;
+            $problems[] = "{$package} was removed, and the app still uses its classes in: " . implode(', ', array_slice($files, 0, 8)) . (count($files) > 8 ? ', … and ' . (count($files) - 8) . ' more' : '');
+            $details[] = "### {$package} was removed\n\nIts classes are gone, and these files still use them. Rewrite them without it, keeping what they do where possible:\n" . implode("\n", array_map(static fn (string $f) => "- {$f}", $files));
+        }
+
         if ($this->tests !== null && $this->before !== null) {
             try {
                 $after = $this->tests->run($bin);
@@ -2211,6 +2218,9 @@ final class UpgradeRunner
                 }
             }
         }
+        // Packagist's name, not the one in its file: renamed there (acidjazz/humble says fumeapp/humble), the fork would
+        // provide a package nobody asks for.
+        $json['name'] = $name;
         $json['version'] = ltrim($version, 'v');
         file_put_contents("{$target}/composer.json", json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
         $this->forks[] = $target;
@@ -2336,6 +2346,7 @@ final class UpgradeRunner
                 }
                 break;
             case 'remove':
+                PackageUsages::rememberRemoved($this->path, $action[1]);
                 $this->composer->remove($bin, [$action[1]], $dev($action[1]));
                 unset($require[$action[1]], $requireDev[$action[1]]);
                 $this->io->writeln("  {$action[1]} removed.");

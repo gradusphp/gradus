@@ -90,6 +90,65 @@ final class PackageUsages
         return $found;
     }
 
+    private const REMOVED = '.gradus/removed-packages.json';
+
+    /** Before a package the owner chose to remove goes: the namespaces its classes are in. */
+    public static function rememberRemoved(string $path, string $package): void
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $file = "{$path}/" . self::REMOVED;
+        $removed = json_decode((string) @file_get_contents($file), true) ?: [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $locked) {
+            if ($locked['name'] === $package) {
+                $autoload = $locked['autoload'] ?? [];
+                $removed[$package] = ['version' => (string) $locked['version'], 'dev' => false, 'namespaces' => array_values(array_filter(
+                    array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
+                    static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
+                ))];
+            }
+        }
+        @mkdir(dirname($file), 0700, true);
+        file_put_contents($file, json_encode($removed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * The packages removed that way whose classes the app's code still uses. Its published config file does not count
+     * (nobody reads it any more), nor does an import nothing in the file refers to.
+     *
+     * @return array<string, list<string>> package => files
+     */
+    public static function stillUsingRemoved(string $path): array
+    {
+        $removed = json_decode((string) @file_get_contents("{$path}/" . self::REMOVED), true) ?: [];
+        $using = [];
+        foreach ($removed === [] ? [] : self::lost($path, $removed) as $package => $files) {
+            $using[$package] = array_values(array_filter($files, static function (string $file) use ($path, $removed, $package): bool {
+                if (str_starts_with($file, 'config/')) {
+                    return false;
+                }
+                $code = self::withoutComments((string) file_get_contents("{$path}/{$file}"));
+                foreach ($removed[$package]['namespaces'] as $namespace) {
+                    $name = preg_quote(rtrim($namespace, '\\'), '/');
+                    preg_match_all('/^\s*use\s+\\\\?' . $name . '\\\\([\w\\\\]+?)(?:\s+as\s+(\w+))?\s*;/m', $code, $imports, PREG_SET_ORDER);
+                    $rest = (string) preg_replace('/^\s*use\s+\\\\?' . $name . '\\\\[^;]+;/m', '', $code);
+                    if (preg_match('/(?<![\w\\\\])\\\\?' . $name . '\\\\/', $rest)) {
+                        return true;
+                    }
+                    foreach ($imports as $import) {
+                        $short = $import[2] ?? substr((string) strrchr('\\' . $import[1], '\\'), 1);
+                        if (preg_match('/(?<![\w\\\\$>])' . preg_quote($short, '/') . '\b/', $rest)) {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }));
+        }
+
+        return array_filter($using);
+    }
+
     /**
      * Packages that came with another one, that the app's code uses, and that an update took away (Laravel Excel, which
      * Yajra's buttons required until a later major).
