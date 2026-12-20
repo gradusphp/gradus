@@ -184,6 +184,34 @@ final class DecisionCatalog
     }
 
     /**
+     * Every release of a package has known vulnerabilities (an abandoned admin panel): Composer installs none of them,
+     * and the app already runs one.
+     *
+     * @param list<string> $ids the advisories
+     * @param list<string> $usages
+     */
+    public function noSecureRelease(string $package, string $installed, array $ids, array $usages, bool $loadsItself = false): Decision
+    {
+        $used = $usages !== [] || $loadsItself;
+
+        return new Decision("advisories-{$package}", "{$package} has no release without known vulnerabilities",
+            "{$package}: every release the app could move to has known vulnerabilities (" . implode(', ', $ids) . '; look them up on https://packagist.org/security-advisories/), so Composer refuses to install it. The app runs ' . $installed . ' today. '
+            . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in ' . count($usages) . ' file(s): ' . implode(', ', array_slice($usages, 0, 6)) . (count($usages) > 6 ? ', …' : '') . '.'),
+            [
+                new DecisionOption('accept', 'Keep it, and tell Composer that these advisories are known (policy.advisories.ignore-id in composer.json)', [
+                    'The vulnerability the app has today stays: the upgrade neither adds it nor fixes it',
+                    'Only these advisories are accepted: a new one blocks Composer again',
+                ], [['accept-advisories', $package, implode(' ', $ids)]]),
+                new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing in the app\'s code to adapt'] : [
+                    'The code that uses it is rewritten without it by the coding agent, or reported failing',
+                    'What the package did (an admin panel, a page) goes',
+                ], [['remove', $package]]),
+            ], $used ? 'accept' : 'remove', $used
+                ? 'the app already runs it with the same vulnerability, and replacing it is a project of its own. Read the advisories first: if they can be reached in your app, remove it.'
+                : 'the app does not use it, so the vulnerability can simply go.');
+    }
+
+    /**
      * The only secure (or compatible) release of a dependency needs a newer PHP than the one this step runs on.
      *
      * @param array<string, string> $packages name => why it needs the newer PHP

@@ -127,8 +127,10 @@ $references = static function () use ($allTables, $schema, $table): array {
             continue;
         }
         $cols = $schema->getColumnListing($other);
-        if (in_array('model_id', $cols, true) && in_array('model_type', $cols, true)) {
-            $refs[$other] = ['model_id', true, $cols];
+        $morphKey = (string) config('permission.column_names.model_morph_key', 'model_id');
+        $morphKey = in_array($morphKey, $cols, true) ? $morphKey : 'model_id';
+        if (in_array($morphKey, $cols, true) && in_array('model_type', $cols, true)) {
+            $refs[$other] = [$morphKey, true, $cols];
         } elseif (in_array('user_id', $cols, true)) {
             $refs[$other] = ['user_id', false, $cols];
         }
@@ -253,9 +255,11 @@ if ($action === 'candidates') {
     }
     if ($schema->hasTable('model_has_roles') && $schema->hasTable('role_has_permissions')) {
         $perRole = $db->table('role_has_permissions')->selectRaw('role_id, count(*) as n')->groupBy('role_id')->pluck('n', 'role_id')->all();
+        $morphKey = (string) config('permission.column_names.model_morph_key', 'model_id'); // model_uuid, when users have UUIDs
         foreach ($db->table('model_has_roles')->whereIn('model_type', $morphTypes)->get() as $link) {
-            if (isset($score[(string) $link->model_id])) {
-                $score[(string) $link->model_id] += 1000 + (int) ($perRole[$link->role_id] ?? 0) * 10;
+            $owner = (string) ($link->{$morphKey} ?? '');
+            if (isset($score[$owner])) {
+                $score[$owner] += 1000 + (int) ($perRole[$link->role_id ?? ''] ?? 0) * 10;
             }
         }
     }

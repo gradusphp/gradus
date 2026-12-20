@@ -46,6 +46,7 @@ Always in this order:
 - **remove** it, or **replace** it with its successor;
 - **require a new major**;
 - run the step on a **newer PHP** (the servers switch with that deploy);
+- **keep a package with no safe release**: every release has known vulnerabilities, and the app already runs one. Those advisories are written in `composer.json` as accepted (a new one blocks Composer again), and the package is listed to replace;
 - hand **guidance to the agent** for the code.
 
 `--fork-unmaintained` answers "fork" for every package without a release, for unattended runs. The known cases are in [Rules and data](/docs/reference/rules/#known-decisions).

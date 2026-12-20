@@ -2329,6 +2329,11 @@ final class UpgradeRunner
                 $this->composer->require($bin, [$action[1] => $constraint], $dev($action[1]));
                 $this->io->writeln("  {$action[1]} {$constraint}.");
                 break;
+            case 'accept-advisories':
+                $this->composer->acceptAdvisories($bin, explode(' ', $action[2]));
+                $this->io->writeln("  {$action[1]} stays, with the known vulnerabilities it has today ({$action[2]}).");
+                $this->toReview[] = "{$action[1]} stays with known vulnerabilities, accepted in composer.json (policy.advisories.ignore-id: {$action[2]}): no release fixes them. Plan its replacement.";
+                break;
             case 'raise-php':
                 throw new RaiseStepPhp($action[1]);
             case 'agent':
@@ -2362,6 +2367,20 @@ final class UpgradeRunner
         // 1. A known choice (data/decisions.json).
         if (($known = $this->decisions->known($output, $direct, self::locked($this->path))) !== null && ($found = $once($known[0], $known[1])) !== null) {
             return $found;
+        }
+
+        // Every release of a package the app runs has known vulnerabilities, and no newer major is clean (that would have
+        // been taken already): laravel-admin, abandoned with an open advisory.
+        preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+) [^\[]*?found \1\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)#', $flat, $blocked, PREG_SET_ORDER);
+        foreach ($blocked as [, $package, $list]) {
+            $installed = self::locked($this->path)[$package] ?? null;
+            preg_match_all('/"([A-Z0-9][\w-]+)"/', $list, $ids);
+            if ($installed === null || $ids[1] === [] || $package === 'laravel/framework' || !isset($direct[$package])) {
+                continue;
+            }
+            if (($found = $once($this->decisions->noSecureRelease($package, $installed, $ids[1], $this->usagesOf($package), PackageUsages::loadsItself($this->path, $package)))) !== null) {
+                return $found;
+            }
         }
 
         // A package from the app's own repository (its fork on GitHub, a private one): Packagist says nothing about it,

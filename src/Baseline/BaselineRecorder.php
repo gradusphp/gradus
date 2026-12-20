@@ -153,7 +153,9 @@ final class BaselineRecorder
                 }
                 $wait = (int) ($responseHeaders['retry-after'][0] ?? 0);
                 $wait = max(1, $wait > 0 ? $wait : 10);
-                if ($wait > 70 || $this->waited + $wait > self::MAX_WAIT) {
+                // A limit this low (2 requests a minute) never lets a walk through every page by.
+                $limit = (int) ($responseHeaders['x-ratelimit-limit'][0] ?? 60);
+                if ($wait > 70 || ($limit < 20 && $wait > 10) || $this->waited + $wait > self::MAX_WAIT) {
                     break; // recorded as it is: the comparison leaves it out
                 }
                 $this->waited += $wait;

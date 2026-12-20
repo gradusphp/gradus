@@ -59,6 +59,12 @@ final class Composer
         }
     }
 
+    /** Composer installs releases with these advisories from now on: the owner knows them. @param list<string> $ids */
+    public function acceptAdvisories(string $php, array $ids): void
+    {
+        $this->must($php, ['config', '--no-plugins', '--json', '--merge', 'policy.advisories.ignore-id', (string) json_encode($ids)]);
+    }
+
     /** Adds a "path" repository (a local fork) ahead of Packagist, so it provides its package. */
     public function addPathRepository(string $php, string $relative): void
     {

@@ -48,6 +48,7 @@ Sempre in quest'ordine:
 - **rimuoverlo**, oppure **sostituirlo** con il suo successore;
 - **richiedere una nuova major**;
 - eseguire il passo su un **PHP più recente** (i server cambiano con quel deploy);
+- **tenere un pacchetto senza release sicure**: tutte le sue release hanno vulnerabilità note, e l'app ne usa già una. Quegli avvisi vengono scritti in `composer.json` come accettati (uno nuovo blocca di nuovo Composer), e il pacchetto finisce fra quelli da sostituire;
 - passare **indicazioni all'agente** per il codice.
 
 `--fork-unmaintained` risponde "fork" per ogni pacchetto senza release, per le esecuzioni non sorvegliate. I casi noti sono in [Regole e dati](/it/docs/reference/rules/#decisioni-note).

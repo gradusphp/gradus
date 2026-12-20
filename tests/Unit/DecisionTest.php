@@ -90,6 +90,11 @@ final class DecisionTest extends TestCase
     public function testANewerPhpIsRecommendedOnlyWithinTheTarget(): void
     {
         $catalog = new DecisionCatalog();
+        $open = $catalog->noSecureRelease('encore/laravel-admin', 'v1.8.19', ['PKSA-1', 'PKSA-2'], ['app/Admin/routes.php']);
+        self::assertSame('accept', $open->recommended);
+        self::assertSame([['accept-advisories', 'encore/laravel-admin', 'PKSA-1 PKSA-2']], $open->option('accept')->actions);
+        self::assertSame('remove', $catalog->noSecureRelease('a/b', '1.0.0', ['PKSA-1'], [])->recommended);
+
         $within = $catalog->raisePhp('Laravel 12', '8.2', '8.3', ['plank/laravel-mediable' => '^7.0'], true);
         self::assertSame('raise', $within->recommended);
         self::assertSame([['raise-php', '8.3']], $within->option('raise')->actions);

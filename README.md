@@ -213,7 +213,7 @@ Choose with: gradus upgrade --resume --decide=intervention-image=upgrade (or ano
 - `audit` lists the decisions it can foresee, so you can answer them before the run starts.
 - Every answer is kept for `--resume`, written in the step's commit ("Decided by the owner") and in the final report, next to what was recommended.
 - Recommendations follow one order: security first (no unmaintained code that handles user input), then packages maintained by their authors over forks, then fewer changes users can see, then less code to change.
-- What the options can do: keep a package as a local fork (`packages/`, its Laravel and Symfony constraints widened), remove it, replace it with its successor, require a new major, run the step on a newer PHP (the servers switch with that deploy), and hand guidance to the coding agent for the code. Known cases live in `data/decisions.json`; `--fork-unmaintained` answers "fork" for every package without a release.
+- What the options can do: keep a package as a local fork (`packages/`, its Laravel and Symfony constraints widened), remove it, replace it with its successor, require a new major, run the step on a newer PHP (the servers switch with that deploy), keep a package none of whose releases is free of known vulnerabilities (the advisories are written in `composer.json` as accepted, and listed to review), and hand guidance to the coding agent for the code. Known cases live in `data/decisions.json`; `--fork-unmaintained` answers "fork" for every package without a release.
 
 ## What it knows how to upgrade
 

@@ -12,6 +12,7 @@ namespace Gradus\Upgrade\Decision;
  * - ['remove', package]: remove the package (code that used it is left to the tests and the agent);
  * - ['require', package, constraint]: require the package at that constraint (a new major);
  * - ['raise-php', minor]: run this Laravel step on that PHP (the servers switch with the deploy);
+ * - ['accept-advisories', package, ids]: the package stays although all its releases have known vulnerabilities;
  * - ['agent', text]: guidance for the coding agent while it adapts the code.
  */
 final class DecisionOption
