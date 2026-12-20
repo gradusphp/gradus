@@ -7,7 +7,7 @@
         "11": "^7.0",
         "12": "^7.0",
         "13": "^7.4 || ^8.0",
-        "_own_versions": ["symfony/polyfill*", "symfony/*contracts", "symfony/flex", "symfony/thanks", "symfony/*-bundle", "symfony/ux-*", "symfony/panther", "symfony/swiftmailer*"]
+        "_own_versions": ["symfony/polyfill*", "symfony/*contracts", "symfony/flex", "symfony/thanks", "symfony/*-bundle", "symfony/ux-*", "symfony/panther", "symfony/swiftmailer*", "symfony/debug", "symfony/class-loader", "symfony/inflector", "symfony/templating", "symfony/proxy-manager-bridge"]
     },
     "11": {
         "laravel/tinker": "^2.9",

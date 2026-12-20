@@ -138,7 +138,7 @@ $references = static function () use ($allTables, $schema, $table): array {
 };
 
 // The test user is found by its standard email, or its standard username when the table has no email column.
-$identity = $has('email') ? ['email', (string) ($input['email'] ?? '')] : [array_values(array_filter(['username', 'user_name', 'login'], $has))[0] ?? null, (string) ($input['username'] ?? '')];
+$identity = $has('email') ? ['email', (string) ($input['email'] ?? '')] : [array_values(array_filter(['username', 'user_name', 'login', 'nickname', 'name'], $has))[0] ?? null, (string) ($input['username'] ?? '')];
 $remove = static function () use ($db, $table, $pk, $identity, $references, $morphTypes): array {
     if ($identity[0] === null || $identity[1] === '') {
         return [];
@@ -314,6 +314,9 @@ foreach (array_keys($row) as $column) {
     } elseif (in_array($lc, ['deleted_at', 'last_login', 'last_login_at', 'last_seen_at'], true)) {
         $set($column, null);
     }
+}
+if (in_array($identity[0], ['nickname', 'name'], true)) { // no email and no username: known by its name
+    $row[$identity[0]] = $identity[1];
 }
 if ($passwordColumn !== null) {
     $row[$passwordColumn] = Illuminate\Support\Facades\Hash::make((string) $input['password']);

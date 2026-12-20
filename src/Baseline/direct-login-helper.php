@@ -45,7 +45,7 @@ foreach ($guards as $name => $g) {
     try {
         $model = new $modelClass();
         $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
-        $by = in_array('email', $columns, true) ? 'email' : (array_values(array_intersect(['username', 'user_name', 'login'], $columns))[0] ?? null);
+        $by = in_array('email', $columns, true) ? 'email' : (array_values(array_intersect(['username', 'user_name', 'login', 'nickname', 'name'], $columns))[0] ?? null);
         $user = $by === null ? null : $modelClass::query()->withoutGlobalScopes()->where($by, $by === 'email' ? $input['email'] : $input['username'])->first();
     } catch (Throwable $ignored) {
         // a guard whose table was never created
