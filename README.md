@@ -268,6 +268,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Livewire 2 → 3 | With `--agent`: migration instructions to your agent, and a check that no removed API is left (`emit`, `dispatchBrowserEvent`, `wire:model.defer`…) (`data/migrations.json`) |
 | Any step | Abandoned packages whose authors name a successor on Packagist are replaced by it, when it has the same namespaces or the app's code does not use the package; otherwise the package stays at a release for the new Laravel, or it is a decision (Akaunting: 10 packages, `dingo/api` → `api-ecosystem-for-laravel/dingo-api`…); listed for review |
 | Any step | A package the app uses without requiring it, because another package brought it (Laravel Excel through Yajra's buttons), is required by the app itself when an update would take it away; listed for review |
+| Any step | The service provider of a package that left goes from `config/app.php` and `bootstrap/providers.php`: with it, nothing starts |
 | Any step | Extensions that come with PHP and are tied to the old one (`ext-curl: ^7.4`) accept any version: they follow PHP |
 | Any step | Composer plugins the lock already uses are allowed in `config.allow-plugins` (Composer 2.2+ blocks them), as their own commit |
 | Before a PHP step | `laravel/framework` moves to the newest release of its major: early releases do not run newer PHP (Laravel 8.25 on PHP 8.1) |

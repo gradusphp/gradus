@@ -12,6 +12,9 @@ final class Composer
 {
     private readonly string $composer;
 
+    /** @var list<string> Composer plugins that arrived with an update and were left off */
+    public array $pluginsTurnedOff = [];
+
     public function __construct(private readonly string $path, private readonly Shell $shell, ?string $composer = null)
     {
         // Gradus's own Composer, at the tested version (data/composer.json), unless one is given.
@@ -82,6 +85,13 @@ final class Composer
         if (!$update->ok() && preg_match('/Cannot (?:redeclare|declare class)/', $update->output . $update->errorOutput)) {
             $update = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
         }
+        // A package that came in with a Composer plugin the project never decided about stops the install half way, with the
+        // new lock already written. Off, as the project never had it: its owner can turn it on.
+        for ($i = 0; $i < 5 && !$update->ok() && ($plugin = self::undecidedPlugin($update->output . $update->errorOutput)) !== null; $i++) {
+            $this->must($php, ['config', '--no-plugins', "allow-plugins.{$plugin}", 'false']);
+            $this->pluginsTurnedOff[] = $plugin;
+            $update = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
+        }
         if (!$update->ok()) {
             return $update;
         }
@@ -90,6 +100,12 @@ final class Composer
         $this->run($php, ['dump-autoload', '--no-interaction']);
 
         return $update;
+    }
+
+    /** The plugin Composer refused because composer.json says neither yes nor no to it. */
+    public static function undecidedPlugin(string $output): ?string
+    {
+        return preg_match('#([a-z0-9_.-]+/[a-z0-9_.-]+) contains a Composer plugin which is (?:currently not in your allow-plugins config|blocked by your allow-plugins config)#', (string) preg_replace('/\s+/', ' ', $output), $m) ? $m[1] : null;
     }
 
     /** Installs exactly what composer.lock says (switching to another branch's lock). */

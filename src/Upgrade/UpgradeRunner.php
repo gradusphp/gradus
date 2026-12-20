@@ -53,6 +53,7 @@ use Gradus\Upgrade\Rule\PassportKeyPermissionsRule;
 use Gradus\Upgrade\Rule\PassportRoutesRule;
 use Gradus\Upgrade\Rule\PassportThirteenRule;
 use Gradus\Upgrade\Rule\RawExpressionQueriesRule;
+use Gradus\Upgrade\Rule\RemovedProvidersRule;
 use Gradus\Upgrade\Rule\PdoMysqlConstantsRule;
 use Gradus\Upgrade\Rule\PhpUnitAttributesRule;
 use Gradus\Upgrade\Rule\TranslationKeysRule;
@@ -1178,7 +1179,7 @@ final class UpgradeRunner
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LivewireConfigRule(), new LivewireModelRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()];
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule()];
     }
 
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
@@ -2716,6 +2717,10 @@ final class UpgradeRunner
      */
     private function reviewDevelopmentBranches(array $before, array $after): void
     {
+        foreach (array_unique($this->composer->pluginsTurnedOff) as $plugin) {
+            $this->toReview[] = "{$plugin} came with an update and contains a Composer plugin, which composer.json said nothing about: left off (config.allow-plugins). Turn it on if you want it.";
+        }
+        $this->composer->pluginsTurnedOff = [];
         $moved = [];
         foreach ($after as $package => $version) {
             if (self::isDevelopment($version) && !self::isDevelopment($before[$package] ?? '')) {

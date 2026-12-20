@@ -47,7 +47,7 @@ final class FormLogin
             return $this->directSession($browser, $baseUrl, $loginUrl, $config);
         }
 
-        $page = $browser->request('GET', $loginUrl);
+        $page = $this->open($browser, $loginUrl, $baseUrl);
         $status = $browser->getInternalResponse()->getStatusCode();
         if ($status >= 400) {
             throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}" . self::pageSays($page) . '.');
@@ -80,7 +80,10 @@ final class FormLogin
         // a landing page that errors (already broken, or broken by the upgrade) is the
         // baseline's business, not a failed login.
         $browser->followRedirects(false);
-        $result = $browser->submit($form);
+        $action = $form->getUri();
+        $result = $form->getMethod() === 'POST' && ($own = self::onCopy($action, $baseUrl)) !== null && $own !== $action
+            ? $browser->request('POST', $own, $form->getPhpValues())
+            : $browser->submit($form);
         $response = $browser->getInternalResponse();
         $status = $response->getStatusCode();
 
@@ -93,7 +96,11 @@ final class FormLogin
 
             // Accepted by the form, but some apps check more on every page (active flag, role) and
             // log the session out at once. Open the landing page to find out now, not after every route.
-            $browser->request('GET', $location);
+            $own = self::onCopy($location, $baseUrl);
+            if ($own === null) {
+                return self::headers($browser, $baseUrl); // another site: not the copy's to open
+            }
+            $browser->request('GET', $own);
             $landing = $browser->getInternalResponse();
             if ($landing->getStatusCode() >= 300 && $landing->getStatusCode() < 400
                 && rtrim((string) parse_url((string) $landing->getHeader('Location'), PHP_URL_PATH), '/') === $loginPath) {
@@ -175,12 +182,48 @@ final class FormLogin
         for ($hops = 0; $hops < 3; $hops++) {
             $response = $browser->getInternalResponse();
             $location = (string) $response->getHeader('Location');
-            if ($response->getStatusCode() < 300 || $response->getStatusCode() >= 400 || $location === ''
-                || (parse_url($location, PHP_URL_HOST) !== null && parse_url($location, PHP_URL_HOST) !== parse_url($baseUrl, PHP_URL_HOST))) {
+            $own = $location === '' ? null : self::onCopy($location, $baseUrl);
+            if ($response->getStatusCode() < 300 || $response->getStatusCode() >= 400 || $own === null) {
                 return;
             }
-            $browser->request('GET', $location);
+            $browser->request('GET', $own);
         }
+    }
+
+    /** The login page, after the redirects that stay on the copy. */
+    private function open(HttpBrowser $browser, string $url, string $baseUrl): Crawler
+    {
+        $browser->followRedirects(false);
+        $page = $browser->request('GET', $url);
+        for ($hops = 0; $hops < 5; $hops++) {
+            $response = $browser->getInternalResponse();
+            $location = (string) $response->getHeader('Location');
+            $own = $location === '' ? null : self::onCopy($location, $baseUrl);
+            if ($response->getStatusCode() < 300 || $response->getStatusCode() >= 400 || $own === null) {
+                break;
+            }
+            $page = $browser->request('GET', $own);
+        }
+
+        return $page;
+    }
+
+    /**
+     * An address of the app, where the copy answers: an app that forces https, or leaves the port out, writes its own
+     * addresses as https://127.0.0.1/home (UNIT3D). Relative ones stay as they are; null for another site.
+     */
+    private static function onCopy(string $url, string $baseUrl): ?string
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+        if (!is_string($host)) {
+            return $url;
+        }
+        if (strcasecmp($host, (string) parse_url($baseUrl, PHP_URL_HOST)) !== 0) {
+            return null;
+        }
+        $query = parse_url($url, PHP_URL_QUERY);
+
+        return rtrim($baseUrl, '/') . '/' . ltrim((string) parse_url($url, PHP_URL_PATH), '/') . (is_string($query) ? "?{$query}" : '');
     }
 
     /** The token in the first page's <meta name="csrf-token">, as Laravel's layouts have it. */

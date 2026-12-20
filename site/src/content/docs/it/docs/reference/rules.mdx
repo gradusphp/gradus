@@ -52,6 +52,7 @@ Le regole di Gradus. Ognuna modifica i punti esatti trovati attraverso l'albero 
 | `laravel12-ordered-uuids` | Laravel 12 | `use …\Concerns\HasUuids;` becomes `use …\Concerns\HasVersion4Uuids as HasUuids;`; HasVersion7Uuids becomes HasUuids. | New records keep getting ordered UUIDv4 keys like the existing ones, instead of Laravel 12's UUIDv7. |
 | `array-first-last` | Laravel 13, or PHP 8.5 | array_first() and array_last() calls become Arr::first() and Arr::last(), in PHP and Blade. | The old helpers called Arr::first()/last(); PHP 8.5's native functions, and Laravel 13's polyfill, take no callback or default. |
 | `laravel13-pagination-views` | Laravel 13 | 'pagination::default' and 'pagination::simple-default' become bootstrap-3 and simple-bootstrap-3; published copies of the old views are copied under the new names. | The same views, under their new names: an app's customized pagination keeps showing. |
+| `removed-providers` | Any step a package leaves in | The service provider of a package that is no longer installed goes from config/app.php and bootstrap/providers.php. | Its class no longer exists, and Laravel loads that list before anything else: no page and no command would start. What the code used from the package is still reported. |
 
 ## Deprecazioni di PHP (Rector)
 
@@ -110,8 +111,8 @@ Applicate nel passo di Laravel indicato nella prima colonna.
 |---|---|---|
 | `barryvdh/laravel-debugbar` | 4 | laravel-debugbar 4 moved from the Barryvdh\Debugbar namespace to Fruitcake\LaravelDebugbar |
 | `barryvdh/laravel-dompdf` | 2 | laravel-dompdf 2 removed the Barryvdh\DomPDF\Facade class: Facade\Pdf is the same facade (same accessor, a new PDF each call), there since 1.0 |
-| `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
 | `intervention/image` | 3 | intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start |
+| `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
 | `spatie/laravel-permission` | 6 | laravel-permission 6 renamed the namespace of its middleware (same classes) |
 
 ## Pacchetti sostituiti o rimossi

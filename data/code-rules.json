@@ -184,5 +184,10 @@
         "when": "Laravel 13",
         "change": "'pagination::default' and 'pagination::simple-default' become bootstrap-3 and simple-bootstrap-3; published copies of the old views are copied under the new names.",
         "same": "The same views, under their new names: an app's customized pagination keeps showing."
+    },
+    "removed-providers": {
+        "when": "Any step a package leaves in",
+        "change": "The service provider of a package that is no longer installed goes from config/app.php and bootstrap/providers.php.",
+        "same": "Its class no longer exists, and Laravel loads that list before anything else: no page and no command would start. What the code used from the package is still reported."
     }
 }
