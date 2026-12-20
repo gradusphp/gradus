@@ -1046,6 +1046,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
+        $this->resetPermissionCache($context, $bin);
         $this->reviewGuide($context);
         $this->applyRectorLaravel($step, $bin, $php);
     }
@@ -1725,6 +1726,22 @@ final class UpgradeRunner
         }
 
         return array_values(array_unique($held));
+    }
+
+    /**
+     * laravel-permission keeps the roles and permissions in the app's cache, in a shape of its own that changes with its
+     * majors ("Undefined array key "alias"" on every page that checks one): emptied on the copy, and to empty on the servers.
+     */
+    private function resetPermissionCache(StepContext $context, string $bin): void
+    {
+        foreach ([5, 6, 7] as $major) {
+            if ($context->packageReachesMajor('spatie/laravel-permission', $major)) {
+                $this->shell->run([$bin, 'artisan', 'permission:cache-reset', '--no-interaction'], $this->path, 120);
+                $this->toReview[] = 'Run php artisan permission:cache-reset on every server with this deploy: laravel-permission cached its permissions in the old version\'s shape, and reading them fails.';
+
+                return;
+            }
+        }
     }
 
     /** What the official guides of the majors reached say to check, found in the app: listed for review, never blocking. */
