@@ -900,6 +900,23 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString("['a' => 'increment', 'b' => Up::KEEP, 'c' => 1, 'd' => Up::class, 'e' => \\PDO::ATTR_CASE]", $this->read('config/up.php'));
     }
 
+    public function testLogFormattersTakeMonologThreesRecord(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Monolog\\\\' => [dirname(__DIR__) . '/monolog']];\n");
+        $this->file('vendor/monolog/Formatter/LineFormatter.php', "<?php\nnamespace Monolog\\Formatter;\nuse Monolog\\LogRecord;\nclass LineFormatter { public function format(LogRecord \$record): string {} public function formatBatch(array \$records): string {} }\n");
+        $this->file('vendor/monolog/Processor/ProcessorInterface.php', "<?php\nnamespace Monolog\\Processor;\nuse Monolog\\LogRecord;\ninterface ProcessorInterface { public function __invoke(LogRecord \$record); }\n");
+        $this->file('app/Logging/Plain.php', "<?php\nclass Plain extends \\Monolog\\Formatter\\LineFormatter {\n    public function format(array \$record): string { return \$record['message']; }\n    public function formatBatch(array \$records): string { return ''; }\n    public function mine(array \$record) {}\n}\n");
+        $this->file('app/Logging/Add.php', "<?php\nclass Add implements \\Monolog\\Processor\\ProcessorInterface {\n    public function __invoke(array \$record) { return array_merge(\$record, []); }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\MonologRecordRule();
+        $step = self::laravelStep(9, 12, ['monolog/monolog' => '2.8.0'], ['monolog/monolog' => '3.9.0']);
+        self::assertTrue($rule->appliesTo($step));
+        $outcome = $rule->apply($this->dir, $step);
+        self::assertSame(['app/Logging/Add.php', 'app/Logging/Plain.php'], $outcome->changedFiles);
+        self::assertStringContainsString("format(\\Monolog\\LogRecord \$record): string { return \$record['message']; }\n    public function formatBatch(array \$records): string { return ''; }\n    public function mine(array \$record) {}", $this->read('app/Logging/Plain.php'));
+        self::assertCount(1, $outcome->notes);
+        self::assertStringContainsString('app/Logging/Add.php:3', $outcome->notes[0]);
+    }
+
     public function testRouteWithAnEmptyParameter(): void
     {
         $convert = \Gradus\Upgrade\Rule\EmptyRouteParameterRule::convert(...);

@@ -35,6 +35,7 @@ use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
 use Gradus\Upgrade\Rule\LoopLineBreaksRule;
+use Gradus\Upgrade\Rule\MonologRecordRule;
 use Gradus\Upgrade\Rule\OrderedUuidsRule;
 use Gradus\Upgrade\Rule\PaginationViewNamesRule;
 use Gradus\Upgrade\Rule\PostgresSearchPathRule;
@@ -1197,7 +1198,7 @@ final class UpgradeRunner
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule()];
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule()];
     }
 
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */

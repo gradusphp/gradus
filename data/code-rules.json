@@ -80,6 +80,11 @@
         "change": "route('name', '') → rtrim(str_replace('_none_', '', route('name', '_none_')), '/'), in PHP and in Blade's PHP.",
         "same": "It gives the address up to the parameter, as before: Laravel 12 takes an empty parameter for a missing one, and the page fails."
     },
+    "monolog3-record": {
+        "when": "Laravel 10 (Monolog 3)",
+        "change": "In the app's own log formatters, handlers and processors: array $record → \\Monolog\\LogRecord $record, and the return type where the library asks for it.",
+        "same": "PHP demands it for the class to load; the record is read like the array was. Code that treats it as an array in ways the object does not allow is listed."
+    },
     "laravel10-loop-line-breaks": {
         "when": "Laravel 10",
         "change": "A line break next to \"as\" in @foreach and @forelse becomes a space.",

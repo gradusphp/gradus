@@ -240,6 +240,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Livewire 3 | `emit()`, `dispatchBrowserEvent()`, `$emit()` and `Livewire.emit()` → `dispatch()`; `Livewire.on()` listeners take their arguments from one list; `livewire:load` → `livewire:initialized` |
 | Jetstream 3 | The `<x-jet-…>` components the app uses, copied into `resources/views/components` as they were |
 | Laravel 12 | `route('name', '')`, now an error, gives the same address as before |
+| Laravel 10 | Monolog 3: the app's own log formatters, handlers and processors take a `LogRecord` instead of an array |
 | Laravel 10 | A line break next to `as` in `@foreach` ("Malformed @foreach statement") becomes a space |
 | Any step | Constants in `config/` that a package no longer has → the value they had; overrides of methods a library made public become public |
 | Any step | A PHP file that a rule would leave unreadable goes back as it was, and is listed for review |
