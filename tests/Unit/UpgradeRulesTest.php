@@ -752,6 +752,24 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'idempotent');
     }
 
+    public function testCashiersRenamedColumnsGetTheMigrationItsGuideGives(): void
+    {
+        $this->file('database/migrations/2020_01_01_000000_x.php', '<?php');
+        $this->file('app/Billing.php', "<?php\n\$item->stripe_plan;\n");
+        $rule = new \Gradus\Upgrade\Rule\CashierColumnsRule();
+        $step = self::laravelStep(8, 12, ['laravel/cashier' => 'v12.6.0'], ['laravel/cashier' => 'v16.0.0']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['database/migrations/2024_01_01_000000_cashier_columns_after_upgrade.php'], $outcome->changedFiles);
+        self::assertStringContainsString("renameColumn('stripe_plan', 'stripe_price')", $this->read($outcome->changedFiles[0]));
+        self::assertStringContainsString('app/Billing.php names stripe_plan', implode("\n", $outcome->notes));
+        exec('php -l ' . escapeshellarg("{$this->dir}/{$outcome->changedFiles[0]}"), $lint, $code);
+        self::assertSame(0, $code);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

@@ -45,6 +45,7 @@ use Gradus\Upgrade\Rule\PublicPathBindingRule;
 use Gradus\Upgrade\Rule\UlidAndRedirectHomeRule;
 use Gradus\Upgrade\Rule\UnsignedFloatColumnsRule;
 use Gradus\Upgrade\Rule\CarbonDiffInRule;
+use Gradus\Upgrade\Rule\CashierColumnsRule;
 use Gradus\Upgrade\Rule\CarbonFormatLocalizedRule;
 use Gradus\Upgrade\Rule\CarbonNumericStringsRule;
 use Gradus\Upgrade\Rule\CodeRule;
@@ -484,7 +485,10 @@ final class UpgradeRunner
         }
         $result = $migrations->run();
         if (!$result->ok()) {
-            return trim($result->tail(20));
+            // The database's own words first: the trace that follows them says where, not what.
+            $why = preg_match('/SQLSTATE\[[^\n]*/', $result->output . "\n" . $result->errorOutput, $sql) ? mb_strimwidth($sql[0], 0, 400, '…') . "\n" : '';
+
+            return trim($why . $result->tail(20));
         }
         $this->io->writeln('Migrations new in this step, run on the copy\'s database: ' . implode(', ', $new) . '.');
         foreach ($new as $name) {
@@ -1233,7 +1237,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];

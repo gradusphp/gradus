@@ -85,6 +85,11 @@
         "change": "->formatLocalized('%A %d %B') becomes ->translatedFormat('l d F') in an app that calls setlocale(), and ->format('l d F') in one that never does. %c, %x and %X are listed.",
         "same": "formatLocalized() is gone in Carbon 3. It wrote in the language given to setlocale(), or in English without one; translatedFormat() follows the app's language."
     },
+    "cashier-columns": {
+        "when": "Cashier 13, 15",
+        "change": "A migration of the app renames the columns as their upgrade guides say (stripe_plan → stripe_price, subscriptions.name → type) and adds subscription_items.stripe_product, each only where the old column is still there. Code that names stripe_plan is listed.",
+        "same": "Cashier's new code and its later migrations use the new names; a database made by the new migrations is left as it is."
+    },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
         "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",
