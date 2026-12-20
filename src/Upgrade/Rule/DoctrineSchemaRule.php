@@ -207,7 +207,7 @@ final class DoctrineSchemaRule implements CodeRule
 
             return match (true) {
                 $method === ($db ? 'connection' : 'getconnection') && $argument === null => ['connection', "{$this->schema}::", ''],
-                $db && $method === 'connection' && $argument instanceof Node\Arg && $argument->value instanceof String_ => ['connection', "{$this->schema}::connection(" . SourceEdits::text($this->code, $argument->value) . ')->', ''],
+                $db && $method === 'connection' && $argument instanceof Node\Arg && ($argument->value instanceof String_ || ($argument->value instanceof Expr\PropertyFetch && $argument->value->var instanceof Expr\Variable)) => ['connection', "{$this->schema}::connection(" . SourceEdits::text($this->code, $argument->value) . ')->', ''],
                 default => null,
             };
         }

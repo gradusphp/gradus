@@ -597,6 +597,9 @@ final class UpgradeRulesTest extends TestCase
         yield 'a closure with a parameter of the same name (LibreNMS)' => [
             "\$table = Schema::getConnection()->getDoctrineSchemaManager()->listTableDetails('groups');\nif (! \$table->hasIndex('a')) {\n    Schema::table('groups', function (Blueprint \$table) {\n        \$table->unique('name');\n    });\n}",
             "if (! Schema::hasIndex('groups', 'a')) {\n    Schema::table('groups', function (Blueprint \$table) {\n        \$table->unique('name');\n    });\n}"];
+        yield 'a connection named by a property (LinkAce)' => [
+            "\$t = DB::connection(\$this->connection)\n    ->getDoctrineSchemaManager()\n    ->listTableNames();",
+            "\$t = \\Illuminate\\Support\\Facades\\Schema::connection(\$this->connection)->getTableListing(\\Illuminate\\Support\\Facades\\Schema::connection(\$this->connection)->getCurrentSchemaName(), false);"];
         yield 'names of the indexes' => [
             "\$i = Schema::getConnection()->getDoctrineSchemaManager()->listTableIndexes('users');\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);",
             "\$i = array_flip(Schema::getIndexListing('users'));\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);"];
