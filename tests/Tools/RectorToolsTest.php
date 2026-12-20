@@ -64,6 +64,14 @@ final class RectorToolsTest extends TestCase
         self::assertSame(['app/PostResource.php'], $filament->run("{$this->dir}/app", 4));
         self::assertStringContainsString('Filament\Schemas\Schema', (string) file_get_contents("{$this->dir}/app/app/PostResource.php"));
         self::assertSame([], $filament->run("{$this->dir}/app", 5), 'nothing left to change, and the rules load');
+
+        mkdir("{$this->dir}/app/resources/views", 0777, true);
+        file_put_contents("{$this->dir}/app/resources/views/page.blade.php", "<x-filament::page><x-heroicon-o-x /></x-filament::page>");
+        file_put_contents("{$this->dir}/app/app/PostResource.php", "<?php\nnamespace App;\nclass PostResource extends \\Filament\\Resources\\Resource { protected static ?string \$navigationIcon = 'heroicon-o-collection'; protected static ?string \$other = 'heroicon-o-collection-extra'; }\n");
+        $filament->run("{$this->dir}/app", 3);
+        self::assertStringContainsString("'heroicon-o-rectangle-stack'", (string) file_get_contents("{$this->dir}/app/app/PostResource.php"));
+        self::assertStringContainsString("'heroicon-o-collection-extra'", (string) file_get_contents("{$this->dir}/app/app/PostResource.php"));
+        self::assertSame('<x-filament-panels::page><x-heroicon-o-x-mark /></x-filament-panels::page>', file_get_contents("{$this->dir}/app/resources/views/page.blade.php"));
     }
 
     public function testTheLockInstallsOnGradussLowestPhp(): void

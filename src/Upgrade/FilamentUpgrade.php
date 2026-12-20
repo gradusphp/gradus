@@ -79,6 +79,41 @@ final class FilamentUpgrade
         if (!$result->ok() && $changed === []) {
             throw new UpgradeFailed("Filament's rules for {$major} did not run:\n" . $result->tail(6));
         }
+        if ($major === 3) {
+            $changed = array_values(array_unique([...$changed, ...self::namesOfFilamentThree($projectPath, dirname($rules) . '/heroicon-changes.php')]));
+        }
+
+        return $changed;
+    }
+
+    /**
+     * What Filament's script for 3 does outside its Rector rules (Rector no longer applies its string renames): the
+     * Heroicons 1 names, from the table it ships, and the Blade components it renamed.
+     *
+     * @return list<string> the files changed
+     */
+    private static function namesOfFilamentThree(string $projectPath, string $table): array
+    {
+        $icons = is_file($table) ? (static fn () => require $table)() : [];
+        $names = (is_array($icons) ? $icons : []) + ['x-filament::page' => 'x-filament-panels::page', 'x-filament::widget' => 'x-filament-widgets::widget'];
+        $pattern = '/(?:(?<![\w-])|(?<=<x-))(' . implode('|', array_map(static fn (string $n) => preg_quote($n, '/'), array_keys($names))) . ')(?![\w-])/';
+        $changed = [];
+        foreach (AppFolders::with($projectPath, ['app', 'src', 'resources/views', 'config']) as $folder) {
+            foreach (is_dir("{$projectPath}/{$folder}") ? AppFolders::files("{$projectPath}/{$folder}") : [] as $file) {
+                if (!$file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $code = (string) file_get_contents($file->getPathname());
+                if (!str_contains($code, 'heroicon-') && !str_contains($code, 'x-filament::')) {
+                    continue;
+                }
+                $new = (string) preg_replace_callback($pattern, static fn (array $m) => $names[$m[1]], $code);
+                if ($new !== $code) {
+                    file_put_contents($file->getPathname(), $new);
+                    $changed[] = substr($file->getPathname(), strlen($projectPath) + 1);
+                }
+            }
+        }
 
         return $changed;
     }
