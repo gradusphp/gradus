@@ -245,6 +245,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Any step | Constants in `config/` that a package no longer has → the value they had; overrides of methods a library made public become public |
 | Any step | A PHP file that a rule would leave unreadable goes back as it was, and is listed for review |
 | spatie/laravel-permission 5, 6, 7 | Its cached permissions, kept in the old version's shape, are emptied on the copy; the report says to run `permission:cache-reset` on the servers |
+| Laravel 12 (Carbon 3) | `formatLocalized('%d %B')` → `translatedFormat('d F')` (`format()` where the app never calls `setlocale()`) |
 | Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | Middleware that calls `header()` or `cookie()` on the response (hand-written CORS) works on Passport's answers too, tokens included |

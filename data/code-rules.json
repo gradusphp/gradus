@@ -80,6 +80,11 @@
         "change": "route('name', '') → rtrim(str_replace('_none_', '', route('name', '_none_')), '/'), in PHP and in Blade's PHP.",
         "same": "It gives the address up to the parameter, as before: Laravel 12 takes an empty parameter for a missing one, and the page fails."
     },
+    "carbon3-format-localized": {
+        "when": "Laravel 12 (Carbon 3)",
+        "change": "->formatLocalized('%A %d %B') becomes ->translatedFormat('l d F') in an app that calls setlocale(), and ->format('l d F') in one that never does. %c, %x and %X are listed.",
+        "same": "formatLocalized() is gone in Carbon 3. It wrote in the language given to setlocale(), or in English without one; translatedFormat() follows the app's language."
+    },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
         "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",

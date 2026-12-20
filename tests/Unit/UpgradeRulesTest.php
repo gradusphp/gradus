@@ -721,6 +721,21 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('accepts the types', implode("\n", $outcome->notes));
     }
 
+    public function testDatesInWordsKeepTheirFormatWithoutFormatLocalized(): void
+    {
+        $this->file('app/a.php', "<?php\n\$d->formatLocalized('%A %e de %B %Y');\n\$d?->formatLocalized(\"%d/%m %H:%M\");\n\$d->formatLocalized('%c');\n\$d->formatLocalized(\$f);\n");
+        $rule = new \Gradus\Upgrade\Rule\CarbonFormatLocalizedRule();
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(10, 12));
+        self::assertSame("<?php\n\$d->format('l j \\d\\e F Y');\n\$d?->format('d/m H:i');\n\$d->formatLocalized('%c');\n\$d->formatLocalized(\$f);\n", $this->read('app/a.php'));
+        self::assertCount(1, $outcome->notes);
+
+        $this->file('resources/views/b.blade.php', "{{ \$d->formatLocalized('%d %B') }}");
+        $this->file('app/Locale.php', "<?php\nsetlocale(LC_TIME, 'it_IT');\n");
+        $rule->apply($this->dir, self::laravelStep(10, 12));
+        self::assertSame("{{ \$d->translatedFormat('d F') }}", $this->read('resources/views/b.blade.php'));
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
