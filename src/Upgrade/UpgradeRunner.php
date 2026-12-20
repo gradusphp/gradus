@@ -1237,6 +1237,28 @@ final class UpgradeRunner
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];
     }
 
+    /**
+     * The locked packages that require these, directly or through others, without the framework.
+     *
+     * @param list<string> $packages
+     * @return list<string>
+     */
+    private static function requirersOf(string $path, array $packages): array
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $found = $packages;
+        do {
+            $count = count($found);
+            foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+                if ($package['name'] !== 'laravel/framework' && !in_array($package['name'], $found, true) && array_intersect(array_keys($package['require'] ?? []), $found) !== []) {
+                    $found[] = (string) $package['name'];
+                }
+            }
+        } while (count($found) > $count);
+
+        return array_values(array_diff($found, $packages));
+    }
+
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
     private function phpBetween(string $from, string $to): ?string
     {
@@ -1305,6 +1327,7 @@ final class UpgradeRunner
             }
         }
         $moved = [];
+        $withRequirers = false;
         for ($attempt = 0; ; $attempt++) {
             $failing = self::platformFailures($composer->checkPlatformReqs($newBin));
             if ($failing === []) {
@@ -1313,6 +1336,12 @@ final class UpgradeRunner
             if ($attempt === 0) {
                 // First try newer releases of just the blocking packages, within the current constraints.
                 $only = array_values(array_filter($failing, static fn (string $p) => str_contains($p, '/')));
+            } elseif (!$withRequirers && ($requirers = array_values(array_diff(self::requirersOf($path, $failing), $only))) !== []) {
+                // Then with what holds them back, still within the constraints: a newer patch of a package the app does not
+                // require itself accepts the next major (php-svg-lib 1.0.1: php-css-parser 9, the first for PHP 8.5).
+                $withRequirers = true;
+                $only = [...$only, ...$requirers];
+                $attempt = 0;
             } elseif ($attempt === 1 || ($attempt < 6 && array_diff($failing, $moved) !== [] && $this->bumpsUnblocking($inspector->inspect($path), array_values(array_diff($failing, $moved)), $laravel, $step->to) !== [])) {
                 // Composer names the next package only once the one before is out of the way.
                 $bumps = $this->bumpsUnblocking($inspector->inspect($path), array_values(array_diff($failing, $moved)), $laravel, $step->to);
