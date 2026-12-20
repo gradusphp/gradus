@@ -942,6 +942,29 @@ final class UpgradeRunner
                 }
             }
             $bumps = $this->securityBumps($project, $output, $next, $php, $require + $requireDev);
+            // A bump across a known choice (intervention/image 2 → 4) goes through it: what it brings along comes too.
+            foreach ($bumps as $name => $constraint) {
+                $byFailure = $this->decisions->known($output, $require + $requireDev + [$name => $constraint], self::locked($path));
+                $known = $this->decisions->forBump($name, $lockedBefore[$name] ?? (string) PHP_INT_MAX, $constraint);
+                if ($known === null) {
+                    continue;
+                }
+                [$known, $dependents] = $byFailure !== null && $byFailure[0]->id === $known->id ? $byFailure : [$known, []];
+                if (!in_array($known->id, $decidedHere, true)) {
+                    $decidedHere[] = $known->id;
+                    foreach ($this->decide($known)->actions as $action) {
+                        $this->runAction($action, $project, $next, $bin, $require, $requireDev, $dependents);
+                    }
+                }
+                $actions = $known->option($this->answers[$known->id] ?? '')?->actions ?? [];
+                if (array_filter($actions, static fn (array $a) => $a[0] === 'require' && ($a[1] ?? '') === $name) === []) {
+                    unset($bumps[$name]); // the owner chose to stay
+                    if ($bumps === []) {
+                        $result = $composer->update($bin, $allowInsecure);
+                        continue 2;
+                    }
+                }
+            }
             if ($bumps === []) {
                 // Nothing Gradus can choose alone: a choice for the owner, or the failure as it is.
                 // The PHP the lock is resolved for (the lowest the servers may still run), not the binary running Composer.

@@ -40,17 +40,20 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
         $changed = [];
         $notes = [];
 
-        $proxies = "{$projectPath}/app/Http/Middleware/TrustProxies.php";
-        if (is_file($proxies)) {
-            $code = (string) file_get_contents($proxies);
+        // Wherever the app keeps its code (OpenDominion: src/Http/Middleware).
+        foreach (PhpFiles::in($projectPath, ['app']) as $relative => $absolute) {
+            $code = (string) file_get_contents($absolute);
+            if (!str_contains($code, 'Fideloper\\Proxy') && !($relative === 'app/Http/Middleware/TrustProxies.php' && str_contains($code, 'HEADER_X_FORWARDED_ALL'))) {
+                continue;
+            }
             $new = str_replace('use Fideloper\Proxy\TrustProxies as Middleware;', 'use Illuminate\Http\Middleware\TrustProxies as Middleware;', $code);
             $new = preg_replace('/(protected\s+\$headers\s*=\s*)Request::HEADER_X_FORWARDED_ALL\s*;/', '$1' . self::ALL_FORWARDED . ';', $new) ?? $new;
             if ($new !== $code) {
-                file_put_contents($proxies, $new);
-                $changed[] = 'app/Http/Middleware/TrustProxies.php';
+                file_put_contents($absolute, $new);
+                $changed[] = $relative;
             }
-            if (str_contains($new, 'Fideloper\\')) {
-                $notes[] = 'app/Http/Middleware/TrustProxies.php still refers to Fideloper\\Proxy: point it to Illuminate\\Http\\Middleware\\TrustProxies by hand.';
+            if (str_contains($new, 'Fideloper\\Proxy')) {
+                $notes[] = "{$relative} still refers to Fideloper\\Proxy: point it to Illuminate\\Http\\Middleware\\TrustProxies by hand.";
             }
         }
 
@@ -69,14 +72,16 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
             }
         }
 
-        $kernel = "{$projectPath}/app/Http/Kernel.php";
-        if (is_file($kernel)) {
-            $code = (string) file_get_contents($kernel);
+        foreach (PhpFiles::in($projectPath, ['app']) as $relative => $absolute) {
+            if (basename($relative) !== 'Kernel.php') {
+                continue;
+            }
+            $code = (string) file_get_contents($absolute);
             // Named in full or imported: the short name is the same.
             $new = str_replace('Fruitcake\Cors\HandleCors', 'Illuminate\Http\Middleware\HandleCors', $code);
             if ($new !== $code) {
-                file_put_contents($kernel, $new);
-                $changed[] = 'app/Http/Kernel.php';
+                file_put_contents($absolute, $new);
+                $changed[] = $relative;
             }
         }
 

@@ -144,6 +144,11 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringNotContainsString('HEADER_X_FORWARDED_ALL', $proxies);
         self::assertStringContainsString('\\Illuminate\\Http\\Middleware\\HandleCors::class', $this->read('app/Http/Kernel.php'));
         self::assertSame([], $outcome->notes);
+
+        // An app that keeps its code in src/ (OpenDominion).
+        $this->file('composer.json', '{"autoload": {"psr-4": {"Acme\\\\": "src"}}}');
+        $this->file('src/Http/Middleware/TrustProxies.php', "<?php\nnamespace Acme\\Http\\Middleware;\n\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\n\nclass TrustProxies extends Middleware {}\n");
+        self::assertSame(['src/Http/Middleware/TrustProxies.php'], $rule->apply($this->dir, self::laravelStep(8, 10))->changedFiles);
     }
 
     public function testTheCorsMiddlewareIsAlsoFoundWhenImported(): void
