@@ -221,7 +221,6 @@ final class AgentFoundRulesTest extends TestCase
         $rule = new \Gradus\Upgrade\Rule\PackageNamespaceRule();
         $step = self::step(8, 12, ['barryvdh/laravel-dompdf' => 'v0.9.0'], ['barryvdh/laravel-dompdf' => 'v3.1.2']);
 
-        self::assertFalse($rule->appliesTo(self::step(8, 12, ['barryvdh/laravel-dompdf' => 'v2.0.0'], ['barryvdh/laravel-dompdf' => 'v3.1.2'])));
         self::assertEqualsCanonicalizing(['app/Tools/PdfGenerator.php', 'app/Tools/Other.php', 'config/app.php'], $rule->apply($this->dir, $step)->changedFiles);
         self::assertStringContainsString('use Barryvdh\DomPDF\Facade\Pdf as DomPDF;', $this->read('app/Tools/PdfGenerator.php'));
         self::assertStringContainsString("use Barryvdh\\DomPDF\\Facade\\Pdf as Facade;\n\nclass Other { function f(\$h) { return Facade::loadHTML(\$h); } }", $this->read('app/Tools/Other.php'));

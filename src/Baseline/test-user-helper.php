@@ -280,6 +280,14 @@ unset($row[$pk]);
 $changed = [];
 $set = static function (string $column, $value) use (&$row, &$changed, $has): void {
     if ($has($column) || array_key_exists($column, $row)) {
+        // A name kept as JSON ({"first": …, "last": …}) keeps its shape: plain text would not fit the column.
+        $parts = is_string($value) && is_string($row[$column] ?? null) && preg_match('/^\s*[\[{]/', $row[$column]) ? json_decode($row[$column], true) : null;
+        if (is_array($parts)) {
+            array_walk_recursive($parts, static function (&$part) use ($value): void {
+                $part = is_string($part) ? $value : $part;
+            });
+            $value = json_encode($parts);
+        }
         $row[$column] = $value;
         $changed[$column] = true;
     }

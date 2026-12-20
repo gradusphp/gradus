@@ -36,8 +36,8 @@
         "same": "Users keep reading their language, not the new English text."
     },
     "package-namespaces": {
-        "when": "When a package's new major moves its namespace or a class (laravel-debugbar 4, laravel-dompdf 2)",
-        "change": "References to the old namespace or class follow, in code and in strings (data/rector.json); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
+        "when": "When a package's new major moves its namespace or a class (laravel-debugbar 4, laravel-dompdf 2, turbo-laravel 2)",
+        "change": "References to the old namespace or class follow, in code and in strings (data/rector.json, or read from the package itself when the same folder has a new namespace: then only the names the new release has); an import keeps the short name the code uses (use Barryvdh\\DomPDF\\Facade\\Pdf as DomPDF).",
         "same": "The same classes, under their new names."
     },
     "laravel11-doctrine-schema": {

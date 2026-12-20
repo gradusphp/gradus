@@ -661,6 +661,31 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringNotContainsString('ignoreMigrations', $this->read('app/Providers/AuthServiceProvider.php'));
     }
 
+    public function testANamespaceThePackageMovedItselfIsFollowed(): void
+    {
+        $this->file('composer.json', (string) json_encode(['require' => ['tonysm/turbo-laravel' => '^1.0', 'acme/same' => '^1.0']]));
+        $this->file('vendor/tonysm/turbo-laravel/composer.json', (string) json_encode(['autoload' => ['psr-4' => ['Tonysm\\TurboLaravel\\' => 'src/']]]));
+        $this->file('vendor/acme/same/composer.json', (string) json_encode(['autoload' => ['psr-4' => ['Acme\\Same\\' => 'src/']]]));
+        PackageNamespaceRule::setAside($this->dir);
+
+        $psr4 = ['HotwiredLaravel\\TurboLaravel\\' => 'src'];
+        $this->file('vendor/tonysm/turbo-laravel/composer.json', (string) json_encode(['autoload' => ['psr-4' => $psr4]]));
+        $this->file('vendor/tonysm/turbo-laravel/src/Models/Broadcasts.php', '<?php');
+        $this->file('vendor/tonysm/turbo-laravel/src/Events/Sent.php', '<?php');
+        $this->file('vendor/tonysm/turbo-laravel/src/helpers.php', "<?php\nnamespace HotwiredLaravel\\TurboLaravel;\nfunction dom_id(\$m) {}\n");
+        $this->file('composer.lock', (string) json_encode(['packages' => [['name' => 'tonysm/turbo-laravel', 'autoload' => ['psr-4' => $psr4]], ['name' => 'acme/same', 'autoload' => ['psr-4' => ['Acme\\Same\\' => 'src/']]]]]));
+        $this->file('app/Post.php', "<?php\nuse Tonysm\\TurboLaravel\\Models\\Broadcasts;\nuse function Tonysm\\TurboLaravel\\dom_id;\nuse Tonysm\\TurboLaravel\\Gone;\nuse Tonysm\\Other\\X;\nuse Acme\\Same\\Y;\n");
+        $this->file('resources/js/app.js', "Echo.listen('.Tonysm\\\\TurboLaravel\\\\Events\\\\Sent', f);\n");
+        $this->file('resources/views/a.blade.php', '<a id="\\Tonysm\\TurboLaravel\\dom_id($c)">');
+
+        $outcome = (new PackageNamespaceRule())->apply($this->dir, self::laravelStep(9, 12));
+
+        self::assertSame("<?php\nuse HotwiredLaravel\\TurboLaravel\\Models\\Broadcasts;\nuse function HotwiredLaravel\\TurboLaravel\\dom_id;\nuse Tonysm\\TurboLaravel\\Gone;\nuse Tonysm\\Other\\X;\nuse Acme\\Same\\Y;\n", $this->read('app/Post.php'));
+        self::assertSame("Echo.listen('.HotwiredLaravel\\\\TurboLaravel\\\\Events\\\\Sent', f);\n", $this->read('resources/js/app.js'));
+        self::assertSame('<a id="\\HotwiredLaravel\\TurboLaravel\\dom_id($c)">', $this->read('resources/views/a.blade.php'));
+        self::assertStringContainsString('app/Post.php (Gone)', $outcome->notes[0]);
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
@@ -1093,7 +1118,6 @@ final class UpgradeRulesTest extends TestCase
         $rule = new PackageNamespaceRule();
         $step = self::laravelStep(12, 13, ['barryvdh/laravel-debugbar' => '3.16.0'], ['barryvdh/laravel-debugbar' => '4.4.5']);
         self::assertTrue($rule->appliesTo($step));
-        self::assertFalse($rule->appliesTo(self::laravelStep(12, 13, ['barryvdh/laravel-debugbar' => '4.0.0'], ['barryvdh/laravel-debugbar' => '4.4.5'])));
 
         $rule->apply($this->dir, $step);
 

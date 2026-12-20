@@ -72,6 +72,10 @@ final class FormLogin
 
         $formNode = self::loginForm($page);
         if ($formNode === null) {
+            $location = (string) $browser->getInternalResponse()->getHeader('Location');
+            if (str_starts_with($location, 'https://') && self::onCopy($location, $baseUrl) !== null) {
+                throw new LoginFailed("The app sends {$loginUrl} to https, and the copy is served over http: none of its pages can be read. Turn that off for the copy (a setting in its .env, or a middleware such as ForceHttps that should only act in production), then record the baseline.");
+            }
             throw new LoginFailed("No form with a password field found at {$loginUrl}. Pass the page that shows the login form with --login-url.");
         }
 

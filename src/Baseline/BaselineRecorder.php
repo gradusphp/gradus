@@ -49,6 +49,10 @@ final class BaselineRecorder
     /** @var callable(int): void */
     private $sleep;
 
+    /** Seconds a whole recording may spend waiting for rate limits: an API that allows 2 requests a minute took hours. */
+    private const MAX_WAIT = 300;
+    private int $waited = 0;
+
     /**
      * Starts the app's server again, when the caller runs it: PHP's built-in server is one process, so a page that
      * hangs or kills it would fail every page after it.
@@ -148,7 +152,12 @@ final class BaselineRecorder
                     break;
                 }
                 $wait = (int) ($responseHeaders['retry-after'][0] ?? 0);
-                ($this->sleep)(max(1, min($wait > 0 ? $wait : 10, 70)));
+                $wait = max(1, $wait > 0 ? $wait : 10);
+                if ($wait > 70 || $this->waited + $wait > self::MAX_WAIT) {
+                    break; // recorded as it is: the comparison leaves it out
+                }
+                $this->waited += $wait;
+                ($this->sleep)($wait);
             }
         } catch (\Throwable $e) {
             return [new Snapshot($path, 0, null, null, '', $e->getMessage()), ''];

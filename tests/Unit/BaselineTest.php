@@ -443,6 +443,22 @@ final class BaselineTest extends TestCase
         self::assertSame([7], $slept);
     }
 
+    public function testAVeryStrictRateLimitDoesNotHoldTheRecordingForHours(): void
+    {
+        $slept = 0;
+        $http = new MockHttpClient(static fn () => new MockResponse('Too Many Requests', ['http_code' => 429, 'response_headers' => ['Retry-After' => '60']]));
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), [], [], [], static function (int $s) use (&$slept): void {
+            $slept += $s;
+        });
+
+        foreach (range(1, 40) as $i) {
+            [$snapshot] = $recorder->capture('http://app.test', "/api/contacts/{$i}");
+        }
+
+        self::assertSame(429, $snapshot->status);
+        self::assertSame(300, $slept);
+    }
+
     public function testDebugbarDataIsNotPartOfThePage(): void
     {
         $page = "<script>\nphpdebugbar.addDataSet({\"__meta\":{\"id\":\"X1\",\"utime\":1795364905.2}}, \"X1\");\n</script>";

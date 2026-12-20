@@ -153,6 +153,14 @@ final class BaselineComparer
     {
         $path = $before->path;
 
+        if (($before->status === 429 || $after->status === 429) && $before->status < 500 && $after->status < 500 && !$before->failed() && !$after->failed()) {
+            if ($before->status !== $after->status) {
+                yield new Difference(Difference::INFO, 'rate_limited', $path, 'Not compared: the app limits how often it may be asked (HTTP 429).');
+            }
+
+            return;
+        }
+
         if ($after->failed()) {
             yield new Difference($before->failed() ? Difference::INFO : Difference::ERROR, 'request_failed', $path, "Request failed: {$after->error}");
 
