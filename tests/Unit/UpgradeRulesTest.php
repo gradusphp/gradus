@@ -149,6 +149,9 @@ final class UpgradeRulesTest extends TestCase
         $this->file('composer.json', '{"autoload": {"psr-4": {"Acme\\\\": "src"}}}');
         $this->file('src/Http/Middleware/TrustProxies.php', "<?php\nnamespace Acme\\Http\\Middleware;\n\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\n\nclass TrustProxies extends Middleware {}\n");
         self::assertSame(['src/Http/Middleware/TrustProxies.php'], $rule->apply($this->dir, self::laravelStep(8, 10))->changedFiles);
+        $this->file('app/Http/Middleware/TrustProxies.php', "<?php\nuse Fideloper\\Proxy\\TrustProxies as Middleware;\nclass TrustProxies extends Middleware {\n    public function __construct(\$config)\n    {\n        parent::__construct(\$config);\n\n        \$this->proxies = config('x');\n    }\n}\n");
+        $rule->apply($this->dir, self::laravelStep(8, 10));
+        self::assertStringContainsString("{\n        \$this->proxies = config('x');", $this->read('app/Http/Middleware/TrustProxies.php'), 'a constructor the framework\'s class does not have');
     }
 
     public function testTheCorsMiddlewareIsAlsoFoundWhenImported(): void

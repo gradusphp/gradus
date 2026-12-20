@@ -48,6 +48,10 @@ final class LaravelNineBuiltinMiddlewareRule implements CodeRule
             }
             $new = str_replace('use Fideloper\Proxy\TrustProxies as Middleware;', 'use Illuminate\Http\Middleware\TrustProxies as Middleware;', $code);
             $new = preg_replace('/(protected\s+\$headers\s*=\s*)Request::HEADER_X_FORWARDED_ALL\s*;/', '$1' . self::ALL_FORWARDED . ';', $new) ?? $new;
+            // The package's constructor only kept the config repository; the framework's class has none to call.
+            if ($new !== $code && preg_match('/\bextends\b/', $new) && !str_contains($new, '$this->config')) {
+                $new = preg_replace('/^[ \t]*parent::__construct\(\s*\$\w+\s*\);[ \t]*\R(?:[ \t]*\R)?/m', '', $new) ?? $new;
+            }
             if ($new !== $code) {
                 file_put_contents($absolute, $new);
                 $changed[] = $relative;
