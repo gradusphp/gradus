@@ -1662,6 +1662,9 @@ final class UpgradeRunner
         $bumps = [];
         foreach ($this->compatibility->check($direct, $laravel, $php) as $name => $verdict) {
             $latest = $verdict->latestCompatible;
+            if (is_dir("{$project->path}/packages/{$name}")) {
+                continue; // kept as a local fork: the copy in the app is the only release there is
+            }
             if ($latest !== null && (int) $latest > (int) ltrim((string) $verdict->dependency->installed, 'v')) {
                 $bumps[$name] = PackageCompatibility::caret($latest);
                 $this->toReview[] = "{$name} moved to " . (int) $latest . '.x for PHP ' . $php . ': read its upgrade notes and check what the app uses from it.';

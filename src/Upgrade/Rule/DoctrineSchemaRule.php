@@ -20,6 +20,7 @@ use PhpParser\Node\Stmt;
  * - listTableDetails('t')->hasIndex('i') / ->hasColumn('c') → Schema::hasIndex('t', 'i') / Schema::hasColumn('t', 'c');
  * - tablesExist('t') → Schema::hasTable('t');
  * - listTableIndexes('t'), when only its keys (the names) are read → array_flip(Schema::getIndexListing('t'));
+ * - array_map(fn ($key) => $key->getName(), listTableForeignKeys('t')) → array_column(Schema::getForeignKeys('t'), 'name');
  * - listTableNames() → Schema::getTableListing(Schema::getCurrentSchemaName(), false), on Laravel 12: with no
  *   arguments it would list the tables of every database the user can see.
  *
@@ -158,9 +159,29 @@ final class DoctrineSchemaRule implements CodeRule
             }
         } elseif ($kind === 'manager' && $method === 'listtablenames' && $node->args === [] && $this->laravel12) {
             $this->replace($node, "{$schema}getTableListing({$schema}getCurrentSchemaName(), false)", $node->var);
+        } elseif ($kind === 'manager' && $method === 'listtableforeignkeys' && $argument !== null && ($name = $this->table($argument)) !== null && ($map = self::namesOnly($node)) !== null) {
+            $this->replace($map, "array_column({$schema}getForeignKeys({$name}), 'name')", $node->var);
         } elseif ($kind === 'manager' && $method === 'listtableindexes' && $argument !== null && ($name = $this->table($argument)) !== null && $this->onlyKeysRead($node, $reads)) {
             $this->replace($node, "array_flip({$schema}getIndexListing({$name}))", $node->var);
         }
+    }
+
+    /** array_map(function ($key) { return $key->getName(); }, <list>), when that is what the list is for: the whole call. */
+    private static function namesOnly(Expr $list): ?Expr\FuncCall
+    {
+        $call = $list->getAttribute('parent')?->getAttribute('parent');
+        if (!$call instanceof Expr\FuncCall || !$call->name instanceof Name || strtolower($call->name->toString()) !== 'array_map' || count($call->args) !== 2 || $call->args[1]->value !== $list) {
+            return null;
+        }
+        $callback = $call->args[0]->value;
+        $returned = match (true) {
+            $callback instanceof Expr\ArrowFunction => $callback->expr,
+            $callback instanceof Expr\Closure && count($callback->stmts) === 1 && $callback->stmts[0] instanceof Stmt\Return_ => $callback->stmts[0]->expr,
+            default => null,
+        };
+
+        return $returned instanceof Expr\MethodCall && $returned->args === [] && $returned->name instanceof Identifier && strtolower($returned->name->toString()) === 'getname'
+            && $returned->var instanceof Expr\Variable && count($callback->params) === 1 && $callback->params[0]->var->name === $returned->var->name ? $call : null;
     }
 
     /** What an expression gives: the schema manager, its platform, a table's details. @return array{string, string, string}|null */
@@ -302,7 +323,8 @@ final class DoctrineSchemaRule implements CodeRule
             }
             yield $node;
             foreach ($node->getSubNodeNames() as $name) {
-                if ($name === 'stmts' && $node instanceof Node\FunctionLike) {
+                // Its parameters are its own too: function (Blueprint $table) does not read this function's $table.
+                if (($name === 'stmts' || $name === 'params') && $node instanceof Node\FunctionLike) {
                     continue;
                 }
                 $child = $node->{$name};

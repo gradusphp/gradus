@@ -591,6 +591,12 @@ final class UpgradeRulesTest extends TestCase
         yield 'the prefix is added by Laravel (Akaunting)' => [
             "\$connection = Schema::getConnection();\n\$d = \$connection->getDoctrineSchemaManager()->listTableDetails(\$connection->getTablePrefix() . 'items');\n\$a = \$d->hasIndex(\$name) || \$d->hasColumn('sku');",
             "\$connection = Schema::getConnection();\n\$a = Schema::hasIndex('items', strtolower(\$name)) || Schema::hasColumn('items', 'sku');"];
+        yield 'names of the foreign keys (LibreNMS)' => [
+            "\$n = array_map(function (\$k) {\n    return \$k->getName();\n}, Schema::getConnection()->getDoctrineSchemaManager()->listTableForeignKeys('users'));",
+            "\$n = array_column(Schema::getForeignKeys('users'), 'name');"];
+        yield 'a closure with a parameter of the same name (LibreNMS)' => [
+            "\$table = Schema::getConnection()->getDoctrineSchemaManager()->listTableDetails('groups');\nif (! \$table->hasIndex('a')) {\n    Schema::table('groups', function (Blueprint \$table) {\n        \$table->unique('name');\n    });\n}",
+            "if (! Schema::hasIndex('groups', 'a')) {\n    Schema::table('groups', function (Blueprint \$table) {\n        \$table->unique('name');\n    });\n}"];
         yield 'names of the indexes' => [
             "\$i = Schema::getConnection()->getDoctrineSchemaManager()->listTableIndexes('users');\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);",
             "\$i = array_flip(Schema::getIndexListing('users'));\n\$a = array_key_exists('users_email_unique', \$i) || isset(\$i['primary']);"];
