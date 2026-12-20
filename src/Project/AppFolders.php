@@ -6,11 +6,11 @@ namespace Gradus\Project;
 
 /**
  * Where the app keeps its own code. Besides Laravel's folders, apps built from modules autoload others from
- * composer.json (packages/Webkul/Admin/src, Modules/, LibreNMS/): the same code, with the same changes to make.
+ * composer.json (packages/Webkul/Admin/src, Modules/, LibreNMS/, src/): the same code, with the same changes to make.
  */
 final class AppFolders
 {
-    private const STANDARD = ['app', 'bootstrap', 'config', 'database', 'resources', 'routes', 'src', 'storage', 'tests', 'public'];
+    private const STANDARD = ['app', 'bootstrap', 'config', 'database', 'resources', 'routes', 'storage', 'tests', 'public'];
 
     /** @return list<string> folders composer.json autoloads outside Laravel's own, relative to the app */
     public static function modules(string $path): array

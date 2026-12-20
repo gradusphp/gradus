@@ -99,6 +99,10 @@ try {
     $morphTypes = [$modelClass];
 }
 $passwordColumn = method_exists($model, 'getAuthPasswordName') ? $model->getAuthPasswordName() : 'password';
+// Users who only sign in through another service (Discord, Google, SSO) have no password: Gradus's does without one too.
+if (!$has($passwordColumn)) {
+    $passwordColumn = null;
+}
 
 $allTables = static function () use ($schema, $db): array {
     $names = [];
@@ -209,7 +213,7 @@ if ($action === 'borrow-look' || $action === 'borrow' || $action === 'give-back'
         $db->table($table)->where($pk, $found[$pk])->update((array) $input['original']);
         $out(['id' => $found[$pk]]);
     }
-    $values = [$passwordColumn => Illuminate\Support\Facades\Hash::make((string) ($input['password'] ?? ''))];
+    $values = $passwordColumn === null ? [] : [$passwordColumn => Illuminate\Support\Facades\Hash::make((string) ($input['password'] ?? ''))];
     if ($identity[0] !== null) {
         $values[$identity[0]] = $identity[1];
     }
@@ -311,7 +315,9 @@ foreach (array_keys($row) as $column) {
         $set($column, null);
     }
 }
-$row[$passwordColumn] = Illuminate\Support\Facades\Hash::make((string) $input['password']);
+if ($passwordColumn !== null) {
+    $row[$passwordColumn] = Illuminate\Support\Facades\Hash::make((string) $input['password']);
+}
 
 // Insert, adapting to the table's constraints: NOT NULL columns get the template's value (or ''), a primary key
 // without auto-increment gets the next free value, a unique column that still collides gets a suffix.
