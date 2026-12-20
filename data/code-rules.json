@@ -100,6 +100,11 @@
         "change": "App\\Providers\\Filament\\AdminPanelProvider is written and registered, reading the same settings from config/filament.php (path, domain, guard, login page, dark mode, resources, pages, widgets, middleware); canAccessFilament() becomes canAccessPanel(Panel $panel); a Livewire component outside the panel with a Filament table gets HasForms; a page that repeats a trait its Filament parent now uses drops the copy; a table column's enum($labels) becomes formatStateUsing(fn ($state) => $labels[$state] ?? $state).",
         "same": "Filament 3 builds the panel only from a provider; the settings and the method's body stay as they were."
     },
+    "laravel11-authentication-redirect": {
+        "when": "Laravel 11",
+        "change": "$exception->redirectTo() on an AuthenticationException the method receives, next to a $request, becomes $exception->redirectTo($request).",
+        "same": "Laravel 11's redirectTo() takes the request; handlers that copied Laravel 10's unauthenticated() call it without one, and every page behind a login fails for guests."
+    },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
         "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",

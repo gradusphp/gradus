@@ -251,6 +251,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Jetstream 2+ | `navigation-dropdown` → `navigation-menu`; the auth pages it now names, copied from its own stubs |
 | Cashier 13, 15 | The migration their guides give for the renamed columns (`stripe_plan` → `stripe_price`, `name` → `type`), only where the old columns are still there |
 | Laravel 12 (Carbon 3) | `formatLocalized('%d %B')` → `translatedFormat('d F')` (`format()` where the app never calls `setlocale()`) |
+| Laravel 11 | `AuthenticationException::redirectTo()` gets the request, in handlers that copied Laravel 10's `unauthenticated()` |
 | Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | Middleware that calls `header()` or `cookie()` on the response (hand-written CORS) works on Passport's answers too, tokens included |

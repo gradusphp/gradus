@@ -817,6 +817,16 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testTheAuthenticationRedirectGetsTheRequest(): void
+    {
+        $this->file('app/Exceptions/Handler.php', "<?php\nuse Illuminate\\Auth\\AuthenticationException;\nclass Handler {\n    protected function unauthenticated(\$request, AuthenticationException \$exception)\n    {\n        return redirect()->guest(\$exception->redirectTo() ?? route('login'));\n    }\n    function other(\$e) { return \$e->redirectTo(); }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\AuthenticationRedirectRule();
+
+        self::assertSame(['app/Exceptions/Handler.php'], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles);
+        self::assertStringContainsString('guest($exception->redirectTo($request) ??', $this->read('app/Exceptions/Handler.php'));
+        self::assertStringContainsString('return $e->redirectTo(); }', $this->read('app/Exceptions/Handler.php'));
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

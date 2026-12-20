@@ -48,6 +48,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **Jetstream 2 and later**: `navigation-dropdown` becomes `navigation-menu`, and the auth pages it now names come from its own stubs.
 - **Cashier 13 and 15**: a migration renames the columns as their guides say (`stripe_plan` → `stripe_price`, `name` → `type`), only where the old ones are still there.
 - **Carbon 3**: `formatLocalized('%d %B')` becomes `translatedFormat('d F')`, or `format()` where the app never calls `setlocale()`.
+- **Laravel 11**: `AuthenticationException::redirectTo()` gets the request, in exception handlers that copied Laravel 10's `unauthenticated()`.
 - **laravel-permission 5, 6, 7**: the permissions it keeps in the cache, in the old version's shape, are emptied on the copy, and the report says to run `permission:cache-reset` on the servers.
 - **Laravel 13**: `array_first()`/`array_last()` helpers → `Arr::first()`/`Arr::last()` (also for PHP 8.5); the Bootstrap 3 pagination views' new names, published copies kept; observers a model registers in its `boot()` are registered right after it (`whenBooted()`), because Laravel 13 refuses a model created while its class boots.
 - **Contracts**: methods Laravel 9, 11 and 13 added to its interfaces are added to the app's own implementations, with the installed signature: an empty `rehashPasswordIfRequired()` for its user providers (no rehash, as before), the password column for `getAuthPasswordName()`.
