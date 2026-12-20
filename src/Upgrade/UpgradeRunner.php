@@ -1042,6 +1042,9 @@ final class UpgradeRunner
                         ? 'GitHub refused the request: without a valid token it allows few requests per hour, and composer.json takes packages from a repository there. Check with `composer diagnose`, set a token with `composer config --global --auth github-oauth.github.com <token>` (or wait an hour), then run upgrade --resume.'
                         : 'Check the connection, then run upgrade --resume.'));
             }
+            if (preg_match('/requires PHP extension ext-([a-z0-9_]+) \S+ but it is missing from your system/', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $ext)) {
+                throw new UpgradeFailed("PHP {$php} on this machine lacks the {$ext[1]} extension the app requires (composer.json restored): nothing is wrong with the app.\nInstall it (gradus php:install --for={$this->path}), then run upgrade --resume.");
+            }
             if (preg_match('#from composer repo \((https?://(?!repo\.packagist\.org)[^)\s]+)\) has higher repository priority#', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $m)) {
                 throw new UpgradeFailed("composer.json takes its packages from {$m[1]} before Packagist, and that mirror lacks releases this step needs (composer.json restored): nothing is wrong with the app.\n"
                     . "Take that repository out of \"repositories\" (or use a mirror that is up to date), run composer update --lock, commit, then run upgrade --resume.");
@@ -1293,6 +1296,7 @@ final class UpgradeRunner
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
         $this->extensionsFollowPhp($step->from, $step->to, $newBin);
+        $this->appPhpFollows($step->to, $newBin);
         $composer->setPlatformPhp($newBin, $this->platformVersion($step->from));
         $hash = $composer->updateLockHash($newBin);
         // roave/security-advisories conflicts with every PHP patch that has known vulnerabilities, the old PHP included:
@@ -1434,6 +1438,24 @@ final class UpgradeRunner
             $this->composer->require($bin, array_fill_keys($held, '*'), $dev);
             $this->io->writeln('  ' . implode(', ', $held) . ": any version (they come with PHP, and asked for PHP {$from}'s).");
         }
+    }
+
+    /**
+     * The app's own "php" that names one minor only ("8.3.*", "~8.3.0") refuses the PHP the owner asked for: it accepts
+     * that one too, keeping what it said.
+     */
+    private function appPhpFollows(string $to, string $bin): void
+    {
+        $constraint = (string) (json_decode((string) @file_get_contents("{$this->path}/composer.json"), true)['require']['php'] ?? '');
+        try {
+            if ($constraint === '' || \Composer\Semver\Semver::satisfies("{$to}.0", $constraint)) {
+                return;
+            }
+        } catch (\UnexpectedValueException) {
+            return;
+        }
+        $this->composer->require($bin, ['php' => "{$constraint} || ~{$to}.0"], false);
+        $this->io->writeln("  php {$constraint} || ~{$to}.0: the app's own constraint now accepts PHP {$to}.");
     }
 
     /**
