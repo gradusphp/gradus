@@ -790,6 +790,31 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testFilamentThreeGetsItsPanelProviderAndTheNewSignatures(): void
+    {
+        $this->file('config/filament.php', "<?php\nreturn ['path' => env('FILAMENT_PATH', 'admin'), 'dark_mode' => false];\n");
+        $this->file('config/app.php', "<?php\nreturn ['providers' => [\n        App\\Providers\\RouteServiceProvider::class,\n    ]];\n");
+        $this->file('app/Models/User.php', "<?php\nnamespace App\\Models;\nclass User implements \\Filament\\Models\\Contracts\\FilamentUser {\n    public function canAccessFilament(): bool\n    {\n        return true;\n    }\n}\n");
+        $this->file('app/Http/Livewire/Recent.php', "<?php\nnamespace App\\Http\\Livewire;\nuse Filament\\Tables\\Contracts\\HasTable;\nclass Recent extends \\Livewire\\Component implements HasTable\n{\n    use \\Filament\\Tables\\Concerns\\InteractsWithTable;\n}\n");
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Filament\\\\' => ['{$this->dir}/vendor/filament/src']];\n");
+        $this->file('vendor/filament/src/Resources/Pages/ViewRecord.php', "<?php\nnamespace Filament\\Resources\\Pages;\nclass ViewRecord { use \\Filament\\Forms\\Concerns\\InteractsWithForms; }\n");
+        $this->file('app/Filament/ViewTicket.php', "<?php\nnamespace App\\Filament;\nuse Filament\\Forms\\Concerns\\InteractsWithForms;\nclass ViewTicket extends \\Filament\\Resources\\Pages\\ViewRecord\n{\n    use InteractsWithForms;\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\FilamentPanelRule();
+        $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
+        self::assertTrue($rule->appliesTo($step));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertEqualsCanonicalizing(['app/Providers/Filament/AdminPanelProvider.php', 'config/app.php', 'app/Models/User.php', 'app/Http/Livewire/Recent.php', 'app/Filament/ViewTicket.php'], $outcome->changedFiles);
+        self::assertStringContainsString("App\\Providers\\RouteServiceProvider::class,\n        App\\Providers\\Filament\\AdminPanelProvider::class,", $this->read('config/app.php'));
+        self::assertStringContainsString('public function canAccessPanel(\\Filament\\Panel $panel): bool', $this->read('app/Models/User.php'));
+        self::assertStringContainsString('implements HasTable, \\Filament\\Forms\\Contracts\\HasForms', $this->read('app/Http/Livewire/Recent.php'));
+        self::assertStringNotContainsString('    use InteractsWithForms;', $this->read('app/Filament/ViewTicket.php'));
+        exec('php -l ' . escapeshellarg("{$this->dir}/app/Providers/Filament/AdminPanelProvider.php"), $lint, $code);
+        self::assertSame(0, $code);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

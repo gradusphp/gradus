@@ -33,6 +33,7 @@ use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
 use Gradus\Upgrade\Rule\JetstreamComponentsRule;
 use Gradus\Upgrade\Rule\JetstreamViewsRule;
+use Gradus\Upgrade\Rule\FilamentPanelRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
@@ -1193,7 +1194,7 @@ final class UpgradeRunner
             $this->io->writeln(sprintf("  <info>filament/upgrade</info> (Filament %d's own rules): %d file(s)", $major, count($files)));
             $this->commit("Filament {$major}: the changes of Filament's own upgrade script (filament/upgrade)\n\nFiles:\n- " . implode("\n- ", $files), $files);
             $this->toReview[] = match ($major) {
-                3 => 'Filament 3 moved the admin panel\'s configuration into a panel provider (php artisan filament:install --panels) and changed its themes: its rules change the code, not that setup. Read https://filamentphp.com/docs/3.x/panels/upgrade-guide.',
+                3 => 'Filament 3 changed its themes and plugins: a theme of your own, colors and render hooks need its guide, https://filamentphp.com/docs/3.x/panels/upgrade-guide.',
                 4 => 'Filament 4 changed some defaults, which its rules do not turn back: files uploaded to a disk that is not local are private, table filters wait for a button, Section, Grid and Fieldset take one column, unique() ignores the current record. Its guide gives a configureUsing() line for each: https://filamentphp.com/docs/4.x/upgrade-guide. A theme of your own needs Tailwind 4.',
                 default => 'Filament 5 comes with Livewire 4: read https://filamentphp.com/docs/5.x/upgrade-guide for the components you wrote yourself.',
             };
@@ -1240,7 +1241,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule()];
     }

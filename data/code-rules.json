@@ -95,6 +95,11 @@
         "change": "navigation-dropdown.blade.php becomes navigation-menu.blade.php, and @livewire('navigation-dropdown') follows (Jetstream 2's guide); the auth pages its service provider names and the app lacks are copied from its stubs, for the app's stack.",
         "same": "Jetstream 2 renders navigation-menu; the pages it names would be missing views."
     },
+    "filament3-panel": {
+        "when": "Filament 3",
+        "change": "App\\Providers\\Filament\\AdminPanelProvider is written and registered, reading the same settings from config/filament.php (path, domain, guard, login page, dark mode, resources, pages, widgets, middleware); canAccessFilament() becomes canAccessPanel(Panel $panel); a Livewire component outside the panel with a Filament table gets HasForms; a page that repeats a trait its Filament parent now uses drops the copy.",
+        "same": "Filament 3 builds the panel only from a provider; the settings and the method's body stay as they were."
+    },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
         "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",
