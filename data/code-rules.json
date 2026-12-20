@@ -189,5 +189,10 @@
         "when": "Any step a package leaves in",
         "change": "The service provider of a package that is no longer installed goes from config/app.php and bootstrap/providers.php.",
         "same": "Its class no longer exists, and Laravel loads that list before anything else: no page and no command would start. What the code used from the package is still reported."
+    },
+    "activitylog5-schema": {
+        "when": "spatie/laravel-activitylog 4 → 5",
+        "change": "A migration adds the activity_log.attribute_changes column and moves the changes already logged there; dontSubmitEmptyLogs(), submitEmptyLogs() and getExtraProperty() take their new names.",
+        "same": "Version 5 writes that column on every logged change and publishes no migration for existing tables: without it every logged save fails. Nothing logged is lost: batch_uuid, which version 5 ignores, stays."
     }
 }

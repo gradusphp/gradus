@@ -53,6 +53,7 @@ Gradus's own rules. Each one edits the exact spots found through the PHP syntax 
 | `array-first-last` | Laravel 13, or PHP 8.5 | array_first() and array_last() calls become Arr::first() and Arr::last(), in PHP and Blade. | The old helpers called Arr::first()/last(); PHP 8.5's native functions, and Laravel 13's polyfill, take no callback or default. |
 | `laravel13-pagination-views` | Laravel 13 | 'pagination::default' and 'pagination::simple-default' become bootstrap-3 and simple-bootstrap-3; published copies of the old views are copied under the new names. | The same views, under their new names: an app's customized pagination keeps showing. |
 | `removed-providers` | Any step a package leaves in | The service provider of a package that is no longer installed goes from config/app.php and bootstrap/providers.php. | Its class no longer exists, and Laravel loads that list before anything else: no page and no command would start. What the code used from the package is still reported. |
+| `activitylog5-schema` | spatie/laravel-activitylog 4 → 5 | A migration adds the activity_log.attribute_changes column and moves the changes already logged there; dontSubmitEmptyLogs(), submitEmptyLogs() and getExtraProperty() take their new names. | Version 5 writes that column on every logged change and publishes no migration for existing tables: without it every logged save fails. Nothing logged is lost: batch_uuid, which version 5 ignores, stays. |
 
 ## PHP deprecations (Rector)
 
@@ -114,6 +115,7 @@ Applied on the Laravel step named in the first column.
 | `intervention/image` | 3 | intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start |
 | `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
 | `spatie/laravel-permission` | 6 | laravel-permission 6 renamed the namespace of its middleware (same classes) |
+| `spatie/laravel-activitylog` | 5 | laravel-activitylog 5 moved its classes to sub-namespaces (upgrade guide: Namespace changes) |
 
 ## Packages replaced or removed
 
@@ -179,6 +181,23 @@ Upgrade guide: [https://laravel.com/docs/11.x/upgrade#doctrine-dbal-removal](htt
 **Checks**
 
 - getDoctrine(SchemaManager\|Connection\|Column\|Driver)\s*\(\|registerDoctrineType\s*\(\|Schema::getAll(Tables\|Views\|Types)\s*\(
+
+### laravel-activitylog 4 → 5
+
+Upgrade guide: [https://github.com/spatie/laravel-activitylog/blob/main/UPGRADING.md](https://github.com/spatie/laravel-activitylog/blob/main/UPGRADING.md)
+
+**Instructions**
+
+- The classes' new namespaces, dontSubmitEmptyLogs() → dontLogEmptyChanges() and the migration for the attribute_changes column are already done by rules: do not write another migration.
+- What changed on a model is in $activity-&gt;attribute_changes (attributes, old), no longer in properties: $activity-&gt;changes(), $activity-&gt;changes and reads of $activity-&gt;properties['attributes'] or ['old'] (views too) read it there.
+- tapActivity($activity, $event) on a model → beforeActivityLogged($activity, $event), same signature.
+- LogBatch is gone: give the activities of a group a custom property with the same value (activity()-&gt;withProperty('group', $id)) and search them by it.
+- CauserResolver::setCauser($user) → Activity::defaultCauser($user) (Spatie\Activitylog\Facades\Activity); withoutLogs() → withoutLogging().
+
+**Checks**
+
+- function\s+tapActivity\s*\(
+- Spatie\\Activitylog\\(?:Facades\\)?(?:LogBatch\|EventLogBag\|Contracts\\LoggablePipe\|Facades\\CauserResolver)\b
 
 ## Known decisions
 

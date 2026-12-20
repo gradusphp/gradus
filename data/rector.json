@@ -333,6 +333,7 @@
                 "Spatie\\Permission\\Middlewares": "Spatie\\Permission\\Middleware"
             },
             "why": "laravel-permission 6 renamed the namespace of its middleware (same classes)"
-        }
+        },
+        {"package": "spatie/laravel-activitylog", "major": 5, "auto": true, "rename_class": {"Spatie\\Activitylog\\Traits\\LogsActivity": "Spatie\\Activitylog\\Models\\Concerns\\LogsActivity", "Spatie\\Activitylog\\Traits\\CausesActivity": "Spatie\\Activitylog\\Models\\Concerns\\CausesActivity", "Spatie\\Activitylog\\Traits\\HasActivity": "Spatie\\Activitylog\\Models\\Concerns\\HasActivity", "Spatie\\Activitylog\\LogOptions": "Spatie\\Activitylog\\Support\\LogOptions", "Spatie\\Activitylog\\CauserResolver": "Spatie\\Activitylog\\Support\\CauserResolver", "Spatie\\Activitylog\\ActivityLogStatus": "Spatie\\Activitylog\\Support\\ActivityLogStatus", "Spatie\\Activitylog\\ActivityLogger": "Spatie\\Activitylog\\Support\\ActivityLogger", "Spatie\\Activitylog\\PendingActivityLog": "Spatie\\Activitylog\\Support\\PendingActivityLog", "Spatie\\Activitylog\\ActivityEvent": "Spatie\\Activitylog\\Enums\\ActivityEvent", "Spatie\\Activitylog\\CleanActivitylogCommand": "Spatie\\Activitylog\\Commands\\CleanActivitylogCommand"}, "why": "laravel-activitylog 5 moved its classes to sub-namespaces (upgrade guide: Namespace changes)"}
     ]
 }

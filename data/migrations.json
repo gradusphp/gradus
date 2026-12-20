@@ -102,5 +102,40 @@
                 }
             ]
         }
+    },
+    "spatie/laravel-activitylog": {
+        "5": {
+            "title": "laravel-activitylog 4 → 5",
+            "guide": "https://github.com/spatie/laravel-activitylog/blob/main/UPGRADING.md",
+            "instructions": [
+                "The classes' new namespaces, dontSubmitEmptyLogs() → dontLogEmptyChanges() and the migration for the attribute_changes column are already done by rules: do not write another migration.",
+                "What changed on a model is in $activity->attribute_changes (attributes, old), no longer in properties: $activity->changes(), $activity->changes and reads of $activity->properties['attributes'] or ['old'] (views too) read it there.",
+                "tapActivity($activity, $event) on a model → beforeActivityLogged($activity, $event), same signature.",
+                "LogBatch is gone: give the activities of a group a custom property with the same value (activity()->withProperty('group', $id)) and search them by it.",
+                "CauserResolver::setCauser($user) → Activity::defaultCauser($user) (Spatie\\Activitylog\\Facades\\Activity); withoutLogs() → withoutLogging()."
+            ],
+            "residue": [
+                {
+                    "paths": [
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "function\\s+tapActivity\\s*\\(",
+                    "message": "never called by laravel-activitylog 5 (use beforeActivityLogged())"
+                },
+                {
+                    "paths": [
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "Spatie\\\\Activitylog\\\\(?:Facades\\\\)?(?:LogBatch|EventLogBag|Contracts\\\\LoggablePipe|Facades\\\\CauserResolver)\\b",
+                    "message": "removed in laravel-activitylog 5"
+                }
+            ]
+        }
     }
 }

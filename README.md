@@ -233,6 +233,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
 | intervention/image 3 | Its Laravel provider and facade by their names in `intervention/image-laravel` |
+| spatie/laravel-activitylog 5 | Its classes' new namespaces, the renamed methods, and the migration for its new column (the changes already logged move there) |
 | spatie/laravel-permission 6 | `Spatie\Permission\Middlewares` → `Spatie\Permission\Middleware` |
 | Livewire 3 | Livewire 2's defaults (components in `App\Http\Livewire`, layout, model binding) kept in `config/livewire.php` |
 | Livewire 3 | `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise: fields keep updating as with Livewire 2 |
