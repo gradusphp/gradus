@@ -24,6 +24,22 @@ final class PackageCompatibilityTest extends TestCase
         return ['version' => $version, 'require' => $require, 'conflict' => $conflict];
     }
 
+    public function testTheNearestMajorThatLeavesTheOtherPackagesInPlaceIsPreferred(): void
+    {
+        $releases = json_encode(['packages' => ['acme/log' => [
+            self::version('4.1.3', ['php' => '^8.2', 'filament/filament' => '^5.0']),
+            self::version('3.1.3', ['php' => '^8.2', 'filament/filament' => '^4.0']),
+            self::version('2.1.3', ['php' => '^8.2', 'filament/filament' => '^3.3']),
+            self::version('1.0.13', ['php' => '^8.1', 'filament/filament' => '^3.0']),
+        ]]]);
+        $at = static fn (string $filament): ?string => (new PackageCompatibility(new MockHttpClient(static fn () => new \Symfony\Component\HttpClient\Response\MockResponse($releases))))
+            ->nearerMajor('acme/log', '^1.0', '4.0', 12, '8.3', ['filament/filament' => $filament, 'acme/log' => '^1.0']);
+
+        self::assertSame('2.1.3', $at('^3.2'));
+        self::assertNull($at('^5.0'), 'the newest fits');
+        self::assertNull($at('^2.0'), 'nothing fits: the newest, as before');
+    }
+
     public function testCompatibleWithinCurrentConstraint(): void
     {
         $verdict = $this->compatibility->judge(

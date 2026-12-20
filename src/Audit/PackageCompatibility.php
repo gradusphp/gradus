@@ -100,6 +100,46 @@ final class PackageCompatibility
     }
 
     /**
+     * The nearest major that leaves the app's other packages where they are, when the newest one does not: a Filament
+     * plugin fixed in 2.x (Filament 3) and in 4.x (Filament 5) must not take the whole admin panel to Filament 5.
+     *
+     * @param string $constraint the app's constraint today
+     * @param string $latest the newest compatible release, which would be taken otherwise
+     * @param array<string, string> $others package => constraint of the app's other requirements
+     * @return string|null its newest release, or null when the newest major is as good
+     */
+    public function nearerMajor(string $package, string $constraint, string $latest, int $targetLaravel, string $targetPhp, array $others): ?string
+    {
+        if (!preg_match('/(\d+)/', $constraint, $c) || self::major(ltrim($latest, 'v')) <= (int) $c[1] + 1) {
+            return null;
+        }
+        try {
+            $versions = MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? []);
+        } catch (\Throwable) {
+            return null;
+        }
+        unset($others[$package], $others['laravel/framework'], $others['php']);
+        $fitting = [];
+        foreach ($versions as $version) {
+            $number = ltrim((string) $version['version'], 'v');
+            $major = self::major($number);
+            if ($major <= (int) $c[1] || VersionParser::parseStability($number) !== 'stable' || !$this->supports($version, $targetLaravel, $targetPhp)) {
+                continue;
+            }
+            $require = is_array($version['require'] ?? null) ? $version['require'] : [];
+            $fits = array_filter($others, fn (string $wanted, string $name) => isset($require[$name]) && !$this->overlaps((string) $require[$name], $wanted), ARRAY_FILTER_USE_BOTH) === [];
+            if ($fits && (!isset($fitting[$major]) || version_compare($number, $fitting[$major], '>'))) {
+                $fitting[$major] = $number;
+            }
+        }
+        if ($fitting === [] || isset($fitting[self::major(ltrim($latest, 'v'))])) {
+            return null;
+        }
+
+        return $fitting[min(array_keys($fitting))];
+    }
+
+    /**
      * @param list<array<string, mixed>> $versions Expanded Packagist metadata, newest first.
      * @param array<string, mixed>|null $frameworkRelease Metadata of the target laravel/framework release:
      *        its require/conflict maps catch clashes through shared dependencies (e.g. symfony/console).

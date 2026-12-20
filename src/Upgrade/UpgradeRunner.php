@@ -1496,6 +1496,15 @@ final class UpgradeRunner
                 $bumps[$name] = $bump;
             }
         }
+        // The newest major of one package is no reason to move the others: a lower one may leave them where they are.
+        $constraints = array_map(static fn (Dependency $d) => $d->constraint, $project->dependencies);
+        foreach ($bumps as $name => $bump) {
+            $current = $chosen[$name] ?? $project->dependencies[$name]->constraint;
+            $nearer = $this->compatibility->nearerMajor($name, $current, ltrim($bump, '^'), $laravel, $php, $bumps + $chosen + $constraints);
+            if ($nearer !== null && ($bump = self::newerMajor($current, $nearer)) !== null) {
+                $bumps[$name] = $bump;
+            }
+        }
 
         return $bumps;
     }
