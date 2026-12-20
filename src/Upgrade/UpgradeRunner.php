@@ -1036,6 +1036,10 @@ final class UpgradeRunner
                         ? 'GitHub refused the request: without a valid token it allows few requests per hour, and composer.json takes packages from a repository there. Check with `composer diagnose`, set a token with `composer config --global --auth github-oauth.github.com <token>` (or wait an hour), then run upgrade --resume.'
                         : 'Check the connection, then run upgrade --resume.'));
             }
+            if (preg_match('#from composer repo \((https?://(?!repo\.packagist\.org)[^)\s]+)\) has higher repository priority#', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $m)) {
+                throw new UpgradeFailed("composer.json takes its packages from {$m[1]} before Packagist, and that mirror lacks releases this step needs (composer.json restored): nothing is wrong with the app.\n"
+                    . "Take that repository out of \"repositories\" (or use a mirror that is up to date), run composer update --lock, commit, then run upgrade --resume.");
+            }
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
@@ -1048,6 +1052,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
+        $this->applyFilamentUpgrade($context);
         $this->resetPermissionCache($context, $bin);
         $this->reviewGuide($context);
         $this->applyRectorLaravel($step, $bin, $php);
@@ -1163,6 +1168,31 @@ final class UpgradeRunner
     private function laravelMajorNow(): int
     {
         return (int) explode('.', ltrim(self::locked($this->path)['laravel/framework'] ?? '0', 'v'))[0];
+    }
+
+    /** Filament's own rules for the majors the step crosses, then what PHP still demands of the classes that extend it. */
+    private function applyFilamentUpgrade(StepContext $context): void
+    {
+        foreach (FilamentUpgrade::majorsFor($context->lockedBefore, $context->lockedAfter) as $major) {
+            try {
+                $files = (new FilamentUpgrade($this->shell, $this->options->composer))->run($this->path, $major);
+            } catch (UpgradeFailed $e) {
+                $this->notes[] = "Filament {$major}: its own upgrade rules did not run, so the code it changed is left to the tests and the agent: " . self::briefly($e->getMessage());
+
+                return;
+            }
+            if ($files === []) {
+                continue;
+            }
+            $this->io->writeln(sprintf("  <info>filament/upgrade</info> (Filament %d's own rules): %d file(s)", $major, count($files)));
+            $this->commit("Filament {$major}: the changes of Filament's own upgrade script (filament/upgrade)\n\nFiles:\n- " . implode("\n- ", $files), $files);
+            $this->toReview[] = $major === 4
+                ? 'Filament 4 changed some defaults, which its rules do not turn back: files uploaded to a disk that is not local are private, table filters wait for a button, Section, Grid and Fieldset take one column, unique() ignores the current record. Its guide gives a configureUsing() line for each: https://filamentphp.com/docs/4.x/upgrade-guide. A theme of your own needs Tailwind 4.'
+                : 'Filament 5 comes with Livewire 4: read https://filamentphp.com/docs/5.x/upgrade-guide for the components you wrote yourself.';
+        }
+        if (isset($files)) {
+            $this->applyRules([new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule()], $context);
+        }
     }
 
     /** rector-laravel's removals and renames for the majors the step crosses (data/rector.json, "laravel"). */

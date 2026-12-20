@@ -145,6 +145,7 @@ Renamed, abandoned for a successor, or merged into the framework.
 | `league/flysystem-cached-adapter` | removed | 9 | Laravel 9 moved to Flysystem 3, which has no cached adapters (Laravel 9 upgrade guide): drop the disks' 'cache' option in config/filesystems.php |
 | `laravel/legacy-factories` | removed | as soon as it blocks | still installable: kept, but class-based factories are the supported way |
 | `wildbit/swiftmailer-postmark` | `symfony/postmark-mailer` | 9 | Laravel 9 moved to Symfony Mailer (Laravel 9 upgrade guide): the Postmark transport is symfony/postmark-mailer, which needs symfony/http-client too: require it if composer does not bring it |
+| `pestphp/pest-plugin-mock` | removed | 11 | it holds Pest at version 1; since version 2 Pest mocks through Laravel's own functions (Pest\Laravel\mock) or Mockery: tests that import Pest\Mock\mock need that one line changed |
 | `pestphp/pest-plugin-parallel` | removed | 11 | Pest runs tests in parallel itself since version 2 (pest --parallel); the plugin holds Pest and PHPUnit at their old versions |
 | `spatie/once` | removed | 11 | Laravel 11 has its own once() helper (Laravel 11 upgrade guide), which the package's global once() would conflict with; same purpose: a callback's result kept for the object and the call site |
 

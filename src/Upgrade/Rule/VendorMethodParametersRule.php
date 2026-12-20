@@ -110,6 +110,10 @@ final class VendorMethodParametersRule implements CodeRule
                 $optional = strtolower(($theirs[$i]->default ?? null) instanceof Node\Expr\ConstFetch ? $theirs[$i]->default->name->toString() : '') === 'null';
                 $own = $param->type instanceof Node\NullableType ? [$param->type->type, 'null'] : [$param->type, ...($optional && !self::acceptsNull($param->type) ? ['null'] : [])];
                 $type = implode('|', array_unique([SourceEdits::text($code, $own[0]), ...$missing, ...array_slice($own, 1)]));
+                // A class among them (string|UnitEnum $action): the library's type as it is, which covers the app's.
+                if ($theirs[$i]->type instanceof Node\UnionType && array_filter($theirs[$i]->type->types, static fn (Node $t) => $t instanceof Node\Name) !== []) {
+                    $type = ClassIndex::type($theirs[$i]->type) . (in_array('null', $own, true) || ($param->default instanceof Node\Expr\ConstFetch && strtolower($param->default->name->toString()) === 'null') ? (str_contains(ClassIndex::type($theirs[$i]->type), 'null') ? '' : '|null') : '');
+                }
                 $widened[$i] = "\${$param->var->name} ({$type})";
                 $planned[] = static fn () => $edits->replace($param->type->getStartFilePos(), $param->type->getEndFilePos() + 1, $type);
             }
@@ -204,7 +208,10 @@ final class VendorMethodParametersRule implements CodeRule
             $own[] = 'null';
         }
 
-        return array_values(array_diff(array_intersect($parts($theirs->type), $builtin), $own));
+        $missing = array_values(array_diff(array_intersect($parts($theirs->type), $builtin), $own));
+        $classes = $theirs->type instanceof Node\UnionType ? array_filter($theirs->type->types, static fn (Node $t) => $t instanceof Node\Name && !in_array(strtolower($t->toString()), ['self', 'static'], true)) : [];
+
+        return $missing === [] && $classes !== [] && array_diff(array_diff($own, ['null']), $parts($theirs->type)) === [] ? ['class'] : $missing;
     }
 
     /** The library's parameter as the override writes it: optional (its default, else null), names fully qualified. */

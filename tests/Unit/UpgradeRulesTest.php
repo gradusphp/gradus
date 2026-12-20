@@ -708,8 +708,8 @@ final class UpgradeRulesTest extends TestCase
     public function testAnOverrideAcceptsThePlainTypesTheLibraryAccepts(): void
     {
         $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Lib\\\\' => ['{$this->dir}/vendor/acme/lib/src']];\n");
-        $this->file('vendor/acme/lib/src/Contract.php', "<?php\nnamespace Lib;\ninterface Contract {\n    public static function findById(int|string \$id, ?string \$guard);\n    public function same(int \$a);\n    public function model(\\Lib\\Model|int \$m);\n    public function opt(?int \$n = null);\n}\n");
-        $this->file('app/Permission.php', "<?php\nnamespace App;\nclass Permission implements \\Lib\\Contract {\n    public static function findById(int \$id, \$guard = null) {}\n    public function same(int \$a) {}\n    public function model(\\App\\Model \$m) {}\n    public function opt(int \$n) {}\n}\n");
+        $this->file('vendor/acme/lib/src/Contract.php', "<?php\nnamespace Lib;\ninterface Contract {\n    public static function findById(int|string \$id, ?string \$guard);\n    public function same(int \$a);\n    public function model(\\Lib\\Model|int \$m);\n    public function opt(?int \$n = null);\n    public static function can(\\UnitEnum|string \$action, \$r);\n}\n");
+        $this->file('app/Permission.php', "<?php\nnamespace App;\nclass Permission implements \\Lib\\Contract {\n    public static function findById(int \$id, \$guard = null) {}\n    public function same(int \$a) {}\n    public function model(\\App\\Model \$m) {}\n    public function opt(int \$n) {}\n    public static function can(string \$action, \$r) {}\n}\n");
 
         $outcome = (new VendorMethodParametersRule())->apply($this->dir, self::laravelStep(10, 12));
 
@@ -718,6 +718,7 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('same(int $a)', $code);
         self::assertStringContainsString('model(\\App\\Model $m)', $code);
         self::assertStringContainsString('opt(int|null $n = null)', $code);
+        self::assertStringContainsString('can(\\UnitEnum|string $action, $r)', $code);
         self::assertStringContainsString('accepts the types', implode("\n", $outcome->notes));
     }
 

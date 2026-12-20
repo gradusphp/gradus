@@ -14,6 +14,17 @@ updates:
       rector:
         patterns: ['*']
     labels: [dependencies, rector]
+  # Filament's own upgrade rules (data/filament-upgrade): the Tools job installs and runs them.
+  - package-ecosystem: composer
+    directories: ['/data/filament-upgrade/v4', '/data/filament-upgrade/v5']
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      filament:
+        patterns: ['*']
+    labels: [dependencies, rector]
   # Gradus's own libraries (bundled in the phar).
   - package-ecosystem: composer
     directory: /

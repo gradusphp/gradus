@@ -56,6 +56,16 @@ final class RectorToolsTest extends TestCase
         self::assertStringContainsString('{$name}', $result['diffs']['app/Legacy.php']);
     }
 
+    public function testFilamentsOwnRulesRunForEachMajor(): void
+    {
+        file_put_contents("{$this->dir}/app/app/PostResource.php", "<?php\nnamespace App;\nuse Filament\\Forms\\Form;\nuse Filament\\Resources\\Resource;\nclass PostResource extends Resource {\n    public static function form(Form \$form): Form { return \$form; }\n}\n");
+        $filament = new \Gradus\Upgrade\FilamentUpgrade();
+
+        self::assertSame(['app/PostResource.php'], $filament->run("{$this->dir}/app", 4));
+        self::assertStringContainsString('Filament\Schemas\Schema', (string) file_get_contents("{$this->dir}/app/app/PostResource.php"));
+        self::assertSame([], $filament->run("{$this->dir}/app", 5), 'nothing left to change, and the rules load');
+    }
+
     public function testTheLockInstallsOnGradussLowestPhp(): void
     {
         $lock = json_decode((string) file_get_contents(__DIR__ . '/../../data/rector/composer.lock'), true);

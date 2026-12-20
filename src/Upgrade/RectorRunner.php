@@ -77,7 +77,7 @@ final class RectorRunner
         // target comes from withPhpVersion, and rector-laravel needs PHP 8.3 to install (seen on a fresh Linux box,
         // installing on a step's PHP 8.2).
         $php = PHP_BINARY;
-        $rector = $this->install($php);
+        $rector = $this->binary($php);
         $config = tempnam(sys_get_temp_dir(), 'lu-rector-') . '.php';
         // A cache of its own, new each time: Rector skips files it saw in an earlier run (a dry run with other rules
         // included), and its usual cache is one folder for the whole computer, which two upgrades at once (or the
@@ -180,7 +180,7 @@ final class RectorRunner
      * Rector's entry script, installed into the cache on first use from data/rector/composer.lock: the exact versions
      * CI tested, the same for everyone. A new lock (a Gradus release with a newer Rector) installs into a new folder.
      */
-    private function install(string $php): string
+    public function binary(string $php): string
     {
         $tools = $this->tools ?? dirname(__DIR__, 2) . '/data/rector';
         $json = (string) file_get_contents("{$tools}/composer.json");
