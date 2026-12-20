@@ -51,8 +51,8 @@
         "same": "Carbon 2 accepted the numeric strings .env gives; Carbon 3 throws a TypeError on them."
     },
     "first-party-migrations": {
-        "when": "Sanctum 4, Cashier 15",
-        "change": "Sanctum::ignoreMigrations() and Cashier::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names.",
+        "when": "Sanctum 4, Cashier 15, Telescope 5",
+        "change": "Sanctum::ignoreMigrations(), Cashier::ignoreMigrations() and Telescope::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names.",
         "same": "The migrations table already lists those files, so nothing runs again."
     },
     "passport11-routes": {

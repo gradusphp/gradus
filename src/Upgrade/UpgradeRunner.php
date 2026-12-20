@@ -15,6 +15,7 @@ use Gradus\Baseline\LoginFailed;
 use Gradus\Baseline\TestUser;
 use Gradus\Baseline\TestUserManager;
 use Gradus\Data\VersionCatalog;
+use Gradus\Project\LocalModules;
 use Gradus\Project\Dependency;
 use Gradus\Project\Project;
 use Gradus\Project\PackageUsages;
@@ -923,7 +924,7 @@ final class UpgradeRunner
         for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 12; $attempt++) {
             // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
-            $output = $result->output . "\n" . $result->errorOutput;
+            $output = LocalModules::asRequiredByTheApp($path, $result->output . "\n" . $result->errorOutput);
             $flat = (string) preg_replace('/\s+/', ' ', $output);
             // A local fork asks for the major of a sister package that this step leaves behind.
             $forks = self::widenForksFor($path, $require + $requireDev);
@@ -1500,6 +1501,7 @@ final class UpgradeRunner
     private function constraintsFor(Project $project, int $major, string $php, string $bin): array
     {
         $composerJson = json_decode((string) file_get_contents("{$project->path}/composer.json"), true);
+        $composerJson = ['require' => LocalModules::requirements($project->path), 'require-dev' => LocalModules::requirements($project->path, dev: true)] + $composerJson;
         $require = ['laravel/framework' => "^{$major}.0"];
         $dev = [];
 
@@ -1982,6 +1984,9 @@ final class UpgradeRunner
     private function commit(string $message, array $paths = []): ?string
     {
         $this->git->add($this->forks);
+        if ($paths !== []) {
+            $paths = [...$paths, ...LocalModules::files($this->path)];
+        }
         $sha = $this->git->commit($message, $paths !== [] ? [...$paths, ...array_map(fn (string $f) => substr($f, strlen($this->path) + 1), $this->forks)] : []);
         $this->forks = [];
         if ($sha !== null) {
@@ -2340,8 +2345,7 @@ final class UpgradeRunner
     private function decisionAfterFailure(Project $project, string $output, int $next, string $php, array $chosen, array &$decidedHere): ?array
     {
         $flat = (string) preg_replace('/\s+/', ' ', $output);
-        $composerJson = json_decode((string) file_get_contents("{$this->path}/composer.json"), true);
-        $direct = ($composerJson['require'] ?? []) + ($composerJson['require-dev'] ?? []);
+        $direct = LocalModules::requirements($this->path) + LocalModules::requirements($this->path, dev: true);
         $once = function (Decision $d, array $dependents = []) use (&$decidedHere): ?array {
             if (in_array($d->id, $decidedHere, true)) {
                 return null;
@@ -2751,7 +2755,7 @@ final class UpgradeRunner
     /** Back to the last commit's composer.json and lock, without the local forks this step made. */
     private function restoreComposerFiles(): void
     {
-        $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock'], $this->path, 60);
+        $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock', ...LocalModules::files($this->path)], $this->path, 60);
         if (is_dir("{$this->path}/packages")) {
             $this->shell->run(['git', 'checkout', '--', 'packages'], $this->path, 60);
         }
@@ -2764,10 +2768,9 @@ final class UpgradeRunner
     /** @return array{dev: bool, constraint: string}|null how composer.json requires a package */
     private static function requiredIn(string $path, string $package): ?array
     {
-        $json = json_decode((string) file_get_contents("{$path}/composer.json"), true);
-        foreach (['require' => false, 'require-dev' => true] as $key => $dev) {
-            if (isset($json[$key][$package])) {
-                return ['dev' => $dev, 'constraint' => (string) $json[$key][$package]];
+        foreach ([false, true] as $dev) {
+            if (($constraint = LocalModules::requirements($path, $dev)[$package] ?? null) !== null) {
+                return ['dev' => $dev, 'constraint' => $constraint];
             }
         }
 

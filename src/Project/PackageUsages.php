@@ -70,13 +70,13 @@ final class PackageUsages
      */
     public static function indirect(string $path): array
     {
-        $json = json_decode((string) @file_get_contents("{$path}/composer.json"), true) ?: [];
+        $direct = LocalModules::requirements($path) + LocalModules::requirements($path, dev: true) + LocalModules::all($path);
         $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
         $found = [];
         foreach (['packages' => false, 'packages-dev' => true] as $section => $dev) {
             foreach ($lock[$section] ?? [] as $package) {
                 $name = (string) $package['name'];
-                if (isset($json['require'][$name]) || isset($json['require-dev'][$name])) {
+                if (isset($direct[$name])) {
                     continue;
                 }
                 $autoload = $package['autoload'] ?? [];

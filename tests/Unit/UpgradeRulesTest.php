@@ -661,6 +661,22 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringNotContainsString('ignoreMigrations', $this->read('app/Providers/AuthServiceProvider.php'));
     }
 
+    public function testTelescopeFiveMigrationsBelongToTheApp(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
+        $step = self::laravelStep(9, 12, ['laravel/telescope' => 'v4.17.0'], ['laravel/telescope' => 'v5.29.0']);
+        $file = 'database/migrations/2018_08_08_100000_create_telescope_entries_table.php';
+        $this->file("vendor/laravel/telescope/{$file}", '<?php');
+        $this->file('database/migrations/2020_01_01_000000_x.php', '<?php');
+        self::assertTrue($rule->appliesTo($step));
+        self::assertSame([$file], $rule->apply($this->dir, $step)->changedFiles);
+        unlink("{$this->dir}/{$file}");
+
+        $this->file('app/Providers/TelescopeServiceProvider.php', "<?php\n        Telescope::ignoreMigrations();\n        Telescope::night();\n");
+        self::assertSame(['app/Providers/TelescopeServiceProvider.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame("<?php\n        Telescope::night();\n", $this->read('app/Providers/TelescopeServiceProvider.php'));
+    }
+
     public function testCarbonThreeAmountsFromSettingsAreNumbersAlsoInModules(): void
     {
         $this->file('composer.json', (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/', 'Acme\\Shop\\' => './packages/Acme/Shop/src', 'Root\\' => '']]]));

@@ -229,7 +229,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
 | Laravel 11 | Doctrine DBAL removed: code that uses Doctrine's own objects (columns, types, foreign keys) is found and migrated to the `Schema` facade (by the agent, with the instructions) |
 | Laravel 11 | `getDoctrineSchemaManager()` → the `Schema` facade, also through variables: index, column and table checks, table names; `registerDoctrineTypeMapping()` removed |
-| Sanctum 4, Cashier 15 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
+| Sanctum 4, Cashier 15, Telescope 5 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
 | intervention/image 3 | Its Laravel provider and facade by their names in `intervention/image-laravel` |

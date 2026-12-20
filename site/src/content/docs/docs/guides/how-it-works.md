@@ -28,7 +28,7 @@ The run stops at the first regression it cannot fix and leaves the branch with e
 
 ## What Gradus changes on its own
 
-Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app. They read Laravel's folders and the ones `composer.json` autoloads: modules in `packages/`, `Modules/` or elsewhere are the app's code too.
+Rules make deterministic, behavior-preserving edits, each one its own commit. Every rule was found on a real app. They read Laravel's folders and the ones `composer.json` autoloads: modules in `packages/`, `Modules/` or elsewhere are the app's code too. The same goes for an app split into local packages (`path` repositories, such as `packages/*` or `app-modules/*`): what each of them requires moves in its own `composer.json`, and Gradus never proposes to remove them.
 
 - **PHP deprecations with [Rector](https://getrector.com)**, compatibility rules only: implicitly nullable parameters (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backticks (8.5)… Each fix is valid on the PHP the servers leave too. Rules that can change behavior are only proposed, as a diff.
 - **Removed Laravel APIs with [rector-laravel](https://github.com/driftingly/rector-laravel)**, curated: Swift → Symfony mail (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), spatial columns (11)… Its `dispatch_now()` → `dispatch_sync()` is left out on purpose: `dispatch_sync()` serializes queued jobs, Gradus's own rule keeps them in the process.
@@ -36,7 +36,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit. Ev
 - **PHPUnit 12**: doc-comment annotations become attributes, without duplicating the ones already there.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valid on older PHP too.
 - **Laravel 9**: `fideloper/proxy` and `fruitcake/laravel-cors` replaced by the framework's middleware; `facade/ignition` → `spatie/laravel-ignition`; the `password` validation rule → `current_password`; Vue events such as `@selected="…"` escaped from the new Blade directives; Postgres `schema` → `search_path`.
-- **Sanctum 4, Cashier 15**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
+- **Sanctum 4, Cashier 15, Telescope 5**: `ignoreMigrations()` goes, and an app that ran their migrations from `vendor/` gets its own copies.
 - **Livewire 3**: the old defaults kept in `config/livewire.php` (components in `App\Http\Livewire`), `wire:model` → `wire:model.live`, `.defer` dropped, `@entangle` likewise, so fields keep updating; `emit()` and `dispatchBrowserEvent()` → `dispatch()`, with the listeners in JavaScript that now get their arguments in one list. What the code does not tell (data that may not be an array) is for the agent.
 - **Jetstream 3**: the `<x-jet-…>` components the app uses become files of its own, as they were.
 - **Passport 11**: `Passport::routes()` goes, the package registers its routes itself. **Passport 13**: the scope middleware have new names, the app's own middleware sets headers in a way that works on Passport's new responses, client secrets must be hashed, and encryption keys that other users can read are refused; Gradus fixes the copy's and lists the command for your servers.

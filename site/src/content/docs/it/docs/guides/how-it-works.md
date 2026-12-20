@@ -28,7 +28,7 @@ L'esecuzione si ferma alla prima regressione che non riesce a correggere e lasci
 
 ## Cosa cambia Gradus da solo
 
-Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale. Leggono le cartelle di Laravel e quelle che `composer.json` carica: i moduli in `packages/`, `Modules/` o altrove sono anch'essi codice dell'app.
+Le regole fanno modifiche deterministiche che non cambiano il comportamento, ognuna con il suo commit. Ogni regola è nata su un'app reale. Leggono le cartelle di Laravel e quelle che `composer.json` carica: i moduli in `packages/`, `Modules/` o altrove sono anch'essi codice dell'app. Vale anche per un'app divisa in pacchetti locali (repository `path`, come `packages/*` o `app-modules/*`): ciò che ognuno richiede si aggiorna nel suo `composer.json`, e Gradus non propone mai di toglierli.
 
 - **Deprecazioni di PHP con [Rector](https://getrector.com)**, solo regole di compatibilità: parametri implicitamente nullable (8.4), `"${var}"` (8.2), `utf8_encode()` (8.2), backtick (8.5)… Ogni correzione vale anche sul PHP che i server lasciano. Le regole che possono cambiare il comportamento vengono solo proposte, come diff.
 - **API di Laravel rimosse con [rector-laravel](https://github.com/driftingly/rector-laravel)**, selezionate: mail da Swift a Symfony (9), `$dates` → `$casts` (10), `$routeMiddleware` → `$middlewareAliases` (10), colonne spaziali (11)… La sua conversione `dispatch_now()` → `dispatch_sync()` è esclusa apposta: `dispatch_sync()` serializza i job in coda, la regola di Gradus li tiene nel processo.
@@ -36,7 +36,7 @@ Le regole fanno modifiche deterministiche che non cambiano il comportamento, ogn
 - **PHPUnit 12**: le annotazioni nei commenti diventano attributi, senza duplicare quelli già presenti.
 - **PHP 8.5**: `PDO::MYSQL_ATTR_*` → `Pdo\Mysql::ATTR_*`, valido anche sui PHP precedenti.
 - **Laravel 9**: `fideloper/proxy` e `fruitcake/laravel-cors` sostituiti dai middleware del framework; `facade/ignition` → `spatie/laravel-ignition`; la regola di validazione `password` → `current_password`; gli eventi Vue come `@selected="…"` protetti dalle nuove direttive Blade; `schema` di Postgres → `search_path`.
-- **Sanctum 4, Cashier 15**: `ignoreMigrations()` sparisce, e un'app che lanciava le loro migration da `vendor/` ne riceve una copia sua.
+- **Sanctum 4, Cashier 15, Telescope 5**: `ignoreMigrations()` sparisce, e un'app che lanciava le loro migration da `vendor/` ne riceve una copia sua.
 - **Livewire 3**: i vecchi valori predefiniti restano in `config/livewire.php` (componenti in `App\Http\Livewire`), `wire:model` → `wire:model.live`, `.defer` sparisce, `@entangle` allo stesso modo, così i campi continuano ad aggiornarsi; `emit()` e `dispatchBrowserEvent()` → `dispatch()`, insieme ai listener JavaScript che ora ricevono gli argomenti in un'unica lista. Ciò che il codice non dice (dati che potrebbero non essere un array) resta all'agente.
 - **Jetstream 3**: i componenti `<x-jet-…>` che l'app usa diventano file suoi, identici a prima.
 - **Passport 11**: `Passport::routes()` sparisce, il pacchetto registra le rotte da sé. **Passport 13**: i middleware degli scope hanno nomi nuovi, quelli dell'app impostano le intestazioni in un modo che funziona anche sulle nuove risposte di Passport, i segreti dei client vanno convertiti in hash e le chiavi leggibili da altri utenti sono rifiutate; Gradus sistema quelle della copia e ti dà il comando per i tuoi server.

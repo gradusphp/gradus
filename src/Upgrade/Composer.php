@@ -31,6 +31,13 @@ final class Composer
         if ($constraints === []) {
             return;
         }
+        // What only the app's own modules require stays theirs: the constraint changes there.
+        $json = json_decode((string) @file_get_contents("{$this->path}/composer.json"), true);
+        $own = ($json['require'] ?? []) + ($json['require-dev'] ?? []);
+        $constraints = array_diff_key($constraints, array_diff_key(array_flip(\Gradus\Project\LocalModules::write($this->path, $constraints)), $own));
+        if ($constraints === []) {
+            return;
+        }
         $args = ['require', '--no-update', '--no-interaction', '--no-scripts'];
         if ($dev) {
             $args[] = '--dev';
@@ -44,6 +51,9 @@ final class Composer
     /** @param list<string> $packages removed from composer.json only; the next update drops them from the lock */
     public function remove(string $php, array $packages, bool $dev): void
     {
+        \Gradus\Project\LocalModules::remove($this->path, $packages);
+        $json = json_decode((string) @file_get_contents("{$this->path}/composer.json"), true);
+        $packages = array_values(array_filter($packages, static fn (string $p) => isset($json['require'][$p]) || isset($json['require-dev'][$p])));
         if ($packages !== []) {
             $this->must($php, ['remove', ...$packages, '--no-update', '--no-interaction', '--no-scripts', ...($dev ? ['--dev'] : [])]);
         }

@@ -31,7 +31,10 @@ final class ProjectInspector
 
         $dependencies = [];
         foreach (['require' => false, 'require-dev' => true] as $section => $dev) {
-            foreach ($composer[$section] ?? [] as $name => $constraint) {
+            foreach (LocalModules::requirements($path, $dev) as $name => $constraint) {
+                if ($dev && isset($dependencies[$name])) {
+                    continue; // a module needs it: not only for development
+                }
                 $dependencies[$name] = new Dependency($name, (string) $constraint, $locked[$name] ?? null, $dev);
             }
         }

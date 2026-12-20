@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Gradus\Project;
+
+/**
+ * The app's own code kept as Composer packages in its repository ("path" repositories: packages/*, app-modules/*). Their
+ * code is the app's, and what their composer.json requires moves with the app's: no release of them exists anywhere else.
+ * The local forks Gradus makes are packages of others, and are not in the list.
+ */
+final class LocalModules
+{
+    /** @return array<string, string> package => folder, relative to the app */
+    public static function all(string $path): array
+    {
+        $root = realpath($path);
+        $json = self::read("{$path}/composer.json");
+        $modules = [];
+        foreach ((array) ($json['repositories'] ?? []) as $key => $repository) {
+            if (!is_array($repository) || ($repository['type'] ?? null) !== 'path' || !is_string($repository['url'] ?? null)
+                || str_starts_with((string) $key, 'local-packages-') || str_starts_with((string) ($repository['name'] ?? ''), 'local-packages-')) {
+                continue;
+            }
+            $url = str_starts_with($repository['url'], '/') ? $repository['url'] : "{$path}/{$repository['url']}";
+            foreach (glob(rtrim($url, '/') . '/composer.json') ?: [] as $file) {
+                $folder = realpath(dirname($file));
+                $name = self::read($file)['name'] ?? null;
+                if ($root === false || $folder === false || !is_string($name) || !str_starts_with($folder, "{$root}/") || str_starts_with($folder, "{$root}/vendor/")) {
+                    continue; // a package beside the app is another project: never written to
+                }
+                $modules[strtolower($name)] ??= substr($folder, strlen($root) + 1);
+            }
+        }
+
+        return $modules;
+    }
+
+    /**
+     * What the app and its modules require, the app's own constraint first, without the modules themselves.
+     *
+     * @return array<string, string> package => constraint
+     */
+    public static function requirements(string $path, bool $dev = false): array
+    {
+        $modules = self::all($path);
+        $require = self::read("{$path}/composer.json")[$dev ? 'require-dev' : 'require'] ?? [];
+        foreach ($dev ? [] : $modules as $folder) {
+            $require += self::read("{$path}/{$folder}/composer.json")['require'] ?? [];
+        }
+
+        return array_map('strval', array_diff_key($require, $modules));
+    }
+
+    /**
+     * Writes the constraints in the modules that require those packages.
+     *
+     * @param array<string, string> $constraints
+     * @return list<string> the packages some module requires
+     */
+    public static function write(string $path, array $constraints): array
+    {
+        $found = [];
+        foreach (self::all($path) as $folder) {
+            $file = "{$path}/{$folder}/composer.json";
+            $require = self::read($file)['require'] ?? [];
+            $wanted = array_intersect_key($constraints, $require);
+            foreach (isset($constraints['laravel/framework']) ? array_keys($require) : [] as $name) {
+                if (str_starts_with((string) $name, 'illuminate/')) {
+                    $wanted[$name] = $constraints['laravel/framework'];
+                }
+            }
+            $found = [...$found, ...array_keys($wanted)];
+            self::edit($file, static function (string $section) use ($wanted): string {
+                foreach ($wanted as $name => $constraint) {
+                    $section = (string) preg_replace_callback('#("' . preg_quote((string) $name, '#') . '"\s*:\s*")[^"]*"#', static fn (array $m) => $m[1] . $constraint . '"', $section);
+                }
+
+                return $section;
+            });
+        }
+
+        return array_values(array_unique($found));
+    }
+
+    /** @param list<string> $packages no module requires them any more */
+    public static function remove(string $path, array $packages): void
+    {
+        foreach (self::all($path) as $folder) {
+            self::edit("{$path}/{$folder}/composer.json", static function (string $section) use ($packages): string {
+                foreach ($packages as $name) {
+                    $section = (string) preg_replace('#\s*"' . preg_quote($name, '#') . '"\s*:\s*"[^"]*"\s*(,)?#', '', $section, -1, $count);
+                }
+
+                return (string) preg_replace('#,(\s*)$#', '$1', $section);
+            });
+        }
+    }
+
+    /** Composer's failure read as if the app required itself what its modules do: their requirements are the ones to move. */
+    public static function asRequiredByTheApp(string $path, string $output): string
+    {
+        $modules = array_map(static fn (string $n) => preg_quote($n, '#'), array_keys(self::all($path)));
+        if ($modules === []) {
+            return $output;
+        }
+        $module = '(?:' . implode('|', $modules) . ')';
+        $output = (string) preg_replace("#^\\s*- {$module}(?:\\[[^\\]]*\\]| [^\\s\\[]+)? requires? (?={$module} ).*\\R?#mi", '', $output);
+        $output = (string) preg_replace("#^\\s*- Root composer\\.json requires {$module} .*\\R?#mi", '', $output);
+
+        return (string) preg_replace("#(- ){$module}(?:\\[[^\\]]*\\]| (?!requires? )[^\\s\\[]+)? requires? #i", '$1Root composer.json requires ', $output);
+    }
+
+    /** @return list<string> the modules' composer.json files, relative to the app */
+    public static function files(string $path): array
+    {
+        return array_map(static fn (string $folder) => "{$folder}/composer.json", array_values(self::all($path)));
+    }
+
+    /** Changes what is inside "require": { … } only, so the rest of the file keeps its formatting. */
+    private static function edit(string $file, \Closure $change): void
+    {
+        $text = (string) @file_get_contents($file);
+        $new = preg_replace_callback('#("require"\s*:\s*\{)([^}]*)(\})#', static fn (array $m) => $m[1] . $change($m[2]) . $m[3], $text, 1);
+        if (is_string($new) && $new !== $text && is_array(json_decode($new, true))) {
+            file_put_contents($file, $new);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function read(string $file): array
+    {
+        $json = json_decode((string) @file_get_contents($file), true);
+
+        return is_array($json) ? $json : [];
+    }
+}
