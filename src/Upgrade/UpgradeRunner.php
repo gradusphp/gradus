@@ -831,6 +831,7 @@ final class UpgradeRunner
         $next = (int) $step->to;
         $reached = [...$step->via, $next];
         $lockedBefore = self::locked($path);
+        $indirectBefore = PackageUsages::indirect($path);
         // Rules that must read the app while it still runs on the old version (and its PHP, when this step also
         // brings a new PHP: an old major may not even boot on it).
         // Known from the plan too, so a resumed run knows it: the old major does not run the step's PHP.
@@ -989,9 +990,10 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
+        $kept = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure);
         $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $newDecisions = array_slice($this->decided, $decidedBefore);
-        $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev) . ')'
+        $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev + $kept) . ')'
             . ($newDecisions !== [] ? "\n\nDecided by the owner:\n" . implode("\n", array_map(static fn (string $d) => "- {$d}", $newDecisions)) : '')
             . ($replacing !== [] ? "\n\nReplaced or removed:\n" . implode("\n", array_map(static fn (PackageReplacement $r) => '- ' . $r->describe(), $replacing)) : ''));
 
@@ -1176,6 +1178,7 @@ final class UpgradeRunner
         $composer = $this->composer;
         $laravel = $this->target;
         $lockedBefore = self::locked($path);
+        $indirectBefore = PackageUsages::indirect($path);
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
         $composer->setPlatformPhp($newBin, $this->platformVersion($step->from));
@@ -1247,7 +1250,11 @@ final class UpgradeRunner
                 foreach (self::splitByDev($inspector->inspect($path), $bumps) as $dev => $constraints) {
                     $composer->require($newBin, $constraints, (bool) $dev);
                 }
-                $only = [...$only, ...array_keys($bumps)];
+                $forks = self::widenForksFor($path, $bumps);
+                foreach ($forks as $fork) {
+                    $this->io->writeln("  {$fork}: local fork now accepts " . self::describe($bumps) . '.');
+                }
+                $only = [...$only, ...array_keys($bumps), ...$forks];
             } else {
                 if (($middle = $this->phpBetween($step->from, $step->to)) !== null) {
                     $this->restoreComposerFiles();
@@ -1281,6 +1288,7 @@ final class UpgradeRunner
         if ($old !== []) {
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
+        $this->keepUsedPackages($indirectBefore, $newBin, false);
         $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $this->commit("{$step->label()}: dependencies valid on PHP {$step->from} to {$step->to}");
         $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_starts_with($n, 'composer.json config.platform.php is ')));
@@ -1290,6 +1298,45 @@ final class UpgradeRunner
         $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()], $context);
         $this->applyRector($step, $newBin);
         $this->vendorDeprecations($step, $newBin);
+    }
+
+    /**
+     * A package the app uses without requiring it, because another one brought it, and that this update took away: the app
+     * requires it itself from now on, in the major it had when that one still installs.
+     *
+     * @param array<string, array{version: string, dev: bool, namespaces: list<string>}> $before
+     * @return array<string, string> package => constraint
+     */
+    private function keepUsedPackages(array $before, string $bin, bool $allowInsecure): array
+    {
+        $kept = [];
+        foreach (PackageUsages::lost($this->path, $before) as $name => $files) {
+            $where = implode(', ', array_slice($files, 0, 4)) . (count($files) > 4 ? ', …' : '');
+            $json = (string) file_get_contents("{$this->path}/composer.json");
+            foreach (['^' . implode('.', array_slice(explode('.', $before[$name]['version']), 0, 2)), '*'] as $constraint) {
+                if (!preg_match('/^(?:\^\d+(?:\.\d+)?|\*)$/', $constraint)) {
+                    continue; // a development branch
+                }
+                $this->composer->require($bin, [$name => $constraint], $before[$name]['dev']);
+                if ($this->composer->update($bin, $allowInsecure, [$name])->ok() && ($now = self::locked($this->path)[$name] ?? null) !== null) {
+                    $kept[$name] = $constraint === '*' ? PackageCompatibility::caret($now) : $constraint;
+                    break;
+                }
+                file_put_contents("{$this->path}/composer.json", $json);
+            }
+            if (!isset($kept[$name])) {
+                $this->toReview[] = "{$name} is no longer installed: it came with another package, whose new version does not need it, and no release of it installs now. The app uses it in {$where}.";
+                continue;
+            }
+            if ($kept[$name] !== $constraint) {
+                $this->composer->require($bin, [$name => $kept[$name]], $before[$name]['dev']);
+                $this->composer->updateLockHash($bin);
+            }
+            $this->io->writeln("  {$name} {$kept[$name]}: the app uses it, and the package that brought it no longer does.");
+            $this->toReview[] = "{$name} {$kept[$name]} is now required by the app itself: it came with another package, whose new version does not need it, and the app uses it in {$where}. Remove it if those files are leftovers.";
+        }
+
+        return $kept;
     }
 
     /**
@@ -1985,6 +2032,9 @@ final class UpgradeRunner
                     $json[$section][$package] = "{$constraint} || {$this->skeleton['_symfony'][(string) $major]}";
                 } elseif (isset($widen[$package])) {
                     $json[$section][$package] = "{$constraint} || {$widen[$package]}";
+                } elseif ($package === 'psr/log' && !self::implementsLogger($target)) {
+                    // Laravel 10's Monolog needs psr/log 2 or 3: they only add types, which matter to who implements the interface.
+                    $json[$section][$package] = "{$constraint} || ^2.0 || ^3.0";
                 }
             }
         }
@@ -1994,6 +2044,44 @@ final class UpgradeRunner
         $this->composer->addPathRepository($bin, $relative);
 
         return $relative;
+    }
+
+    /** Whether a package has a logger of its own (psr/log 3 gives its methods types that older implementations lack). */
+    private static function implementsLogger(string $folder): bool
+    {
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->isFile() && $file->getExtension() === 'php'
+                && preg_match('/\\b(?:LoggerInterface\\s*(?:,[^{]*)?\\{|extends\\s+\\\\?(?:[\\w\\\\]*\\\\)?AbstractLogger\\b|use\\s+\\\\?(?:[\\w\\\\]*\\\\)?LoggerTrait\\s*;)/', (string) file_get_contents($file->getPathname()))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The local forks that ask for an older major of a package this step moves accept the new one too.
+     *
+     * @param array<string, string> $bumps package => new constraint
+     * @return list<string> the forks changed
+     */
+    private static function widenForksFor(string $path, array $bumps): array
+    {
+        $changed = [];
+        foreach (array_intersect(self::heldTo($path, $bumps), array_map(static fn (string $f) => basename(dirname($f, 2)) . '/' . basename(dirname($f)), glob("{$path}/packages/*/*/composer.json") ?: [])) as $fork) {
+            $file = "{$path}/packages/{$fork}/composer.json";
+            $json = json_decode((string) file_get_contents($file), true);
+            if (!is_array($json) || !isset($json['version'])) {
+                continue; // not a fork Gradus made (those carry the version they were copied at)
+            }
+            foreach (array_intersect_key($bumps, $json['require'] ?? []) as $package => $constraint) {
+                $json['require'][$package] .= " || {$constraint}";
+            }
+            file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+            $changed[] = $fork;
+        }
+
+        return $changed;
     }
 
     /**
@@ -2221,6 +2309,11 @@ final class UpgradeRunner
                     [$through, $package] = [$package, $owner];
                 }
                 if ($package === $other) {
+                    continue;
+                }
+                // Composer names the releases it tried last: when one for this Laravel exists, something else holds it back.
+                if ($through === null && ($other === 'laravel/framework' || str_starts_with($other, 'illuminate/'))
+                    && ($this->compatibility->check([$package => $project->dependencies[$package]], $next, $php)[$package]->latestCompatible ?? null) !== null) {
                     continue;
                 }
                 $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");

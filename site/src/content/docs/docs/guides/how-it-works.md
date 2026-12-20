@@ -13,6 +13,8 @@ Intermediate majors that have no release free of known vulnerabilities are cross
 
 Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target framework release. Clashes that only appear when the whole tree resolves are caught by a Composer dry run.
 
+An app can also use a package it never required, because another package brought it. When an update would take that package away, the app requires it itself from then on, and the final report lists it for review.
+
 ## Every step
 
 1. **Rules that need the old version**, before anything moves (duplicate route names keep pointing to the route they resolve to today).

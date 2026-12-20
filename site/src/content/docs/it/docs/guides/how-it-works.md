@@ -13,6 +13,8 @@ Le major intermedie che non hanno nessuna release priva di vulnerabilità note v
 
 I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vincoli su `illuminate/*` e PHP, i conflitti, e le dipendenze che condivide con la release del framework di arrivo. I conflitti che emergono solo risolvendo l'intero albero vengono presi da una prova a vuoto di Composer.
 
+Un'app può anche usare un pacchetto che non ha mai dichiarato, perché lo portava con sé un altro. Quando un aggiornamento lo farebbe sparire, da quel momento lo richiede l'app stessa, e il report finale lo segnala tra le cose da rivedere.
+
 ## Ogni passo
 
 1. **Le regole che hanno bisogno della versione vecchia**, prima che si muova qualcosa (i nomi di rotta duplicati continuano a puntare alla rotta a cui puntano oggi).

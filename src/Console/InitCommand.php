@@ -207,7 +207,7 @@ final class InitCommand extends Command
                 $rewritten = array_values(array_diff($rewritten, ['.env']));
             }
             if ($rewritten !== []) {
-                $io->writeln('Files of storage/ that the app rewrites while it runs, left out of the upgrade\'s commits: ' . implode(', ', array_slice($rewritten, 0, 5)) . (count($rewritten) > 5 ? ', …' : '') . '.');
+                $io->writeln('Files that the app rewrites or deletes while it runs, left out of the upgrade\'s commits: ' . implode(', ', array_slice($rewritten, 0, 5)) . (count($rewritten) > 5 ? ', …' : '') . '.');
             }
         } catch (UpgradeFailed | \RuntimeException $e) {
             $io->error($e->getMessage());

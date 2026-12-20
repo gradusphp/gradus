@@ -58,6 +58,81 @@ final class PackageUsages
         return $files;
     }
 
+    /**
+     * The installed packages the app does not require itself, with the namespaces they bring.
+     *
+     * @return array<string, array{version: string, dev: bool, namespaces: list<string>}>
+     */
+    public static function indirect(string $path): array
+    {
+        $json = json_decode((string) @file_get_contents("{$path}/composer.json"), true) ?: [];
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $found = [];
+        foreach (['packages' => false, 'packages-dev' => true] as $section => $dev) {
+            foreach ($lock[$section] ?? [] as $package) {
+                $name = (string) $package['name'];
+                if (isset($json['require'][$name]) || isset($json['require-dev'][$name])) {
+                    continue;
+                }
+                $autoload = $package['autoload'] ?? [];
+                $found[$name] = ['version' => ltrim((string) $package['version'], 'v'), 'dev' => $dev, 'namespaces' => array_values(array_filter(
+                    array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
+                    static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
+                ))];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Packages that came with another one, that the app's code uses, and that an update took away (Laravel Excel, which
+     * Yajra's buttons required until a later major).
+     *
+     * @param array<string, array{version: string, dev: bool, namespaces: list<string>}> $before as given by indirect()
+     * @return array<string, list<string>> package => the app's files that use it
+     */
+    public static function lost(string $path, array $before): array
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $provided = [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+            unset($before[$package['name']]);
+            foreach (array_keys((array) ($package['replace'] ?? [])) as $replaced) {
+                unset($before[$replaced]);
+            }
+            $autoload = $package['autoload'] ?? [];
+            $provided = [...$provided, ...array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))];
+        }
+        $needles = [];
+        foreach ($before as $name => $package) {
+            foreach (array_diff($package['namespaces'], $provided) as $namespace) {
+                $needles[$namespace] = $name;
+            }
+        }
+        $used = [];
+        foreach ($needles === [] ? [] : AppFolders::with($path, self::DIRS) as $dir) {
+            if (!is_dir("{$path}/{$dir}")) {
+                continue;
+            }
+            foreach (AppFolders::files("{$path}/{$dir}") as $file) {
+                if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
+                    continue;
+                }
+                $code = null;
+                foreach ($needles as $namespace => $name) {
+                    $code ??= self::withoutComments((string) file_get_contents($file->getPathname()));
+                    if (preg_match('/(?<![\w\\\\])\\\\?' . preg_quote($namespace, '/') . '/', str_replace('\\\\', '\\', $code))) {
+                        $used[$name][] = substr($file->getPathname(), strlen($path) + 1);
+                    }
+                }
+            }
+        }
+        $used = array_map(static fn (array $files) => array_values(array_unique($files)), $used);
+
+        return $used;
+    }
+
     /** Laravel loads its service provider by itself: it can act (routes, middleware, macros) without any file naming it. */
     public static function loadsItself(string $path, string $package): bool
     {
@@ -106,5 +181,15 @@ final class PackageUsages
         $configs = array_values(array_filter(array_map('basename', glob("{$dir}/config/*.php") ?: []), static fn (string $f) => !in_array(basename($f, '.php'), $own, true)));
 
         return [$patterns, $configs];
+    }
+
+    private static function withoutComments(string $code): string
+    {
+        $out = '';
+        foreach (\PhpToken::tokenize($code) as $token) {
+            $out .= $token->is([T_COMMENT, T_DOC_COMMENT]) ? ' ' : $token->text;
+        }
+
+        return $out;
     }
 }

@@ -121,4 +121,44 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $held(11, ['arcanedev/log-viewer']), 'it accepts this Laravel');
         self::assertSame([], $held(12, ['acme/other']));
     }
+
+    public function testAForkAcceptsTheNewMajorOfWhatItExtends(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-forks-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/packages/acme/testing", 0777, true);
+        mkdir("{$dir}/packages/acme/own", 0777, true);
+        $requires = ['inertiajs/inertia-laravel' => '^0.3 || ^1.3', 'php' => '>=8.0'];
+        file_put_contents("{$dir}/packages/acme/testing/composer.json", json_encode(['name' => 'acme/testing', 'version' => '2.2.5', 'require' => $requires]));
+        file_put_contents("{$dir}/packages/acme/own/composer.json", json_encode(['name' => 'acme/own', 'require' => $requires]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'acme/testing', 'require' => $requires], ['name' => 'acme/own', 'require' => $requires]]]));
+        $m = new \ReflectionMethod(UpgradeRunner::class, 'widenForksFor');
+
+        $changed = $m->invoke(null, $dir, ['inertiajs/inertia-laravel' => '^3.0']);
+        $fork = json_decode((string) file_get_contents("{$dir}/packages/acme/testing/composer.json"), true);
+        $own = json_decode((string) file_get_contents("{$dir}/packages/acme/own/composer.json"), true);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        self::assertSame(['acme/testing'], $changed, 'a package of the app itself is not a fork of Gradus');
+        self::assertSame('^0.3 || ^1.3 || ^3.0', $fork['require']['inertiajs/inertia-laravel']);
+        self::assertSame($requires, $own['require']);
+    }
+
+    public function testOnlyAPackageWithALoggerOfItsOwnStaysOnTheOldPsrLog(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-logger-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $m = new \ReflectionMethod(UpgradeRunner::class, 'implementsLogger');
+        $says = static function (string $code) use ($dir, $m): bool {
+            file_put_contents("{$dir}/a.php", "<?php\n{$code}\n");
+
+            return $m->invoke(null, $dir);
+        };
+
+        self::assertFalse($says('class A { public function __construct(private LoggerInterface $log) {} }'));
+        self::assertFalse($says('use Psr\Log\LogLevel; class A { const X = LogLevel::ERROR; }'));
+        self::assertTrue($says("class A implements LoggerInterface\n{\n}"));
+        self::assertTrue($says('class A extends \Psr\Log\AbstractLogger {}'));
+        self::assertTrue($says('class A { use LoggerTrait; }'));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }
