@@ -153,6 +153,14 @@ final class Composer
                 $plugins[$package['name']] = true;
             }
         }
+        // Plugins still in vendor/ from the lock before (back from an upgraded branch): Composer asks about them too,
+        // though this install takes them away. Off: they are not this lock's.
+        $vendor = json_decode((string) @file_get_contents("{$this->path}/vendor/composer/installed.json"), true) ?: [];
+        foreach ((array) ($vendor['packages'] ?? $vendor) as $package) {
+            if (is_array($package) && ($package['type'] ?? '') === 'composer-plugin' && is_string($package['name'] ?? null)) {
+                $plugins[$package['name']] ??= false;
+            }
+        }
         if ($plugins === []) {
             return $run();
         }

@@ -1770,6 +1770,8 @@ final class UpgradeRunner
             $changed = $this->withoutBrokenFiles($rule, $outcome->changedFiles);
             if ($changed !== []) {
                 $this->io->writeln(sprintf('  <info>%s</info>: %d file(s)', $rule->id(), count($changed)));
+                // The files a rule made are new to git: without this they would stay in the copy and out of the branch.
+                $this->git->add(array_values(array_filter($changed, fn (string $f) => is_file("{$this->path}/{$f}"))));
                 $this->commit($rule->title() . "\n\nRule {$rule->id()}, files:\n- " . implode("\n- ", $changed));
             }
         }
@@ -2007,6 +2009,11 @@ final class UpgradeRunner
 
     private function summary(string $branch, string $startBranch): void
     {
+        $new = $this->git->newFiles();
+        if ($new !== []) {
+            $this->toReview[] = count($new) . ' new file(s) in the copy are in no commit (published by a package, or made while fixing): ' . implode(', ', array_slice($new, 0, 8)) . (count($new) > 8 ? ', …' : '')
+                . '. Add those the app needs with git add, or they will not reach your project.';
+        }
         \Gradus\Console\Activity::context('');
         $this->io->section('Done');
         $this->io->listing($this->commits);

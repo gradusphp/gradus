@@ -185,6 +185,11 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         file_put_contents($log, $run->getOutput() . $run->getErrorOutput());
         $output = $run->getOutput() . $run->getErrorOutput();
         $verdict = judge($expect, $run->isSuccessful(), $output);
+        // Whatever the run made must be in its commits: a file left out works in the copy, and is missing after the merge.
+        $leftOut = array_filter(explode("\n", $git(['ls-files', '--others', '--exclude-standard'])), static fn (string $f) => $f !== '' && $f !== 'composer.lock' && !preg_match('#^(public|storage)/#', $f));
+        if ($verdict[0] && $leftOut !== []) {
+            $verdict = [false, count($leftOut) . ' new file(s) in no commit: ' . implode(', ', array_slice($leftOut, 0, 4))];
+        }
         $silent = array_filter($app['rules'] ?? [], static fn (string $rule) => !preg_match('/^\s*' . preg_quote($rule, '/') . ': \d+ file/m', $output));
         if ($verdict[0] && $silent !== []) {
             $verdict = [false, 'these rules changed nothing, and they should have: ' . implode(', ', $silent)];

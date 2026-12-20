@@ -108,6 +108,12 @@ final class GitWorkspace
         return $files;
     }
 
+    /** Files git does not know and no ignore rule names. @return list<string> */
+    public function newFiles(): array
+    {
+        return array_values(array_filter(explode("\0", $this->git(['ls-files', '--others', '--exclude-standard', '-z'])->output)));
+    }
+
     /** New files to include in the next commit (a local fork of a package), also where .gitignore names their folder. @param list<string> $paths */
     public function add(array $paths): void
     {

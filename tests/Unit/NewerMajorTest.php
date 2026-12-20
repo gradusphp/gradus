@@ -77,6 +77,31 @@ final class NewerMajorTest extends TestCase
         (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
     }
 
+    public function testTheFilesARuleMakesAreInItsCommit(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-new-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app/Http/Livewire", 0777, true);
+        mkdir("{$dir}/config");
+        $shell = new \Gradus\Upgrade\Shell();
+        file_put_contents("{$dir}/app/Http/Livewire/A.php", "<?php\nclass A {}\n");
+        foreach ([['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'x']] as $git) {
+            $shell->mustRun(['git', ...$git], $dir);
+        }
+        $runner = (new \ReflectionClass(UpgradeRunner::class))->newInstanceWithoutConstructor();
+        $set = static fn (string $name, mixed $value) => (new \ReflectionProperty($runner, $name))->setValue($runner, $value);
+        $set('path', $dir);
+        $set('shell', $shell);
+        $set('git', new \Gradus\Upgrade\GitWorkspace($dir, $shell));
+        $set('io', new \Symfony\Component\Console\Style\SymfonyStyle(new \Symfony\Component\Console\Input\ArrayInput([]), new \Symfony\Component\Console\Output\NullOutput()));
+        $step = new \Gradus\Upgrade\StepContext(new \Gradus\Audit\UpgradeStep('laravel', '10', '12', ''), [11, 12], '8.2', '8.2', ['livewire/livewire' => 'v2.12.0'], ['livewire/livewire' => 'v3.6.0']);
+
+        (new \ReflectionMethod($runner, 'applyRules'))->invoke($runner, [new \Gradus\Upgrade\Rule\LivewireConfigRule()], $step);
+
+        self::assertSame('config/livewire.php', trim($shell->run(['git', 'show', '--name-only', '--format=', 'HEAD'], $dir)->output));
+        self::assertSame([], (new \Gradus\Upgrade\GitWorkspace($dir, $shell))->newFiles());
+        $shell->run(['rm', '-rf', $dir], sys_get_temp_dir());
+    }
+
     public function testAFileARuleBreaksGoesBackAsItWas(): void
     {
         $dir = sys_get_temp_dir() . '/lu-guard-' . bin2hex(random_bytes(4));
