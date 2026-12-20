@@ -64,8 +64,8 @@ final class LivewireModelRule implements CodeRule
 
         // With a component's own attribute ($attributes->wire('model')) the modifier comes from where it is used.
         return (string) preg_replace_callback('/(@entangle|\$wire\.entangle|@this\.entangle)(\((?:[^()]|\([^()]*\))*\))(\.defer|\.live)?/', static fn (array $m): string => match (true) {
-            ($m[3] ?? '') === '.live' || str_contains($m[2], '->wire(') => $m[0],
             ($m[3] ?? '') === '.defer' => $m[1] . $m[2],
+            ($m[3] ?? '') === '.live' || str_contains($m[2], '->wire(') => $m[0],
             default => $m[0] . '.live',
         }, $code);
     }

@@ -65,10 +65,25 @@
         "change": "AppServiceProvider::boot() tells Laravel to send guests to the route named login, in apps with the bootstrap/app.php of before Laravel 11 whose exception handler does not decide it.",
         "same": "Up to Laravel 12 the framework did it by itself; Laravel 13 answers an empty 401."
     },
+    "jetstream3-components": {
+        "when": "Jetstream 3",
+        "change": "The <x-jet-…> components the app uses are copied into resources/views/components/jet-….blade.php: the app's published ones, or those of the Jetstream it had. Templates are not touched. The e-mail that invites to a team is copied into resources/views/emails.",
+        "same": "Jetstream 3 no longer brings them, and every page that used one failed."
+    },
+    "laravel10-loop-line-breaks": {
+        "when": "Laravel 10",
+        "change": "A line break next to \"as\" in @foreach and @forelse becomes a space.",
+        "same": "From Laravel 10 such a loop fails with \"Malformed @foreach statement\"."
+    },
     "livewire3-config": {
         "when": "Livewire 3",
         "change": "An app without config/livewire.php gets one with the Livewire 2 defaults it relied on: components in App\\Http\\Livewire and the layout layouts.app. legacy_model_binding is turned on when fields are bound to a model's attribute (wire:model=\"post.title\").",
         "same": "Livewire 3 changed those defaults, and the components were no longer found."
+    },
+    "livewire3-events": {
+        "when": "Livewire 3",
+        "change": "In components: emit() and dispatchBrowserEvent() → dispatch(), emitSelf() → dispatch()->self(), emitTo() → dispatch()->to(), emitUp() → dispatch(), which every component listening to that event now hears; an array of data becomes named arguments. In Blade files and the app's own scripts: $emit() and Livewire.emit() → dispatch(), Livewire.on() listeners take their arguments from one list, livewire:load → livewire:initialized. The assertions in tests follow. Data that may not be an array, and a browser event with the name of a Livewire one, are left and reported.",
+        "same": "Livewire 3 removed these methods, and the listeners in JavaScript stopped receiving their arguments without any error."
     },
     "livewire3-model-live": {
         "when": "Livewire 3",

@@ -729,6 +729,7 @@ final class UpgradeRulesTest extends TestCase
             '<input wire:model.lazy="q">' => '<input wire:model.lazy="q">',
             '<input wire:model.live="q" :wire:model="$x">' => '<input wire:model.live="q" :wire:model="$x">',
             "{ open: @entangle('open'), b: @entangle('b').defer }" => "{ open: @entangle('open').live, b: @entangle('b') }",
+            "{ show: @entangle(\$attributes->wire('model')).defer }" => "{ show: @entangle(\$attributes->wire('model')) }",
             "{ show: @entangle(\$attributes->wire('model')) }" => "{ show: @entangle(\$attributes->wire('model')) }",
             "\$wire.entangle('a.b')" => "\$wire.entangle('a.b').live",
             'wire:model in a sentence' => 'wire:model in a sentence',
@@ -737,6 +738,135 @@ final class UpgradeRulesTest extends TestCase
         }
         self::assertTrue((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(10, 12, ['livewire/livewire' => 'v2.12.6'], ['livewire/livewire' => 'v3.8.15'])));
         self::assertFalse((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(11, 12, ['livewire/livewire' => 'v3.1.0'], ['livewire/livewire' => 'v3.8.15'])));
+    }
+
+    public function testLivewireThreeEventsInComponents(): void
+    {
+        $this->file('app/Http/Livewire/Cart.php', <<<'PHP'
+            <?php
+            namespace App\Http\Livewire;
+            class Cart extends \Livewire\Component
+            {
+                protected $listeners = ['mine' => 'reload'];
+                public function go(array $row, $any)
+                {
+                    $this->emit('saved', $row, 2);
+                    $this->emitUp('parent', 1);
+                    $this->emitUp('mine');
+                    $this->emitSelf('own');
+                    $this->emitTo('cart-list', 'refresh', $any);
+                    $this->emitTo(Cart::class, 'refresh');
+                    $this->emit('x')->up();
+                    $this->dispatchBrowserEvent('close');
+                    $this->dispatchBrowserEvent('toast', ['type' => 'ok', 'text' => __('a, b')]);
+                    $this->dispatchBrowserEvent('toast', [
+                        'type' => 'ok',
+                        'id' => 3,
+                    ]);
+                    $this->dispatchBrowserEvent('toast', ['a-b' => 1]);
+                    $this->dispatchBrowserEvent('toast', $row);
+                    $this->dispatchBrowserEvent('toast', compact('any'));
+                    $this->dispatchBrowserEvent('toast', []);
+                    $this->dispatchBrowserEvent('toast', $any);
+                    $this->dispatchBrowserEvent('toast', 'text');
+                    $this->dispatchBrowserEvent('toast', ['event' => 1]);
+                    $this->dispatchBrowserEvent('saved', ['id' => 1]);
+                    $this->socket->emit('message', 1);
+                }
+            }
+            PHP);
+        $this->file('app/Open.php', "<?php\nclass Open { public function a(\\Livewire\\Component \$c, \$d) { \$c->emit('x', 1); \$d->emit('x', 1); } }\n");
+        $this->file('app/Socket.php', "<?php\nclass Socket { public function a() { \$this->emit('x', 1); } }\n");
+        $rule = new \Gradus\Upgrade\Rule\LivewireEventsRule();
+        $step = self::laravelStep(10, 12, ['livewire/livewire' => 'v2.12.6'], ['livewire/livewire' => 'v3.6.4']);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertSame(['app/Http/Livewire/Cart.php', 'app/Open.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertStringContainsString("\$c->dispatch('x', 1); \$d->emit('x', 1);", $this->read('app/Open.php'));
+        $code = $this->read('app/Http/Livewire/Cart.php');
+        self::assertStringContainsString(<<<'PHP'
+                    $this->dispatch('saved', $row, 2);
+                    $this->dispatch('parent', 1);
+                    $this->emitUp('mine');
+                    $this->dispatch('own')->self();
+                    $this->dispatch('refresh', $any)->to('cart-list');
+                    $this->dispatch('refresh')->to(Cart::class);
+                    $this->emit('x')->up();
+                    $this->dispatch('close');
+                    $this->dispatch('toast', type: 'ok', text: __('a, b'));
+                    $this->dispatch('toast',
+                        type: 'ok',
+                        id: 3,
+                    );
+                    $this->dispatch('toast', ...['a-b' => 1]);
+                    $this->dispatch('toast', ...$row);
+                    $this->dispatch('toast', ...compact('any'));
+                    $this->dispatch('toast');
+                    $this->dispatchBrowserEvent('toast', $any);
+                    $this->dispatchBrowserEvent('toast', 'text');
+                    $this->dispatchBrowserEvent('toast', ['event' => 1]);
+                    $this->dispatchBrowserEvent('saved', ['id' => 1]);
+                    $this->socket->emit('message', 1);
+            PHP, $code);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'a resumed run changes nothing');
+    }
+
+    public function testLivewireThreeEventsInScripts(): void
+    {
+        $convert = static fn (string $code): string => \Gradus\Upgrade\Rule\LivewireEventsRule::convertScript($code, ['heard']);
+        foreach ([
+            "Livewire.emit('a', 1, {b: [2, 3]})" => "Livewire.dispatch('a', [1, {b: [2, 3]}])",
+            "window.livewire.emit('a')" => "window.Livewire.dispatch('a')",
+            "Livewire.emit('heard')" => "Livewire.dispatch('heard', [])",
+            "@this.emitSelf('a', x)" => "@this.dispatchSelf('a', [x])",
+            "Livewire.emitTo('list', 'a', x)" => "Livewire.dispatchTo('list', 'a', [x])",
+            '<a wire:click="$emit(\'a\', {{ $id }})">' => '<a wire:click="$dispatch(\'a\', [{{ $id }}])">',
+            '<a wire:click.prevent="$emitUp(\'a\')">' => '<a wire:click.prevent="$dispatch(\'a\')">',
+            '<a wire:click="go" @click="$emit(\'a\')">' => '<a wire:click="go" @click="$emit(\'a\')">',
+            '<a x-on:click="$wire.emit(\'a\', id)">' => '<a x-on:click="$wire.dispatch(\'a\', [id])">',
+            "this.\$emit('a', 1)" => "this.\$emit('a', 1)",
+            "Livewire.on('a', (x, y) => { Livewire.emit('b', x) })" => "Livewire.on('a', ([x, y]) => { Livewire.dispatch('b', [x]) })",
+            "Livewire.on('a', id => go(id))" => "Livewire.on('a', ([id]) => go(id))",
+            "Livewire.on('a', function (id) { go(id) })" => "Livewire.on('a', function ([id]) { go(id) })",
+            "Livewire.on('a', () => go())" => "Livewire.on('a', () => go())",
+            "Livewire.on('a', reload)" => "Livewire.on('a', ([...args]) => reload(...args))",
+            "document.addEventListener('livewire:load', f)" => "document.addEventListener('livewire:initialized', f)",
+            "'<a wire:click=\"\$emit(\\'a\\', ' . \$id . ')\">'" => "'<a wire:click=\"\$dispatch(\\'a\\', [' . \$id . '])\">'",
+        ] as $before => $after) {
+            self::assertSame($after, $convert($before));
+            self::assertSame($after, $convert($after), 'a resumed run changes nothing');
+        }
+    }
+
+    public function testLivewireThreeEventsInTests(): void
+    {
+        self::assertSame("<?php\nLivewire::test(A::class)->dispatch('a', 1)->assertDispatched('b')->assertDispatched('c', id: 1)->assertNotDispatched('d');",
+            \Gradus\Upgrade\Rule\LivewireEventsRule::convertTest("<?php\nLivewire::test(A::class)->emit('a', 1)->assertEmitted('b')->assertDispatchedBrowserEvent('c', ['id' => 1])->assertNotEmitted('d');"));
+    }
+
+    public function testJetstreamComponentsBecomeTheAppsOwn(): void
+    {
+        $this->file('vendor/laravel/jetstream/src/JetstreamServiceProvider.php', "<?php Blade::component('jetstream::components.'.\$component, 'jet-'.\$component);");
+        $this->file('vendor/laravel/jetstream/resources/views/components/modal.blade.php', 'modal');
+        $this->file('vendor/laravel/jetstream/resources/views/components/label.blade.php', 'label');
+        $this->file('vendor/laravel/jetstream/resources/views/components/dialog-modal.blade.php', '<x-jet-modal>');
+        $this->file('resources/views/vendor/jetstream/components/modal.blade.php', 'the published modal');
+        $this->file('resources/views/page.blade.php', '<x-jet-dialog-modal /> <x-jet-mine />');
+        $rule = new \Gradus\Upgrade\Rule\JetstreamComponentsRule();
+        $rule::setAside($this->dir);
+        $step = self::laravelStep(9, 12, ['laravel/jetstream' => 'v2.5.1'], ['laravel/jetstream' => 'v5.3.0']);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertSame(['resources/views/components/jet-dialog-modal.blade.php', 'resources/views/components/jet-modal.blade.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame('the published modal', $this->read('resources/views/components/jet-modal.blade.php'));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles);
+    }
+
+    public function testLoopsWithALineBreakAroundAs(): void
+    {
+        $convert = \Gradus\Upgrade\Rule\LoopLineBreaksRule::convert(...);
+        self::assertSame('@foreach ($a->b(1)->c("x") as $d)', $convert("@foreach (\$a->b(1)->c(\"x\") as\n    \$d)"));
+        self::assertSame('@forelse ($a as $k => $d)', $convert("@forelse (\$a\n  as \$k => \$d)"));
+        $same = "@foreach (f([\n 1]) as \$d)\n as \$x";
+        self::assertSame($same, $convert($same));
     }
 
     public function testLivewireTwoDefaultsAreWrittenDown(): void

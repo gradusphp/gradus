@@ -16,7 +16,7 @@ use PhpParser\Node\Stmt;
  * Laravel 11 no longer has getDoctrineSchemaManager(): the Schema facade reads the database itself. What has one exact
  * answer there is rewritten, whether the calls are one chain or go through variables ($sm, $platform, $table):
  *
- * - registerDoctrineTypeMapping('enum', 'string') goes: columns are changed without Doctrine, enum is known;
+ * - registerDoctrineTypeMapping('enum', 'string') and markDoctrineTypeCommented() go: columns are changed without Doctrine, enum is known;
  * - listTableDetails('t')->hasIndex('i') / ->hasColumn('c') → Schema::hasIndex('t', 'i') / Schema::hasColumn('t', 'c');
  * - tablesExist('t') → Schema::hasTable('t');
  * - listTableIndexes('t'), when only its keys (the names) are read → array_flip(Schema::getIndexListing('t'));
@@ -144,7 +144,7 @@ final class DoctrineSchemaRule implements CodeRule
         $method = strtolower($node->name->toString());
         $argument = count($node->args) === 1 && $node->args[0] instanceof Node\Arg ? $node->args[0]->value : null;
 
-        if ($kind === 'platform' && $method === 'registerdoctrinetypemapping' && $node->getAttribute('parent') instanceof Stmt\Expression) {
+        if ($kind === 'platform' && in_array($method, ['registerdoctrinetypemapping', 'markdoctrinetypecommented'], true) && $node->getAttribute('parent') instanceof Stmt\Expression) {
             $this->remove($node->getAttribute('parent'));
             $this->consume($node);
         } elseif ($kind === 'details' && $method === 'hasindex' && $argument !== null) {
