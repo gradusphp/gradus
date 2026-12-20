@@ -80,6 +80,11 @@
         "change": "route('name', '') → rtrim(str_replace('_none_', '', route('name', '_none_')), '/'), in PHP and in Blade's PHP.",
         "same": "It gives the address up to the parameter, as before: Laravel 12 takes an empty parameter for a missing one, and the page fails."
     },
+    "laravel13-observe-in-boot": {
+        "when": "Laravel 13",
+        "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",
+        "same": "observe() creates a model, and Laravel 13 refuses one while its class boots: every page with that model answers 500. whenBooted() registers the same observers right after the boot, before any event."
+    },
     "monolog3-record": {
         "when": "Laravel 10 (Monolog 3)",
         "change": "In the app's own log formatters, handlers and processors: array $record → \\Monolog\\LogRecord $record, and the return type where the library asks for it.",
@@ -102,7 +107,7 @@
     },
     "livewire3-model-live": {
         "when": "Livewire 3",
-        "change": "In Blade files: wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model, @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x').",
+        "change": "In Blade files: wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model, @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x'). {!! Livewire::styles() !!} and {!! Livewire::scripts() !!} → @livewireStyles and @livewireScripts.",
         "same": "Livewire 3 turned the default around: a plain wire:model no longer tells the server at every change, without any error."
     },
     "passport13-contract-view": {
@@ -157,7 +162,7 @@
     },
     "vendor-method-parameters": {
         "when": "Every step",
-        "change": "App methods that override a library method get the parameters the library now declares after their own (TestCase::createTestResponse($response, $request) in Laravel 11), as optional parameters, read from vendor/; a parameter the library made optional gets its default.",
+        "change": "App methods that override a library method get the parameters the library now declares after their own (TestCase::createTestResponse($response, $request) in Laravel 11), as optional parameters, read from vendor/; a parameter the library made optional gets its default, and one that accepts more plain types there (int|string $id) accepts them too.",
         "same": "The method's code does not change and ignores the new parameters, as it did when nothing passed them; every existing call keeps working. Only what PHP demands for the class to load."
     },
     "php85-pdo-mysql-constants": {

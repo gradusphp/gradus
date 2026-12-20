@@ -69,6 +69,9 @@ final class VendorMethodParametersRule implements CodeRule
                         $notes[] = "{$where} got " . implode(', ', $result['added']) . ", which {$found['owner']} now declares; the method ignores "
                             . (count($result['added']) > 1 ? 'them' : 'it') . ', as before.';
                     }
+                    if (($result['widened'] ?? []) !== []) {
+                        $notes[] = "{$where} accepts the types {$found['owner']} now declares: " . implode(', ', $result['widened']) . '. Its code does not change.';
+                    }
                     if ($result['skipped'] !== null) {
                         $notes[] = "{$where} no longer matches {$found['owner']}::{$name}(): {$result['skipped']} Fix the parameters by hand.";
                     }
@@ -87,7 +90,7 @@ final class VendorMethodParametersRule implements CodeRule
      * Queues the edits that make $override accept what $library declares.
      *
      * @param list<\PhpParser\Token> $tokens
-     * @return array{added: list<string>, skipped: string|null}
+     * @return array{added: list<string>, skipped: string|null, widened?: list<string>}
      */
     private static function fix(Stmt\ClassMethod $override, Stmt\ClassMethod $library, string $owner, string $code, array $tokens, SourceEdits $edits): array
     {
@@ -99,6 +102,18 @@ final class VendorMethodParametersRule implements CodeRule
             }
         }
         $planned = [];
+        // Parameters that accept more types in the library (laravel-permission 6: findById(int|string $id)).
+        $widened = [];
+        foreach ($mine as $i => $param) {
+            $missing = isset($theirs[$i]) ? self::missingTypes($param, $theirs[$i]) : [];
+            if ($missing !== []) {
+                $optional = strtolower(($theirs[$i]->default ?? null) instanceof Node\Expr\ConstFetch ? $theirs[$i]->default->name->toString() : '') === 'null';
+                $own = $param->type instanceof Node\NullableType ? [$param->type->type, 'null'] : [$param->type, ...($optional && !self::acceptsNull($param->type) ? ['null'] : [])];
+                $type = implode('|', array_unique([SourceEdits::text($code, $own[0]), ...$missing, ...array_slice($own, 1)]));
+                $widened[$i] = "\${$param->var->name} ({$type})";
+                $planned[] = static fn () => $edits->replace($param->type->getStartFilePos(), $param->type->getEndFilePos() + 1, $type);
+            }
+        }
         // Parameters the library made optional where the override still requires them.
         foreach ($mine as $i => $param) {
             $parent = $theirs[$i] ?? null;
@@ -113,7 +128,7 @@ final class VendorMethodParametersRule implements CodeRule
                 return ['added' => [], 'skipped' => "\${$param->var->name} is optional in the library, with a default that cannot be copied."];
             }
             $nullable = null;
-            if (strtolower($default) === 'null' && $param->type !== null && !self::acceptsNull($param->type)) {
+            if (!isset($widened[$i]) && strtolower($default) === 'null' && $param->type !== null && !self::acceptsNull($param->type)) {
                 if (!$param->type instanceof Node\Identifier && !$param->type instanceof Node\Name) {
                     return ['added' => [], 'skipped' => "\${$param->var->name} is optional (null) in the library, and its type cannot simply be made nullable."];
                 }
@@ -160,7 +175,36 @@ final class VendorMethodParametersRule implements CodeRule
             $apply();
         }
 
-        return ['added' => $added, 'skipped' => null];
+        return ['added' => $added, 'skipped' => null, 'widened' => array_values($widened)];
+    }
+
+    /**
+     * The built-in types the library's parameter accepts and the override's does not. Classes are left alone: whether one
+     * covers the other is not for the names to say.
+     *
+     * @return list<string>
+     */
+    private static function missingTypes(Node\Param $mine, Node\Param $theirs): array
+    {
+        $parts = static function (?Node $type) use (&$parts): array {
+            return match (true) {
+                $type instanceof Node\NullableType => [...$parts($type->type), 'null'],
+                $type instanceof Node\UnionType => array_merge(...array_map($parts, $type->types)),
+                $type instanceof Node\Identifier => [strtolower($type->toString())],
+                default => [],
+            };
+        };
+        $own = $parts($mine->type);
+        $builtin = ['int', 'string', 'float', 'bool', 'array', 'null'];
+        // Only plain types on the app's side, with one of them in common: anything else is a change to look at.
+        if ($mine->type === null || $own === [] || array_diff($own, $builtin) !== [] || array_intersect($own, $parts($theirs->type)) === []) {
+            return [];
+        }
+        if ($mine->default instanceof Node\Expr\ConstFetch && strtolower($mine->default->name->toString()) === 'null') {
+            $own[] = 'null';
+        }
+
+        return array_values(array_diff(array_intersect($parts($theirs->type), $builtin), $own));
     }
 
     /** The library's parameter as the override writes it: optional (its default, else null), names fully qualified. */

@@ -244,6 +244,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Laravel 10 | A line break next to `as` in `@foreach` ("Malformed @foreach statement") becomes a space |
 | Any step | Constants in `config/` that a package no longer has → the value they had; overrides of methods a library made public become public |
 | Any step | A PHP file that a rule would leave unreadable goes back as it was, and is listed for review |
+| Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | Middleware that calls `header()` or `cookie()` on the response (hand-written CORS) works on Passport's answers too, tokens included |
 | Passport 13 | The user model implements `OAuthenticatable`; the authorization page (the app's, or Passport 12's copied into the app) is named with `Passport::authorizationView()` |

@@ -161,7 +161,7 @@ Every item of the official upgrade guides, one by one, and who takes care of it 
 
 ## Laravel 13
 
-29 items; 14 handled with no work for you (rules, rector-laravel, data, Composer, nothing to do). [Official guide](https://laravel.com/docs/13.x/upgrade)
+29 items; 15 handled with no work for you (rules, rector-laravel, data, Composer, nothing to do). [Official guide](https://laravel.com/docs/13.x/upgrade)
 
 | Item | Impact | Covered by | Notes |
 |---|---|---|---|
@@ -175,7 +175,7 @@ Every item of the official upgrade guides, one by one, and who takes care of it 
 | `MustVerifyEmail` Contract: `markEmailAsUnverified` | very low | Gradus rule (contract-methods) |  |
 | Database `upsert` With MySQL or MariaDB | medium | review check | Laravel 13 throws when upsert()'s uniqueBy is empty, also on MySQL and MariaDB, which ignore it |
 | MySQL `DELETE` Queries With `JOIN`, `ORDER BY`, and `LIMIT` | low | tests and pages |  |
-| Model Booting and Nested Instantiation | very low | tests and pages | a model created while its class boots throws a LogicException: loud in the tests and the pages |
+| Model Booting and Nested Instantiation | very low | Gradus rule (laravel13-observe-in-boot) |  |
 | Polymorphic Pivot Table Name Generation | low | review check | Laravel 13 infers plural table names for custom morph pivot models: set $table if it relied on the singular one |
 | Collection Model Serialization Restores Eager-Loaded Relations | low | tests and pages |  |
 | HTTP Client `Response::throw` and `throwIf` Signatures | very low | Gradus rule (vendor-method-parameters) |  |

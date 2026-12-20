@@ -11,6 +11,7 @@ use Gradus\Upgrade\StepContext;
  * waits for the next action, and nothing fails: a search field just stops searching. The official equivalents:
  * wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model,
  * @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x'). wire:model.lazy still means the same.
+ * In the same views, {!! Livewire::styles() !!} and {!! Livewire::scripts() !!}, gone in 3, become their directives.
  */
 final class LivewireModelRule implements CodeRule
 {
@@ -21,7 +22,7 @@ final class LivewireModelRule implements CodeRule
 
     public function title(): string
     {
-        return 'Livewire 3: wire:model and @entangle keep updating as before (.live added, .defer dropped)';
+        return 'Livewire 3: wire:model and @entangle keep updating as before (.live added, .defer dropped); Livewire::styles() and scripts() → their directives';
     }
 
     public function appliesTo(StepContext $step): bool
@@ -34,7 +35,7 @@ final class LivewireModelRule implements CodeRule
         $changed = [];
         foreach (BladeFiles::in($projectPath) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
-            if (!str_contains($code, 'wire:model') && !str_contains($code, 'entangle(')) {
+            if (!str_contains($code, 'wire:model') && !str_contains($code, 'entangle(') && !preg_match('/Livewire::(?:styles|scripts)\(/', $code)) {
                 continue;
             }
             $new = self::convert($code);
@@ -49,6 +50,8 @@ final class LivewireModelRule implements CodeRule
 
     public static function convert(string $code): string
     {
+        $code = (string) preg_replace_callback('/\{(?:!!|\{)\s*\\\\?(?:Livewire\\\\)?Livewire::(styles|scripts)(\((?:[^()]|\([^()]*\))*\))\s*;?\s*(?:!!|\})\}/',
+            static fn (array $m): string => '@livewire' . ucfirst($m[1]) . (trim($m[2], "() \n") === '' ? '' : $m[2]), $code);
         $code = (string) preg_replace_callback('/(?<![\w:.-])wire:model((?:\.[\w-]+)*)(?=\s*=)/', static function (array $m): string {
             $modifiers = array_values(array_filter(explode('.', $m[1]), static fn (string $x) => $x !== ''));
             if (array_intersect($modifiers, ['live', 'lazy', 'blur', 'change']) !== []) {

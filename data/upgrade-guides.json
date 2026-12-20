@@ -1211,8 +1211,8 @@
                 {
                     "title": "Model Booting and Nested Instantiation",
                     "impact": "very low",
-                    "coverage": "verified",
-                    "note": "a model created while its class boots throws a LogicException: loud in the tests and the pages"
+                    "coverage": "rule",
+                    "by": "laravel13-observe-in-boot"
                 },
                 {
                     "title": "Polymorphic Pivot Table Name Generation",

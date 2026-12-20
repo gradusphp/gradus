@@ -686,6 +686,41 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('app/Post.php (Gone)', $outcome->notes[0]);
     }
 
+    public function testObserversRegisteredInBootWaitForTheModelToHaveBooted(): void
+    {
+        $this->file('app/Ticket.php', "<?php\nnamespace App;\nclass Ticket extends Model {\n    public static function boot()\n    {\n        parent::boot();\n        Ticket::observe(new Obs(1));\n        static::observe(Other::class);\n        User::observe(X::class);\n        static::saved(function () { static::observe(Y::class); });\n        \$t = (new static)->getTable();\n    }\n    protected static function booted() { static::observe(Z::class); }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\ModelBootObserversRule();
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(12, 13));
+
+        $code = $this->read('app/Ticket.php');
+        self::assertStringContainsString("static::whenBooted(static fn () => Ticket::observe(new Obs(1)));\n        static::whenBooted(static fn () => static::observe(Other::class));\n        User::observe(X::class);\n        static::saved(function () { static::observe(Y::class); });", $code);
+        self::assertStringContainsString('booted() { static::observe(Z::class); }', $code);
+        self::assertCount(1, $outcome->notes);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'idempotent');
+    }
+
+    public function testLivewireAssetsInsideViewsBecomeTheirDirectives(): void
+    {
+        self::assertSame("@livewireStyles\n@livewireScripts(['nonce' => n()])\n{{ \$x }}", \Gradus\Upgrade\Rule\LivewireModelRule::convert("{!! Livewire::styles() !!}\n{{ \\Livewire\\Livewire::scripts(['nonce' => n()]) }}\n{{ \$x }}"));
+    }
+
+    public function testAnOverrideAcceptsThePlainTypesTheLibraryAccepts(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Lib\\\\' => ['{$this->dir}/vendor/acme/lib/src']];\n");
+        $this->file('vendor/acme/lib/src/Contract.php', "<?php\nnamespace Lib;\ninterface Contract {\n    public static function findById(int|string \$id, ?string \$guard);\n    public function same(int \$a);\n    public function model(\\Lib\\Model|int \$m);\n    public function opt(?int \$n = null);\n}\n");
+        $this->file('app/Permission.php', "<?php\nnamespace App;\nclass Permission implements \\Lib\\Contract {\n    public static function findById(int \$id, \$guard = null) {}\n    public function same(int \$a) {}\n    public function model(\\App\\Model \$m) {}\n    public function opt(int \$n) {}\n}\n");
+
+        $outcome = (new VendorMethodParametersRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        $code = $this->read('app/Permission.php');
+        self::assertStringContainsString('findById(int|string $id, $guard = null)', $code);
+        self::assertStringContainsString('same(int $a)', $code);
+        self::assertStringContainsString('model(\\App\\Model $m)', $code);
+        self::assertStringContainsString('opt(int|null $n = null)', $code);
+        self::assertStringContainsString('accepts the types', implode("\n", $outcome->notes));
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
