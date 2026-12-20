@@ -135,6 +135,11 @@
         "change": "App methods that override a library method get the native return type the library now declares, read from vendor/.",
         "same": "What PHP demands for the class to load; the method's code does not change."
     },
+    "vendor-method-visibility": {
+        "when": "Every step",
+        "change": "App methods that override a library method become as open as the library now declares it (protected → public), read from vendor/.",
+        "same": "What PHP demands for the class to load; the method's code does not change."
+    },
     "vendor-method-parameters": {
         "when": "Every step",
         "change": "App methods that override a library method get the parameters the library now declares after their own (TestCase::createTestResponse($response, $request) in Laravel 11), as optional parameters, read from vendor/; a parameter the library made optional gets its default.",

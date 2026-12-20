@@ -65,6 +65,7 @@ use Gradus\Upgrade\Rule\VendorMethodParametersRule;
 use Gradus\Upgrade\Rule\FlysystemThreeRule;
 use Gradus\Upgrade\Rule\TranslationLoadPathsRule;
 use Gradus\Upgrade\Rule\DomCrawlerBooleanAttributesRule;
+use Gradus\Upgrade\Rule\VendorMethodVisibilityRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -1185,7 +1186,7 @@ final class UpgradeRunner
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule()];
+            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule()];
     }
 
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
@@ -1327,7 +1328,7 @@ final class UpgradeRunner
         $this->notes[] = 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
-        $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule(), new VendorMethodParametersRule()], $context);
+        $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule()], $context);
         $this->applyRector($step, $newBin);
         $this->vendorDeprecations($step, $newBin);
     }
@@ -1653,6 +1654,10 @@ final class UpgradeRunner
             if ($latest !== null && (int) $latest > (int) ltrim((string) $verdict->dependency->installed, 'v')) {
                 $bumps[$name] = PackageCompatibility::caret($latest);
                 $this->toReview[] = "{$name} moved to " . (int) $latest . '.x for PHP ' . $php . ': read its upgrade notes and check what the app uses from it.';
+            } elseif ($latest !== null && in_array($name, $failing, true) && self::heldBelow((string) $verdict->dependency->constraint, $latest)) {
+                // Held to one release ("4.6.0") or to a few, while a later one of the same major runs on this PHP.
+                $bumps[$name] = PackageCompatibility::caret($latest);
+                $this->toReview[] = "{$name} was held to {$verdict->dependency->constraint}, which does not run on PHP {$php}: now {$bumps[$name]}. If it was held for a reason, check it.";
             }
         }
         // What goes with them goes along: Pest's plugins ask for Pest's own major.
@@ -1666,6 +1671,15 @@ final class UpgradeRunner
         }
 
         return $bumps;
+    }
+
+    private static function heldBelow(string $constraint, string $version): bool
+    {
+        try {
+            return !\Composer\Semver\Semver::satisfies($version, $constraint);
+        } catch (\UnexpectedValueException) {
+            return false;
+        }
     }
 
     /**

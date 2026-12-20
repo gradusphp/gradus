@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Regression suite: runs `upgrade` from scratch on real apps kept as sandbox copies, and checks each one ends
  * the way it is expected to (finished, or stopped at a known step). For Gradus's developers, not shipped as a command.
  *
- *   bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=build/gradus.phar]
+ *   bin/regression <config.json> [app ...] [--parallel[=5]] [--with-agent] [--keep] [--tool=build/gradus.phar]
  *
  * The config lives next to the copies, outside this repository (the apps are private):
  * {
@@ -18,6 +18,7 @@ declare(strict_types=1);
  *       "lock": "locks/shop.lock",            optional: composer.lock to put in place when the start has none in git
  *       "args": ["--php=8.3"],                passed to upgrade
  *       "expect": "complete",                 or {"stops_at": "Laravel 9 → 12 (via 10, 11)"}
+ *       "rules": ["livewire3-events"],        optional: rules that must have changed something in the run
  *       "agent": {"args": ["--agent=claude"], "expect": "complete"}   used with --with-agent (spends your agent plan)
  *       "baseline": false                     optional: no baseline (verified by the app's tests only)
  *     }
@@ -42,7 +43,7 @@ const BRANCH = 'gradus/regression';
 $args = array_slice($argv, 1);
 $flags = array_values(array_filter($args, static fn (string $a) => str_starts_with($a, '--')));
 $positional = array_values(array_filter($args, static fn (string $a) => !str_starts_with($a, '--')));
-$unknown = array_filter(array_diff($flags, ['--parallel', '--with-agent', '--keep']), static fn (string $f) => !str_starts_with($f, '--tool='));
+$unknown = array_filter(array_diff($flags, ['--parallel', '--with-agent', '--keep']), static fn (string $f) => !str_starts_with($f, '--tool=') && !preg_match('/^--parallel=[1-9]\d*$/', $f));
 $toolFlag = array_values(array_filter($flags, static fn (string $f) => str_starts_with($f, '--tool=')))[0] ?? null;
 $tool = $toolFlag !== null ? realpath(substr($toolFlag, 7)) : dirname(__DIR__) . '/bin/gradus';
 if ($tool === false) {
@@ -51,7 +52,7 @@ if ($tool === false) {
 }
 define('TOOL', $tool);
 if ($positional === [] || $unknown !== []) {
-    fwrite(STDERR, "Usage: bin/regression <config.json> [app ...] [--parallel] [--with-agent] [--keep] [--tool=<phar>]\n");
+    fwrite(STDERR, "Usage: bin/regression <config.json> [app ...] [--parallel[=<how many at a time>]] [--with-agent] [--keep] [--tool=<phar>]\n");
     exit(2);
 }
 $configFile = realpath($positional[0]);
@@ -72,19 +73,28 @@ foreach ($names as $name) {
     }
 }
 
-// Several apps at once: one child per app (each has its own port and database), results gathered at the end.
-if (in_array('--parallel', $flags, true) && count($names) > 1) {
+// Several apps at once: one child per app (each has its own port and database), results as they come.
+$parallel = array_values(array_filter($flags, static fn (string $f) => str_starts_with($f, '--parallel')))[0] ?? null;
+if ($parallel !== null && count($names) > 1) {
+    $atOnce = (int) (explode('=', $parallel)[1] ?? count($names));
+    $waiting = $names;
     $children = [];
-    foreach ($names as $name) {
-        $children[$name] = new Process([PHP_BINARY, __FILE__, $configFile, $name, ...array_diff($flags, ['--parallel'])], null, null, null, null);
-        $children[$name]->start();
-    }
     $failed = 0;
-    foreach ($children as $name => $child) {
-        $child->wait();
-        echo $child->getOutput();
-        fwrite(STDERR, $child->getErrorOutput());
-        $failed += $child->isSuccessful() ? 0 : 1;
+    while ($waiting !== [] || $children !== []) {
+        while ($waiting !== [] && count($children) < $atOnce) {
+            $name = array_shift($waiting);
+            $children[$name] = new Process([PHP_BINARY, __FILE__, $configFile, $name, ...array_diff($flags, [$parallel])], null, null, null, null);
+            $children[$name]->start();
+        }
+        usleep(500_000);
+        foreach ($children as $name => $child) {
+            if (!$child->isRunning()) {
+                echo $child->getOutput();
+                fwrite(STDERR, $child->getErrorOutput());
+                $failed += $child->isSuccessful() ? 0 : 1;
+                unset($children[$name]);
+            }
+        }
     }
     summary(count($names), $failed);
     exit($failed === 0 ? 0 : 1);
@@ -102,7 +112,7 @@ foreach ($names as $name) {
     $failed += $ok ? 0 : 1;
     printf("%s %-20s %s (%d min)%s\n", $ok ? 'PASS' : 'FAIL', $name, $message, (int) round((microtime(true) - $started) / 60), $log ? "\n     log: {$log}" : '');
 }
-if (count($names) > 1 && !in_array('--parallel', $args, true)) {
+if (count($names) > 1) {
     summary(count($names), $failed);
 }
 exit($failed === 0 ? 0 : 1);
@@ -175,6 +185,10 @@ function runApp(string $name, array $app, string $root, bool $withAgent, bool $k
         file_put_contents($log, $run->getOutput() . $run->getErrorOutput());
         $output = $run->getOutput() . $run->getErrorOutput();
         $verdict = judge($expect, $run->isSuccessful(), $output);
+        $silent = array_filter($app['rules'] ?? [], static fn (string $rule) => !preg_match('/^\s*' . preg_quote($rule, '/') . ': \d+ file/m', $output));
+        if ($verdict[0] && $silent !== []) {
+            $verdict = [false, 'these rules changed nothing, and they should have: ' . implode(', ', $silent)];
+        }
     } finally {
         $testUser = $keep ? null : TestUser::load($path);
         @unlink("{$path}/.gradus/upgrade-state.json");

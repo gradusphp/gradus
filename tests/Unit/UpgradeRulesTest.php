@@ -179,6 +179,15 @@ final class UpgradeRulesTest extends TestCase
         self::assertCount(2, PackageReplacement::forStep($installed, 10), 'fideloper/proxy goes from Laravel 9 on; legacy-factories is kept');
     }
 
+    public function testOverridesAreAsOpenAsTheLibraryNowDeclares(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app']];\n");
+        $this->file('vendor/lib/src/Component.php', "<?php\nnamespace Lib;\nclass Component {\n    public function getRules() {}\n    protected function closed() {}\n    private function own() {}\n}\n");
+        $this->file('app/User.php', "<?php\nnamespace App;\nclass User extends \\Lib\\Component\n{\n    protected function getRules() {}\n    protected function closed() {}\n    private function own() {}\n    protected function mine() {}\n}\n");
+        self::assertSame(['app/User.php'], (new \Gradus\Upgrade\Rule\VendorMethodVisibilityRule())->apply($this->dir, self::laravelStep(8, 10))->changedFiles);
+        self::assertStringContainsString("    public function getRules() {}\n    protected function closed() {}\n    private function own() {}\n    protected function mine() {}", $this->read('app/User.php'));
+    }
+
     public function testOverridesGetTheReturnTypeTheLibraryNowDeclares(): void
     {
         $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app']];\n");
