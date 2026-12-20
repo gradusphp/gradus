@@ -799,13 +799,15 @@ final class UpgradeRulesTest extends TestCase
         $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Filament\\\\' => ['{$this->dir}/vendor/filament/src']];\n");
         $this->file('vendor/filament/src/Resources/Pages/ViewRecord.php', "<?php\nnamespace Filament\\Resources\\Pages;\nclass ViewRecord { use \\Filament\\Forms\\Concerns\\InteractsWithForms; }\n");
         $this->file('app/Filament/ViewTicket.php', "<?php\nnamespace App\\Filament;\nuse Filament\\Forms\\Concerns\\InteractsWithForms;\nclass ViewTicket extends \\Filament\\Resources\\Pages\\ViewRecord\n{\n    use InteractsWithForms;\n}\n");
+        $this->file('app/Filament/OrderResource.php', "<?php\nnamespace App\\Filament;\nuse Filament\\Tables\\Columns\\BadgeColumn;\nBadgeColumn::make('status')->enum(['new' => 'New'])->colors([]);\n\$x->enum('a');\n");
         $rule = new \Gradus\Upgrade\Rule\FilamentPanelRule();
         $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
         self::assertTrue($rule->appliesTo($step));
 
         $outcome = $rule->apply($this->dir, $step);
 
-        self::assertEqualsCanonicalizing(['app/Providers/Filament/AdminPanelProvider.php', 'config/app.php', 'app/Models/User.php', 'app/Http/Livewire/Recent.php', 'app/Filament/ViewTicket.php'], $outcome->changedFiles);
+        self::assertEqualsCanonicalizing(['app/Providers/Filament/AdminPanelProvider.php', 'config/app.php', 'app/Models/User.php', 'app/Http/Livewire/Recent.php', 'app/Filament/ViewTicket.php', 'app/Filament/OrderResource.php'], $outcome->changedFiles);
+        self::assertStringContainsString("BadgeColumn::make('status')->formatStateUsing(fn (\$state) => (['new' => 'New'])[\$state] ?? \$state)->colors([]);\n\$x->enum('a');", $this->read('app/Filament/OrderResource.php'));
         self::assertStringContainsString("App\\Providers\\RouteServiceProvider::class,\n        App\\Providers\\Filament\\AdminPanelProvider::class,", $this->read('config/app.php'));
         self::assertStringContainsString('public function canAccessPanel(\\Filament\\Panel $panel): bool', $this->read('app/Models/User.php'));
         self::assertStringContainsString('implements HasTable, \\Filament\\Forms\\Contracts\\HasForms', $this->read('app/Http/Livewire/Recent.php'));

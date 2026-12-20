@@ -14,7 +14,8 @@ use PhpParser\Node\Stmt;
  *   AdminPanelProvider, which reads the same settings from config/filament.php (kept), and registered;
  * - FilamentUser::canAccessFilament() became canAccessPanel(Panel $panel): the same method, the new signature;
  * - a Livewire component outside the panel with a Filament table also needs Filament's forms (HasForms);
- * - a page that repeats a trait its Filament parent now uses itself (InteractsWithForms) stops loading: the copy goes.
+ * - a page that repeats a trait its Filament parent now uses itself (InteractsWithForms) stops loading: the copy goes;
+ * - a table column's enum($labels) is gone: formatStateUsing() shows the same label, or the state when it has none.
  */
 final class FilamentPanelRule implements CodeRule
 {
@@ -49,12 +50,18 @@ final class FilamentPanelRule implements CodeRule
         $index = new ClassIndex($projectPath);
         foreach (PhpFiles::in($projectPath, ['app', 'src']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
-            if (!str_contains($code, 'canAccessFilament') && !str_contains($code, 'HasTable') && !str_contains($code, 'InteractsWithForms')
+            if (!str_contains($code, 'canAccessFilament') && !str_contains($code, 'HasTable') && !str_contains($code, 'InteractsWithForms') && !str_contains($code, '->enum(')
                 || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;
             }
             $edits = new SourceEdits();
             foreach (SourceEdits::walk($stmts) as $class) {
+                if ($class instanceof Node\Expr\MethodCall && $class->name instanceof Node\Identifier && $class->name->toString() === 'enum'
+                    && count($class->args) === 1 && $class->args[0] instanceof Node\Arg && !$class->args[0]->value instanceof Node\Expr\Closure && self::isColumn($class->var)) {
+                    $labels = SourceEdits::text($code, $class->args[0]->value);
+                    $edits->replace($class->name->getStartFilePos(), $class->getEndFilePos() + 1, "formatStateUsing(fn (\$state) => ({$labels})[\$state] ?? \$state)");
+                    continue;
+                }
                 if (!$class instanceof Stmt\Class_) {
                     continue;
                 }
@@ -87,6 +94,16 @@ final class FilamentPanelRule implements CodeRule
         }
 
         return new RuleOutcome($changed, $notes);
+    }
+
+    /** A chain that starts at a Filament table column's make(). */
+    private static function isColumn(Node\Expr $expr): bool
+    {
+        while ($expr instanceof Node\Expr\MethodCall) {
+            $expr = $expr->var;
+        }
+
+        return $expr instanceof Node\Expr\StaticCall && $expr->class instanceof Node\Name && str_starts_with(ClassIndex::resolved($expr->class), 'Filament\\Tables\\Columns\\');
     }
 
     /** True when a class above, in the library, uses the trait itself. */
