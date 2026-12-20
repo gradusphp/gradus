@@ -70,6 +70,11 @@
         "change": "The <x-jet-…> components the app uses are copied into resources/views/components/jet-….blade.php: the app's published ones, or those of the Jetstream it had. Templates are not touched. The e-mail that invites to a team is copied into resources/views/emails.",
         "same": "Jetstream 3 no longer brings them, and every page that used one failed."
     },
+    "laravel12-empty-route-parameter": {
+        "when": "Laravel 12",
+        "change": "route('name', '') → rtrim(str_replace('_none_', '', route('name', '_none_')), '/'), in PHP and in Blade's PHP.",
+        "same": "It gives the address up to the parameter, as before: Laravel 12 takes an empty parameter for a missing one, and the page fails."
+    },
     "laravel10-loop-line-breaks": {
         "when": "Laravel 10",
         "change": "A line break next to \"as\" in @foreach and @forelse becomes a space.",

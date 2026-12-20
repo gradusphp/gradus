@@ -85,6 +85,11 @@ final class Composer
         if (!$update->ok() && preg_match('/Cannot (?:redeclare|declare class)/', $update->output . $update->errorOutput)) {
             $update = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
         }
+        // The same, for an app that had no plugin at all and a lock from before Composer 2.2: the message names none. The
+        // lock is the new one by now, and installing it says which plugin it is.
+        if (!$update->ok() && str_contains((string) preg_replace('/\s+/', '', $update->output . $update->errorOutput), 'generatedbeforetheallow-pluginssecurityfeature')) {
+            $update = $this->run($php, ['install', '--no-interaction', '--no-progress', '--no-scripts']);
+        }
         // A package that came in with a Composer plugin the project never decided about stops the install half way, with the
         // new lock already written. Off, as the project never had it: its owner can turn it on.
         for ($i = 0; $i < 5 && !$update->ok() && ($plugin = self::undecidedPlugin($update->output . $update->errorOutput)) !== null; $i++) {

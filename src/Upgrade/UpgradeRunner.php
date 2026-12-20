@@ -24,6 +24,7 @@ use Gradus\Upgrade\Decision\DecisionCatalog;
 use Gradus\Upgrade\Decision\DecisionOption;
 use Gradus\Upgrade\Decision\NeedsDecision;
 use Gradus\Upgrade\Rule\DoctrineSchemaRule;
+use Gradus\Upgrade\Rule\EmptyRouteParameterRule;
 use Gradus\Upgrade\Rule\FirstPartyMigrationsRule;
 use Gradus\Upgrade\Rule\ActivitylogFiveRule;
 use Gradus\Upgrade\Rule\ArrayFirstLastRule;
@@ -1184,7 +1185,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule(), new RemovedProvidersRule()];
     }

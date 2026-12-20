@@ -872,6 +872,18 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles);
     }
 
+    public function testRouteWithAnEmptyParameter(): void
+    {
+        $convert = \Gradus\Upgrade\Rule\EmptyRouteParameterRule::convert(...);
+        $new = "rtrim(str_replace('_none_', '', route('a.b', '_none_')), '/')";
+        self::assertSame("`{{ {$new} }}/\${id}` route('a.b', '')", $convert("`{{ route('a.b', '') }}/\${id}` route('a.b', '')", true), 'not Ziggy\'s in a script');
+        self::assertSame("\$u = {$new};", $convert("\$u = route('a.b', ['']);", false));
+        self::assertSame("rtrim(str_replace('_none_', '', route('a', ['id' => '_none_'])), '/')", $convert("route('a', ['id' => ''])", false));
+        foreach (["route('a', ['x' => '', 'y' => 1])", "\$r->route('a', '')", "to_route('a', '')", "route('a', \$id)", $new] as $same) {
+            self::assertSame($same, $convert($same, false));
+        }
+    }
+
     public function testLoopsWithALineBreakAroundAs(): void
     {
         $convert = \Gradus\Upgrade\Rule\LoopLineBreaksRule::convert(...);
