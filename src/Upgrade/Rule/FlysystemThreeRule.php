@@ -26,6 +26,12 @@ final class FlysystemThreeRule implements CodeRule
 {
     private const METHODS = ['getmimetype' => 'mimeType', 'gettimestamp' => 'lastModified', 'getsize' => 'size'];
 
+    /** Flysystem 1 adapter => its Flysystem 3 class: code that only asks "is it a local disk?" keeps asking it. */
+    private const ADAPTERS = [
+        'League\Flysystem\Adapter\Local' => 'League\Flysystem\Local\LocalFilesystemAdapter',
+        'League\Flysystem\AwsS3v3\AwsS3Adapter' => 'League\Flysystem\AwsS3V3\AwsS3V3Adapter',
+    ];
+
     private const FILESYSTEMS = [
         'illuminate\contracts\filesystem\filesystem', 'illuminate\contracts\filesystem\cloud', 'illuminate\filesystem\filesystemadapter',
         'illuminate\filesystem\awss3v3adapter', 'illuminate\support\facades\storage', 'storage',
@@ -38,7 +44,7 @@ final class FlysystemThreeRule implements CodeRule
 
     public function title(): string
     {
-        return 'Laravel 9 (Flysystem 3): disk getMimetype()/getTimestamp()/getSize() → mimeType()/lastModified()/size(), Util::normalizePath() → WhitespacePathNormalizer (same behavior)';
+        return 'Laravel 9 (Flysystem 3): disk getMimetype()/getTimestamp()/getSize() → mimeType()/lastModified()/size(), getDriver()->getAdapter() → getAdapter(), Util::normalizePath() → WhitespacePathNormalizer (same behavior)';
     }
 
     public function appliesTo(StepContext $step): bool
@@ -52,13 +58,22 @@ final class FlysystemThreeRule implements CodeRule
         $notes = [];
         foreach (PhpFiles::in($projectPath, ['app', 'src', 'modules', 'Modules', 'routes', 'database', 'tests', 'config']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
-            if (!preg_match('/getMimetype|getTimestamp|getSize|Flysystem\\\\Util\b|Util::/i', $code) || ($stmts = SourceEdits::parse($code)) === null) {
+            if (!preg_match('/getMimetype|getTimestamp|getSize|getAdapter|Flysystem\\\\(?:Util\b|Adapter\\\\Local|AwsS3v3\\\\)|Util::/i', $code) || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;
             }
             $edits = new SourceEdits();
             $unknown = 0;
             $utilLeft = false;
+            $prefixLeft = false;
             foreach (SourceEdits::walk($stmts) as $node) {
+                if ($node instanceof Expr\MethodCall && $node->name instanceof Node\Identifier && strtolower($node->name->toString()) === 'getpathprefix') {
+                    $prefixLeft = true;
+                }
+                if (($call = self::throughTheDriver($node)) !== null) {
+                    [$disk, $end, $method] = $call;
+                    $edits->replace($disk->getEndFilePos() + 1, $end, $method);
+                    continue;
+                }
                 if ($node instanceof Expr\MethodCall && $node->name instanceof Node\Identifier && isset(self::METHODS[$lower = strtolower($node->name->toString())])) {
                     if ($this->isDisk($node->var, $node)) {
                         $edits->replace($node->name->getStartFilePos(), $node->name->getEndFilePos() + 1, self::METHODS[$lower]);
@@ -84,6 +99,18 @@ final class FlysystemThreeRule implements CodeRule
                     }
                 }
             }
+            foreach (self::ADAPTERS as $old => $new) {
+                if (!preg_match('/^use\s+' . preg_quote($old, '/') . '\s*;/mi', $code)) {
+                    continue;
+                }
+                $short = substr((string) strrchr($old, '\\'), 1);
+                if (preg_match("/new\s+{$short}\b/", $code)) {
+                    $notes[] = "{$relative}: {$old} is {$new} since Laravel 9 (Flysystem 3), and its constructor takes other arguments.";
+                    continue;
+                }
+                $at = (int) strpos($code, $old);
+                $edits->replace($at, $at + strlen($old), "{$new} as {$short}");
+            }
             if ($utilLeft && !self::caughtNoteOnly($notes, $relative)) {
                 $notes[] = "{$relative}: League\\Flysystem\\Util is gone in Flysystem 3 (Laravel 9); the calls left use methods it has no direct replacement for.";
             }
@@ -94,6 +121,9 @@ final class FlysystemThreeRule implements CodeRule
                 continue;
             }
             $new = $edits->applyTo($code);
+            if ($prefixLeft && stripos($new, 'getPathPrefix') !== false) {
+                $notes[] = "{$relative}: getPathPrefix() is gone in Flysystem 3 (Laravel 9): on a disk, path('') gives the same folder.";
+            }
             if (!$utilLeft && !preg_match('/\bUtil::/', $new)) {
                 $new = (string) preg_replace('/^use\s+League\\\\Flysystem\\\\Util\s*;[ \t]*\r?\n/m', '', $new);
             }
@@ -102,6 +132,33 @@ final class FlysystemThreeRule implements CodeRule
         }
 
         return new RuleOutcome($changed, $notes);
+    }
+
+    /**
+     * The adapter was reached through the driver (found on a backup manager page copied from app to app); Laravel 9's
+     * disks give it themselves: getDriver()->getAdapter() → getAdapter(), …->getPathPrefix() → path(''), …->getClient() → getClient().
+     *
+     * @return array{Expr, int, string}|null the disk, where the calls end, what replaces them
+     */
+    private static function throughTheDriver(Node $node): ?array
+    {
+        $is = static fn (?Node $n, string $name): bool => $n instanceof Expr\MethodCall && $n->name instanceof Node\Identifier
+            && strtolower($n->name->toString()) === $name && $n->args === [];
+        $adapter = $is($node, 'getadapter') ? $node : null;
+        if ($adapter === null || !$is($adapter->var, 'getdriver')) {
+            return null;
+        }
+        $parent = $adapter->getAttribute('parent');
+        if ($parent instanceof Expr\MethodCall && $parent->var === $adapter) {
+            if ($is($parent, 'getpathprefix')) {
+                return [$adapter->var->var, $parent->getEndFilePos() + 1, "->path('')"];
+            }
+            if ($is($parent, 'getclient')) {
+                return [$adapter->var->var, $parent->getEndFilePos() + 1, '->getClient()'];
+            }
+        }
+
+        return [$adapter->var->var, $adapter->getEndFilePos() + 1, '->getAdapter()'];
     }
 
     /** True when the expression is a Storage disk, as far as the code says so. */

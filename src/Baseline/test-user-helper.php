@@ -50,7 +50,7 @@ $modelClass = null;
 $firstClass = null;
 foreach ($guards as $g) {
     $class = config('auth.providers.' . ($g['provider'] ?? '') . '.model');
-    if (!is_string($class) || !class_exists($class)) {
+    if (!is_string($class) || !is_subclass_of($class, 'Illuminate\Database\Eloquent\Model')) {
         continue;
     }
     $firstClass = $firstClass ?? $class;

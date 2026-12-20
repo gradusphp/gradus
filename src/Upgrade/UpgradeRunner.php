@@ -1940,6 +1940,9 @@ final class UpgradeRunner
             $logged = $this->log->errorsSinceMark();
             if ($logged !== []) {
                 $details[] = "### Errors the app logged meanwhile (storage/logs)\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $logged));
+                if (isset($pages) && str_contains(implode("\n", $problems), 'server error after the upgrade')) {
+                    $problems[] = "The app logged meanwhile (some may be older; one page at a time: gradus page <address>):\n  - " . implode("\n  - ", array_map(static fn (string $l) => mb_strimwidth((string) strtok($l, "\n"), 0, 200, '…'), array_slice($logged, 0, 5)));
+                }
             }
             // The environment, not the code: no agent can fix the PHP the app is served or tested with.
             $all = implode("\n", $problems) . "\n" . implode("\n", $details);

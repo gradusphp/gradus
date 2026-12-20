@@ -254,7 +254,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Baseline | Rate-limited pages (429) are asked again after `Retry-After`; `laravel-debugbar` data is ignored |
 | Laravel 9 | `facade/ignition` → `spatie/laravel-ignition` |
 | Any step | Overrides of library methods get the native return type the library now declares (Symfony 6 under Laravel 9, Laravel 10's contracts): without it the class no longer loads |
-| Laravel 9 | Flysystem 3: `getMimetype()`, `getTimestamp()`, `getSize()` on a Storage disk → `mimeType()`, `lastModified()`, `size()` (in Laravel 8 these only called the old methods); `League\Flysystem\Util::normalizePath()` → `WhitespacePathNormalizer` (the same code) |
+| Laravel 9 | Flysystem 3: `getMimetype()`, `getTimestamp()`, `getSize()` on a Storage disk → `mimeType()`, `lastModified()`, `size()` (in Laravel 8 these only called the old methods); `getDriver()->getAdapter()` → `getAdapter()`; `League\Flysystem\Util::normalizePath()` → `WhitespacePathNormalizer` (the same code) |
 | Laravel 10 | Translation loaders extending `FileLoader`: `loadPath($x)` → `loadPaths([$x])`, `$this->path` → `$this->paths` (same files, same result) |
 | Any step | `barryvdh/laravel-dompdf` 2: `Barryvdh\DomPDF\Facade` → `Facade\Pdf`, the same facade; tests on `symfony/dom-crawler` 6+: selectors like `[checked=checked]` → `[checked]` (the HTML5 parser gives bare boolean attributes an empty value) |
 | Any step | Overrides of library methods get the parameters the library added (`createTestResponse($response, $request)` in Laravel 11, `validated($key, $default)` and `touch($attribute)` in 9, `Enumerable::dump(...$args)` in 11), as optional parameters their code ignores: the class loads again and behaves as before |

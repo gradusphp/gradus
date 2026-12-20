@@ -27,6 +27,35 @@ final class AgentFoundRulesTest extends TestCase
         exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
+    public function testTheAdapterComesFromTheDiskAndNotFromItsDriver(): void
+    {
+        $this->file('app/Backup.php', <<<'PHP'
+            <?php
+            namespace App;
+
+            use League\Flysystem\Adapter\Local;
+
+            class Backup {
+                public function f($disk, $name) {
+                    $adapter = $disk->getDriver()->getAdapter();
+                    if ($adapter instanceof Local) {
+                        return $disk->getDriver()->getAdapter()->getPathPrefix() . $name;
+                    }
+                    return Storage::disk('s3')->getDriver()->getAdapter()->getClient();
+                }
+            }
+            PHP);
+
+        (new FlysystemThreeRule())->apply($this->dir, self::step(8, 9));
+
+        $code = $this->read('app/Backup.php');
+        self::assertStringContainsString("use League\\Flysystem\\Local\\LocalFilesystemAdapter as Local;", $code);
+        self::assertStringContainsString('$adapter = $disk->getAdapter();', $code);
+        self::assertStringContainsString("return \$disk->path('') . \$name;", $code);
+        self::assertStringContainsString("return Storage::disk('s3')->getClient();", $code);
+        self::assertSame([], (new FlysystemThreeRule())->apply($this->dir, self::step(8, 9))->changedFiles, 'idempotent');
+    }
+
     private function file(string $relative, string $code): void
     {
         @mkdir(dirname("{$this->dir}/{$relative}"), 0777, true);

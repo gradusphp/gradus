@@ -182,7 +182,7 @@
     },
     "laravel9-flysystem3": {
         "when": "Laravel 9 (Flysystem 3)",
-        "change": "getMimetype(), getTimestamp() and getSize() on a Storage disk become mimeType(), lastModified() and size(); League\\Flysystem\\Util::normalizePath() becomes WhitespacePathNormalizer::normalizePath().",
+        "change": "getMimetype(), getTimestamp() and getSize() on a Storage disk become mimeType(), lastModified() and size(); getDriver()->getAdapter() becomes getAdapter(), and its getPathPrefix() path(''); the local and S3 adapter classes get their new names; League\\Flysystem\\Util::normalizePath() becomes WhitespacePathNormalizer::normalizePath().",
         "same": "In Laravel 8 mimeType(), lastModified() and size() only called the Flysystem 1 methods, and they return the same in Laravel 9. WhitespacePathNormalizer is Util's code moved; a call that catches LogicException (the old exception for a path above the root) is listed instead."
     },
     "laravel10-translation-load-paths": {
