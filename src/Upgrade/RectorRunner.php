@@ -101,7 +101,9 @@ final class RectorRunner
         $json = json_decode(trim($result->output), true);
         if (!is_array($json)) {
             // Symfony Console prints the command's whole usage after the error: the error is what helps.
-            $why = preg_match('/^\s*In \S+ line \d+:\s*\R(.+?)\R\s*\R/ms', $result->output . "\n" . $result->errorOutput, $e) ? trim((string) preg_replace('/\s+/', ' ', $e[1])) : $result->tail();
+            $why = preg_match('/^\s*In \S+ line \d+:\s*\R(.+?)\R\s*\R/ms', $result->output . "\n" . $result->errorOutput, $e) ? trim((string) preg_replace('/\s+/', ' ', $e[1]))
+                // PHP stopped while loading the app's own files: that line, not the end of its stack trace.
+                : (preg_match('/^.*?((?:Fatal error|Parse error|Uncaught \w+):? .+)$/mi', $result->output . "\n" . $result->errorOutput, $e) ? trim($e[1]) : $result->tail());
             throw new UpgradeFailed("Rector did not run:\n" . $why);
         }
         // Files Rector could not process would pass as "nothing to change": say so instead.

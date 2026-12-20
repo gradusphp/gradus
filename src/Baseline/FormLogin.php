@@ -6,6 +6,7 @@ namespace Gradus\Baseline;
 
 use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -39,6 +40,22 @@ final class FormLogin
      * @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string}
      */
     public function session(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
+    {
+        try {
+            return $this->signIn($baseUrl, $config, $password);
+        } catch (TransportExceptionInterface) {
+            // The first pages of a large app, with nothing compiled or cached yet, can take longer than a request may
+            // (Firefly III): the work they did is kept, so the second try is quick.
+            try {
+                return $this->signIn($baseUrl, $config, $password);
+            } catch (TransportExceptionInterface $e) {
+                throw new LoginFailed("The app did not answer while signing in, twice: {$e->getMessage()}");
+            }
+        }
+    }
+
+    /** @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string} */
+    private function signIn(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
     {
         $baseUrl = rtrim($baseUrl, '/');
         $loginUrl = $baseUrl . '/' . ltrim($config->loginPath, '/');
