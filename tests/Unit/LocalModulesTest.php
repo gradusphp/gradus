@@ -78,6 +78,18 @@ final class LocalModulesTest extends TestCase
         self::assertStringContainsString('- arcanedev/support[9.0.0, ..., 9.0.1] require illuminate/support', $read);
     }
 
+    public function testComposersMergePluginFilesAreTheAppsRequirementsToo(): void
+    {
+        mkdir("{$this->app}/modules/Shop", 0777, true);
+        $this->json('composer.json', ['require' => ['laravel/framework' => '^10.0'], 'extra' => ['merge-plugin' => ['require' => ['modules/*/composer.json']]]]);
+        $this->json('modules/Shop/composer.json', ['name' => 'modules/shop', 'require' => ['predis/predis' => '^2.2']]);
+
+        self::assertSame('^2.2', LocalModules::requirements($this->app)['predis/predis']);
+        LocalModules::write($this->app, ['predis/predis' => '^3.0']);
+        self::assertSame('^3.0', json_decode((string) file_get_contents("{$this->app}/modules/Shop/composer.json"), true)['require']['predis/predis']);
+        self::assertContains('modules/Shop/composer.json', LocalModules::files($this->app));
+    }
+
     public function testABranchIsNoCaretConstraint(): void
     {
         self::assertSame('dev-develop', PackageCompatibility::caret('dev-develop'));

@@ -7,7 +7,8 @@ namespace Gradus\Project;
 /**
  * The app's own code kept as Composer packages in its repository ("path" repositories: packages/*, app-modules/*). Their
  * code is the app's, and what their composer.json requires moves with the app's: no release of them exists anywhere else.
- * The local forks Gradus makes are packages of others, and are not in the list.
+ * The local forks Gradus makes are packages of others, and are not in the list. So are the composer.json files that
+ * Composer's merge plugin adds to the app's own (modules/*\/composer.json with nwidart/laravel-modules).
  */
 final class LocalModules
 {
@@ -48,6 +49,9 @@ final class LocalModules
         foreach ($dev ? [] : $modules as $folder) {
             $require += self::read("{$path}/{$folder}/composer.json")['require'] ?? [];
         }
+        foreach (self::merged($path) as $file) {
+            $require += self::read("{$path}/{$file}")[$dev ? 'require-dev' : 'require'] ?? [];
+        }
 
         return array_map('strval', array_diff_key($require, $modules));
     }
@@ -61,8 +65,8 @@ final class LocalModules
     public static function write(string $path, array $constraints): array
     {
         $found = [];
-        foreach (self::all($path) as $folder) {
-            $file = "{$path}/{$folder}/composer.json";
+        foreach (self::files($path) as $relative) {
+            $file = "{$path}/{$relative}";
             $require = self::read($file)['require'] ?? [];
             $wanted = array_intersect_key($constraints, $require);
             foreach (isset($constraints['laravel/framework']) ? array_keys($require) : [] as $name) {
@@ -86,8 +90,8 @@ final class LocalModules
     /** @param list<string> $packages no module requires them any more */
     public static function remove(string $path, array $packages): void
     {
-        foreach (self::all($path) as $folder) {
-            self::edit("{$path}/{$folder}/composer.json", static function (string $section) use ($packages): string {
+        foreach (self::files($path) as $relative) {
+            self::edit("{$path}/{$relative}", static function (string $section) use ($packages): string {
                 foreach ($packages as $name) {
                     $section = (string) preg_replace('#\s*"' . preg_quote($name, '#') . '"\s*:\s*"[^"]*"\s*(,)?#', '', $section, -1, $count);
                 }
@@ -114,7 +118,25 @@ final class LocalModules
     /** @return list<string> the modules' composer.json files, relative to the app */
     public static function files(string $path): array
     {
-        return array_map(static fn (string $folder) => "{$folder}/composer.json", array_values(self::all($path)));
+        return [...array_map(static fn (string $folder) => "{$folder}/composer.json", array_values(self::all($path))), ...self::merged($path)];
+    }
+
+    /** @return list<string> the files the merge plugin adds to the app's composer.json, relative to the app */
+    private static function merged(string $path): array
+    {
+        $config = self::read("{$path}/composer.json")['extra']['merge-plugin'] ?? [];
+        $root = realpath($path);
+        $files = [];
+        foreach ([...(array) ($config['include'] ?? []), ...(array) ($config['require'] ?? [])] as $pattern) {
+            foreach (is_string($pattern) && $root !== false ? glob("{$path}/" . ltrim($pattern, './')) ?: [] : [] as $file) {
+                $real = realpath($file);
+                if ($real !== false && str_starts_with($real, "{$root}/") && !str_starts_with($real, "{$root}/vendor/")) {
+                    $files[] = substr($real, strlen($root) + 1);
+                }
+            }
+        }
+
+        return array_values(array_unique($files));
     }
 
     /** Changes what is inside "require": { … } only, so the rest of the file keeps its formatting. */
