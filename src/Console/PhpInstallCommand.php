@@ -81,8 +81,27 @@ final class PhpInstallCommand extends Command
             return self::SUCCESS;
         }
 
+        // Versions already here are not installed again, and extensions they have already are left out.
+        $installed = [];
+        $shell = new \Gradus\Upgrade\Shell();
+        foreach (array_unique([...$versions, ...array_keys($extensions)]) as $v) {
+            try {
+                $installed[$v] = (new \Gradus\Upgrade\PhpBinaries($shell))->for((string) $v);
+            } catch (\Throwable) {
+                continue;
+            }
+            $loaded = array_map('strtolower', preg_split('/\R/', $shell->run([$installed[$v], '-m'], sys_get_temp_dir(), 30)->output) ?: []);
+            $extensions[$v] = array_values(array_filter($extensions[$v] ?? [], static fn (string $e) => !in_array(strtolower($e), $loaded, true)));
+        }
+        $extensions = array_filter($extensions);
+        $versions = array_values(array_diff($versions, array_keys($installed)));
+        if ($versions === [] && $extensions === []) {
+            $io->success('Every PHP version and extension asked for is already installed.');
+
+            return self::SUCCESS;
+        }
         $installer = new PhpInstaller();
-        $plan = $installer->plan($versions, $extensions);
+        $plan = $installer->plan($versions, $extensions, $installed);
         if ($input->getOption('dry-run')) {
             self::show($io, $installer, $plan);
 

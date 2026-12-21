@@ -9,6 +9,23 @@ use PHPUnit\Framework\TestCase;
 
 final class PhpInstallerTest extends TestCase
 {
+    public function testAPhpAlreadyHereIsNotInstalledAgainAndHomebrewsOwnGetsPeclExtensions(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-php-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/core/bin", 0777, true);
+        mkdir("{$dir}/tap/bin", 0777, true);
+        file_put_contents("{$dir}/core/INSTALL_RECEIPT.json", '{"source": {"tap": "homebrew/core"}}');
+        file_put_contents("{$dir}/tap/INSTALL_RECEIPT.json", '{"source": {"tap": "shivammathur/php"}}');
+        touch("{$dir}/core/bin/php");
+        touch("{$dir}/tap/bin/php");
+
+        $plan = (new PhpInstaller('brew', []))->plan(['8.3', '8.1'], ['8.3' => ['imagick'], '8.1' => ['imagick']], ['8.3' => "{$dir}/core/bin/php", '8.1' => "{$dir}/tap/bin/php"]);
+        $commands = array_map(static fn (array $s) => PhpInstaller::display($s[1]), $plan->steps);
+
+        self::assertSame(["sh -c 'printf '\\''\\n'\\'' | \"\$1\" install \"\$2\"' pecl {$dir}/core/bin/pecl imagick", 'brew install shivammathur/extensions/imagick@8.1'], $commands);
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testHomebrewInstallsPhpAndPeclExtensionsAndSkipsWhatItsBuildHas(): void
     {
         $plan = (new PhpInstaller('brew', []))->plan(['8.1'], ['8.1' => ['redis', 'gd'], '8.5' => ['imagick', 'intl']]);

@@ -4,6 +4,8 @@
         "label": "Homebrew",
         "php": [["brew", "install", "shivammathur/php/php@{v}"]],
         "extension": [["brew", "install", "shivammathur/extensions/{pkg}@{v}"]],
+        "_extension_core": "PHP from Homebrew's own formulae: shivammathur/extensions would bring its own PHP of that version beside it, so the extension is built with that PHP's pecl (an empty answer to its questions takes the defaults)",
+        "extension_core": [["sh", "-c", "printf '\\n' | \"$1\" install \"$2\"", "pecl", "{bin_dir}/pecl", "{pkg}"]],
         "extensions": {
             "redis": "redis", "imagick": "imagick", "apcu": "apcu", "memcached": "memcached", "mongodb": "mongodb",
             "igbinary": "igbinary", "msgpack": "msgpack", "xdebug": "xdebug", "pcov": "pcov", "amqp": "amqp",

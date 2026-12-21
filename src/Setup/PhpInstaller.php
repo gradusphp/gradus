@@ -42,8 +42,9 @@ final class PhpInstaller
     /**
      * @param list<string> $versions minors to install (8.1)
      * @param array<string, list<string>> $extensions minor => extensions missing on it (as `php -m` names them)
+     * @param array<string, string> $installed minor => binary of the PHP already there
      */
-    public function plan(array $versions, array $extensions = []): InstallPlan
+    public function plan(array $versions, array $extensions = [], array $installed = []): InstallPlan
     {
         $plan = new InstallPlan();
         if ($this->platform === null) {
@@ -54,7 +55,7 @@ final class PhpInstaller
             return $plan;
         }
         $recipe = $this->recipes[$this->platform];
-        $versions = array_values(array_unique($versions));
+        $versions = array_values(array_diff(array_unique($versions), array_keys($installed)));
         $all = array_values(array_unique([...$versions, ...array_keys(array_filter($extensions))]));
 
         if (isset($recipe['repository']) && $all !== [] && $this->repositoryMissing($recipe['repository'], $all[0])) {
@@ -90,15 +91,25 @@ final class PhpInstaller
                 }
                 $packages[$map[$ext]] = true;
             }
+            $core = isset($installed[$v], $recipe['extension_core']) && self::fromHomebrewCore($installed[$v]);
             foreach (array_keys($packages) as $pkg) {
-                foreach ($recipe['extension'] as $command) {
-                    $plan->add("PHP {$v}: {$pkg}", $this->fill($command, ['v' => $v, 'pkg' => $pkg]));
+                foreach ($core ? $recipe['extension_core'] : $recipe['extension'] as $command) {
+                    $plan->add("PHP {$v}: {$pkg}", $this->fill($command, ['v' => $v, 'pkg' => $pkg, 'bin_dir' => isset($installed[$v]) ? dirname($installed[$v]) : '']));
                 }
             }
         }
         $plan->dedupe();
 
         return $plan;
+    }
+
+    /** True for a PHP installed from Homebrew's own formulae (its install receipt names the tap). */
+    private static function fromHomebrewCore(string $binary): bool
+    {
+        $real = realpath($binary);
+        $receipt = $real === false ? null : json_decode((string) @file_get_contents(dirname($real, 2) . '/INSTALL_RECEIPT.json'), true);
+
+        return is_array($receipt) && ($receipt['source']['tap'] ?? null) === 'homebrew/core';
     }
 
     /** Runs the plan's commands in order, attached to the terminal when there is one. Stops at the first failure. */
@@ -176,7 +187,7 @@ final class PhpInstaller
     {
         $v = $values['v'] ?? '';
 
-        return array_map(fn (string $a) => strtr($a, ['{v}' => $v, '{vv}' => str_replace('.', '', $v), '{pkg}' => $values['pkg'] ?? '', '{os_version}' => (string) (int) ($this->os['version'] ?? '')]), $command);
+        return array_map(fn (string $a) => strtr($a, ['{v}' => $v, '{vv}' => str_replace('.', '', $v), '{pkg}' => $values['pkg'] ?? '', '{bin_dir}' => $values['bin_dir'] ?? '', '{os_version}' => (string) (int) ($this->os['version'] ?? '')]), $command);
     }
 
     private function isFedora(): bool
