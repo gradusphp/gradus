@@ -67,9 +67,12 @@ final class AppFolders
      */
     public static function with(string $path, array $directories): array
     {
-        return array_intersect($directories, ['app', 'database', 'resources/views']) === []
+        $folders = array_intersect($directories, ['app', 'database', 'resources/views']) === []
             ? $directories
-            : array_values(array_unique([...$directories, ...self::modules($path)]));
+            : [...$directories, ...self::modules($path)];
+
+        // As the disk names them, once: "Modules" and "modules" are one folder on a Mac, and git knows only one of them.
+        return array_values(array_unique(array_map(static fn (string $d) => is_dir("{$path}/{$d}") ? self::realCase($path, $d) : $d, $folders)));
     }
 
     /** Every file below a folder, without the vendor/ and node_modules/ a module may carry. @return iterable<\SplFileInfo> */

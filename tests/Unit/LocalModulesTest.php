@@ -97,6 +97,9 @@ final class LocalModulesTest extends TestCase
 
         self::assertSame('modules/Agent', \Gradus\Project\AppFolders::realCase($this->app, 'Modules/Agent'));
         self::assertSame('packages/backend', \Gradus\Project\AppFolders::realCase($this->app, 'packages/backend'));
+        if (is_dir("{$this->app}/Modules")) { // a disk that ignores case, as a Mac's
+            self::assertSame(['app', 'modules'], \Gradus\Project\AppFolders::with($this->app, ['app', 'modules', 'Modules']));
+        }
     }
 
     public function testABranchIsNoCaretConstraint(): void
