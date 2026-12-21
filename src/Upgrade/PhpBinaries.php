@@ -51,8 +51,10 @@ final class PhpBinaries
 
     private function versionOf(string $binary): ?string
     {
-        $result = $this->shell->run([$binary, '-r', 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;'], sys_get_temp_dir(), 30);
+        // A PHP that warns at startup (an extension in php.ini whose file is gone) is still that PHP: the warning is not
+        // its version, and taking it for "not installed" would install a second one beside it.
+        $result = $this->shell->run([$binary, '-d', 'display_startup_errors=0', '-r', 'echo "@@", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;'], sys_get_temp_dir(), 30);
 
-        return $result->ok() ? trim($result->output) : null;
+        return $result->ok() && preg_match('/@@(\d+\.\d+)\s*$/', $result->output, $m) ? $m[1] : null;
     }
 }
