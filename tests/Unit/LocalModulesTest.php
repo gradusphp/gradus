@@ -82,10 +82,11 @@ final class LocalModulesTest extends TestCase
     {
         mkdir("{$this->app}/modules/Shop", 0777, true);
         $this->json('composer.json', ['require' => ['laravel/framework' => '^10.0'], 'extra' => ['merge-plugin' => ['require' => ['modules/*/composer.json']]]]);
-        $this->json('modules/Shop/composer.json', ['name' => 'modules/shop', 'require' => ['predis/predis' => '^2.2']]);
+        $this->json('modules/Shop/composer.json', ['name' => 'modules/shop', 'require' => ['predis/predis' => '^2.2'], 'require-dev' => ['pestphp/pest' => '^2.24']]);
 
         self::assertSame('^2.2', LocalModules::requirements($this->app)['predis/predis']);
-        LocalModules::write($this->app, ['predis/predis' => '^3.0']);
+        LocalModules::write($this->app, ['predis/predis' => '^3.0', 'pestphp/pest' => '^4.0']);
+        self::assertSame('^4.0', json_decode((string) file_get_contents("{$this->app}/modules/Shop/composer.json"), true)['require-dev']['pestphp/pest']);
         self::assertSame('^3.0', json_decode((string) file_get_contents("{$this->app}/modules/Shop/composer.json"), true)['require']['predis/predis']);
         self::assertContains('modules/Shop/composer.json', LocalModules::files($this->app));
     }

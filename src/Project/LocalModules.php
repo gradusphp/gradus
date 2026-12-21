@@ -67,7 +67,7 @@ final class LocalModules
         $found = [];
         foreach (self::files($path) as $relative) {
             $file = "{$path}/{$relative}";
-            $require = self::read($file)['require'] ?? [];
+            $require = (self::read($file)['require'] ?? []) + (self::read($file)['require-dev'] ?? []);
             $wanted = array_intersect_key($constraints, $require);
             foreach (isset($constraints['laravel/framework']) ? array_keys($require) : [] as $name) {
                 if (str_starts_with((string) $name, 'illuminate/')) {
@@ -152,11 +152,11 @@ final class LocalModules
         return array_values(array_unique($files));
     }
 
-    /** Changes what is inside "require": { … } only, so the rest of the file keeps its formatting. */
+    /** Changes what is inside "require" and "require-dev" only, so the rest of the file keeps its formatting. */
     private static function edit(string $file, \Closure $change): void
     {
         $text = (string) @file_get_contents($file);
-        $new = preg_replace_callback('#("require"\s*:\s*\{)([^}]*)(\})#', static fn (array $m) => $m[1] . $change($m[2]) . $m[3], $text, 1);
+        $new = preg_replace_callback('#("require(?:-dev)?"\s*:\s*\{)([^}]*)(\})#', static fn (array $m) => $m[1] . $change($m[2]) . $m[3], $text, 2);
         if (is_string($new) && $new !== $text && is_array(json_decode($new, true))) {
             file_put_contents($file, $new);
         }
