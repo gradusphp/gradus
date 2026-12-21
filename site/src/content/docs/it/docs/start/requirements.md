@@ -93,7 +93,7 @@ gradus php:install 8.1 8.5 --ext=redis              # oppure indicale tu
 
 Gradus prepara i comandi per il gestore di pacchetti del tuo sistema (Homebrew su macOS, apt con i pacchetti di Ondřej Surý su Ubuntu e Debian, dnf con quelli di Remi su Fedora e RHEL, winget su Windows), **te li mostra e li esegue solo se dici sì**. Una versione di PHP installata così arriva con le estensioni che servono all'app. Versioni ed estensioni già presenti non vengono toccate; su un PHP delle formule ufficiali di Homebrew le estensioni vengono compilate con il suo `pecl`, così non si installa un secondo PHP della stessa versione accanto. Su Linux usano `sudo`, che chiede la password da solo: Gradus non la vede mai. Aggiungi `--dry-run` per vederli soltanto, `--yes` per gli script.
 
-Di rado serve lanciarlo a mano: quando `init` o `doctor` trovano mancante una versione di PHP o un'estensione, propongono la stessa cosa lì per lì. Ciò che non ha un pacchetto (PHP 7.4 su Windows, un'estensione che nessun repository distribuisce) viene elencato da fare a mano.
+Di rado serve lanciarlo a mano: quando `init`, `doctor` o `upgrade` trovano mancante una versione di PHP o un'estensione, propongono la stessa cosa lì per lì, e `upgrade` riprende da dove si era fermato appena è installata. Ciò che non ha un pacchetto (PHP 7.4 su Windows, un'estensione che nessun repository distribuisce) viene elencato da fare a mano.
 
 Gradus trova da solo le versioni installate (Homebrew, Herd, Valet, `php8.x` su Debian/Ubuntu, `/opt/remi` di Remi); altrove, indicagli il binario con `--php-binary=8.1=/percorso/di/php`.
 

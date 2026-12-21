@@ -164,6 +164,15 @@ final class InitCommand extends Command
             $composer = new Composer($target, $shell, $input->getOption('composer'));
             $hadLock = is_file("{$target}/composer.lock");
             $result = $composer->install($bin);
+            // Extensions this PHP lacks: offered with php:install, and the install tried again.
+            if (!$result->ok() && $hadLock && preg_match_all('/requires (?:PHP extension )?ext-([\w-]+)/', $result->output . $result->errorOutput, $ext)) {
+                $missing = array_values(array_unique($ext[1]));
+                $io->writeln("PHP {$php} lacks " . implode(', ', $missing) . ', which the app needs.');
+                $installer = new \Gradus\Setup\PhpInstaller();
+                if (PhpInstallCommand::offer($io, $input, $installer, $installer->plan([], [$php => $missing], [$php => $bin]), false)) {
+                    $result = $composer->install($bin);
+                }
+            }
             if (!$result->ok()) {
                 if (!$hadLock) {
                     throw new UpgradeFailed("The project has no composer.lock, so nothing says which versions production runs, and the newest ones composer.json allows do not install on PHP {$php}. Take composer.lock from the server (or run composer install in the project on PHP {$php}), then run init again.\n\n" . $result->tail(12));

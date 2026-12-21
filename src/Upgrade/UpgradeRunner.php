@@ -1052,7 +1052,7 @@ final class UpgradeRunner
                         : 'Check the connection, then run upgrade --resume.'));
             }
             if (preg_match('/requires PHP extension ext-([a-z0-9_]+) \S+ but it is missing from your system/', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $ext)) {
-                throw new UpgradeFailed("PHP {$php} on this machine lacks the {$ext[1]} extension the app requires (composer.json restored): nothing is wrong with the app.\nInstall it (gradus php:install --for={$this->path}), then run upgrade --resume.");
+                throw new PhpMissing("PHP {$php} on this machine lacks the {$ext[1]} extension the app requires (composer.json restored): nothing is wrong with the app.\nInstall it (gradus php:install --for={$this->path}), then run upgrade --resume.", [], [$php => [$ext[1]]]);
             }
             if (preg_match('#from composer repo \((https?://(?!repo\.packagist\.org)[^)\s]+)\) has higher repository priority#', (string) preg_replace('/\s+/', ' ', $result->output . ' ' . $result->errorOutput), $m)) {
                 throw new UpgradeFailed("composer.json takes its packages from {$m[1]} before Packagist, and that mirror lacks releases this step needs (composer.json restored): nothing is wrong with the app.\n"

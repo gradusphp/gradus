@@ -12,7 +12,9 @@ use Gradus\Baseline\TestUser;
 use Gradus\Data\VersionCatalog;
 use Gradus\Upgrade\CopyLock;
 use Gradus\Upgrade\Decision\NeedsDecision;
+use Gradus\Upgrade\PhpMissing;
 use Gradus\Upgrade\UpgradeFailed;
+use Gradus\Upgrade\UpgradeState;
 use Gradus\Upgrade\UpgradeOptions;
 use Gradus\Upgrade\UpgradeRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -135,7 +137,7 @@ final class UpgradeCommand extends Command
             $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
             $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);
 
-            return $runner->run(new UpgradeOptions(
+            $options = fn (bool $resume) => new UpgradeOptions(
                 path: $path,
                 currentPhp: $input->getOption('php'),
                 targetLaravel: $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
@@ -156,11 +158,25 @@ final class UpgradeCommand extends Command
                 agentPatience: max(1, (int) $input->getOption('agent-patience')),
                 baselineScope: $scope,
                 recordedBaseline: (bool) $input->getOption('recorded-baseline'),
-                resume: (bool) $input->getOption('resume'),
+                resume: $resume,
                 forkUnmaintained: (bool) $input->getOption('fork-unmaintained'),
                 decisions: $decisions,
                 interactive: $input->isInteractive(),
-            )) === 0 ? self::SUCCESS : self::FAILURE;
+            );
+            $resume = (bool) $input->getOption('resume');
+            for ($attempt = 0; ; $attempt++) {
+                try {
+                    return $runner->run($options($resume)) === 0 ? self::SUCCESS : self::FAILURE;
+                } catch (PhpMissing $e) {
+                    // The machine, not the app: offer to install what is missing, then go on from where it stopped.
+                    $io->error(['Upgrade stopped.', $e->getMessage()]);
+                    if ($attempt > 0 || !$this->installMissing($e, $input, $io)) {
+                        throw $e;
+                    }
+                    $resume = $resume || UpgradeState::load($path) !== null;
+                    $io->writeln($resume ? 'Installed: going on from where the upgrade stopped.' : 'Installed: starting again.');
+                }
+            }
         } catch (NeedsDecision $e) {
             // Not an error: the owner's choice. Shown as text, not squeezed into an error block.
             $io->warning('Upgrade paused: a decision is needed (the branch keeps every commit made so far).');
@@ -173,7 +189,9 @@ final class UpgradeCommand extends Command
 
             return self::FAILURE;
         } catch (UpgradeFailed $e) {
-            $io->error(['Upgrade stopped.', $e->getMessage()]);
+            if (!$e instanceof PhpMissing) {
+                $io->error(['Upgrade stopped.', $e->getMessage()]);
+            }
             if ($e->details !== '' && $output->isVerbose()) {
                 $io->writeln($e->details);
             }
@@ -186,6 +204,21 @@ final class UpgradeCommand extends Command
 
             return self::FAILURE;
         }
+    }
+
+    /** Shows php:install's commands for what is missing and, in a terminal, asks to run them. */
+    private function installMissing(PhpMissing $missing, InputInterface $input, SymfonyStyle $io): bool
+    {
+        $installed = [];
+        foreach (array_keys($missing->extensions) as $v) {
+            try {
+                $installed[$v] = (new \Gradus\Upgrade\PhpBinaries(new \Gradus\Upgrade\Shell()))->for((string) $v);
+            } catch (\Throwable) {
+            }
+        }
+        $installer = new \Gradus\Setup\PhpInstaller();
+
+        return PhpInstallCommand::offer($io, $input, $installer, $installer->plan($missing->versions, $missing->extensions, $installed), false);
     }
 
     /** The baseline's test user password, needed to verify pages behind login: env var or hidden prompt, never stored. */

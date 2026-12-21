@@ -46,7 +46,7 @@ final class PhpBinaries
             }
         }
 
-        throw new UpgradeFailed("No PHP {$minor} binary found. Install it with `gradus php:install {$minor}` (it shows the commands for this system and asks first), or pass --php-binary={$minor}=/path/to/php.");
+        throw new PhpMissing("No PHP {$minor} binary found. Install it with `gradus php:install {$minor}` (it shows the commands for this system and asks first), or pass --php-binary={$minor}=/path/to/php.", [$minor]);
     }
 
     private function versionOf(string $binary): ?string
