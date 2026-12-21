@@ -15,6 +15,11 @@ use PhpParser\Node\Stmt;
  */
 final class VendorMethodVisibilityRule implements CodeRule
 {
+    /** @param list<string>|null $folders where to look, relative to the app: the local forks, for one run over them */
+    public function __construct(private readonly ?array $folders = null)
+    {
+    }
+
     public function id(): string
     {
         return 'vendor-method-visibility';
@@ -34,7 +39,7 @@ final class VendorMethodVisibilityRule implements CodeRule
     {
         $index = new ClassIndex($projectPath);
         $changed = [];
-        foreach (PhpFiles::in($projectPath, ['app', 'src', 'tests']) as $relative => $absolute) {
+        foreach (PhpFiles::in($projectPath, $this->folders ?? ['app', 'src', 'tests']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
             if (!preg_match('/\b(?:extends|implements)\b/', $code) || !preg_match('/\b(?:protected|private)\s+(?:static\s+|final\s+)*function\b/', $code) || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;

@@ -16,6 +16,11 @@ use PhpParser\Node\Stmt;
  */
 final class VendorPropertyTypesRule implements CodeRule
 {
+    /** @param list<string>|null $folders where to look, relative to the app: the local forks, for one run over them */
+    public function __construct(private readonly ?array $folders = null)
+    {
+    }
+
     public function id(): string
     {
         return 'vendor-property-types';
@@ -36,7 +41,7 @@ final class VendorPropertyTypesRule implements CodeRule
         $index = new ClassIndex($projectPath);
         $changed = [];
         $notes = [];
-        foreach (PhpFiles::in($projectPath, ['app', 'src', 'tests']) as $relative => $absolute) {
+        foreach (PhpFiles::in($projectPath, $this->folders ?? ['app', 'src', 'tests']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
             if (!preg_match('/\bextends\b/', $code) || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;

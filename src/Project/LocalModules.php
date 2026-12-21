@@ -121,6 +121,19 @@ final class LocalModules
         return [...array_map(static fn (string $folder) => "{$folder}/composer.json", array_values(self::all($path))), ...self::merged($path)];
     }
 
+    /** @return list<string> the local forks Gradus made (packages/<vendor>/<name>, with the version they were copied at) */
+    public static function forks(string $path): array
+    {
+        $forks = [];
+        foreach (glob("{$path}/packages/*/*/composer.json") ?: [] as $file) {
+            if (isset(self::read($file)['version'])) {
+                $forks[] = substr(dirname($file), strlen($path) + 1);
+            }
+        }
+
+        return $forks;
+    }
+
     /** @return list<string> the files the merge plugin adds to the app's composer.json, relative to the app */
     private static function merged(string $path): array
     {

@@ -35,10 +35,10 @@ final class FilamentUpgrade
     }
 
     /** @return list<string> the app's PHP files that name Filament, relative */
-    public static function files(string $projectPath): array
+    public static function files(string $projectPath, ?array $folders = null): array
     {
         $files = [];
-        foreach (AppFolders::with($projectPath, ['app', 'src', 'database', 'routes', 'config', 'tests']) as $folder) {
+        foreach ($folders ?? AppFolders::with($projectPath, ['app', 'src', 'database', 'routes', 'config', 'tests']) as $folder) {
             foreach (is_dir("{$projectPath}/{$folder}") ? AppFolders::files("{$projectPath}/{$folder}") : [] as $file) {
                 if ($file->isFile() && $file->getExtension() === 'php' && !str_ends_with($file->getFilename(), '.blade.php')
                     && str_contains((string) file_get_contents($file->getPathname()), 'Filament\\')) {
@@ -52,9 +52,10 @@ final class FilamentUpgrade
     }
 
     /** @return list<string> the files changed */
-    public function run(string $projectPath, int $major): array
+    /** @param list<string>|null $folders where, relative to the app: by default the app's own code */
+    public function run(string $projectPath, int $major, ?array $folders = null): array
     {
-        $files = self::files($projectPath);
+        $files = self::files($projectPath, $folders);
         if ($files === []) {
             return [];
         }
@@ -79,7 +80,7 @@ final class FilamentUpgrade
         if (!$result->ok() && $changed === []) {
             throw new UpgradeFailed("Filament's rules for {$major} did not run:\n" . $result->tail(6));
         }
-        if ($major === 3) {
+        if ($major === 3 && $folders === null) {
             $changed = array_values(array_unique([...$changed, ...self::namesOfFilamentThree($projectPath, dirname($rules) . '/heroicon-changes.php')]));
         }
 

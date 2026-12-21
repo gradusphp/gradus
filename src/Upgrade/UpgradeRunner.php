@@ -1071,6 +1071,7 @@ final class UpgradeRunner
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
         $this->applyFilamentUpgrade($context);
+        $this->fixForks($context, $bin);
         $this->resetPermissionCache($context, $bin);
         $this->backupSender($context);
         $this->reviewGuide($context);
@@ -1187,6 +1188,35 @@ final class UpgradeRunner
     private function laravelMajorNow(): int
     {
         return (int) explode('.', ltrim(self::locked($this->path)['laravel/framework'] ?? '0', 'v'))[0];
+    }
+
+    /**
+     * The local forks are code of others kept in the app, and Composer installs them as they are: what PHP demands of a
+     * class that extends a moved library (Filament 4's property types) and Filament's own rules apply to them too, then
+     * they are copied into vendor/ again.
+     */
+    private function fixForks(StepContext $context, string $bin): void
+    {
+        $forks = LocalModules::forks($this->path);
+        if ($forks === []) {
+            return;
+        }
+        $head = $this->git->head();
+        foreach (FilamentUpgrade::majorsFor($context->lockedBefore, $context->lockedAfter) as $major) {
+            try {
+                $files = (new FilamentUpgrade($this->shell, $this->options->composer))->run($this->path, $major, $forks);
+            } catch (UpgradeFailed) {
+                continue;
+            }
+            if ($files !== []) {
+                $this->commit("Filament {$major}: its own rules on the local forks\n\nFiles:\n- " . implode("\n- ", $files), $files);
+            }
+        }
+        $this->applyRules([new VendorReturnTypesRule($forks), new VendorMethodVisibilityRule($forks), new VendorPropertyTypesRule($forks), new VendorMethodParametersRule($forks)], $context);
+        if ($this->git->head() !== $head) {
+            $names = array_map(static fn (string $f) => (string) (json_decode((string) file_get_contents("{$f}/composer.json"), true)['name'] ?? ''), array_map(fn (string $f) => "{$this->path}/{$f}", $forks));
+            $this->composer->reinstall($bin, array_values(array_filter($names)));
+        }
     }
 
     /** Filament's own rules for the majors the step crosses, then what PHP still demands of the classes that extend it. */

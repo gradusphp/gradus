@@ -840,6 +840,20 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'idempotent');
     }
 
+    public function testTheSignatureRulesLookOnlyWhereTheyAreToldWhenGivenFolders(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Lib\\\\' => ['{$this->dir}/vendor/acme/lib/src']];\n");
+        $this->file('vendor/acme/lib/src/Page.php', "<?php\nnamespace Lib;\nclass Page { protected static string|\\BackedEnum|null \$icon = null; }\n");
+        $code = "<?php\nnamespace X;\nclass Themes extends \\Lib\\Page { protected static ?string \$icon = 'a'; }\n";
+        $this->file('packages/hasnayeen/themes/src/Themes.php', $code);
+        $this->file('app/Themes.php', $code);
+
+        $outcome = (new \Gradus\Upgrade\Rule\VendorPropertyTypesRule(['packages/hasnayeen/themes']))->apply($this->dir, self::laravelStep(11, 12));
+
+        self::assertSame(['packages/hasnayeen/themes/src/Themes.php'], $outcome->changedFiles);
+        self::assertSame($code, $this->read('app/Themes.php'));
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

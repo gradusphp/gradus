@@ -17,6 +17,11 @@ use PhpParser\Node\Stmt;
  */
 final class VendorReturnTypesRule implements CodeRule
 {
+    /** @param list<string>|null $folders where to look, relative to the app: the local forks, for one run over them */
+    public function __construct(private readonly ?array $folders = null)
+    {
+    }
+
     /** @var array<string, string>|null class => file, from Composer's autoloader */
     private ?array $classmap = null;
     /** @var array<string, list<string>> */
@@ -44,7 +49,7 @@ final class VendorReturnTypesRule implements CodeRule
         $this->loadAutoloader($projectPath);
         $changed = [];
         $notes = [];
-        foreach (PhpFiles::in($projectPath, ['app', 'src']) as $relative => $absolute) {
+        foreach (PhpFiles::in($projectPath, $this->folders ?? ['app', 'src']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
             if (!preg_match('/\b(extends|implements)\b/', $code) || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;

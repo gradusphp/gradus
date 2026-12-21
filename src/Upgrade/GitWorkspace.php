@@ -29,6 +29,12 @@ final class GitWorkspace
         }
     }
 
+    /** The commit the branch is on now. */
+    public function head(): string
+    {
+        return trim($this->git(['rev-parse', 'HEAD'])->output);
+    }
+
     public function currentBranch(): string
     {
         return trim($this->git(['rev-parse', '--abbrev-ref', 'HEAD'])->output);

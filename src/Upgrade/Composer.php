@@ -129,6 +129,12 @@ final class Composer
         return preg_match('#([a-z0-9_.-]+/[a-z0-9_.-]+) contains a Composer plugin which is (?:currently not in your allow-plugins config|blocked by your allow-plugins config)#', (string) preg_replace('/\s+/', ' ', $output), $m) ? $m[1] : null;
     }
 
+    /** Copies the local forks into vendor/ again after their code changed (path repositories without symlinks). @param list<string> $packages */
+    public function reinstall(string $php, array $packages): ShellResult
+    {
+        return $this->run($php, ['reinstall', ...$packages, '--no-interaction', '--no-progress', '--no-scripts']);
+    }
+
     /** Installs exactly what composer.lock says (switching to another branch's lock). */
     public function install(string $php): ShellResult
     {
