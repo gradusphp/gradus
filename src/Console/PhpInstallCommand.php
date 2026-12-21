@@ -146,6 +146,13 @@ final class PhpInstallCommand extends Command
             }
         }
         $ok = $installer->run($plan, static fn (string $line) => $io->writeln($line));
+        // The package manager saying yes is not the PHP loading it (a build made for another PHP, a php.ini line that
+        // points nowhere): checked.
+        if ($ok && ($notLoaded = $plan->notLoaded()) !== []) {
+            $io->error(['Installed, but not loaded: ' . implode(', ', $notLoaded) . '.', 'Look at that PHP\'s startup warnings (php -v) and its php.ini.']);
+
+            return false;
+        }
         $ok ? $io->success('Installed.' . ($plan->manual !== [] ? ' What is listed "by hand" is still to do.' : '')) : $io->error('The installation stopped: see the output above. Nothing else was changed.');
 
         return $ok;

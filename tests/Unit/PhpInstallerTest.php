@@ -22,7 +22,10 @@ final class PhpInstallerTest extends TestCase
         $plan = (new PhpInstaller('brew', []))->plan(['8.3', '8.1'], ['8.3' => ['imagick'], '8.1' => ['imagick']], ['8.3' => "{$dir}/core/bin/php", '8.1' => "{$dir}/tap/bin/php"]);
         $commands = array_map(static fn (array $s) => PhpInstaller::display($s[1]), $plan->steps);
 
-        self::assertSame(["sh -c 'printf '\\''\\n'\\'' | \"\$1\" install \"\$2\"' pecl {$dir}/core/bin/pecl imagick", 'brew install shivammathur/extensions/imagick@8.1'], $commands);
+        self::assertStringEndsWith("pecl {$dir}/core/bin/pecl imagick", $commands[0]);
+        self::assertStringContainsString('-d temp_dir=', $commands[0], 'a build folder of its own');
+        self::assertSame('brew install shivammathur/extensions/imagick@8.1', $commands[1]);
+        self::assertSame(["{$dir}/core/bin/php" => ['imagick'], "{$dir}/tap/bin/php" => ['imagick']], $plan->expect);
         exec('rm -rf ' . escapeshellarg($dir));
     }
 

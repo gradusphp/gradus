@@ -13,6 +13,27 @@ final class InstallPlan
     /** @var list<string> */
     public array $manual = [];
 
+    /** @var array<string, list<string>> PHP binary already installed => extensions it must load once the plan ran */
+    public array $expect = [];
+
+    /** @return list<string> "imagick on PHP /…/php": what the PHP still does not load after the plan ran */
+    public function notLoaded(): array
+    {
+        $missing = [];
+        foreach ($this->expect as $binary => $extensions) {
+            $process = new \Symfony\Component\Process\Process([$binary, '-m']);
+            $process->run();
+            $loaded = array_map('strtolower', array_map('trim', preg_split('/\R/', $process->getOutput()) ?: []));
+            foreach ($extensions as $ext) {
+                if (!in_array(strtolower($ext), $loaded, true)) {
+                    $missing[] = "{$ext} on {$binary}";
+                }
+            }
+        }
+
+        return $missing;
+    }
+
     /** @param list<string> $command */
     public function add(string $why, array $command): void
     {

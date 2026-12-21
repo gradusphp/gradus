@@ -93,6 +93,9 @@ final class PhpInstaller
             }
             $core = isset($installed[$v], $recipe['extension_core']) && self::fromHomebrewCore($installed[$v]);
             foreach (array_keys($packages) as $pkg) {
+                if (isset($installed[$v])) {
+                    $plan->expect[$installed[$v]][] = $pkg;
+                }
                 foreach ($core ? $recipe['extension_core'] : $recipe['extension'] as $command) {
                     $plan->add("PHP {$v}: {$pkg}", $this->fill($command, ['v' => $v, 'pkg' => $pkg, 'bin_dir' => isset($installed[$v]) ? dirname($installed[$v]) : '']));
                 }

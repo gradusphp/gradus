@@ -4,8 +4,8 @@
         "label": "Homebrew",
         "php": [["brew", "install", "shivammathur/php/php@{v}"]],
         "extension": [["brew", "install", "shivammathur/extensions/{pkg}@{v}"]],
-        "_extension_core": "PHP from Homebrew's own formulae: shivammathur/extensions would bring its own PHP of that version beside it, so the extension is built with that PHP's pecl (an empty answer to its questions takes the defaults)",
-        "extension_core": [["sh", "-c", "printf '\\n' | \"$1\" install \"$2\"", "pecl", "{bin_dir}/pecl", "{pkg}"]],
+        "_extension_core": "PHP from Homebrew's own formulae: shivammathur/extensions would bring its own PHP of that version beside it, so the extension is built with that PHP's pecl, its own tools first on the PATH and a build folder of its own (a shared one gave PHP 8.2 a build made for 8.5); an empty answer to its questions takes the defaults; -f because pecl may list as installed what this PHP does not load (it is only run when the PHP lacks it)",
+        "extension_core": [["sh", "-c", "t=$(mktemp -d) && PATH=\"$(dirname \"$1\"):$PATH\" && printf '\\n' | \"$1\" -d temp_dir=\"$t\" -d download_dir=\"$t\" install -f \"$2\"; s=$?; rm -rf \"$t\"; exit $s", "pecl", "{bin_dir}/pecl", "{pkg}"]],
         "extensions": {
             "redis": "redis", "imagick": "imagick", "apcu": "apcu", "memcached": "memcached", "mongodb": "mongodb",
             "igbinary": "igbinary", "msgpack": "msgpack", "xdebug": "xdebug", "pcov": "pcov", "amqp": "amqp",
