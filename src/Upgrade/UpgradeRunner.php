@@ -2358,6 +2358,9 @@ final class UpgradeRunner
             foreach ($json[$section] ?? [] as $package => $constraint) {
                 if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
                     $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
+                } elseif ($package === 'nesbot/carbon' && $major >= 11 && !str_contains((string) $constraint, '3')) {
+                    // Laravel 12 needs Carbon 3, whose API is Carbon 2's (diffIn* signs aside, which a rule handles).
+                    $json[$section][$package] = "{$constraint} || ^3.0";
                 } elseif ($this->followsSymfony($package) && isset($this->skeleton['_symfony'][(string) $major])) {
                     // The new major brings newer Symfony components: a fork capped at older ones would not install.
                     $json[$section][$package] = "{$constraint} || {$this->skeleton['_symfony'][(string) $major]}";
@@ -2955,7 +2958,7 @@ final class UpgradeRunner
             foreach (['require', 'require-dev'] as $section) {
                 foreach ($json[$section] ?? [] as $package => $constraint) {
                     $wanted = ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) ? "^{$major}.0"
-                        : ($this->followsSymfony($package) ? $symfony : null);
+                        : ($package === 'nesbot/carbon' && $major >= 11 ? '^3.0' : ($this->followsSymfony($package) ? $symfony : null));
                     if ($wanted === null || $section === 'require-dev' || str_contains((string) $constraint, explode(' ', $wanted)[0])) {
                         continue;
                     }

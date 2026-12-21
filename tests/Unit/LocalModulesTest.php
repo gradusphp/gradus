@@ -91,6 +91,14 @@ final class LocalModulesTest extends TestCase
         self::assertContains('modules/Shop/composer.json', LocalModules::files($this->app));
     }
 
+    public function testAFolderNamedWithAnotherCaseGetsTheDisksName(): void
+    {
+        mkdir("{$this->app}/modules/Agent", 0777, true);
+
+        self::assertSame('modules/Agent', \Gradus\Project\AppFolders::realCase($this->app, 'Modules/Agent'));
+        self::assertSame('packages/backend', \Gradus\Project\AppFolders::realCase($this->app, 'packages/backend'));
+    }
+
     public function testABranchIsNoCaretConstraint(): void
     {
         self::assertSame('dev-develop', PackageCompatibility::caret('dev-develop'));

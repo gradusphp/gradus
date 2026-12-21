@@ -24,7 +24,7 @@ final class AppFolders
                 if ($dir === '' || $dir === '.' || str_contains($dir, '..') || in_array($first, [...self::STANDARD, 'vendor', 'node_modules'], true) || !is_dir("{$path}/{$dir}")) {
                     continue;
                 }
-                $folders[] = $dir;
+                $folders[] = self::realCase($path, $dir);
             }
         }
         $folders = array_values(array_unique([...$folders, ...array_values(LocalModules::all($path))]));
@@ -32,6 +32,31 @@ final class AppFolders
 
         // A folder inside another one of the list is already there.
         return array_values(array_filter(array_unique($folders), static fn (string $f) => array_filter($folders, static fn (string $o) => str_starts_with($f, "{$o}/")) === []));
+    }
+
+    /**
+     * The folder as the disk names it: composer.json may say Modules/ for modules/, which a Mac or Windows accepts and
+     * git, asked to commit Modules/…, does not.
+     */
+    public static function realCase(string $path, string $relative): string
+    {
+        $real = [];
+        $at = $path;
+        foreach (explode('/', $relative) as $segment) {
+            $found = $segment;
+            if (!file_exists("{$at}/{$segment}") || !in_array($segment, scandir($at) ?: [], true)) {
+                foreach (scandir($at) ?: [] as $entry) {
+                    if (strcasecmp($entry, $segment) === 0) {
+                        $found = $entry;
+                        break;
+                    }
+                }
+            }
+            $real[] = $found;
+            $at .= "/{$found}";
+        }
+
+        return implode('/', $real);
     }
 
     /**
