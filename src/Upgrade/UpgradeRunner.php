@@ -937,8 +937,15 @@ final class UpgradeRunner
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = LocalModules::asRequiredByTheApp($path, $result->output . "\n" . $result->errorOutput);
             $flat = (string) preg_replace('/\s+/', ' ', $output);
-            // A local fork asks for the major of a sister package that this step leaves behind.
-            $forks = self::widenForksFor($path, $require + $requireDev);
+            // A local fork asks for the major of a sister package that this step leaves behind, or for a package of its own
+            // that only accepts the old Laravel (nativephp/electron 0.6 → laravel/prompts 0.1): its next major, where one exists.
+            $through = [];
+            foreach (self::heldToOldLaravel($flat, $next, array_keys($project->dependencies)) as $owner => $held) {
+                if (is_dir("{$path}/packages/{$owner}") && !isset($require[$held]) && ($latest = $this->compatibility->check([$held => new Dependency($held, '*', null, false)], $next, $floor)[$held]->latestCompatible ?? null) !== null) {
+                    $through[$held] = PackageCompatibility::caret($latest);
+                }
+            }
+            $forks = self::widenForksFor($path, $require + $requireDev + $through);
             if ($forks !== []) {
                 $this->io->writeln('  ' . implode(', ', $forks) . ': local fork now accepts the versions this step moves to.');
                 $result = $composer->update($bin, $allowInsecure);
