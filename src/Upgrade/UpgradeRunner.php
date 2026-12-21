@@ -2605,6 +2605,12 @@ final class UpgradeRunner
         // without a release, for the two of them.
         foreach (self::heldToOldLaravel($flat, $next, array_keys($project->dependencies)) as $owner => $through) {
             if (is_dir("{$this->path}/packages/{$owner}")) {
+                // Kept as a local fork already, and what it needs has no release for this Laravel either (Splade under
+                // splade-jetstream): the same choice for that package.
+                $installed = isset(self::locked($this->path)[$through]) && is_dir("{$this->path}/vendor/{$through}") && !is_dir("{$this->path}/packages/{$through}");
+                if ($installed && ($found = $once($this->decisions->blockedPackage($through, "The local fork of {$owner} needs it, and it has no release for Laravel {$next}.", $next, true, $this->usagesOf($through), null, null, PackageUsages::loadsItself($this->path, $through)))) !== null) {
+                    return $found;
+                }
                 continue;
             }
             $installed = isset(self::locked($this->path)[$owner]) && is_dir("{$this->path}/vendor/{$owner}") && is_dir("{$this->path}/vendor/{$through}");
