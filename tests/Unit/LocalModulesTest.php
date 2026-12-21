@@ -98,7 +98,7 @@ final class LocalModulesTest extends TestCase
         self::assertSame('modules/Agent', \Gradus\Project\AppFolders::realCase($this->app, 'Modules/Agent'));
         self::assertSame('packages/backend', \Gradus\Project\AppFolders::realCase($this->app, 'packages/backend'));
         if (is_dir("{$this->app}/Modules")) { // a disk that ignores case, as a Mac's
-            self::assertSame(['app', 'modules'], \Gradus\Project\AppFolders::with($this->app, ['app', 'modules', 'Modules']));
+            self::assertSame(['app', 'modules', 'packages/backend'], \Gradus\Project\AppFolders::with($this->app, ['app', 'modules', 'Modules']), 'one modules folder, plus the app\'s own package');
         }
     }
 
