@@ -827,6 +827,19 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('return $e->redirectTo(); }', $this->read('app/Exceptions/Handler.php'));
     }
 
+    public function testOnlyTheDiskLaravelTwelveServedKeepsServing(): void
+    {
+        $this->file('config/filesystems.php', "<?php\nreturn ['disks' => [\n    'local' => ['driver' => 'local', 'serve' => true],\n    'temp' => ['driver' => 'local', 'serve' => true],\n    'public' => ['driver' => 'local', 'url' => env('APP_URL').'/storage'],\n    'other' => ['driver' => 'local', 'serve' => true, 'url' => 'http://x.test/files'],\n]];\n");
+        $rule = new \Gradus\Upgrade\Rule\ServedDisksRule();
+
+        self::assertSame(['config/filesystems.php'], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles);
+        $code = $this->read('config/filesystems.php');
+        self::assertStringContainsString("'local' => ['driver' => 'local', 'serve' => false /*", $code);
+        self::assertStringContainsString("'temp' => ['driver' => 'local', 'serve' => true],", $code);
+        self::assertStringContainsString("'serve' => true, 'url' => 'http://x.test/files'", $code);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'idempotent');
+    }
+
     public function testTelescopeFiveMigrationsBelongToTheApp(): void
     {
         $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();

@@ -229,7 +229,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | End of the upgrade | Deprecated code left for the final PHP, found with `php -l` (nothing of the app runs): it works today and breaks on the next major PHP |
 | Laravel 11 | Doctrine DBAL removed: code that uses Doctrine's own objects (columns, types, foreign keys) is found and migrated to the `Schema` facade (by the agent, with the instructions) |
 | Laravel 11 | `getDoctrineSchemaManager()` → the `Schema` facade, also through variables: index, column and table checks, table names; `registerDoctrineTypeMapping()` removed |
-| Sanctum 4, Cashier 15, Telescope 5 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
+| Sanctum 4, Cashier 15, Cashier Paddle 2, Telescope 5 | `ignoreMigrations()` removed; an app that ran their migrations from `vendor/` gets them copied under the same names |
 | Carbon 3 | `addMinutes(config('x'))` → `addMinutes((int) config('x'))`: Carbon 3 refuses the numeric strings `.env` gives |
 | Passport 11 | `Passport::routes()` removed: Passport registers its routes itself; a call with arguments is listed |
 | intervention/image 3 | Its Laravel provider and facade by their names in `intervention/image-laravel` |
@@ -252,6 +252,7 @@ Rules make deterministic, behavior-preserving edits, each one its own commit; kn
 | Cashier 13, 15 | The migration their guides give for the renamed columns (`stripe_plan` → `stripe_price`, `name` → `type`), only where the old columns are still there |
 | Laravel 12 (Carbon 3) | `formatLocalized('%d %B')` → `translatedFormat('d F')` (`format()` where the app never calls `setlocale()`) |
 | Laravel 11 | `AuthenticationException::redirectTo()` gets the request, in handlers that copied Laravel 10's `unauthenticated()` |
+| Laravel 13 | Of the disks served at the same address, only the one Laravel 12 served keeps `'serve' => true` |
 | Laravel 13 | `static::observe()` in a model's `boot()` → `static::whenBooted()`: Laravel 13 refuses a model created while its class boots |
 | Laravel 13 | Guests still go to the login page in apps with the older `bootstrap/app.php` (Laravel 13 answers an empty 401) |
 | Passport 13 | Middleware that calls `header()` or `cookie()` on the response (hand-written CORS) works on Passport's answers too, tokens included |

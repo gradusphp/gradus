@@ -7,7 +7,7 @@ namespace Gradus\Upgrade\Rule;
 use Gradus\Upgrade\StepContext;
 
 /**
- * Sanctum 4, Cashier 15 and Telescope 5 stopped loading their migrations from vendor/ and removed ignoreMigrations() ("Call to
+ * Sanctum 4, Cashier 15, Cashier Paddle 2 and Telescope 5 stopped loading their migrations from vendor/ and removed ignoreMigrations() ("Call to
  * undefined method"), as Passport 12 did (PassportMigrationsRule):
  * - an app that called ignoreMigrations() already has its own copies: the call goes;
  * - an app that did not, and has no copy, gets them under the same file names, which its migrations table lists.
@@ -19,6 +19,7 @@ final class FirstPartyMigrationsRule implements CodeRule
         'laravel/sanctum' => ['Sanctum', 4, '*personal_access_tokens*'],
         'laravel/cashier' => ['Cashier', 15, '*customer_columns*'],
         'laravel/telescope' => ['Telescope', 5, '*telescope_entries*'],
+        'laravel/cashier-paddle' => ['Cashier', 2, '*create_customers_table*'],
     ];
 
     public function id(): string
@@ -28,7 +29,7 @@ final class FirstPartyMigrationsRule implements CodeRule
 
     public function title(): string
     {
-        return 'Sanctum 4, Cashier 15, Telescope 5: migrations belong to the app (ignoreMigrations() removed)';
+        return 'Sanctum 4, Cashier 15, Cashier Paddle 2, Telescope 5: migrations belong to the app (ignoreMigrations() removed)';
     }
 
     public function appliesTo(StepContext $step): bool

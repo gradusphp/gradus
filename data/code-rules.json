@@ -51,7 +51,7 @@
         "same": "Carbon 2 accepted the numeric strings .env gives; Carbon 3 throws a TypeError on them."
     },
     "first-party-migrations": {
-        "when": "Sanctum 4, Cashier 15, Telescope 5",
+        "when": "Sanctum 4, Cashier 15, Cashier Paddle 2, Telescope 5",
         "change": "Sanctum::ignoreMigrations(), Cashier::ignoreMigrations() and Telescope::ignoreMigrations() go; an app that ran their migrations from vendor/ and has no copy gets them under the same file names.",
         "same": "The migrations table already lists those files, so nothing runs again."
     },
@@ -104,6 +104,11 @@
         "when": "Laravel 11",
         "change": "$exception->redirectTo() on an AuthenticationException the method receives, next to a $request, becomes $exception->redirectTo($request).",
         "same": "Laravel 11's redirectTo() takes the request; handlers that copied Laravel 10's unauthenticated() call it without one, and every page behind a login fails for guests."
+    },
+    "laravel13-served-disks": {
+        "when": "Laravel 13",
+        "change": "In config/filesystems.php, of the disks with 'serve' => true at one address, the last keeps it and the others get false.",
+        "same": "Laravel 12 registered one route per served disk, and the last replaced the others: only that disk was served. Laravel 13 refuses the duplicates."
     },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
