@@ -159,6 +159,33 @@ final class GuideRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, self::step(11, 12))->changedFiles, 'applied once');
     }
 
+    public function testTheEagerLimitTraitLeavesTheModels(): void
+    {
+        $head = "<?php\nnamespace App\\Models;\nuse Staudenmeir\\EloquentEagerLimit\\HasEagerLimit;\n";
+        $this->file('app/Models/Flat.php', $head . "class Flat\n{\n    use HasEagerLimit;\n    public \$a;\n}\n");
+        $this->file('app/Models/House.php', $head . "class House\n{\n    use HasFactory, HasEagerLimit;\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\EagerLimitRule();
+        $step = new StepContext(new UpgradeStep(UpgradeStep::LARAVEL, '10', '12', ''), [11, 12], '8.2', '8.2', ['staudenmeir/eloquent-eager-limit' => 'v1.8.3'], []);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(self::step(10, 12)), 'not installed');
+
+        self::assertCount(2, $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame("<?php\nnamespace App\\Models;\nclass Flat\n{\n    public \$a;\n}\n", $this->read('app/Models/Flat.php'));
+        self::assertSame("<?php\nnamespace App\\Models;\nclass House\n{\n    use HasFactory;\n}\n", $this->read('app/Models/House.php'));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'applied once');
+    }
+
+    public function testTheAppsOwnProviderFolderIsFound(): void
+    {
+        $this->file('config/app.php', "<?php return ['providers' => [App\\Base\\Providers\\AppServiceProvider::class]];\n");
+        $this->file('app/Other/AppServiceProvider.php', "<?php\nnamespace App\\Other;\nclass AppServiceProvider { function boot() {} }\n");
+        $this->file('app/Base/Providers/AppServiceProvider.php', "<?php\nnamespace App\\Base\\Providers;\nclass AppServiceProvider { function boot() {} }\n");
+
+        self::assertSame('app/Base/Providers/AppServiceProvider.php', \Gradus\Upgrade\Rule\ProviderBoot::file($this->dir));
+        self::assertTrue(\Gradus\Upgrade\Rule\ProviderBoot::prepend($this->dir, 'Why.', 'x();'));
+        self::assertStringContainsString("// Why.\n        x();", $this->read('app/Base/Providers/AppServiceProvider.php'));
+    }
+
     public function testArrayFirstAndLastHelpersBecomeArrCalls(): void
     {
         $this->file('app/Services/Pick.php', "<?php\nnamespace App\\Services;\nclass Pick {\n    public function a(\$u) { return array_first(\$u, fn (\$x) => \$x->active, 'none'); }\n    public function b(\$u) { return array_last(\$u); }\n    public function c(\$u) { return \\Other\\array_first(\$u); }\n}\n");

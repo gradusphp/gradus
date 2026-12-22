@@ -69,7 +69,7 @@ final class PassportThirteenRule implements CodeRule
         }
         $line = "\\Laravel\\Passport\\Passport::authorizationView('vendor.passport.authorize');";
         if (ProviderBoot::prepend($projectPath, 'The page where users let another app in: Passport 13 no longer looks for it by itself.', $line)) {
-            return new RuleOutcome([...$changed, ...$written, ProviderBoot::FILE]);
+            return new RuleOutcome([...$changed, ...$written, ProviderBoot::file($projectPath)]);
         }
 
         return new RuleOutcome([...$changed, ...$written], ["Passport 13 no longer finds by itself the page where users let another app in (/oauth/authorize answers 500 without it). Put this in the boot() of a service provider: {$line}"]);

@@ -269,5 +269,10 @@
         "when": "spatie/laravel-activitylog 4 → 5",
         "change": "A migration adds the activity_log.attribute_changes column and moves the changes already logged there; dontSubmitEmptyLogs(), submitEmptyLogs() and getExtraProperty() take their new names.",
         "same": "Version 5 writes that column on every logged change and publishes no migration for existing tables: without it every logged save fails. Nothing logged is lost: batch_uuid, which version 5 ignores, stays."
+    },
+    "laravel11-eager-limit": {
+        "when": "Laravel 10 \u2192 11 or later, with staudenmeir/eloquent-eager-limit",
+        "change": "The package leaves, and the models drop its HasEagerLimit trait.",
+        "same": "Laravel 11 limits eager-loaded relations per parent by itself, as the trait did. On Laravel 12 the trait's query grammar no longer starts."
     }
 }

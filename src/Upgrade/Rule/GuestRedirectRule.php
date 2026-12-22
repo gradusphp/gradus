@@ -49,7 +49,7 @@ final class GuestRedirectRule implements CodeRule
             return new RuleOutcome();
         }
         if (ProviderBoot::prepend($projectPath, 'Guests go to the login page, as before Laravel 13.', self::LINE)) {
-            return new RuleOutcome([ProviderBoot::FILE]);
+            return new RuleOutcome([ProviderBoot::file($projectPath)]);
         }
 
         return new RuleOutcome([], ['Laravel 13 answers an empty 401 to guests instead of sending them to the login page. Put this in the boot() of a service provider: ' . self::LINE]);

@@ -69,6 +69,7 @@ Le regole di Gradus. Ognuna modifica i punti esatti trovati attraverso l'albero 
 | `laravel13-pagination-views` | Laravel 13 | 'pagination::default' and 'pagination::simple-default' become bootstrap-3 and simple-bootstrap-3; published copies of the old views are copied under the new names. | The same views, under their new names: an app's customized pagination keeps showing. |
 | `removed-providers` | Any step a package leaves in | The service provider of a package that is no longer installed goes from config/app.php and bootstrap/providers.php. | Its class no longer exists, and Laravel loads that list before anything else: no page and no command would start. What the code used from the package is still reported. |
 | `activitylog5-schema` | spatie/laravel-activitylog 4 → 5 | A migration adds the activity_log.attribute_changes column and moves the changes already logged there; dontSubmitEmptyLogs(), submitEmptyLogs() and getExtraProperty() take their new names. | Version 5 writes that column on every logged change and publishes no migration for existing tables: without it every logged save fails. Nothing logged is lost: batch_uuid, which version 5 ignores, stays. |
+| `laravel11-eager-limit` | Laravel 10 → 11 or later, with staudenmeir/eloquent-eager-limit | The package leaves, and the models drop its HasEagerLimit trait. | Laravel 11 limits eager-loaded relations per parent by itself, as the trait did. On Laravel 12 the trait's query grammar no longer starts. |
 
 ## Deprecazioni di PHP (Rector)
 
@@ -130,6 +131,7 @@ Applicate nel passo di Laravel indicato nella prima colonna.
 | `intervention/image` | 3 | intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start |
 | `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
 | `spatie/laravel-permission` | 6 | laravel-permission 6 renamed the namespace of its middleware (same classes) |
+| `spatie/laravel-responsecache` | 8 | laravel-responsecache 8 removed DefaultSerializer, its default until 7, for JsonSerializer. Its settings moved into groups (cache_lifetime_in_seconds is cache.lifetime_in_seconds): values changed in config/responsecache.php go to their new place, the others keep the same .env names |
 | `spatie/laravel-activitylog` | 5 | laravel-activitylog 5 moved its classes to sub-namespaces (upgrade guide: Namespace changes) |
 
 ## Pacchetti sostituiti o rimossi
@@ -153,6 +155,7 @@ Rinominati, abbandonati per un successore, o entrati nel framework.
 | `pestphp/pest-plugin-mock` | rimosso | 11 | it holds Pest at version 1; since version 2 Pest mocks through Laravel's own functions (Pest\Laravel\mock) or Mockery: tests that import Pest\Mock\mock need that one line changed |
 | `pestphp/pest-plugin-parallel` | rimosso | 11 | Pest runs tests in parallel itself since version 2 (pest --parallel); the plugin holds Pest and PHPUnit at their old versions |
 | `spatie/once` | rimosso | 11 | Laravel 11 has its own once() helper (Laravel 11 upgrade guide), which the package's global once() would conflict with; same purpose: a callback's result kept for the object and the call site |
+| `staudenmeir/eloquent-eager-limit` | rimosso | 11 | Laravel 11 limits eager-loaded relations by itself; the package has no release after Laravel 10 |
 
 ## Migrazioni per il tuo agente
 
