@@ -54,5 +54,10 @@ final class DatabaseResetsTest extends TestCase
 
         self::assertSame(['/clear', '/ping', '/gone'], $opened);
         self::assertContains('/again: empties or refills the database (db:wipe)', $baseline->skipped);
+
+        $opened = [];
+        $recorder->leftOut = ['/ping' => 'signs the test user out'];
+        self::assertContains('/ping: signs the test user out', $recorder->record($routes, 'http://app.test', '10.0')->skipped);
+        self::assertSame(['/clear', '/gone'], $opened);
     }
 }

@@ -68,6 +68,11 @@ final class BaselineRecordCommand extends BaselineCommand
         return null;
     }
 
+    private static function mostlyRedirects(\Gradus\Baseline\Baseline $baseline): bool
+    {
+        return count(array_filter($baseline->snapshots, static fn (Snapshot $s) => $s->status >= 300 && $s->status < 400)) > count($baseline->snapshots) / 2;
+    }
+
     protected function configure(): void
     {
         parent::configure();
@@ -127,9 +132,15 @@ final class BaselineRecordCommand extends BaselineCommand
                 $io->writeln($e->getMessage());
                 $login = null;
             }
-            $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
-            $recorder->restartServer = $this->restartServer;
-            $recorder->databaseResets = \Gradus\Baseline\DatabaseResets::in($project->path, $routes);
+            $resets = \Gradus\Baseline\DatabaseResets::in($project->path, $routes);
+            $signIn = function () use ($login, $url, $input, $io, $resets): \Gradus\Baseline\BaselineRecorder {
+                $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
+                $recorder->restartServer = $this->restartServer;
+                $recorder->databaseResets = $resets;
+
+                return $recorder;
+            };
+            $recorder = $signIn();
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());
 
@@ -145,6 +156,19 @@ final class BaselineRecordCommand extends BaselineCommand
         $baseline = $recorder->record($routes, (string) $url, $project->laravelInstalled, static fn (Snapshot $s) => $progress->advance(), $login);
         $progress->finish();
         $io->newLine(2);
+        // A page that signs the user out turns every page after it into the login redirect: recorded again without it.
+        $leftOut = [];
+        while ($login !== null && count($leftOut) < 5 && self::mostlyRedirects($baseline) && ($killer = $this->sessionKiller($baseline, $login, (string) $url, $input)) !== null && !isset($leftOut[$killer])) {
+            $leftOut[$killer] = 'signs the test user out';
+            $io->writeln("Visiting {$killer} signs the test user out: recording again without it.");
+            try {
+                $recorder = $signIn();
+            } catch (\InvalidArgumentException | \RuntimeException) {
+                break; // what was recorded stays
+            }
+            $recorder->leftOut = $leftOut;
+            $baseline = $recorder->record($routes, (string) $url, $project->laravelInstalled, null, $login);
+        }
 
         $dir = $this->baselineDir($input);
         $baseline->save($dir);
@@ -183,9 +207,6 @@ final class BaselineRecordCommand extends BaselineCommand
             $io->note($login === null
                 ? 'Most routes redirect (probably to login). To cover pages behind authentication, sign in with a test user: --login-url=/login --login-user=test@example.com'
                 : 'Most routes still redirect after signing in: the test user may lack permissions, or a route logged the session out.');
-            if ($login !== null && ($killer = $this->sessionKiller($baseline, $login, (string) $url, $input)) !== null) {
-                $io->warning("Visiting {$killer} signs the test user out, so every page recorded after it is the login redirect. Record again with --exclude='^" . preg_quote(ltrim($killer, '/'), '#') . "\$'.");
-            }
         }
         $serverErrors = $byStatus['5xx'] ?? 0;
         if ($serverErrors > count($baseline->snapshots) / 3) {

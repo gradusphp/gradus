@@ -175,7 +175,8 @@ $remove = static function () use ($db, $table, $pk, $identity, $references, $mor
     return $deleted;
 };
 
-$isActive = static function (array $row): bool {
+// $flags: also what may only look like "not active" (a status of 0 can be what every user has).
+$isActive = static function (array $row, bool $flags = true): bool {
     foreach (['deleted_at', 'banned_at', 'blocked_at', 'disabled_at'] as $c) {
         if (array_key_exists($c, $row) && $row[$c] !== null) {
             return false;
@@ -186,7 +187,7 @@ $isActive = static function (array $row): bool {
             return false;
         }
     }
-    foreach (['is_active', 'active', 'enabled', 'is_enabled', 'email_active', 'status'] as $c) {
+    foreach (!$flags ? [] : ['is_active', 'active', 'enabled', 'is_enabled', 'email_active', 'status'] as $c) {
         if (array_key_exists($c, $row) && in_array((string) $row[$c], ['0', 'inactive', 'disabled', 'suspended'], true)) {
             return false;
         }
@@ -240,7 +241,11 @@ if ($action === 'remove') {
 
 if ($action === 'candidates') {
     // Most privileged active users first: Spatie role permissions, then admin flags and levels.
-    $rows = $db->table($table)->get()->map(static function ($r) { return (array) $r; })->filter($isActive)->filter(static function ($r) use ($email) { return ($r['email'] ?? null) !== $email; });
+    $all = $db->table($table)->get()->map(static function ($r) { return (array) $r; })->filter(static function ($r) use ($email) { return ($r['email'] ?? null) !== $email; });
+    $rows = $all->filter(static function ($r) use ($isActive) { return $isActive($r); });
+    if ($rows->isEmpty()) {
+        $rows = $all->filter(static function ($r) use ($isActive) { return $isActive($r, false); }); // signing in tells
+    }
     $score = [];
     foreach ($rows as $row) {
         $s = 0;

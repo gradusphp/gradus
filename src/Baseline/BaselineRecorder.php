@@ -64,6 +64,9 @@ final class BaselineRecorder
     /** @var array<string, string> URIs never opened, whatever the exclusions: their code empties the database (DatabaseResets) => the command */
     public array $databaseResets = [];
 
+    /** @var array<string, string> pages left out, whatever their route => why */
+    public array $leftOut = [];
+
     public function __construct(
         private readonly HttpClientInterface $http,
         private readonly ResponseNormalizer $normalizer,
@@ -89,6 +92,9 @@ final class BaselineRecorder
                 continue;
             }
             $path = $this->pathFor($route, $reason);
+            if ($path !== null && isset($this->leftOut[$path])) {
+                [$reason, $path] = [$this->leftOut[$path], null];
+            }
             if ($path === null) {
                 $skipped[] = "/{$route->uri}: {$reason}";
                 continue;
