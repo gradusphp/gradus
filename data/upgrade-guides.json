@@ -1368,7 +1368,8 @@
                     "coverage": "review",
                     "check": [
                         {
-                            "pattern": "withoutGlobalScopes?\\(",
+                            "pattern": "(?:[wW]here|whereNot)\\(\\s*(?:static\\s+)?(?:function|fn)\\s*\\([^)]*\\)[^;]{0,400}?->withoutGlobalScopes?\\(",
+                            "multiline": true,
                             "message": "inside a nested where() closure, Laravel 13 removes the scope from the whole query; call it on the outer query if that is what is meant",
                             "paths": [
                                 "app",

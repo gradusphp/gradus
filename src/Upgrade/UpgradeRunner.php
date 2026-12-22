@@ -946,6 +946,7 @@ final class UpgradeRunner
                     $through[$held] = PackageCompatibility::caret($latest);
                 }
             }
+            $through += self::newerForForks($flat, array_map(static fn (string $f) => basename(dirname($f)) . '/' . basename($f), glob("{$path}/packages/*/*", GLOB_ONLYDIR) ?: []));
             $forks = self::widenForksFor($path, $require + $requireDev + $through);
             if ($forks !== []) {
                 $this->io->writeln('  ' . implode(', ', $forks) . ': local fork now accepts the versions this step moves to.');
@@ -2394,6 +2395,42 @@ final class UpgradeRunner
         }
 
         return false;
+    }
+
+    /**
+     * A local fork and a package of the app ask for two majors of a third one (simple-qrcode 4 wants bacon-qr-code 2,
+     * Fortify 1.45 wants 3): what the other asks for, so that the fork accepts it too. The baseline checks the fork with it.
+     *
+     * @param list<string> $forks
+     * @return array<string, string> package => constraint
+     */
+    private static function newerForForks(string $flat, array $forks): array
+    {
+        $newer = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ([^>]+?) -> satisfiable by#', $problem, $m, PREG_SET_ORDER);
+            foreach ($m as [, $fork, $package, $wants]) {
+                if (!in_array($fork, $forks, true) || in_array($package, $forks, true) || $package === 'laravel/framework') {
+                    continue;
+                }
+                foreach ($m as [, $other, $same, $asks]) {
+                    if ($same !== $package || in_array($other, $forks, true)) {
+                        continue;
+                    }
+                    try {
+                        $parser = new \Composer\Semver\VersionParser();
+                        $theirs = $parser->parseConstraints($asks);
+                        $ours = $parser->parseConstraints($wants);
+                        if (!\Composer\Semver\Intervals::haveIntersections($theirs, $ours) && version_compare($theirs->getLowerBound()->getVersion(), $ours->getLowerBound()->getVersion(), '>')) {
+                            $newer[$package] = $asks;
+                        }
+                    } catch (\UnexpectedValueException) {
+                    }
+                }
+            }
+        }
+
+        return $newer;
     }
 
     /**

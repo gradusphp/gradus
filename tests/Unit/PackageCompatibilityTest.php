@@ -58,6 +58,33 @@ final class PackageCompatibilityTest extends TestCase
         self::assertNull($at(['8.3'], '<=8.0.2'), 'vulnerable there too');
     }
 
+    public function testABundleIsJudgedByItsParts(): void
+    {
+        $packages = [
+            'laravel/framework' => [self::version('v12.77.0', ['php' => '^8.2'])],
+            'acme/tables' => [
+                self::version('v13.0.0', ['php' => '^8.3', 'acme/tables-core' => '^13']),
+                self::version('v12.0.0', ['php' => '^8.2', 'acme/tables-core' => '^12']),
+                self::version('v10.1.0', ['php' => '^8.1', 'acme/tables-core' => '^10']),
+            ],
+            'acme/tables-core' => [
+                self::version('v13.3.4', ['illuminate/support' => '^13']),
+                self::version('v12.7.3', ['illuminate/support' => '^12']),
+                self::version('v10.11.6', ['illuminate/support' => '^9|^10']),
+            ],
+        ];
+        $http = new MockHttpClient(static function (string $method, string $url) use ($packages) {
+            preg_match('#p2/(.+)\.json#', $url, $m);
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['packages' => [$m[1] => $packages[$m[1]]]]));
+        });
+        $verdict = (new PackageCompatibility($http))->check(['acme/tables' => new Dependency('acme/tables', '^10.0', '10.1.0', false)], 12, '8.3')['acme/tables'];
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status, '10 only looks compatible: its part wants Laravel 10');
+        self::assertSame('12.0.0', $verdict->bestVersion);
+        self::assertSame('12.0.0', $verdict->latestCompatible, 'not 13, whose part wants Laravel 13');
+    }
+
     public function testCompatibleWithinCurrentConstraint(): void
     {
         $verdict = $this->compatibility->judge(

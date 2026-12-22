@@ -55,6 +55,19 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $needs($problem . ' - acme/x 1.0 requires acme/y ^1 -> found acme/y[1.0] but it conflicts with your root composer.json require (^2).'), 'a newer PHP would not be enough');
     }
 
+    public function testAForkAcceptsTheMajorAnotherPackageAsksFor(): void
+    {
+        $newer = static fn (string $flat, array $forks) => (new \ReflectionMethod(UpgradeRunner::class, 'newerForForks'))->invoke(null, $flat, $forks);
+        $problem = 'Problem 1 - Root composer.json requires laravel/fortify ^1.20 -> satisfiable by laravel/fortify[v1.45.0, 1.x-dev]. '
+            . '- laravel/fortify[v1.45.0, ..., 1.x-dev] require bacon/bacon-qr-code ^3.0 -> satisfiable by bacon/bacon-qr-code[v3.0.0, ..., v3.1.1]. '
+            . '- simplesoftwareio/simple-qrcode 4.2.0 requires bacon/bacon-qr-code ^2.0 -> satisfiable by bacon/bacon-qr-code[2.0.0, ..., 2.0.8]. '
+            . '- You can only install one version of a package, so only one of these can be installed: bacon/bacon-qr-code[2.0.0, ..., 2.0.8, v3.0.0, ..., v3.1.1].';
+
+        self::assertSame(['bacon/bacon-qr-code' => '^3.0'], $newer($problem, ['simplesoftwareio/simple-qrcode']));
+        self::assertSame([], $newer($problem, []), 'not a fork: its authors decide what it accepts');
+        self::assertSame([], $newer($problem, ['laravel/fortify']), 'never back to an older major');
+    }
+
     public function testAPackageKeptAsALocalForkIsNotMovedToANewerMajor(): void
     {
         $dir = sys_get_temp_dir() . '/lu-fork-' . bin2hex(random_bytes(4));

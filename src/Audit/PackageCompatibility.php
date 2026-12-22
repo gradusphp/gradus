@@ -65,12 +65,60 @@ final class PackageCompatibility
                 continue;
             }
 
+            $versions = $this->withFittingParts($name, $versions, $targetLaravel, $targetPhp);
             $verdicts[$name] = $this->judge($dependency, $versions, $targetLaravel, $targetPhp, $frameworkRelease);
         }
 
         \Gradus\Console\Activity::done();
 
         return $verdicts;
+    }
+
+    /**
+     * A bundle says nothing about Laravel itself, only its parts do: yajra/laravel-datatables 13 needs PHP 8.3, and every
+     * package it pulls in needs Laravel 13. Its releases whose parts have none for the target are left out.
+     *
+     * @param list<array<string, mixed>> $versions
+     * @return list<array<string, mixed>>
+     */
+    private function withFittingParts(string $name, array $versions, int $targetLaravel, string $targetPhp): array
+    {
+        $vendor = explode('/', $name)[0] . '/';
+        $parts = static fn (array $version): array => array_filter(is_array($version['require'] ?? null) ? $version['require'] : [], static fn (string $p) => str_starts_with($p, $vendor), ARRAY_FILTER_USE_KEY);
+        $newest = is_array($versions[0]['require'] ?? null) ? $versions[0]['require'] : [];
+        // Symfony's components never ask for Laravel; a package that names it is judged by what it says.
+        if ($vendor === 'symfony/' || ($versions[0] ?? []) === [] || $parts($versions[0]) === []
+            || array_filter(array_keys($newest), static fn (string $p) => $p === 'laravel/framework' || str_starts_with($p, 'illuminate/')) !== []) {
+            return $versions;
+        }
+        $responses = [];
+        foreach (array_keys(array_merge(...array_map($parts, $versions))) as $part) {
+            $responses[$part] = $this->http->request('GET', sprintf(self::METADATA_URL, $part));
+        }
+        $releases = [];
+        foreach ($responses as $part => $response) {
+            try {
+                $releases[$part] = MetadataMinifier::expand($response->toArray()['packages'][$part] ?? []);
+            } catch (\Throwable) {
+                // Not known: no reason to leave a release out.
+            }
+        }
+        $fits = [];
+
+        return array_values(array_filter($versions, function (array $version) use ($parts, $releases, $targetLaravel, $targetPhp, &$fits): bool {
+            foreach ($parts($version) as $part => $constraint) {
+                if (($releases[$part] ?? []) === [] || $constraint === 'self.version') {
+                    continue;
+                }
+                $fits["{$part} {$constraint}"] ??= array_filter($releases[$part], fn (array $r) => $this->overlaps((string) $constraint, (string) $r['version'])
+                    && $this->supports($r, $targetLaravel, $targetPhp)) !== [];
+                if (!$fits["{$part} {$constraint}"]) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
     }
 
     /** @return list<string> the namespaces a package's newest release gives its classes ("Dingo\\Api\\"); empty when not known */
