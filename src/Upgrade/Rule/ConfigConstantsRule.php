@@ -18,6 +18,11 @@ use PhpParser\Node\Scalar;
 final class ConfigConstantsRule implements CodeRule
 {
     private const ASIDE = '.gradus/config-constants.json';
+    /** Methods published configs call on a class a later major dropped => what they returned. */
+    private const RETURNED = [
+        // opcodesio/log-viewer 1 and 2, in 'patterns' (which 3 does not read)
+        'Opcodes\\LogViewer\\Level::caseValues' => "['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency', 'processing', 'processed', 'failed', '']",
+    ];
 
     public function id(): string
     {
@@ -54,9 +59,6 @@ final class ConfigConstantsRule implements CodeRule
     public function apply(string $projectPath, StepContext $step): RuleOutcome
     {
         $values = json_decode((string) @file_get_contents("{$projectPath}/" . self::ASIDE), true) ?: [];
-        if ($values === []) {
-            return new RuleOutcome();
-        }
         $index = new ClassIndex($projectPath);
         $edits = [];
         foreach (self::uses($projectPath) as [$file, $node, $class, $constant]) {
@@ -64,6 +66,16 @@ final class ConfigConstantsRule implements CodeRule
             if ($value !== null && !self::exists($index, $class, $constant)) {
                 $edits[$file] ??= new SourceEdits();
                 $edits[$file]->replace($node->getStartFilePos(), $node->getEndFilePos() + 1, $value);
+            }
+        }
+        foreach (glob("{$projectPath}/config/*.php") ?: [] as $file) {
+            $code = (string) file_get_contents($file);
+            foreach (str_contains($code, '::caseValues(') ? SourceEdits::walk(SourceEdits::parse($code) ?? []) : [] as $node) {
+                if ($node instanceof Expr\StaticCall && $node->class instanceof Name && $node->name instanceof Node\Identifier && $node->args === []
+                    && ($value = self::RETURNED[ClassIndex::resolved($node->class) . '::' . $node->name->toString()] ?? null) !== null && $index->declaration(ClassIndex::resolved($node->class)) === null) {
+                    $edits['config/' . basename($file)] ??= new SourceEdits();
+                    $edits['config/' . basename($file)]->replace($node->getStartFilePos(), $node->getEndFilePos() + 1, $value);
+                }
             }
         }
         foreach ($edits as $file => $edit) {

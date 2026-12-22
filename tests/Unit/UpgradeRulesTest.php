@@ -1201,6 +1201,26 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('app/Http/Middleware/M.php:5', $rule->apply($this->dir, $step)->notes[0]);
     }
 
+    public function testABrowserEventsDataFromAVariableThatOnlyHoldsNamedArrays(): void
+    {
+        $component = static fn (string $body) => "<?php\nclass A extends \\Livewire\\Component {\n    function a() {\n        {$body}\n        \$this->dispatchBrowserEvent('alert', \$msg);\n    }\n}\n";
+        $index = new \Gradus\Upgrade\Rule\ClassIndex($this->dir);
+        $convert = static fn (string $body) => \Gradus\Upgrade\Rule\LivewireEventsRule::convertPhp($component($body), $index);
+
+        self::assertStringContainsString("dispatch('alert', ...\$msg)", $convert("\$msg = ['type' => 'a'];\n        if (b()) { \$msg = ['type' => 'c', 'message' => d()]; }"));
+        foreach (["\$msg = ['type' => 'a'];\n        \$msg[] = 1;", "\$msg = b();", "\$msg = ['a'];", "\$msg = ['type' => 'a'];\n        change(\$msg);", "\$msg = ['event' => 'a'];"] as $body) {
+            self::assertSame($component($body), $convert($body));
+        }
+    }
+
+    public function testALogViewerConfigThatCallsAClassThatIsGone(): void
+    {
+        $this->file('config/log-viewer.php', "<?php\nuse Opcodes\\LogViewer\\Level;\nreturn ['p' => implode('|', array_filter(Level::caseValues()))];\n");
+
+        self::assertSame(['config/log-viewer.php'], (new \Gradus\Upgrade\Rule\ConfigConstantsRule())->apply($this->dir, self::laravelStep(9, 12))->changedFiles);
+        self::assertStringStartsWith('debug|info|notice', (require "{$this->dir}/config/log-viewer.php")['p']);
+    }
+
     public function testTheMiddlewaresHelperReadsAnyResponse(): void
     {
         $this->file('app/Http/Middleware/M.php', "<?php\nclass M {\n    private function p(\$data, \$response) { \$response->setContent(\$response->content()); }\n}\n");

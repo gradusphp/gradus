@@ -225,7 +225,7 @@ final class LivewireEventsRule implements CodeRule
             }
         } elseif ($data instanceof Expr\FuncCall && $data->name instanceof Node\Name && strtolower($data->name->toString()) === 'compact') {
             $edits->insert($data->getStartFilePos(), '...');
-        } elseif ($data instanceof Expr\Variable && is_string($data->name) && self::isArrayParameter($call, $data->name)) {
+        } elseif ($data instanceof Expr\Variable && is_string($data->name) && (self::isArrayParameter($call, $data->name) || self::isAlwaysANamedArray($call, $data->name))) {
             $edits->insert($data->getStartFilePos(), '...');
         } elseif (($data instanceof Expr\Array_) || ($data instanceof Expr\ConstFetch && strtolower($data->name->toString()) === 'null')) {
             $edits->replace($from, $data->getEndFilePos() + 1, '');
@@ -233,6 +233,35 @@ final class LivewireEventsRule implements CodeRule
             return;
         }
         $edits->replace($call->name->getStartFilePos(), $call->name->getEndFilePos() + 1, $as);
+    }
+
+    /** A variable of this method that only ever holds arrays written there, with names as keys: $msg = ['type' => …]. */
+    private static function isAlwaysANamedArray(Node $node, string $name): bool
+    {
+        do {
+            $node = $node->getAttribute('parent');
+        } while ($node instanceof Node && !$node instanceof Node\FunctionLike);
+        if (!$node instanceof Node\FunctionLike || array_filter($node->getParams(), static fn (Node\Param $p) => $p->var instanceof Expr\Variable && $p->var->name === $name) !== []) {
+            return false;
+        }
+        $assigned = false;
+        foreach (SourceEdits::walk($node->getStmts() ?? []) as $variable) {
+            if (!$variable instanceof Expr\Variable || $variable->name !== $name) {
+                continue;
+            }
+            $parent = $variable->getAttribute('parent');
+            if ($parent instanceof Expr\Assign && $parent->var === $variable) {
+                $keys = $parent->expr instanceof Expr\Array_ ? array_map(static fn (?Node\ArrayItem $i) => $i !== null && !$i->unpack && $i->key instanceof String_ ? $i->key->value : null, $parent->expr->items) : [null];
+                if ($keys === [] || in_array(null, $keys, true) || in_array('event', $keys, true)) {
+                    return false;
+                }
+                $assigned = true;
+            } elseif (!$parent instanceof Node\Arg || !$parent->getAttribute('parent') instanceof Expr\MethodCall || $parent->getAttribute('parent')->name->name !== 'dispatchBrowserEvent') {
+                return false; // changed or handed over somewhere: what it holds is no longer certain
+            }
+        }
+
+        return $assigned;
     }
 
     private static function isArrayParameter(Node $node, string $name): bool
