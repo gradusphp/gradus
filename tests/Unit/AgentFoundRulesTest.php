@@ -228,4 +228,17 @@ final class AgentFoundRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
         self::assertSame([], array_column((new RectorRunner())->packageRulesFor(['barryvdh/laravel-dompdf' => 'v0.9.0'], ['barryvdh/laravel-dompdf' => 'v3.1.2'], true), 'rename_class'), 'not Rector: it leaves the old import behind');
     }
+
+    public function testClassesThatMovedWithTheirPackageKeepTheirShortName(): void
+    {
+        $this->file('app/Http/Middleware/Can.php', "<?php\nuse Livewire\\ImplicitRouteBinding;\n\nreturn new ImplicitRouteBinding(app());\n");
+        $this->file('app/Http/Controllers/ImagesController.php', "<?php\nuse League\\Glide\\Responses\\LaravelResponseFactory;\n\nreturn new LaravelResponseFactory(\$request);\n");
+        $rule = new \Gradus\Upgrade\Rule\PackageNamespaceRule();
+        $step = self::step(8, 12, ['livewire/livewire' => 'v2.12.8', 'league/glide-symfony' => '1.1.1'], ['livewire/livewire' => 'v3.6.0', 'league/glide-symfony' => 'v2.2.0']);
+
+        self::assertCount(2, $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame("<?php\nuse Livewire\\Drawer\\ImplicitRouteBinding;\n\nreturn new ImplicitRouteBinding(app());\n", $this->read('app/Http/Middleware/Can.php'));
+        self::assertSame("<?php\nuse League\\Glide\\Responses\\SymfonyResponseFactory as LaravelResponseFactory;\n\nreturn new LaravelResponseFactory(\$request);\n", $this->read('app/Http/Controllers/ImagesController.php'));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
 }

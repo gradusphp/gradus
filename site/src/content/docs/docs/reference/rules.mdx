@@ -140,6 +140,8 @@ Applied on the Laravel step named in the first column.
 | `barryvdh/laravel-debugbar` | 4 | laravel-debugbar 4 moved from the Barryvdh\Debugbar namespace to Fruitcake\LaravelDebugbar |
 | `barryvdh/laravel-dompdf` | 2 | laravel-dompdf 2 removed the Barryvdh\DomPDF\Facade class: Facade\Pdf is the same facade (same accessor, a new PDF each call), there since 1.0 |
 | `intervention/image` | 3 | intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start |
+| `livewire/livewire` | 3 | Livewire 3 moved the class that binds a page component's route parameters (same methods) |
+| `league/glide-symfony` | 2 | league/glide-laravel's only class was an empty subclass of league/glide-symfony's, which takes its place |
 | `laravel/passport` | 13 | Passport 13 renamed its scope middleware (upgrade guide: Renamed Middlewares) |
 | `spatie/laravel-permission` | 6 | laravel-permission 6 renamed the namespace of its middleware (same classes) |
 | `spatie/laravel-responsecache` | 8 | laravel-responsecache 8 removed DefaultSerializer, its default until 7, for JsonSerializer. Its settings moved into groups (cache_lifetime_in_seconds is cache.lifetime_in_seconds): values changed in config/responsecache.php go to their new place, the others keep the same .env names |
@@ -162,6 +164,7 @@ Renamed, abandoned for a successor, or merged into the framework.
 | `laravelcollective/html` | removed | as soon as it blocks | abandoned; its suggested successor spatie/laravel-html has another API (Form:: and Html:: calls must be rewritten), so it is not swapped in: rewrite the forms, or keep it as a local fork with --fork-unmaintained |
 | `league/flysystem-cached-adapter` | removed | 9 | Laravel 9 moved to Flysystem 3, which has no cached adapters (Laravel 9 upgrade guide): drop the disks' 'cache' option in config/filesystems.php |
 | `laravel/legacy-factories` | removed | as soon as it blocks | still installable: kept, but class-based factories are the supported way |
+| `league/glide-laravel` | `league/glide-symfony` | 9 | it has no release for Laravel 9 and later; its only class was an empty subclass of league/glide-symfony's SymfonyResponseFactory, which the code now uses |
 | `wildbit/swiftmailer-postmark` | `symfony/postmark-mailer` | 9 | Laravel 9 moved to Symfony Mailer (Laravel 9 upgrade guide): the Postmark transport is symfony/postmark-mailer, which needs symfony/http-client too: require it if composer does not bring it |
 | `pestphp/pest-plugin-mock` | removed | 11 | it holds Pest at version 1; since version 2 Pest mocks through Laravel's own functions (Pest\Laravel\mock) or Mockery: tests that import Pest\Mock\mock need that one line changed |
 | `pestphp/pest-plugin-parallel` | removed | 11 | Pest runs tests in parallel itself since version 2 (pest --parallel); the plugin holds Pest and PHPUnit at their old versions |

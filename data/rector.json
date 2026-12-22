@@ -316,6 +316,24 @@
         },
         {"package": "intervention/image", "major": 3, "auto": true, "rename_class": {"Intervention\\Image\\ImageServiceProvider": "Intervention\\Image\\Laravel\\ServiceProvider", "Intervention\\Image\\Facades\\Image": "Intervention\\Image\\Laravel\\Facades\\Image"}, "why": "intervention/image 3 moved its Laravel provider and facade to intervention/image-laravel: registered by their old names in config/app.php, the app does not start"},
         {
+            "package": "livewire/livewire",
+            "major": 3,
+            "auto": true,
+            "rename_class": {
+                "Livewire\\ImplicitRouteBinding": "Livewire\\Drawer\\ImplicitRouteBinding"
+            },
+            "why": "Livewire 3 moved the class that binds a page component's route parameters (same methods)"
+        },
+        {
+            "package": "league/glide-symfony",
+            "major": 2,
+            "auto": true,
+            "rename_class": {
+                "League\\Glide\\Responses\\LaravelResponseFactory": "League\\Glide\\Responses\\SymfonyResponseFactory"
+            },
+            "why": "league/glide-laravel's only class was an empty subclass of league/glide-symfony's, which takes its place"
+        },
+        {
             "package": "laravel/passport",
             "major": 13,
             "auto": true,

@@ -171,7 +171,7 @@ final class PackageNamespaceRule implements CodeRule
             foreach ($classes as $old => $replacement) {
                 // An import without an alias keeps the short name the code uses: use New as Old;
                 $short = substr((string) strrchr('\\' . $old, '\\'), 1);
-                $new = (string) preg_replace('/^(\s*use\s+)\\\\?' . preg_quote($old, '/') . '\s*;/mi', '$1' . str_replace('\\', '\\\\', $replacement) . " as {$short};", $new);
+                $new = (string) preg_replace('/^(\s*use\s+)\\\\?' . preg_quote($old, '/') . '\s*;/mi', '$1' . str_replace('\\', '\\\\', $replacement) . (str_ends_with($replacement, "\\{$short}") ? ';' : " as {$short};"), $new);
                 foreach ([1, 2] as $width) {
                     $sep = str_repeat('\\', $width);
                     $from = str_replace('\\', $sep, $old);

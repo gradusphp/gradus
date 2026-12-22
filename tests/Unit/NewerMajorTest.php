@@ -80,6 +80,19 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $unsafe($problem, ['ankitpokhrel/tus-php', 'nesbot/carbon']));
     }
 
+    public function testWhatAForkAsksForThatHoldsAnOlderMajorIsFound(): void
+    {
+        $behind = static fn (string $flat, array $forks) => (new \ReflectionMethod(UpgradeRunner::class, 'behindForks'))->invoke(null, $flat, $forks);
+        $problem = 'Problem 1 - enlightn/enlightn 2.10.0 requires phpstan/phpstan-deprecation-rules ^1.1 -> satisfiable by phpstan/phpstan-deprecation-rules[1.1.0, ..., 1.2.1]. '
+            . '- larastan/larastan v3.16.0 requires phpstan/phpstan ^2.4.0 -> satisfiable by phpstan/phpstan[2.4.0, 2.4.1]. '
+            . '- phpstan/phpstan-deprecation-rules[1.1.2, ..., 1.1.3] require phpstan/phpstan ^1.10 -> satisfiable by phpstan/phpstan[1.10.0, ..., 1.12.34]. '
+            . '- You can only install one version of a package, so only one of these can be installed: phpstan/phpstan[1.9.3, ..., 2.4.1].';
+
+        self::assertSame(['phpstan/phpstan-deprecation-rules' => '^1.1'], $behind($problem, ['enlightn/enlightn']));
+        self::assertSame([], $behind($problem, []), 'not a fork: a decision for the user');
+        self::assertSame([], $behind($problem, ['enlightn/enlightn', 'larastan/larastan']));
+    }
+
     public function testWhatAForkAsksForCanBeWidened(): void
     {
         $as = static fn (string $constraint) => (new \ReflectionMethod(UpgradeRunner::class, 'forkConstraint'))->invoke(null, $constraint, 'v2.10.3');

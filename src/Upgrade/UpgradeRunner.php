@@ -961,7 +961,7 @@ final class UpgradeRunner
             }
             $localForks = array_map(static fn (string $f) => basename(dirname($f)) . '/' . basename($f), glob("{$path}/packages/*/*", GLOB_ONLYDIR) ?: []);
             $through += self::newerForForks($flat, $localForks);
-            foreach (self::unsafeForForks($flat, $localForks) as $asked => $old) {
+            foreach (self::unsafeForForks($flat, $localForks) + array_diff_key(self::behindForks($flat, $localForks), $require + $requireDev) as $asked => $old) {
                 $latest = isset($through[$asked]) ? null : ($this->compatibility->check([$asked => new Dependency($asked, '*', null, false)], $next, $floor)[$asked]->latestCompatible ?? null);
                 if ($latest !== null && ($newMajor = self::newerMajor($old, $latest)) !== null) {
                     $through[$asked] = $newMajor;
@@ -2682,6 +2682,31 @@ final class UpgradeRunner
         }
 
         return $unsafe;
+    }
+
+    /**
+     * What a local fork asks for that itself holds another package at an older major than the app's packages need
+     * (enlightn → phpstan-deprecation-rules 1 → PHPStan 1, Larastan 3 → PHPStan 2): the fork takes its next major.
+     *
+     * @param list<string> $forks
+     * @return array<string, string> package => the constraint the fork has now
+     */
+    private static function behindForks(string $flat, array $forks): array
+    {
+        $behind = [];
+        foreach (self::majorsApart($flat) as [$holds, , , , $other]) {
+            if (in_array($holds, $forks, true) || in_array($other, $forks, true)) {
+                continue;
+            }
+            preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ' . preg_quote($holds, '#') . ' ([^>]+?) -> satisfiable by#', $flat, $m, PREG_SET_ORDER);
+            foreach ($m as [, $fork, $constraint]) {
+                if (in_array($fork, $forks, true)) {
+                    $behind[$holds] = $constraint;
+                }
+            }
+        }
+
+        return $behind;
     }
 
     /**
