@@ -45,20 +45,16 @@ final class PassportMiddlewareResponsesRule implements CodeRule
             }
             $edits = new SourceEdits();
             foreach (SourceEdits::walk($stmts) as $node) {
+                // A method the middleware hands the response to.
+                if ($node instanceof Node\Stmt\ClassMethod && $node->name->toLowerString() !== 'handle' && array_filter($node->params, static fn (Node\Param $p) => $p->var instanceof Expr\Variable && $p->var->name === 'response') !== []) {
+                    $this->reads($node->stmts ?? [], ['response' => true], $edits);
+                    continue;
+                }
                 if (!$node instanceof Node\FunctionLike || $node instanceof Expr\ArrowFunction || ($next = self::next($node)) === null) {
                     continue;
                 }
                 $answers = self::answers($node->getStmts() ?? [], $next);
-                foreach (SourceEdits::walk($node->getStmts() ?? []) as $read) {
-                    if (!($read instanceof Expr\PropertyFetch || $read instanceof Expr\MethodCall) || !$read->name instanceof Identifier || !$read->var instanceof Expr\Variable || !is_string($read->var->name) || !isset($answers[$read->var->name])) {
-                        continue;
-                    }
-                    if ($read instanceof Expr\MethodCall && $read->name->toLowerString() === 'content' && $read->args === []) {
-                        $edits->replace($read->name->getStartFilePos(), $read->name->getEndFilePos() + 1, 'getContent'); // what content() calls
-                    } elseif ($read instanceof Expr\PropertyFetch && $read->name->toString() === 'exception' && !self::isGuarded($read)) {
-                        $edits->replace($read->getStartFilePos(), $read->getEndFilePos() + 1, '(' . SourceEdits::text($this->code, $read) . ' ?? null)');
-                    }
-                }
+                $this->reads($node->getStmts() ?? [], $answers, $edits);
                 foreach (SourceEdits::walk($node->getStmts() ?? []) as $call) {
                     // The outermost call of a chain: …->header(a, b)->header(c, d)
                     if (!self::isSetter($call) || ($call->getAttribute('parent') instanceof Expr\MethodCall && self::isSetter($call->getAttribute('parent')))) {
@@ -113,6 +109,21 @@ final class PassportMiddlewareResponsesRule implements CodeRule
         }
 
         return array_diff_key($answers, $others);
+    }
+
+    /** What only Laravel's responses have, read from one of these variables. @param array<string, true> $answers */
+    private function reads(array $stmts, array $answers, SourceEdits $edits): void
+    {
+        foreach (SourceEdits::walk($stmts) as $read) {
+            if (!($read instanceof Expr\PropertyFetch || $read instanceof Expr\MethodCall) || !$read->name instanceof Identifier || !$read->var instanceof Expr\Variable || !is_string($read->var->name) || !isset($answers[$read->var->name])) {
+                continue;
+            }
+            if ($read instanceof Expr\MethodCall && $read->name->toLowerString() === 'content' && $read->args === []) {
+                $edits->replace($read->name->getStartFilePos(), $read->name->getEndFilePos() + 1, 'getContent'); // what content() calls
+            } elseif ($read instanceof Expr\PropertyFetch && $read->name->toString() === 'exception' && !self::isGuarded($read)) {
+                $edits->replace($read->getStartFilePos(), $read->getEndFilePos() + 1, '(' . SourceEdits::text($this->code, $read) . ' ?? null)');
+            }
+        }
     }
 
     /** Already inside isset(), empty() or on the left of ??, or written to. */

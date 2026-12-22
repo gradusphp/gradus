@@ -1198,6 +1198,29 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('app/Http/Middleware/M.php:5', $rule->apply($this->dir, $step)->notes[0]);
     }
 
+    public function testTheMiddlewaresHelperReadsAnyResponse(): void
+    {
+        $this->file('app/Http/Middleware/M.php', "<?php\nclass M {\n    private function p(\$data, \$response) { \$response->setContent(\$response->content()); }\n}\n");
+        (new \Gradus\Upgrade\Rule\PassportMiddlewareResponsesRule())->apply($this->dir, self::laravelStep(12, 13, ['laravel/passport' => 'v12.4.2'], ['laravel/passport' => 'v13.14.0']));
+        self::assertStringContainsString('setContent($response->getContent())', $this->read('app/Http/Middleware/M.php'));
+    }
+
+    public function testTheUserModelAsksWhoIsSignedInOnceBooted(): void
+    {
+        $trait = static fn (string $name) => "<?php\nnamespace App\\Traits;\ntrait {$name}\n{\n    public static function boot{$name}()\n    {\n        if (auth()->user()) {\n            static::creating(fn (\$m) => 1);\n        }\n    }\n}\n";
+        $this->file('app/Traits/Stamps.php', $trait('Stamps'));
+        $this->file('app/Traits/Other.php', $trait('Other'));
+        $this->file('app/Models/Post.php', "<?php\nnamespace App\\Models;\nuse App\\Traits\\Other;\nclass Post extends \\Illuminate\\Database\\Eloquent\\Model { use Other; }\n");
+        $this->file('app/Models/User.php', "<?php\nnamespace App\\Models;\nuse App\\Traits\\Stamps;\nuse Illuminate\\Foundation\\Auth\\User as Authenticatable;\nclass User extends Authenticatable\n{\n    use Stamps;\n    protected static function boot()\n    {\n        parent::boot();\n        \$a = \\Illuminate\\Support\\Facades\\Auth::id();\n    }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\ModelBootObserversRule();
+
+        self::assertSame(['app/Models/User.php', 'app/Traits/Stamps.php'], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles);
+        self::assertStringContainsString("        static::whenBooted(static function () {\n        if (auth()->user()) {\n            static::creating(fn (\$m) => 1);\n        }\n        });\n    }", $this->read('app/Traits/Stamps.php'));
+        self::assertStringContainsString("parent::boot();\n        // Laravel 13", $this->read('app/Models/User.php'));
+        self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($this->read('app/Models/User.php')));
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'once');
+    }
+
     public function testSpatiePermissionSixMiddlewareFollow(): void
     {
         $this->file('app/Http/Kernel.php', "<?php\nuse Spatie\\Permission\\Middlewares\\RoleMiddleware;\n\$a = ['role' => RoleMiddleware::class, 'permission' => \\Spatie\\Permission\\Middlewares\\PermissionMiddleware::class];\n");

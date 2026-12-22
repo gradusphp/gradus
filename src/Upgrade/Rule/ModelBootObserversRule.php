@@ -14,6 +14,9 @@ use PhpParser\Node\Stmt;
  * model [App\Ticket] while it is being booted"), and observe() creates one: every page that touches a model
  * whose boot() registers its observer answers 500. The registration moves right after the boot, with Laravel's own
  * whenBooted(): the same observers, before any event of the model can happen.
+ *
+ * The user model has the same problem when its boot(), or that of a trait it uses, asks who is signed in
+ * (auth()->user()): answering creates a user while the class boots. What such a method does moves there too.
  */
 final class ModelBootObserversRule implements CodeRule
 {
@@ -36,14 +39,40 @@ final class ModelBootObserversRule implements CodeRule
     {
         $changed = [];
         $notes = [];
+        $users = $this->userModels($projectPath);
         foreach (PhpFiles::in($projectPath, ['app', 'src', 'modules', 'Modules', 'tests']) as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
-            if (!preg_match('/function\s+boot/i', $code) || !preg_match('/::observe\s*\(|new\s+(?:static|self)\b/i', $code) || ($stmts = SourceEdits::parse($code)) === null) {
+            if (!preg_match('/function\s+boot/i', $code) || !preg_match('/::observe\s*\(|new\s+(?:static|self)\b|\bauth\s*\(|\bAuth::/i', $code) || ($stmts = SourceEdits::parse($code)) === null) {
                 continue;
             }
             $edits = new SourceEdits();
+            $moved = [];
+            foreach (preg_match('/\bauth\s*\(|\bAuth::/i', $code) ? SourceEdits::walk($stmts) : [] as $node) {
+                $method = self::isAuth($node) ? self::bootMethod($node) : null;
+                if ($method === null || isset($moved[spl_object_id($method)]) || !self::bootsWithUsers($method, $users)) {
+                    continue;
+                }
+                $moved[spl_object_id($method)] = true;
+                $body = array_values($method->stmts ?? []);
+                if (self::isParentBoot($body[0])) {
+                    array_shift($body); // parent::boot() stays: it is the boot
+                }
+                if (array_filter($body, self::isParentBoot(...)) !== []) {
+                    $notes[] = "{$relative}:{$node->getStartLine()}: {$method->name}() asks who is signed in while the user model boots: Laravel 13 refuses it. Move that part into static::whenBooted().";
+                    continue;
+                }
+                $from = ($body[0]->getComments()[0] ?? null)?->getStartFilePos() ?? $body[0]->getStartFilePos();
+                $to = $body[count($body) - 1]->getEndFilePos() + 1;
+                $line = (int) strrpos(substr($code, 0, $from), "\n") + 1;
+                $indent = preg_match('/^[ \t]*/', substr($code, $line, $from - $line), $m) ? $m[0] : '';
+                $edits->insert($from, "// Laravel 13: who is signed in can only be asked once the user model has booted.\n{$indent}static::whenBooted(static function () {\n{$indent}");
+                $edits->insert($to, "\n{$indent}});");
+            }
             foreach (SourceEdits::walk($stmts) as $node) {
                 $method = self::bootMethod($node);
+                if ($method !== null && isset($moved[spl_object_id($method)])) {
+                    continue;
+                }
                 if ($method === null) {
                     continue;
                 }
@@ -60,6 +89,52 @@ final class ModelBootObserversRule implements CodeRule
         }
 
         return new RuleOutcome($changed, $notes);
+    }
+
+    /** @return array<string, true> short names, in lower case, of the user models and of the traits they use */
+    private function userModels(string $projectPath): array
+    {
+        $names = [];
+        foreach (PhpFiles::in($projectPath, ['app', 'src', 'modules', 'Modules']) as $absolute) {
+            $code = (string) file_get_contents($absolute);
+            if (!preg_match('/\bAuthenticatable\b|Foundation\\\\Auth\\\\User\b/', $code)) {
+                continue;
+            }
+            foreach (SourceEdits::walk(SourceEdits::parse($code) ?? []) as $node) {
+                if (!$node instanceof Stmt\Class_ || $node->name === null || ($node->extends === null && $node->implements === [])
+                    || !preg_match('/\\\\Authenticatable$|Foundation\\\\Auth\\\\User$/', implode(' ', array_map(ClassIndex::resolved(...), array_filter([$node->extends]))) ?: '')) {
+                    continue;
+                }
+                $names[strtolower($node->name->toString())] = true;
+                foreach ($node->getTraitUses() as $use) {
+                    foreach ($use->traits as $trait) {
+                        $names[strtolower(substr((string) strrchr('\\' . ClassIndex::resolved($trait), '\\'), 1))] = true;
+                    }
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /** @param array<string, true> $users */
+    private static function bootsWithUsers(Stmt\ClassMethod $method, array $users): bool
+    {
+        $class = $method->getAttribute('parent');
+
+        return $class instanceof Stmt\ClassLike && $class->name !== null && isset($users[strtolower($class->name->toString())]);
+    }
+
+    /** auth() or Auth::… */
+    private static function isAuth(Node $node): bool
+    {
+        return ($node instanceof Expr\FuncCall && $node->name instanceof Node\Name && strtolower($node->name->toString()) === 'auth')
+            || ($node instanceof Expr\StaticCall && $node->class instanceof Node\Name && in_array(strtolower(ClassIndex::resolved($node->class)), ['auth', 'illuminate\support\facades\auth'], true));
+    }
+
+    private static function isParentBoot(Node $statement): bool
+    {
+        return $statement instanceof Stmt\Expression && $statement->expr instanceof Expr\StaticCall && $statement->expr->class instanceof Node\Name && strtolower($statement->expr->class->toString()) === 'parent';
     }
 
     /** The static boot(), booting() or bootTrait() the node runs in: not one inside a closure, which runs later. */

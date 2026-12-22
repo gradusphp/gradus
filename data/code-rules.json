@@ -112,7 +112,7 @@
     },
     "laravel13-observe-in-boot": {
         "when": "Laravel 13",
-        "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). A model created there with new static is listed.",
+        "change": "static::observe(...) in a model's boot() (or a trait's boot method) becomes static::whenBooted(static fn () => static::observe(...)). When the user model's boot, or that of a trait it uses, asks auth() who is signed in, its body moves into static::whenBooted() too. A model created there with new static is listed.",
         "same": "observe() creates a model, and Laravel 13 refuses one while its class boots: every page with that model answers 500. whenBooted() registers the same observers right after the boot, before any event."
     },
     "monolog3-record": {
