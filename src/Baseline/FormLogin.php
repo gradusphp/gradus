@@ -93,7 +93,10 @@ final class FormLogin
             }
         }
         $userInput = $formNode->filter('input[name="' . $userField . '"]');
-        $looksLikeEmail = str_contains(strtolower($userField), 'mail') || ($userInput->count() > 0 && strtolower((string) $userInput->attr('type')) === 'email');
+        // A field named "current" can still say what it wants: id="email", placeholder="Enter email address".
+        $hints = $userInput->count() > 0 ? strtolower($userInput->attr('id') . ' ' . $userInput->attr('placeholder')) : '';
+        $looksLikeEmail = str_contains(strtolower($userField), 'mail') || ($userInput->count() > 0 && strtolower((string) $userInput->attr('type')) === 'email')
+            || (!preg_match('/user|login|name/i', $userField) && str_contains($hints, 'mail') && !str_contains($hints, 'user'));
         $form[$userField] = $config->alternateUsername !== null && !$looksLikeEmail ? $config->alternateUsername : $config->username;
         $form[$passwordField] = $password;
         // Terms to accept at every sign-in: a box the form does not go without.

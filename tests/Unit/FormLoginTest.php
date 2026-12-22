@@ -140,6 +140,32 @@ final class FormLoginTest extends TestCase
         self::assertSame(['email' => 'a@b.test', 'password' => 'secret', 'terms' => '1', 'age' => 'on'], $fields);
     }
 
+    public function testAFieldThatOnlyItsHintsCallAnEmailGetsTheEmail(): void
+    {
+        $field = '';
+        $sent = '';
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$field, &$sent): MockResponse {
+            if ($method === 'POST') {
+                $sent = (string) $options['body'];
+
+                return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://app.test/home', 'Set-Cookie: s=1']]);
+            }
+
+            return new MockResponse("<form method=\"post\" action=\"\n /check\n \">{$field}<input type=\"password\" name=\"password\"></form>", ['response_headers' => ['Content-Type: text/html']]);
+        });
+
+        foreach ([
+            '<input type="text" id="email" name="current" placeholder="Enter addresse email">' => 'a@b.test',
+            '<input type="text" name="current" placeholder="Username or email">' => 'tester',
+            '<input type="text" name="username" id="email">' => 'tester',
+            '<input type="text" name="current">' => 'tester',
+        ] as $field => $expected) {
+            (new FormLogin($http))->login('http://app.test', new LoginConfig('/login', 'a@b.test', alternateUsername: 'tester'), 'secret');
+            parse_str($sent, $fields);
+            self::assertSame($expected, reset($fields), $field);
+        }
+    }
+
     public function testRedirectBackToLoginMeansWrongCredentials(): void
     {
         $http = self::app(static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin']]));
