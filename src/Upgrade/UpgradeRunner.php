@@ -2561,14 +2561,21 @@ final class UpgradeRunner
             return $found;
         }
 
-        // Every release of a package the app runs has known vulnerabilities, and no newer major is clean (that would have
-        // been taken already): laravel-admin, abandoned with an open advisory.
+        // Every release of a package the app runs has known vulnerabilities, and no newer major is clean on this PHP (that
+        // would have been taken already): laravel-admin, abandoned with an open advisory.
         preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+) [^\[]*?found \1\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)#', $flat, $blocked, PREG_SET_ORDER);
         foreach ($blocked as [, $package, $list]) {
             $installed = self::locked($this->path)[$package] ?? null;
             preg_match_all('/"([A-Z0-9][\w-]+)"/', $list, $ids);
             if ($installed === null || $ids[1] === [] || $package === 'laravel/framework' || !isset($direct[$package])) {
                 continue;
+            }
+            // Unless a secure one only waits for a newer PHP: then that is the choice, not living with the vulnerability.
+            $target = $this->targetPhp();
+            $newer = array_values(array_filter($this->catalog->phpSupportedBy($next), static fn (string $v) => version_compare($v, $php, '>') && version_compare($v, $target, '<=')));
+            if (($secure = $this->compatibility->secureWithNewerPhp($package, $next, $newer)) !== null
+                && ($found = $once($this->decisions->raisePhp("Laravel {$next}", $php, $secure[1], [$package => "(only {$secure[0]} is secure, and it needs PHP {$secure[1]})"], true))) !== null) {
+                return $found;
             }
             if (($found = $once($this->decisions->noSecureRelease($package, $installed, $ids[1], $this->usagesOf($package), PackageUsages::loadsItself($this->path, $package)))) !== null) {
                 return $found;

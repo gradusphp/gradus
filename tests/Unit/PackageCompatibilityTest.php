@@ -40,6 +40,24 @@ final class PackageCompatibilityTest extends TestCase
         self::assertNull($at('^2.0'), 'nothing fits: the newest, as before');
     }
 
+    public function testASecureReleaseThatOnlyWaitsForANewerPhpIsFound(): void
+    {
+        $at = static function (array $phps, string $affected): ?array {
+            $releases = json_encode(['packages' => ['acme/avatar' => [
+                self::version('8.0.2', ['php' => '^8.3', 'illuminate/support' => '^12.68|^13.29']),
+                self::version('6.5.1', ['php' => '>=8.2', 'illuminate/support' => '^11.0|^12.0']),
+            ]]]);
+            $advisories = json_encode(['advisories' => ['acme/avatar' => [['affectedVersions' => $affected]]]]);
+
+            return (new PackageCompatibility(new MockHttpClient(static fn (string $method, string $url) => new \Symfony\Component\HttpClient\Response\MockResponse(str_contains($url, 'security-advisories') ? $advisories : $releases))))
+                ->secureWithNewerPhp('acme/avatar', 12, $phps);
+        };
+
+        self::assertSame(['8.0.2', '8.3'], $at(['8.3', '8.4', '8.5'], '<=8.0.1'));
+        self::assertNull($at([], '<=8.0.1'), 'the target PHP is reached already');
+        self::assertNull($at(['8.3'], '<=8.0.2'), 'vulnerable there too');
+    }
+
     public function testCompatibleWithinCurrentConstraint(): void
     {
         $verdict = $this->compatibility->judge(

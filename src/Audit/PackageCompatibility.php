@@ -20,6 +20,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class PackageCompatibility
 {
     private const METADATA_URL = 'https://repo.packagist.org/p2/%s.json';
+    private const ADVISORIES_URL = 'https://packagist.org/api/security-advisories/?packages[]=%s';
     private const REQUIRED_DEV_OF_FRAMEWORK = ['phpunit/phpunit'];
 
     private readonly VersionParser $parser;
@@ -154,6 +155,42 @@ final class PackageCompatibility
         }
 
         return $fitting[min(array_keys($fitting))];
+    }
+
+    /**
+     * A release without known vulnerabilities that only a newer PHP installs (laravolt/avatar 8.0.2 needs PHP 8.3, and
+     * everything before it is vulnerable).
+     *
+     * @param list<string> $phps the newer PHP versions the upgrade may use, oldest first
+     * @return array{string, string}|null the release and the oldest PHP it works with, or null when there is none
+     */
+    public function secureWithNewerPhp(string $package, int $targetLaravel, array $phps): ?array
+    {
+        if ($phps === []) {
+            return null;
+        }
+        try {
+            $versions = MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? []);
+            $affected = array_column($this->http->request('GET', sprintf(self::ADVISORIES_URL, $package))->toArray()['advisories'][$package] ?? [], 'affectedVersions');
+        } catch (\Throwable) {
+            return null;
+        }
+        foreach ($phps as $php) {
+            $found = null;
+            foreach ($versions as $version) {
+                $number = ltrim((string) $version['version'], 'v');
+                if (VersionParser::parseStability($number) !== 'stable' || !$this->supports($version, $targetLaravel, $php)
+                    || array_filter($affected, static fn (string $range) => Semver::satisfies($number, $range)) !== []) {
+                    continue;
+                }
+                $found = $found === null || version_compare($number, $found, '>') ? $number : $found;
+            }
+            if ($found !== null) {
+                return [$found, $php];
+            }
+        }
+
+        return null;
     }
 
     /**
