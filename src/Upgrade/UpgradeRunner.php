@@ -957,7 +957,14 @@ final class UpgradeRunner
                     $through[$held] = PackageCompatibility::caret($latest);
                 }
             }
-            $through += self::newerForForks($flat, array_map(static fn (string $f) => basename(dirname($f)) . '/' . basename($f), glob("{$path}/packages/*/*", GLOB_ONLYDIR) ?: []));
+            $localForks = array_map(static fn (string $f) => basename(dirname($f)) . '/' . basename($f), glob("{$path}/packages/*/*", GLOB_ONLYDIR) ?: []);
+            $through += self::newerForForks($flat, $localForks);
+            foreach (self::unsafeForForks($flat, $localForks) as $asked => $old) {
+                $latest = isset($through[$asked]) ? null : ($this->compatibility->check([$asked => new Dependency($asked, '*', null, false)], $next, $floor)[$asked]->latestCompatible ?? null);
+                if ($latest !== null && ($newMajor = self::newerMajor($old, $latest)) !== null) {
+                    $through[$asked] = $newMajor;
+                }
+            }
             // What a fork asks for can itself stop at the old Laravel: its next major where there is one (dcat/laravel-admin
             // → spatie/eloquent-sortable 5), else a fork too (arcanedev/laravel-markdown → arcanedev/support).
             [$newer, $alike] = self::partsOfForks($this->compatibility, $path, $next, $floor, $require + $requireDev);
@@ -2595,6 +2602,26 @@ final class UpgradeRunner
         }
 
         return $newer;
+    }
+
+    /**
+     * What a local fork asks for in releases that all have known vulnerabilities (tus-php 2.3 → Carbon 1 or 2): nobody
+     * will release that fork again, so its own requirement has to move.
+     *
+     * @param list<string> $forks
+     * @return array<string, string> package => the constraint the fork has now
+     */
+    private static function unsafeForForks(string $flat, array $forks): array
+    {
+        preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $flat, $m, PREG_SET_ORDER);
+        $unsafe = [];
+        foreach ($m as [, $holds, $asked, $constraint]) {
+            if (in_array($holds, $forks, true) && !in_array($asked, $forks, true)) {
+                $unsafe[$asked] = $constraint;
+            }
+        }
+
+        return $unsafe;
     }
 
     /**

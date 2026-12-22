@@ -68,6 +68,18 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $newer($problem, ['laravel/fortify']), 'never back to an older major');
     }
 
+    public function testWhatAForkAsksForOnlyInVulnerableReleasesIsFound(): void
+    {
+        $unsafe = static fn (string $flat, array $forks) => (new \ReflectionMethod(UpgradeRunner::class, 'unsafeForForks'))->invoke(null, $flat, $forks);
+        $problem = 'Problem 1 - Root composer.json requires ankitpokhrel/tus-php ^2.3 -> satisfiable by ankitpokhrel/tus-php[2.3.0]. '
+            . '- ankitpokhrel/tus-php 2.3.0 requires nesbot/carbon ^1.26.3 || ^2.0 -> found nesbot/carbon[1.26.3, ..., 1.39.1, 2.0.0, ..., 2.73.0] '
+            . 'but these were not loaded, because they are affected by security advisories ("PKSA-4m8w-st5d-6d84").';
+
+        self::assertSame(['nesbot/carbon' => '^1.26.3 || ^2.0'], $unsafe($problem, ['ankitpokhrel/tus-php']));
+        self::assertSame([], $unsafe($problem, []), 'not a fork: a decision for the user');
+        self::assertSame([], $unsafe($problem, ['ankitpokhrel/tus-php', 'nesbot/carbon']));
+    }
+
     public function testWhatAForkAsksForCanBeWidened(): void
     {
         $as = static fn (string $constraint) => (new \ReflectionMethod(UpgradeRunner::class, 'forkConstraint'))->invoke(null, $constraint, 'v2.10.3');
