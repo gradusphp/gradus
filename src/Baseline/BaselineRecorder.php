@@ -191,7 +191,7 @@ final class BaselineRecorder
     private function pathFor(Route $route, ?string &$reason): ?string
     {
         if (isset($this->databaseResets[$route->uri])) {
-            $reason = "empties the database ({$this->databaseResets[$route->uri]})";
+            $reason = "empties or refills the database ({$this->databaseResets[$route->uri]})";
 
             return null;
         }

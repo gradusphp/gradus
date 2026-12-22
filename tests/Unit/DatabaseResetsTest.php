@@ -28,11 +28,12 @@ final class DatabaseResetsTest extends TestCase
                 public function again() { return $this->wipe(); }
                 private function wipe() { Artisan::call("db:wipe", ['--force' => true]); }
                 public function clear() { Artisan::call('optimize:clear'); }
+                public function logs() { Log::query()->truncate(); }
             }
             PHP);
-        file_put_contents("{$dir}/routes/web.php", "<?php\nRoute::get('/fresh', function () { Artisan::call('migrate:fresh'); });\nRoute::get('/ping', fn () => 'migrate');\n");
+        file_put_contents("{$dir}/routes/web.php", "<?php\nuse Database\\Seeders\\DevDemo;\nRoute::get('/demo', function () { \$s = new DevDemo(); \$s->run(); });\nRoute::get('/seed', fn () => Artisan::call('db:seed'));\nRoute::get('/fresh', function () { Artisan::call('migrate:fresh'); });\nRoute::get('/ping', fn () => 'migrate');\n");
         $routes = array_map(static fn (array $r) => new Route(['GET', 'HEAD'], $r[0], null, $r[1], [], null, true), [
-            ['command/refresh-seed', 'App\Http\Command@refreshSeed'], ['again', 'App\Http\Command@again'], ['clear', 'App\Http\Command@clear'], ['tools/fresh', 'Closure'], ['ping', 'Closure'], ['gone', 'App\Http\Gone@x'],
+            ['command/refresh-seed', 'App\Http\Command@refreshSeed'], ['again', 'App\Http\Command@again'], ['clear', 'App\Http\Command@clear'], ['logs', 'App\Http\Command@logs'], ['demo', 'Closure'], ['seed', 'Closure'], ['tools/fresh', 'Closure'], ['ping', 'Closure'], ['gone', 'App\Http\Gone@x'],
         ]);
 
         try {
@@ -40,7 +41,7 @@ final class DatabaseResetsTest extends TestCase
         } finally {
             exec('rm -rf ' . escapeshellarg($dir));
         }
-        self::assertSame(['command/refresh-seed' => 'migrate:refresh', 'again' => 'db:wipe', 'tools/fresh' => 'migrate:fresh'], $resets);
+        self::assertSame(['command/refresh-seed' => 'migrate:refresh', 'again' => 'db:wipe', 'logs' => 'truncate', 'demo' => 'DevDemo', 'seed' => 'db:seed', 'tools/fresh' => 'migrate:fresh'], $resets);
 
         $opened = [];
         $recorder = new BaselineRecorder(new MockHttpClient(static function (string $method, string $url) use (&$opened) {
@@ -52,6 +53,6 @@ final class DatabaseResetsTest extends TestCase
         $baseline = $recorder->record($routes, 'http://app.test', '10.0');
 
         self::assertSame(['/clear', '/ping', '/gone'], $opened);
-        self::assertContains('/again: empties the database (db:wipe)', $baseline->skipped);
+        self::assertContains('/again: empties or refills the database (db:wipe)', $baseline->skipped);
     }
 }
