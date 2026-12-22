@@ -254,6 +254,12 @@ if ($action === 'candidates') {
                 $s += $w;
             }
         }
+        foreach (['role', 'user_role', 'role_name', 'user_type', 'usertype', 'type'] as $c) {
+            if (is_string($row[$c] ?? null) && preg_match('/^(super[ _-]?)?admin(istrator)?$/i', $row[$c])) {
+                $s += 10000;
+                break;
+            }
+        }
         foreach (['auth_level', 'level', 'user_level', 'access_level'] as $c) {
             if (isset($row[$c]) && is_numeric($row[$c])) {
                 $s += (int) $row[$c] * 100;

@@ -36,7 +36,7 @@ final class LoginConfig
 
     /**
      * The app's login page: at one of the usual addresses, or the route the framework itself sends guests to ("login"),
-     * wherever it is (Laravellte: "/").
+     * wherever it is (Laravellte: "/"), or the page whose own address the app's sign-in code takes the form at.
      *
      * @param list<Route> $routes
      */
@@ -51,6 +51,18 @@ final class LoginConfig
         foreach ($pages as $route) {
             if ($route->name === 'login' && !str_starts_with($route->uri, 'api/')) {
                 return '/' . trim($route->uri, '/');
+            }
+        }
+        foreach ($routes as $form) {
+            // LoginController@login, AuthController@authenticate, …: not the action that shows the page, nor api/.
+            if (!in_array('POST', $form->methods, true) || str_starts_with($form->uri, 'api/')
+                || !preg_match('/(?:\\\\(?:Log|Sign)in(?:Controller)?@(?!register|logout|signout)\w+|@\w*(?:log|sign)_?in\w*|@authenticate)$/i', $form->action)) {
+                continue;
+            }
+            foreach ($pages as $route) {
+                if ($route->uri === $form->uri) {
+                    return '/' . trim($route->uri, '/');
+                }
             }
         }
 

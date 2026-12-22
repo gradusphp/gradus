@@ -173,6 +173,11 @@ final class FormLoginTest extends TestCase
         self::assertSame('/', LoginConfig::pageAmong([$route('api/login', 'login'), $route('/', 'login'), $route('home', 'home')]));
         self::assertSame('/admin/login', LoginConfig::pageAmong([$route('enter', 'login'), $route('admin/login', null)]));
         self::assertNull(LoginConfig::pageAmong([$route('home', 'home')]));
+
+        $post = static fn (string $uri, string $action) => new \Gradus\Baseline\Route(['POST'], $uri, null, $action, ['web']);
+        self::assertSame('/', LoginConfig::pageAmong([$route('/', 'index'), $route('register', 'register'), $post('register', 'App\Http\Controllers\RegisterController@register'), $post('/', 'App\Http\Controllers\LoginController@login')]));
+        self::assertSame('/enter', LoginConfig::pageAmong([$route('enter', null), $post('enter', 'App\Http\Controllers\AuthController@authenticate')]));
+        self::assertNull(LoginConfig::pageAmong([$route('/', 'index'), $post('/', 'App\Http\Controllers\HomeController@store'), $route('api/enter', null), $post('api/enter', 'App\Http\Controllers\AuthController@login')]));
     }
 
     public function testALoginPageThatShowsItsFormToEveryone(): void
