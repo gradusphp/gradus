@@ -34,7 +34,11 @@ final class AppServer
         // PHP's built-in server exits altogether when a request exceeds max_execution_time (a slow PDF was enough):
         // give requests time, so one slow page does not take every later page down with it.
         $command = [$this->php, '-d', 'max_execution_time=300', '-S', "127.0.0.1:{$this->port}", '-t', $docroot];
-        if (is_file($router)) {
+        // The server.php of an app that moved index.php out of public/ still asks for the one there: without a router,
+        // PHP's server sends every address to the index.php of the folder it serves.
+        $lost = $router === "{$this->path}/server.php" && is_file($router) && !is_file("{$this->path}/public/index.php")
+            && str_contains((string) file_get_contents($router), 'public/index.php');
+        if (is_file($router) && !$lost) {
             $command[] = $router;
         }
         // One process: no forked workers to leave behind.

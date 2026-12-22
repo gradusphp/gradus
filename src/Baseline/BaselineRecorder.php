@@ -168,6 +168,11 @@ final class BaselineRecorder
             return [new Snapshot($path, 0, null, null, '', $e->getMessage()), ''];
         }
 
+        // PHP answers 200 when it prints a fatal error itself (display_errors on): the page is broken all the same.
+        if ($status < 300 && preg_match('#<b>(?:Fatal|Parse) error</b>:  .+ on line <b>\d+</b><br />#s', $body)) {
+            $status = 500;
+        }
+
         $contentType = $responseHeaders['content-type'][0] ?? null;
         $normalized = $this->normalizer->normalize(ResponseNormalizer::errorPage($body, $status), $contentType, $baseUrl);
 

@@ -467,4 +467,17 @@ final class BaselineTest extends TestCase
 
         self::assertSame($n->normalize($page, 'text/html', 'http://app.test'), $n->normalize($other, 'text/html', 'http://app.test'));
     }
+
+    public function testAFatalErrorPhpPrintsWithStatus200IsAFailedPage(): void
+    {
+        $page = "<br />\n<b>Fatal error</b>:  Uncaught Error: Failed opening required 'x'\nStack trace:\n#0 {main}\n  thrown in <b>/app/server.php</b> on line <b>21</b><br />\n";
+        $http = new MockHttpClient(static fn (string $method, string $url) => new MockResponse(
+            str_ends_with($url, '/broken') ? $page : '<p>What a <b>Fatal error</b>: is</p>',
+            ['response_headers' => ['Content-Type' => 'text/html']],
+        ));
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), []);
+
+        self::assertSame(500, $recorder->capture('http://app.test', '/broken')[0]->status);
+        self::assertSame(200, $recorder->capture('http://app.test', '/glossary')[0]->status);
+    }
 }
