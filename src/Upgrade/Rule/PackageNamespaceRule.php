@@ -146,7 +146,7 @@ final class PackageNamespaceRule implements CodeRule
             $code = (string) file_get_contents($absolute);
             $new = $code;
             foreach ($moved as $old => $to) {
-                $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)' . str_replace('\\\\', '(\\\\{1,2})', preg_quote($old, '/')) . '((?:\\\\{1,2}\w+)+)/', static function (array $m) use ($to, $relative, &$left): string {
+                $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)(?<!\w\\\\\\\\)' . str_replace('\\\\', '(\\\\{1,2})', preg_quote($old, '/')) . '((?:\\\\{1,2}\w+)+)/', static function (array $m) use ($to, $relative, &$left): string {
                     $name = ltrim(str_replace('\\\\', '\\', (string) end($m)), '\\');
                     if (!self::has($to['folder'], $name)) {
                         $left[$to['package']][] = "{$relative} ({$name})";
@@ -165,7 +165,7 @@ final class PackageNamespaceRule implements CodeRule
                     $from = str_replace('\\', $sep, $old);
                     $to = str_replace('\\', $sep, $replacement);
                     // Not inside a longer name (Foo\Barryvdh\…), but a leading backslash is fine (\Barryvdh\…).
-                    $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)' . preg_quote($from, '/') . '(?=' . preg_quote($sep, '/') . '|[^\w\\\\]|$)/', static fn () => $to, $new);
+                    $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)(?<!\w\\\\\\\\)' . preg_quote($from, '/') . '(?=' . preg_quote($sep, '/') . '|[^\w\\\\]|$)/', static fn () => $to, $new);
                 }
             }
             foreach ($classes as $old => $replacement) {
@@ -177,7 +177,7 @@ final class PackageNamespaceRule implements CodeRule
                     $from = str_replace('\\', $sep, $old);
                     $to = str_replace('\\', $sep, $replacement);
                     // The class itself, not a longer name nor a namespace below it (Facade\Pdf stays).
-                    $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)' . preg_quote($from, '/') . '(?=[^\w\\\\]|$)/', static fn () => $to, $new);
+                    $new = (string) preg_replace_callback('/(?<!\w)(?<!\w\\\\)(?<!\w\\\\\\\\)' . preg_quote($from, '/') . '(?=[^\w\\\\]|$)/', static fn () => $to, $new);
                 }
             }
             if ($new !== $code) {

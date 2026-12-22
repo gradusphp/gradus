@@ -284,5 +284,10 @@
         "when": "spatie/laravel-backup reaches version 8 or 9",
         "change": "The notifications take their new names (BackupHasFailed \u2192 BackupHasFailedNotification), and config/backup.php gets the options version 9 requires ('relative_path', Slack's 'channel', 'username' and 'icon') as null.",
         "same": "With the old names nobody is told that a backup failed; without the options version 9 stops with an error. null is what the older versions did."
+    },
+    "logout-other-devices": {
+        "when": "Laravel 10 \u2192 11 or later, when the installed release writes the password's fingerprint in the session at sign-in",
+        "change": "After Auth::logoutOtherDevices() the session forgets that fingerprint (password_hash_*).",
+        "same": "logoutOtherDevices() gives the password a new hash. Called while signing in, it left the old fingerprint in the session and the next page signed the user out: nobody could get in. The next page writes the new one, as it did before."
     }
 }

@@ -19,8 +19,10 @@ final class PhpFiles
                 continue;
             }
             foreach (\Gradus\Project\AppFolders::files($root) as $file) {
-                if ($file->isFile() && str_ends_with($file->getFilename(), '.php')) {
-                    $found[substr($file->getPathname(), strlen($projectPath) + 1)] = $file->getPathname();
+                $relative = substr($file->getPathname(), strlen($projectPath) + 1);
+                // bootstrap/cache is what Laravel writes for the installed packages, not the app's code.
+                if ($file->isFile() && str_ends_with($relative, '.php') && !str_starts_with($relative, 'bootstrap/cache/')) {
+                    $found[$relative] = $file->getPathname();
                 }
             }
         }
