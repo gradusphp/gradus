@@ -206,6 +206,101 @@ final class PackageCompatibility
     }
 
     /**
+     * Plugins follow the package they extend: judged by Laravel alone, Breezy 1 (Filament 2) looks fine on Laravel 12 while
+     * the panel goes to Filament 3, and the conflict then takes everything to the newest major, one package after the other.
+     * For each package whose releases within its constraint all refuse the new major of another one: its nearest major that
+     * accepts it. A plugin that never said which major it extends (filament-impersonate 2) goes to the first that says so.
+     *
+     * @param array<string, Dependency> $dependencies the packages that may move
+     * @param array<string, string> $constraints every requirement of the app, as this step leaves it
+     * @param array<string, string> $moved the packages this step takes to another major => their new constraint
+     * @return array<string, string> package => constraint
+     */
+    public function followers(array $dependencies, array $constraints, array $moved, int $targetLaravel, string $targetPhp): array
+    {
+        if ($moved === []) {
+            return [];
+        }
+        $responses = [];
+        foreach (array_keys($dependencies + $moved) as $name) {
+            $responses[$name] = $this->http->request('GET', sprintf(self::METADATA_URL, $name));
+        }
+        $releases = [];
+        foreach ($responses as $name => $response) {
+            try {
+                $releases[$name] = array_values(array_filter(
+                    MetadataMinifier::expand($response->toArray()['packages'][$name] ?? []),
+                    static fn (array $v) => VersionParser::parseStability((string) $v['version']) === 'stable',
+                ));
+            } catch (\Throwable) {
+                $releases[$name] = [];
+            }
+        }
+        // Released together ("filament/forms": "self.version"): a plugin may name only the part it uses.
+        $family = [];
+        foreach ($moved as $name => $constraint) {
+            $family[$name] = [$name => $constraint];
+            foreach ($releases[$name] as $release) {
+                if ($this->satisfiedBy(ltrim((string) $release['version'], 'v'), $constraint)) {
+                    $family[$name] += array_fill_keys(array_keys((array) ($release['require'] ?? []), 'self.version', true), $constraint);
+                    break;
+                }
+            }
+        }
+        $found = [];
+        foreach ($dependencies as $name => $dependency) {
+            $installed = ltrim((string) $dependency->installed, 'v');
+            if (!preg_match('/^\d+(\.\d+)*$/', $installed) || !isset($constraints[$name])) {
+                continue;
+            }
+            $others = array_diff_key($family, [$name => true]);
+            $names = static fn (array $release, array $parts): bool => array_intersect_key((array) ($release['require'] ?? []), $parts) !== [];
+            $accepts = function (array $release) use ($others): bool {
+                foreach ($others as $parts) {
+                    foreach (array_intersect_key((array) ($release['require'] ?? []), $parts) as $part => $wanted) {
+                        if (!$this->overlaps((string) $wanted, $parts[$part])) {
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            };
+            $usable = array_values(array_filter($releases[$name], fn (array $r) => version_compare(ltrim((string) $r['version'], 'v'), $installed, '>=') && $this->supports($r, $targetLaravel, $targetPhp)));
+            $within = array_values(array_filter($usable, fn (array $r) => $this->satisfiedBy(ltrim((string) $r['version'], 'v'), $constraints[$name])));
+            if ($within === []) {
+                continue; // blocked or replaced: decided elsewhere
+            }
+            $silentAbout = [];
+            foreach ($others as $host => $parts) {
+                if (str_contains($name, explode('/', $host)[0]) && array_filter($within, static fn (array $r) => $names($r, $parts)) === []) {
+                    $silentAbout[] = $parts;
+                }
+            }
+            if ($silentAbout === [] && array_filter($within, $accepts) !== []) {
+                continue;
+            }
+            $highest = max(array_map(static fn (array $r) => self::major(ltrim((string) $r['version'], 'v')), $within));
+            $nearest = null;
+            foreach ($usable as $release) {
+                $number = ltrim((string) $release['version'], 'v');
+                if ($this->satisfiedBy($number, $constraints[$name]) || self::major($number) < $highest || !$accepts($release)
+                    || array_filter($silentAbout, static fn (array $parts) => !$names($release, $parts)) !== []) {
+                    continue;
+                }
+                if ($nearest === null || self::major($number) < self::major($nearest) || (self::major($number) === self::major($nearest) && version_compare($number, $nearest, '>'))) {
+                    $nearest = $number;
+                }
+            }
+            if ($nearest !== null) {
+                $found[$name] = '^' . $this->majorConstraintOf($nearest);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * A release without known vulnerabilities that only a newer PHP installs (laravolt/avatar 8.0.2 needs PHP 8.3, and
      * everything before it is vulnerable).
      *

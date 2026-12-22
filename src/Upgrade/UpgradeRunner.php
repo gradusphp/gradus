@@ -1775,6 +1775,15 @@ final class UpgradeRunner
                 $dev[$name] = $constraint;
             }
         }
+        $this->followHosts($project, $composerJson, $major, $php, $require, $dev);
+        if (($helpers = LegacyHelpers::neededBy($project->path, $composerJson, self::locked($project->path))) !== [] && !isset($require['laravel/helpers'])) {
+            $found = $this->compatibility->check(['laravel/helpers' => new Dependency('laravel/helpers', '*', null, false)], $major, $php)['laravel/helpers'] ?? null;
+            if ($found !== null && $found->bestVersion !== null) {
+                $require['laravel/helpers'] = PackageCompatibility::caret($found->bestVersion);
+                $this->io->writeln("  laravel/helpers {$require['laravel/helpers']}: the app calls " . implode(', ', array_slice($helpers, 0, 3)) . ' and had it only through another package.');
+                $this->toReview[] = 'laravel/helpers is now required by the app itself: its code calls ' . implode(', ', $helpers) . ', and it was installed only because another package asked for it.';
+            }
+        }
         foreach ([&$require, &$dev] as &$section) {
             foreach ($section as $name => $constraint) {
                 $current = $composerJson['require'][$name] ?? $composerJson['require-dev'][$name] ?? null;
@@ -1785,6 +1794,43 @@ final class UpgradeRunner
         }
 
         return [$require, $dev];
+    }
+
+    /**
+     * The plugins of the packages this step takes to another major go along, to the major made for it.
+     *
+     * @param array<string, mixed> $composerJson
+     * @param array<string, string> $require
+     * @param array<string, string> $dev
+     */
+    private function followHosts(Project $project, array $composerJson, int $major, string $php, array &$require, array &$dev): void
+    {
+        $own = $this->skeleton[(string) $major] ?? [];
+        $now = ($composerJson['require'] ?? []) + ($composerJson['require-dev'] ?? []);
+        // Twice: a plugin that moved may have plugins of its own (filament → shield → …).
+        for ($round = 0; $round < 2; ++$round) {
+            $next = $require + $dev + $now;
+            $moved = [];
+            foreach ($require + $dev as $name => $constraint) {
+                if (isset($now[$name]) && $name !== 'php' && $name !== 'laravel/framework' && !isset($own[$name]) && !str_starts_with($name, 'symfony/')
+                    && preg_match('/^\^(\d+)/', $constraint, $new) && preg_match('/(\d+)/', (string) $now[$name], $old) && $new[1] !== $old[1]) {
+                    $moved[$name] = $constraint;
+                }
+            }
+            $changed = false;
+            foreach ($this->compatibility->followers(array_diff_key($project->upgradablePackages(), $own), $next, $moved, $major, $php) as $name => $constraint) {
+                $dependency = $project->dependencies[$name];
+                if ($this->decisions->forBump($name, (string) $dependency->installed, $constraint) !== null) {
+                    continue; // a known choice: asked when Composer needs it
+                }
+                $dependency->dev ? $dev[$name] = $constraint : $require[$name] = $constraint;
+                $this->toReview[] = "{$name} moved to {$constraint}, its release for the new major of a package it extends. Read its upgrade notes.";
+                $changed = true;
+            }
+            if (!$changed) {
+                return;
+            }
+        }
     }
 
     /**

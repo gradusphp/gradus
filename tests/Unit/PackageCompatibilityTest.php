@@ -115,6 +115,37 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame(PackageVerdict::OK, $this->compatibility->judge(new Dependency('filament/spatie-laravel-tags-plugin', '^2.0', '2.0.14', false), $versions, 12, '8.2')->status, 'installed itself');
     }
 
+    public function testPluginsFollowThePackageTheyExtend(): void
+    {
+        $packages = [
+            'filament/filament' => [self::version('5.1.0', ['filament/forms' => 'self.version']), self::version('3.3.62', ['filament/forms' => 'self.version']), self::version('2.16.0', ['filament/forms' => 'self.version'])],
+            'acme/breezy' => [self::version('3.2.0', ['filament/filament' => '^4.0|^5.0']), self::version('2.6.0', ['filament/filament' => '^3.0']), self::version('1.5.0', ['filament/filament' => '^2.15'])],
+            'acme/repeater' => [self::version('3.0.0', ['filament/forms' => '^3.1']), self::version('2.0.0', ['filament/forms' => '^2.0']), self::version('1.0.0', ['filament/forms' => '^2.0'])],
+            'acme/filament-impersonate' => [self::version('4.1.0', ['filament/filament' => '^4.0|^5.0']), self::version('3.16.0', ['filament/filament' => '^3.0']), self::version('2.20.0', [])],
+            'acme/excel' => [self::version('2.0.0', ['filament/filament' => '^4.0']), self::version('1.1.15', ['filament/filament' => '^3.0']), self::version('1.1.5', ['filament/filament' => '^2.0'])],
+            'acme/stuck' => [self::version('1.0.0', ['filament/filament' => '^2.0'])],
+            'acme/other' => [self::version('2.0.0', []), self::version('1.0.0', [])],
+        ];
+        $http = new MockHttpClient(static function (string $method, string $url) use ($packages) {
+            preg_match('#p2/(.+)\.json#', $url, $m);
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['packages' => [$m[1] => $packages[$m[1]]]]));
+        });
+        $dependencies = $constraints = [];
+        foreach (['filament/filament' => '2.16.0', 'acme/breezy' => '1.5.0', 'acme/repeater' => '1.0.0', 'acme/filament-impersonate' => '2.20.0', 'acme/excel' => '1.1.5', 'acme/stuck' => '1.0.0', 'acme/other' => '1.0.0'] as $name => $installed) {
+            $constraints[$name] = '^' . implode('.', array_slice(explode('.', $installed), 0, 2));
+            $dependencies[$name] = new Dependency($name, $constraints[$name], $installed, false);
+        }
+        $constraints['filament/filament'] = '^3.3';
+        $compatibility = new PackageCompatibility($http);
+
+        self::assertSame(
+            ['acme/breezy' => '^2.6', 'acme/repeater' => '^3.0', 'acme/filament-impersonate' => '^3.16'],
+            $compatibility->followers($dependencies, $constraints, ['filament/filament' => '^3.3'], 12, '8.2'),
+        );
+        self::assertSame([], $compatibility->followers($dependencies, $constraints, [], 12, '8.2'));
+    }
+
     public function testNeedsMajorBump(): void
     {
         $verdict = $this->compatibility->judge(
