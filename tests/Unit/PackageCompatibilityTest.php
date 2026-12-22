@@ -141,7 +141,8 @@ final class PackageCompatibilityTest extends TestCase
 
         self::assertSame(
             ['acme/breezy' => '^2.6', 'acme/repeater' => '^3.0', 'acme/filament-impersonate' => '^3.16'],
-            $compatibility->followers($dependencies, $constraints, ['filament/filament' => '^3.3'], 12, '8.2'),
+            $compatibility->followers($dependencies, ['acme/excel' => '^1.1'] + $constraints, ['filament/filament' => '^3.3', 'acme/excel' => '^1.1'], 12, '8.2'),
+            'another plugin that moves too is no host of the others, though they share a vendor',
         );
         self::assertSame([], $compatibility->followers($dependencies, $constraints, [], 12, '8.2'));
     }

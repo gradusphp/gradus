@@ -273,7 +273,8 @@ final class PackageCompatibility
             }
             $silentAbout = [];
             foreach ($others as $host => $parts) {
-                if (str_contains($name, explode('/', $host)[0]) && array_filter($within, static fn (array $r) => $names($r, $parts)) === []) {
+                if (str_contains($name, explode('/', $host)[0]) && array_filter($within, static fn (array $r) => $names($r, $parts)) === []
+                    && array_filter($usable, static fn (array $r) => $names($r, $parts)) !== []) {
                     $silentAbout[] = $parts;
                 }
             }
