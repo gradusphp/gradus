@@ -40,6 +40,8 @@ use Gradus\Upgrade\Rule\FilamentPanelRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
+use Gradus\Upgrade\Rule\BackpackSixRule;
+use Gradus\Upgrade\Rule\FlasherConfigRule;
 use Gradus\Upgrade\Rule\LarapexChartsRule;
 use Gradus\Upgrade\Rule\LivewireIdRule;
 use Gradus\Upgrade\Rule\LivewireRootRule;
@@ -1103,7 +1105,7 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
-        $kept = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure);
+        $kept = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure) + $this->addCompanions(new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin), $bin, $allowInsecure);
         $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $newDecisions = array_slice($this->decided, $decidedBefore);
         $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev + $kept) . ')'
@@ -1320,12 +1322,44 @@ final class UpgradeRunner
         }
     }
 
+    /**
+     * What a package leaves to another one from this major on (data/companions.json): Backpack 6 has no layout, login or
+     * menu without a theme package.
+     *
+     * @return array<string, string> package => constraint
+     */
+    private function addCompanions(StepContext $context, string $bin, bool $allowInsecure): array
+    {
+        $added = [];
+        foreach (json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/data/companions.json'), true) ?: [] as $package => $majors) {
+            foreach (is_array($majors) ? $majors : [] as $major => ['require' => $name, 'unless' => $unless, 'why' => $why]) {
+                $locked = self::locked($this->path);
+                if (!$context->packageReachesMajor((string) $package, (int) $major) || array_intersect_key($locked, array_flip([$name, ...$unless])) !== []) {
+                    continue;
+                }
+                $json = (string) file_get_contents("{$this->path}/composer.json");
+                $this->composer->require($bin, [$name => '*'], false);
+                if (!$this->composer->update($bin, $allowInsecure, [$name])->ok() || ($now = self::locked($this->path)[$name] ?? null) === null) {
+                    file_put_contents("{$this->path}/composer.json", $json);
+                    $this->toReview[] = "{$name} is missing and does not install: {$why}.";
+                    continue;
+                }
+                $added[$name] = PackageCompatibility::caret($now);
+                $this->composer->require($bin, [$name => $added[$name]], false);
+                $this->composer->updateLockHash($bin);
+                $this->io->writeln("  {$name} {$added[$name]}: {$why}.");
+            }
+        }
+
+        return $added;
+    }
+
     /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireRootRule(), new LivewireIdRule(), new LarapexChartsRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireRootRule(), new LivewireIdRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new ServedDisksRule()];
     }

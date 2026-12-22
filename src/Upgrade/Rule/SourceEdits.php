@@ -75,6 +75,27 @@ final class SourceEdits
         return $code;
     }
 
+    /** Where an array's item starts, with the comments above it (not the one that ends the line before). */
+    public static function itemStart(string $code, Node\ArrayItem $item): int
+    {
+        foreach ($item->getComments() as $comment) {
+            $line = (int) strrpos(substr($code, 0, $comment->getStartFilePos()), "\n");
+            if (trim(substr($code, $line, $comment->getStartFilePos() - $line)) === '') {
+                return $comment->getStartFilePos();
+            }
+        }
+
+        return $item->getStartFilePos();
+    }
+
+    /** Where the next thing after an array's item starts: past its comma, the comment on its line and the blank lines. */
+    public static function itemEnd(string $code, Node\ArrayItem $item): int
+    {
+        $end = $item->getEndFilePos() + 1;
+
+        return preg_match('/\G\s*,(?:[ \t]*(?:\/\/|#)[^\r\n]*)?\s*/', $code, $m, 0, $end) ? $end + strlen($m[0]) : $end;
+    }
+
     /** Source text of a node. */
     public static function text(string $code, Node $node): string
     {

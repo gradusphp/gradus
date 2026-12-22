@@ -1055,6 +1055,73 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame("<?php\n\$c->addData('Sales', \$sales);\n", $convert("<?php\n\$c->addData('Sales', \$sales);\n"), 'not this library');
     }
 
+    public function testFlasherTwoReadsItsConfigWithNewNames(): void
+    {
+        $convert = \Gradus\Upgrade\Rule\FlasherConfigRule::convert(...);
+        $old = <<<'PHP'
+            <?php
+            return array(
+                'default' => 'flasher',
+                /* The script, from a CDN */
+                'root_script' => array('cdn' => 'https://cdn.test/f.js', 'local' => '/vendor/flasher/flasher.min.js'),
+                'styles' => array('cdn' => 'https://cdn.test/f.css', 'local' => '/vendor/flasher/flasher.min.css'),
+                /* CDN or not */
+                'use_cdn' => true, // yes
+                'auto_translate' => false,
+                'auto_render' => true,
+                'flash_bag' => array(
+                    'enabled' => true,
+                    'mapping' => array('error' => array('danger')),
+                ),
+                'filter_criteria' => array('limit' => 5),
+            );
+            PHP;
+        $new = $convert($old);
+
+        self::assertSame([
+            'default' => 'flasher', 'main_script' => '/vendor/flasher/flasher.min.js', 'styles' => ['/vendor/flasher/flasher.min.css'],
+            'translate' => false, 'inject_assets' => true, 'flash_bag' => ['error' => ['danger']], 'filter' => ['limit' => 5],
+        ], eval('?>' . $new));
+        self::assertStringNotContainsString('CDN', $new);
+        self::assertStringNotContainsString('// yes', $new);
+        self::assertSame($new, $convert($new), 'a file of version 2 stays as it is');
+        $off = eval('?>' . $convert(str_replace("'enabled' => true", "'enabled' => false", $old)));
+        self::assertFalse($off['flash_bag']);
+    }
+
+    public function testBackpackSixTakesThePanelsSettingsFromUi(): void
+    {
+        $base = <<<'PHP'
+            <?php
+            return [
+                // Name of the panel
+                'project_name' => 'My Desks', // shown in the menu
+                /* Who can register */
+                'registration_open' => false,
+                'styles' => ['packages/backpack/base/css/bundle.css', 'css/mine.css'],
+                'body_class' => 'app dark',
+                'cachebusting_string' => \PackageVersions\Versions::getVersion('backpack/crud'),
+                'view_namespace' => 'backpack::',
+                'component_view_namespaces' => ['widgets' => ['backpack::widgets']],
+                'guard' => 'backpack',
+            ];
+            PHP;
+        $ui = "<?php\nreturn [\n    'view_namespace' => 'backpack.theme-tabler::',\n    'project_name' => 'Backpack',\n    'home_link' => '',\n    'styles' => [\n    ],\n];\n";
+        [$newBase, $newUi, $classes] = \Gradus\Upgrade\Rule\BackpackSixRule::split($base, $ui);
+
+        self::assertSame(['registration_open' => false, 'guard' => 'backpack'], eval('?>' . $newBase));
+        self::assertStringContainsString('/* Who can register */', $newBase);
+        self::assertStringNotContainsString('shown in the menu', $newBase);
+        self::assertSame(['view_namespace' => 'backpack.theme-coreuiv2::', 'project_name' => 'My Desks', 'home_link' => '', 'styles' => ['css/mine.css']], eval('?>' . $newUi));
+        self::assertSame(['body' => "'app dark'"], $classes);
+
+        $convert = static fn (string $code, bool $blade) => \Gradus\Upgrade\Rule\BackpackSixRule::convert($code, $blade, ['project_name']);
+        self::assertSame("@extends(\$a ? backpack_view('layouts.top_left') : backpack_view('blank')) {{ trans('backpack::base.dashboard') }} {{ config('backpack.ui.project_name') }}",
+            $convert("@extends(\$a ? 'backpack::layouts.top_left' : 'backpack::blank') {{ trans('backpack::base.dashboard') }} {{ config('backpack.base.project_name') }}", true));
+        self::assertSame("<?php return view(backpack_view('dashboard'), [config('backpack.base.route_prefix')]);", $convert("<?php return view('backpack::dashboard', [config('backpack.base.route_prefix')]);", false));
+        self::assertSame("<?php class A { protected \$view = 'backpack::blank'; }", $convert("<?php class A { protected \$view = 'backpack::blank'; }", false));
+    }
+
     public function testLivewireThreeEventsInComponents(): void
     {
         $this->file('app/Http/Livewire/Cart.php', <<<'PHP'

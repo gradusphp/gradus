@@ -319,5 +319,15 @@
         "when": "Any package update whose new release ships one more migration to publish, when the app had published its earlier ones",
         "change": "laravel-authentication-log 6: its migration add_new_features_to_authentication_log_table is copied into database/migrations. For other packages a note names the migration.",
         "same": "Version 6 looks for device_id at every sign-in: without the new columns nobody could sign in. The migration only adds the columns that are missing."
+    },
+    "flasher2-config": {
+        "when": "PHPFlasher 1 → 2",
+        "change": "config/flasher.php takes the new names (main_script, translate, inject_assets, filter; flash_bag is the list of session keys), and the package's script and stylesheet are copied to public/vendor/flasher.",
+        "same": "With the old file every page fails. Version 2 no longer loads its script from a CDN: without the copied files no notification would show, and no error would say so."
+    },
+    "backpack6-panel": {
+        "when": "Backpack 5 or older → 6 or later",
+        "change": "The panel's settings move from config/backpack/base.php to ui.php with the app's values, the app's own panel views go where the theme looks for them (sidebar_content becomes menu_items), and 'backpack::' views are named with backpack_view(). backpack/theme-coreuiv2, the theme that looks like Backpack 5, is installed with it (data/companions.json).",
+        "same": "Without a theme the panel has no login page. Without the rest it would lose its name, logo and menu, with no error."
     }
 }

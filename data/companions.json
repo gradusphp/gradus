@@ -1,0 +1,10 @@
+{
+    "_comment": "Packages that, from a major on, leave a part of themselves to another package: an app that had that part installs the other one in the same step. unless: any of these already does the job. why: shown to the user.",
+    "backpack/crud": {
+        "6": {
+            "require": "backpack/theme-coreuiv2",
+            "unless": ["backpack/theme-coreuiv4", "backpack/theme-tabler"],
+            "why": "since Backpack 6 the admin panel's layout, login and menu are in a theme package; this one looks like Backpack 5 (Backpack 6 upgrade guide)"
+        }
+    }
+}
