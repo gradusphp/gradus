@@ -41,7 +41,10 @@ $default = (string) config('auth.defaults.guard');
 $guards = array_filter((array) config('auth.guards'), static function ($g) { return ($g['driver'] ?? null) !== 'token'; });
 uksort($guards, static function ($a, $b) use ($login, $default) {
     $rank = static function (string $g) use ($login, $default): int {
-        return $login !== '' && preg_match('#(^|/)' . preg_quote(strtolower(rtrim($g, 's')), '#') . 's?(/|$)#', $login) ? 0 : ($g === $default ? 1 : 2);
+        // "admin_web", "web-admin": what is left of the name without the kind of guard.
+        $of = (string) preg_replace('/^(web|session|guard)[_-]|[_-](web|session|guard)$/', '', strtolower($g));
+
+        return $login !== '' && preg_match('#(^|/)' . preg_quote(rtrim($of, 's'), '#') . 's?(/|$)#', $login) ? 0 : ($g === $default ? 1 : 2);
     };
 
     return $rank((string) $a) <=> $rank((string) $b);
