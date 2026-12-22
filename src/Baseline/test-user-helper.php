@@ -450,7 +450,12 @@ foreach ($references() as $other => [$column, $morph, $cols]) {
     // (Monica's term_user: the terms the template accepted, from which IP), so the copy is not sent to accept them.
     $structural = array_filter($cols, static function (string $c) { return !preg_match('/^(id|.*_id|model_type|.*_type|.*_at|ip_address|ip|user_agent)$/', $c); });
     if (count($cols) > 7 || $structural !== []) {
-        continue; // content, not a link table
+        // A link to something else that also says who gave it, or how: role_users.assigned_by, team_user.role.
+        $links = array_filter($cols, static function (string $c) use ($column) { return $c !== $column && preg_match('/_id$/', $c) === 1; });
+        $extra = array_filter($structural, static function (string $c) { return !preg_match('/^(.*_by|role|is_\w+|status|active|default)$/', $c); });
+        if ($links === [] || $extra !== [] || count($cols) > 10) {
+            continue; // content, not a link table
+        }
     }
     $query = $db->table($other)->where($column, $template[$pk]);
     if ($morph) {
