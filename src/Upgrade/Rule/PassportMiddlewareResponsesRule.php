@@ -12,7 +12,8 @@ use PhpParser\Node\Identifier;
 /**
  * Passport 13 answers its routes (tokens included) with Symfony's Response, not Laravel's: it has no header() and no
  * cookie(). A middleware of the app that calls them on what $next() gives back, as most hand-written CORS ones do, fails
- * on them. tap($next($request), fn ($answer) => $answer->headers->add([…])) does the same on any response.
+ * on them. tap($next($request), fn ($answer) => $answer->headers->add([…])) does the same on any response. Nor has it the
+ * property exception, which Laravel's responses carry: read with ?? null, it is simply not there.
  */
 final class PassportMiddlewareResponsesRule implements CodeRule
 {
@@ -39,7 +40,7 @@ final class PassportMiddlewareResponsesRule implements CodeRule
         $notes = [];
         foreach (PhpFiles::in($projectPath, ['app', 'src']) as $relative => $absolute) {
             $this->code = (string) file_get_contents($absolute);
-            if (!str_contains($relative, 'Middleware') || !preg_match('/->(?:header|cookie|withCookie|withHeaders)\(/', $this->code) || ($stmts = SourceEdits::parse($this->code)) === null) {
+            if (!str_contains($relative, 'Middleware') || !preg_match('/->(?:(?:header|cookie|withCookie|withHeaders|content)\(|exception\b)/', $this->code) || ($stmts = SourceEdits::parse($this->code)) === null) {
                 continue;
             }
             $edits = new SourceEdits();
@@ -48,6 +49,16 @@ final class PassportMiddlewareResponsesRule implements CodeRule
                     continue;
                 }
                 $answers = self::answers($node->getStmts() ?? [], $next);
+                foreach (SourceEdits::walk($node->getStmts() ?? []) as $read) {
+                    if (!($read instanceof Expr\PropertyFetch || $read instanceof Expr\MethodCall) || !$read->name instanceof Identifier || !$read->var instanceof Expr\Variable || !is_string($read->var->name) || !isset($answers[$read->var->name])) {
+                        continue;
+                    }
+                    if ($read instanceof Expr\MethodCall && $read->name->toLowerString() === 'content' && $read->args === []) {
+                        $edits->replace($read->name->getStartFilePos(), $read->name->getEndFilePos() + 1, 'getContent'); // what content() calls
+                    } elseif ($read instanceof Expr\PropertyFetch && $read->name->toString() === 'exception' && !self::isGuarded($read)) {
+                        $edits->replace($read->getStartFilePos(), $read->getEndFilePos() + 1, '(' . SourceEdits::text($this->code, $read) . ' ?? null)');
+                    }
+                }
                 foreach (SourceEdits::walk($node->getStmts() ?? []) as $call) {
                     // The outermost call of a chain: …->header(a, b)->header(c, d)
                     if (!self::isSetter($call) || ($call->getAttribute('parent') instanceof Expr\MethodCall && self::isSetter($call->getAttribute('parent')))) {
@@ -102,6 +113,14 @@ final class PassportMiddlewareResponsesRule implements CodeRule
         }
 
         return array_diff_key($answers, $others);
+    }
+
+    /** Already inside isset(), empty() or on the left of ??, or written to. */
+    private static function isGuarded(Expr $read): bool
+    {
+        $parent = $read->getAttribute('parent');
+
+        return $parent instanceof Expr\Isset_ || $parent instanceof Expr\Empty_ || ($parent instanceof Expr\BinaryOp\Coalesce && $parent->left === $read) || ($parent instanceof Expr\Assign && $parent->var === $read);
     }
 
     private static function isSetter(?Node $node): bool

@@ -1184,6 +1184,7 @@ final class UpgradeRulesTest extends TestCase
             "return \$next(\$request)\n        ->header('A', '*')\n        ->header('B', \$this->b);" => "return tap(\$next(\$request), fn (\$answer) => [\$answer->headers->set('A', '*'), \$answer->headers->set('B', \$this->b)]);",
             "\$response = \$next(\$request);\n        \$response->cookie('locale', \$locale, 120);\n        return \$response;" => "\$response = \$next(\$request);\n        tap(\$response, fn (\$answer) => \$answer->headers->setCookie(cookie('locale', \$locale, 120)));\n        return \$response;",
             "return \$next(\$request)->withHeaders(['A' => 'b']);" => "return tap(\$next(\$request), fn (\$answer) => \$answer->headers->add(['A' => 'b']));",
+            "\$response = \$next(\$request);\n        if (\$response->exception instanceof X || isset(\$response->exception) || \$request->exception) { a(\$response->content(), \$request->content()); }\n        return \$response;" => "\$response = \$next(\$request);\n        if ((\$response->exception ?? null) instanceof X || isset(\$response->exception) || \$request->exception) { a(\$response->getContent(), \$request->content()); }\n        return \$response;",
             "\$x = \$request->header('A');\n        return response('no')->header('A', 'b');" => null,
             "\$response = \$next(\$request);\n        \$response = response('x');\n        return \$response->header('A', 'b');" => null,
         ] as $before => $after) {

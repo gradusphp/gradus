@@ -54,6 +54,7 @@ use Gradus\Upgrade\Rule\CarbonDiffInRule;
 use Gradus\Upgrade\Rule\CashierColumnsRule;
 use Gradus\Upgrade\Rule\CarbonFormatLocalizedRule;
 use Gradus\Upgrade\Rule\CarbonNumericStringsRule;
+use Gradus\Upgrade\Rule\CarbonWeekRule;
 use Gradus\Upgrade\Rule\CodeRule;
 use Gradus\Upgrade\Rule\ConfigConstantsRule;
 use Gradus\Upgrade\Rule\ContractMethodsRule;
@@ -66,6 +67,7 @@ use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use Gradus\Upgrade\Rule\PackageNamespaceRule;
 use Gradus\Upgrade\Rule\PassportMiddlewareResponsesRule;
 use Gradus\Upgrade\Rule\PassportMigrationsRule;
+use Gradus\Upgrade\Rule\PassportGuardRule;
 use Gradus\Upgrade\Rule\PassportKeyPermissionsRule;
 use Gradus\Upgrade\Rule\PassportRoutesRule;
 use Gradus\Upgrade\Rule\PassportThirteenRule;
@@ -1293,8 +1295,8 @@ final class UpgradeRunner
     /** The code rules of a Laravel step, after its dependencies (idempotent: a resumed run applies them again). @return list<CodeRule> */
     private static function laravelRules(): array
     {
-        return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+        return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
+            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new ServedDisksRule()];

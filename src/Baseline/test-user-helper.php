@@ -344,6 +344,7 @@ if (isset($input['prefer_id']) && $input['prefer_id'] !== '' && !$db->table($tab
 $id = null;
 $before = $row;
 $collisions = [];
+$lastCollision = null;
 $freed = [];
 for ($attempt = 0; $attempt < 15; $attempt++) {
     try {
@@ -379,6 +380,16 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
             $row[$pk] = $newKey($db->table($table)->max($pk));
             continue;
         }
+        // The suffix that made a value unique did not fit (a code of 16 characters): the same length, with another end.
+        if ($collisions !== [] && preg_match('/Data too long for column|value too long for type/', $message)) {
+            $column = (string) $lastCollision;
+            $value = (string) $before[$column];
+            $short = strlen($value) >= 9 ? substr($value, 0, -6) . substr(md5($value . $column . '#short'), 0, 6) : $value;
+            if ($short !== $value && $row[$column] !== $short) {
+                $row[$column] = $short;
+                continue;
+            }
+        }
         // Duplicate: MySQL names the value, SQLite the columns ("UNIQUE constraint failed: users.alias"), Postgres the key.
         $colliding = [];
         if (preg_match("/Duplicate entry '([^']*)'/", $message, $m)) {
@@ -401,6 +412,7 @@ for ($attempt = 0; $attempt < 15; $attempt++) {
             // Not random: a test user created again (after the last upgrade removed it) gets the same values, so
             // pages that show them (a profile slug in the menu) match the baseline.
             $collisions[$colliding[0]] = ($collisions[$colliding[0]] ?? 0) + 1;
+            $lastCollision = $colliding[0];
             $value = (string) $before[$colliding[0]];
             $hash = md5($value . $colliding[0] . '#' . $collisions[$colliding[0]]);
             $row[$colliding[0]] = preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $value)

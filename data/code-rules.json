@@ -147,7 +147,7 @@
     },
     "passport13-middleware-responses": {
         "when": "Passport 13",
-        "change": "In the app's middleware, $next($request)->header('A', 'b') becomes tap($next($request), fn ($answer) => $answer->headers->set('A', 'b')); cookie(), withCookie() and withHeaders() likewise.",
+        "change": "In the app's middleware, $next($request)->header('A', 'b') becomes tap($next($request), fn ($answer) => $answer->headers->set('A', 'b')); cookie(), withCookie() and withHeaders() likewise. $response->exception becomes ($response->exception ?? null), and content() becomes getContent().",
         "same": "The same headers and cookies, on any response. Passport 13 answers its routes, tokens included, with Symfony's Response, which has no header() or cookie(): a hand-written CORS middleware made them fail."
     },
     "passport13-key-permissions": {
@@ -289,5 +289,15 @@
         "when": "Laravel 10 \u2192 11 or later, when the installed release writes the password's fingerprint in the session at sign-in",
         "change": "After Auth::logoutOtherDevices() the session forgets that fingerprint (password_hash_*).",
         "same": "logoutOtherDevices() gives the password a new hash. Called while signing in, it left the old fingerprint in the session and the next page signed the user out: nobody could get in. The next page writes the new one, as it did before."
+    },
+    "carbon3-week": {
+        "when": "Carbon 3, when the app called Carbon::setWeekStartsAt() or has a language whose week does not start on Monday (pt_BR, es_MX, ja, he, ar, fa\u2026)",
+        "change": "startOfWeek() becomes startOfWeek(\\Carbon\\Carbon::MONDAY), or the day the app had set; the same for endOfWeek(), startOf('week') and the like. setWeekStartsAt() and setWeekEndsAt() go.",
+        "same": "Carbon 2 used Monday in every language, or the day set. Carbon 3 removed those methods and uses the day of the language, with no error: weekly figures would cover other days."
+    },
+    "passport-guard": {
+        "when": "Passport 11.4 or later from an older one, when the app's default guard is not web",
+        "change": "'guard' => null in config/passport.php.",
+        "same": "Passport's pages (authorize, clients, tokens) used the default guard; the new setting says web, and users signed in through another guard would be sent away."
     }
 }
