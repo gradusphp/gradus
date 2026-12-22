@@ -1105,7 +1105,8 @@ final class UpgradeRunner
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
         }
-        $kept = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure) + $this->addCompanions(new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin), $bin, $allowInsecure);
+        $used = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure);
+        $kept = $used + $this->addCompanions(new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin), $bin, $allowInsecure);
         $this->reviewDevelopmentBranches($lockedBefore, self::locked($path));
         $newDecisions = array_slice($this->decided, $decidedBefore);
         $this->commit("{$step->label()}: dependencies (" . self::describe($require + $requireDev + $kept) . ')'
@@ -1114,6 +1115,7 @@ final class UpgradeRunner
 
         $context = new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin);
         $this->applyRules(self::laravelRules(), $context);
+        $this->dropNoLongerUsed(array_keys($used), $bin, $allowInsecure);
         $this->applyFilamentUpgrade($context);
         $this->fixForks($context, $bin);
         $this->resetPermissionCache($context, $bin);
@@ -1319,6 +1321,30 @@ final class UpgradeRunner
             file_put_contents("{$this->path}/{$file}", implode("\n", $proposed['diffs']));
             $this->toReview[] = sprintf('rector-laravel proposes %d change(s) for Laravel %s that can change behavior (%s), not applied: review %s.',
                 count($proposed['files']), $step->to, implode(', ', array_keys($proposed['rules'])), $file);
+        }
+    }
+
+    /**
+     * Packages kept because the app used them (keepUsedPackages), when a rule has just taken out the code that did: only
+     * a line of Backpack's config used package-versions-deprecated, and the next step would ask what to do with it.
+     *
+     * @param list<string> $packages
+     */
+    private function dropNoLongerUsed(array $packages, string $bin, bool $allowInsecure): void
+    {
+        foreach ($packages as $name) {
+            if ($this->usagesOf($name) !== []) {
+                continue;
+            }
+            $this->composer->remove($bin, [$name], false);
+            $this->composer->remove($bin, [$name], true);
+            if (!$this->composer->update($bin, $allowInsecure, [$name])->ok() || isset(self::locked($this->path)[$name])) {
+                $this->restoreComposerFiles();
+                continue;
+            }
+            $this->io->writeln("  {$name} removed again: nothing in the app uses it any more.");
+            $this->toReview = array_values(array_filter($this->toReview, static fn (string $n) => !str_starts_with($n, "{$name} ")));
+            $this->commit("{$name} removed: nothing in the app uses it any more");
         }
     }
 

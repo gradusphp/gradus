@@ -109,7 +109,7 @@ final class BackpackSixRule implements CodeRule
             }
         }
         if ($changed !== []) {
-            $notes[] = 'Backpack 6 keeps its scripts and styles in storage/app/public/basset: on every deploy run php artisan storage:link and php artisan basset:cache (the first visit downloads them otherwise). public/packages can go, unless the app added files of its own there. composer/package-versions-deprecated can go too, if only config/backpack/base.php used it.';
+            $notes[] = 'Backpack 6 keeps its scripts and styles in storage/app/public/basset: on every deploy run php artisan storage:link and php artisan basset:cache (the first visit downloads them otherwise). public/packages can go, unless the app added files of its own there.';
         }
 
         return new RuleOutcome(array_values(array_unique($changed)), $notes);
