@@ -40,6 +40,8 @@ use Gradus\Upgrade\Rule\FilamentPanelRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireModelRule;
+use Gradus\Upgrade\Rule\LarapexChartsRule;
+use Gradus\Upgrade\Rule\LivewireIdRule;
 use Gradus\Upgrade\Rule\LivewireRootRule;
 use Gradus\Upgrade\Rule\LogoutOtherDevicesRule;
 use Gradus\Upgrade\Rule\LoopLineBreaksRule;
@@ -956,8 +958,24 @@ final class UpgradeRunner
                 }
             }
             $through += self::newerForForks($flat, array_map(static fn (string $f) => basename(dirname($f)) . '/' . basename($f), glob("{$path}/packages/*/*", GLOB_ONLYDIR) ?: []));
-            $forks = self::widenForksFor($path, $require + $requireDev + $through);
+            // What a fork asks for can itself stop at the old Laravel: its next major where there is one (dcat/laravel-admin
+            // → spatie/eloquent-sortable 5), else a fork too (arcanedev/laravel-markdown → arcanedev/support).
+            [$newer, $alike] = self::partsOfForks($this->compatibility, $path, $next, $floor, $require + $requireDev);
+            foreach ($alike as $part => $owner) {
+                if (($relative = $this->forkLocally($path, $part, $next, $bin)) !== null) {
+                    $this->io->writeln("  {$part}: kept as a local fork in {$relative} too ({$owner} needs it, and it has no release for Laravel {$next}).");
+                    $this->toReview[] = "{$part} is a local fork too: {$owner}, which you keep as one, needs it, and it has no release for Laravel {$next}.";
+                    $forkedParts = true;
+                }
+            }
+            $forks = self::widenForksFor($path, $require + $requireDev + $through + $newer);
+            if ($forks === [] && ($forkedParts ?? false)) {
+                $forkedParts = false;
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             if ($forks !== []) {
+                $forkedParts = false;
                 $this->io->writeln('  ' . implode(', ', $forks) . ': local fork now accepts the versions this step moves to.');
                 $result = $composer->update($bin, $allowInsecure);
                 continue;
@@ -1300,7 +1318,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireRootRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireRootRule(), new LivewireIdRule(), new LarapexChartsRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new ServedDisksRule()];
     }
@@ -2498,6 +2516,53 @@ final class UpgradeRunner
         $constraint = str_replace('self.version', ltrim($version, 'v'), trim($constraint));
 
         return preg_match('/^=?\s*v?(\d+\.\d+\.\d+)$/', $constraint, $m) ? "^{$m[1]}" : $constraint;
+    }
+
+    /**
+     * Packages the local forks ask for whose allowed releases all stop before this Laravel.
+     *
+     * @param array<string, string> $asked the app's own requirements: decided on their own
+     * @return array{array<string, string>, array<string, string>} package => constraint of its next major that fits;
+     *                                                             package without one => the fork that asks for it
+     */
+    private static function partsOfForks(PackageCompatibility $compatibility, string $path, int $laravel, string $php, array $asked): array
+    {
+        $installed = self::locked($path);
+        $laravelBound = self::laravelBound($path);
+        $parts = $owners = [];
+        foreach (LocalModules::forks($path) as $fork) {
+            $json = json_decode((string) @file_get_contents("{$path}/{$fork}/composer.json"), true);
+            foreach ((array) ($json['require'] ?? []) as $package => $constraint) {
+                if (isset($installed[$package], $laravelBound[$package]) && !isset($asked[$package]) && !is_dir("{$path}/packages/{$package}")) {
+                    $parts[$package] = new Dependency($package, (string) $constraint, $installed[$package], false);
+                    $owners[$package] = substr($fork, strlen('packages/'));
+                }
+            }
+        }
+        $newer = $alike = [];
+        foreach ($parts === [] ? [] : $compatibility->check($parts, $laravel, $php) as $package => $verdict) {
+            if ($verdict->status === PackageVerdict::BLOCKED) {
+                $alike[$package] = $owners[$package];
+            } elseif ($verdict->suggestedConstraint !== null && $verdict->bestVersion !== null && !\Composer\Semver\Semver::satisfies($verdict->bestVersion, $verdict->dependency->constraint)) {
+                $newer[$package] = PackageCompatibility::caret($verdict->bestVersion);
+            }
+        }
+
+        return [$newer, $alike];
+    }
+
+    /** @return array<string, true> locked packages that require Laravel or its components */
+    private static function laravelBound(string $path): array
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $bound = [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+            if (preg_grep('#^(?:laravel/framework|illuminate/[a-z-]+)$#', array_keys((array) ($package['require'] ?? []))) !== []) {
+                $bound[(string) $package['name']] = true;
+            }
+        }
+
+        return $bound;
     }
 
     /** Whether a package has a logger of its own (psr/log 3 gives its methods types that older implementations lack). */

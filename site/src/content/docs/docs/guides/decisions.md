@@ -42,7 +42,7 @@ Always in this order:
 
 ## What the options can do
 
-- keep a package as a **local fork** in `packages/`, its Laravel and Symfony constraints widened, verified by tests and baseline;
+- keep a package as a **local fork** in `packages/`, its Laravel and Symfony constraints widened, verified by tests and baseline (what it asks for moves to its next major, or becomes a fork too when it has no release for the new Laravel);
 - **remove** it, or **replace** it with its successor;
 - **require a new major**;
 - run the step on a **newer PHP** (the servers switch with that deploy);

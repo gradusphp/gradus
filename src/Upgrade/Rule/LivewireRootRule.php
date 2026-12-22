@@ -68,7 +68,7 @@ final class LivewireRootRule implements CodeRule
     }
 
     /** @return list<string> the views its render() names; without a render(), the one Livewire looks for */
-    private static function viewsOf(Stmt\Class_ $class, string $relative): array
+    public static function viewsOf(Stmt\Class_ $class, string $relative): array
     {
         $render = $class->getMethod('render');
         if ($render === null) {

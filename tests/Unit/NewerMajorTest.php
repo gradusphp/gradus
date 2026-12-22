@@ -236,6 +236,38 @@ final class NewerMajorTest extends TestCase
         self::assertSame($requires, $own['require']);
     }
 
+    public function testWhatAForkAsksForMovesOrIsForkedWithIt(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-parts-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/packages/acme/admin", 0777, true);
+        $laravel = ['illuminate/support' => '^12.0'];
+        file_put_contents("{$dir}/packages/acme/admin/composer.json", json_encode(['name' => 'acme/admin', 'version' => '2.1.0', 'require' => ['acme/sortable' => '3.*|4.*', 'acme/support' => '^9.0', 'acme/fine' => '^1.0', 'acme/plain' => '^1.0']]));
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [
+            ['name' => 'acme/sortable', 'version' => '4.5.2', 'require' => $laravel], ['name' => 'acme/support', 'version' => '9.0.1', 'require' => $laravel],
+            ['name' => 'acme/fine', 'version' => '1.0.0', 'require' => $laravel], ['name' => 'acme/plain', 'version' => '1.0.0', 'require' => []],
+        ]]));
+        $release = static fn (string $version, string $support) => ['version' => $version, 'require' => ['illuminate/support' => $support]];
+        $packages = [
+            'laravel/framework' => [['version' => 'v13.0.0', 'require' => ['php' => '^8.3']]],
+            'acme/sortable' => [$release('5.1.1', '^12.0|^13.0'), $release('4.5.2', '^12.0')],
+            'acme/support' => [$release('11.0.0', '^11.0'), $release('9.0.1', '^9.0')],
+            'acme/fine' => [$release('1.2.0', '^12.0|^13.0')],
+        ];
+        $asked = [];
+        $http = new \Symfony\Component\HttpClient\MockHttpClient(static function (string $method, string $url) use ($packages, &$asked) {
+            preg_match('#p2/(.+?)(?:~dev)?\.json#', $url, $m);
+            $asked[] = $m[1];
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse((string) json_encode(['packages' => [$m[1] => $packages[$m[1]] ?? []]]));
+        });
+
+        $parts = (new \ReflectionMethod(UpgradeRunner::class, 'partsOfForks'))->invoke(null, new \Gradus\Audit\PackageCompatibility($http), $dir, 13, '8.3', []);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        self::assertSame([['acme/sortable' => '^5.0'], ['acme/support' => 'acme/admin']], $parts);
+        self::assertNotContains('acme/plain', $asked, 'it says nothing about Laravel');
+    }
+
     public function testOnlyAPackageWithALoggerOfItsOwnStaysOnTheOldPsrLog(): void
     {
         $dir = sys_get_temp_dir() . '/lu-logger-' . bin2hex(random_bytes(4));

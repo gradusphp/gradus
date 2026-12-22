@@ -44,7 +44,7 @@ Sempre in quest'ordine:
 
 ## Cosa possono fare le opzioni
 
-- tenere un pacchetto come **fork locale** in `packages/`, con i vincoli su Laravel e Symfony allargati, verificato da test e baseline;
+- tenere un pacchetto come **fork locale** in `packages/`, con i vincoli su Laravel e Symfony allargati, verificato da test e baseline (ciò che richiede passa alla versione principale successiva, o diventa un fork anch'esso quando non ha release per il nuovo Laravel);
 - **rimuoverlo**, oppure **sostituirlo** con il suo successore;
 - **richiedere una nuova major**;
 - eseguire il passo su un **PHP più recente** (i server cambiano con quel deploy);

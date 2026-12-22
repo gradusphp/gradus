@@ -1013,6 +1013,32 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame($two, $this->read('resources/views/welcome.blade.php'), 'not a component\'s view');
     }
 
+    public function testLivewireThreeComponentIds(): void
+    {
+        $component = static fn (string $name, string $body) => "<?php\nnamespace App\\Http\\Livewire;\nuse Livewire\\Component;\nclass {$name} extends Component {\n{$body}\n}\n";
+        $this->file('app/Http/Livewire/Menu.php', $component('Menu', 'public function a() { return [$this->id, "a-$this->id", "b-{$this->id}", $this->idea]; }'));
+        $this->file('app/Http/Livewire/Edit.php', $component('Edit', 'public $id; public function a() { return $this->id; }'));
+        $this->file('app/Http/Livewire/Load.php', $component('Load', 'public function mount($id) { $this->id = $id; }'));
+        foreach (['menu', 'edit', 'load', 'other'] as $view) {
+            $this->file("resources/views/livewire/{$view}.blade.php", "<div id=\"{{ \$this->id }}\">{{ \$this->idea }}</div>\n");
+        }
+
+        $outcome = (new \Gradus\Upgrade\Rule\LivewireIdRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['app/Http/Livewire/Menu.php', 'resources/views/livewire/menu.blade.php'], $outcome->changedFiles);
+        self::assertStringContainsString('[$this->getId(), "a-{$this->getId()}", "b-{$this->getId()}", $this->idea]', $this->read('app/Http/Livewire/Menu.php'));
+        self::assertSame("<div id=\"{{ \$this->getId() }}\">{{ \$this->idea }}</div>\n", $this->read('resources/views/livewire/menu.blade.php'));
+    }
+
+    public function testLarapexChartsNineTakesTheValuesFirst(): void
+    {
+        $convert = \Gradus\Upgrade\Rule\LarapexChartsRule::convert(...);
+        $code = "<?php\nuse ArielMejiaDev\\LarapexCharts\\LarapexChart;\n\$c->addData('Sales', \$sales)->addData(__('Costs'), [1, 2])->addData([3])->addData([4], 'New');\n";
+
+        self::assertSame(str_replace(["'Sales', \$sales", "__('Costs'), [1, 2]"], ["\$sales, 'Sales'", "[1, 2], __('Costs')"], $code), $convert($code));
+        self::assertSame("<?php\n\$c->addData('Sales', \$sales);\n", $convert("<?php\n\$c->addData('Sales', \$sales);\n"), 'not this library');
+    }
+
     public function testLivewireThreeEventsInComponents(): void
     {
         $this->file('app/Http/Livewire/Cart.php', <<<'PHP'
