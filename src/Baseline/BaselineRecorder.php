@@ -98,7 +98,8 @@ final class BaselineRecorder
 
         $snapshots = [];
         $bodies = [];
-        foreach (array_keys($paths) as $path) {
+        $queue = array_keys($paths);
+        while (($path = array_shift($queue)) !== null) {
             [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
             if ($this->restartServer !== null && self::serverLost($snapshots[$path])) {
                 ($this->restartServer)();
@@ -113,6 +114,13 @@ final class BaselineRecorder
                     unset($snapshots[$path], $bodies[$path]);
                     $skipped[] = "{$path}: creates a record on every visit (redirects to {$location}, then to {$again->location}); exclude it or remove what it created";
                     continue;
+                }
+                // Every address sent to the one with the language ("/admin" → "/ar/admin", laravel-localization): the page
+                // is there, and Laravel's list of routes does not know it.
+                $local = (string) preg_replace('/[?#].*$/', '', $location);
+                if (preg_match('#^/[a-z]{2}(?:[-_][A-Za-z]{2,4})?(?=/|$)(.*)$#', $local, $m) && rtrim($m[1], '/') === rtrim($path, '/') && !isset($paths[$local])) {
+                    $paths[$local] = true;
+                    $queue[] = $local;
                 }
             }
             if ($progress !== null) {

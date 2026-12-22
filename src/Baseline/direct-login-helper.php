@@ -8,7 +8,7 @@
  *
  *   php direct-login-helper.php <app path> <input.json>      input: {"url", "email", "username"}
  *
- * Prints "@@LU@@" followed by {"cookies": {name: value}} or {"error"}.
+ * Prints "@@LU@@" followed by {"cookies": {name: value}, "guarded": [path]} or {"error"}.
  */
 
 declare(strict_types=1);
@@ -83,5 +83,22 @@ $cookies = [];
 foreach ($response->headers->getCookies() as $cookie) {
     $cookies[$cookie->getName()] = (string) $cookie->getValue();
 }
+// Pages only for who is signed in: some apps show their login form to everyone, and these tell who got in.
+$guarded = [];
+foreach ($routes->getRoutes() as $route) {
+    $uri = $route->uri();
+    if (!in_array('GET', $route->methods(), true) || strpos($uri, '{') !== false || preg_match('/log-?out|sign-?out|delete|destroy|remove|clear|export|download|print|send|verif|confirm|impersonat/i', $uri)) {
+        continue;
+    }
+    try {
+        $names = array_filter((array) $route->gatherMiddleware(), 'is_string');
+    } catch (Throwable $ignored) {
+        continue; // its controller does not exist
+    }
+    if (preg_grep('/^auth(:.*\b' . preg_quote($guard, '/') . '\b.*)?$/', $names) !== []) {
+        $guarded[] = '/' . ltrim($uri, '/');
+    }
+}
+usort($guarded, static function ($a, $b) { return preg_match('/dashboard|home/i', $b) <=> preg_match('/dashboard|home/i', $a); });
 $kernel->terminate($request, $response);
-$out(['cookies' => $cookies]);
+$out(['cookies' => $cookies, 'guarded' => array_slice($guarded, 0, 3)]);

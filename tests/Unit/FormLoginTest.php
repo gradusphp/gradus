@@ -166,6 +166,41 @@ final class FormLoginTest extends TestCase
         }
     }
 
+    public function testTheLoginPageIsFoundByItsNameToo(): void
+    {
+        $route = static fn (string $uri, ?string $name) => new \Gradus\Baseline\Route(['GET', 'HEAD'], $uri, $name, 'X@y', ['web']);
+
+        self::assertSame('/', LoginConfig::pageAmong([$route('api/login', 'login'), $route('/', 'login'), $route('home', 'home')]));
+        self::assertSame('/admin/login', LoginConfig::pageAmong([$route('enter', 'login'), $route('admin/login', null)]));
+        self::assertNull(LoginConfig::pageAmong([$route('home', 'home')]));
+    }
+
+    public function testALoginPageThatShowsItsFormToEveryone(): void
+    {
+        $php = (string) tempnam(sys_get_temp_dir(), 'lu-php-');
+        file_put_contents($php, "#!/bin/sh\necho '@@LU@@{\"cookies\": {\"s\": \"in\"}, \"guarded\": [\"/admin\"]}'\n");
+        chmod($php, 0700);
+        $app = static fn (bool $letsIn) => new MockHttpClient(static function (string $method, string $url, array $options) use ($letsIn): MockResponse {
+            $signedIn = str_contains(implode("\n", $options['normalized_headers']['cookie'] ?? []), 's=in');
+
+            return match (true) {
+                str_ends_with($url, '/login') => new MockResponse('<form><input name="email"><input type="password" name="password"></form>', ['response_headers' => ['Content-Type: text/html']]),
+                str_ends_with($url, '/admin') && !($signedIn && $letsIn) => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://app.test/login']]),
+                default => new MockResponse('<p>Fees</p>', ['response_headers' => ['Content-Type: text/html']]),
+            };
+        });
+        $signIn = static fn (bool $letsIn) => (new FormLogin($app($letsIn), new \Gradus\Baseline\DirectLogin(sys_get_temp_dir(), $php)))->session('http://app.test', new LoginConfig('/login', 'a@b.test', direct: true), 'x');
+
+        try {
+            self::assertSame('s=in', $signIn(true)['Cookie']);
+            $this->expectException(LoginFailed::class);
+            $this->expectExceptionMessage('its login page still shows the form');
+            $signIn(false);
+        } finally {
+            unlink($php);
+        }
+    }
+
     public function testRedirectBackToLoginMeansWrongCredentials(): void
     {
         $http = self::app(static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin']]));

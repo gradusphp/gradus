@@ -398,6 +398,23 @@ final class BaselineTest extends TestCase
         self::assertFalse(\Gradus\Baseline\DateShift::equivalent($o, str_replace('2026-08-22', '2026-08-25', $n), $then, $now), 'only by the days elapsed');
     }
 
+    public function testAPageBehindItsLanguageIsRecordedToo(): void
+    {
+        $http = new MockHttpClient(static function (string $method, string $url): MockResponse {
+            $path = (string) parse_url($url, PHP_URL_PATH);
+
+            return str_starts_with($path, '/ar') || $path === '/about'
+                ? new MockResponse("<p>{$path}</p>", ['response_headers' => ['Content-Type' => 'text/html']])
+                : new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://app.test' . ($path === '/old' ? '/en/new' : rtrim("/ar{$path}", '/'))]]);
+        });
+        $route = static fn (string $uri) => new Route(['GET', 'HEAD'], $uri, null, 'X@y', ['web']);
+
+        $baseline = (new BaselineRecorder($http, new ResponseNormalizer()))->record([$route('/'), $route('admin'), $route('old'), $route('about')], 'http://app.test', '9.0');
+
+        self::assertSame(['/', '/admin', '/old', '/about', '/ar', '/ar/admin'], array_keys($baseline->snapshots), '/en/new is another page, not this one in its language');
+        self::assertSame("<p>/ar/admin</p>\n", $baseline->bodies['/ar/admin']);
+    }
+
     public function testAGetThatCreatesARecordOnEveryVisitIsLeftOut(): void
     {
         $drafts = 24;

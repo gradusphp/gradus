@@ -346,12 +346,7 @@ final class InitCommand extends Command
         if (!$input->getOption('no-login')) {
             $login = $input->getOption('login-url');
             if ($login === null) {
-                foreach ($routes as $route) {
-                    if (in_array('GET', $route->methods, true) && in_array(trim($route->uri, '/'), ['login', 'admin/login', 'auth/login'], true)) {
-                        $login = '/' . trim($route->uri, '/');
-                        break;
-                    }
-                }
+                $login = \Gradus\Baseline\LoginConfig::pageAmong($routes);
             }
             if ($login === null) {
                 $io->writeln('No login page found (pass --login-url): only the pages open without signing in are recorded.');

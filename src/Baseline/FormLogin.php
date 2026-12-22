@@ -166,13 +166,30 @@ final class FormLogin
         $browser->followRedirects(false);
         // Someone signed in is sent away from the login page; a guest gets its form.
         $page = $browser->request('GET', $loginUrl);
-        if ($browser->getInternalResponse()->getStatusCode() < 300 && self::loginForm($page) !== null) {
+        if ($browser->getInternalResponse()->getStatusCode() < 300 && self::loginForm($page) !== null && !$this->opensGuardedPage($browser, $baseUrl)) {
             throw new LoginFailed('The app signed the test user in, but its login page still shows the form: the app rejects this user, or keeps sessions where they cannot be read again.');
         }
         $browser->request('GET', $baseUrl . '/');
         $this->openFirstPage($browser, $baseUrl);
 
         return self::headers($browser, $baseUrl);
+    }
+
+    /** A login page can show its form to everyone: a page that shows itself to this session, and not to a guest, settles it. */
+    private function opensGuardedPage(HttpBrowser $browser, string $baseUrl): bool
+    {
+        foreach ($this->direct->guarded ?? [] as $path) {
+            $page = $browser->request('GET', $baseUrl . $path);
+            if ($browser->getInternalResponse()->getStatusCode() >= 300 || self::loginForm($page) !== null) {
+                continue;
+            }
+            $guest = $this->http->request('GET', $baseUrl . $path, ['max_redirects' => 0]);
+            if ($guest->getStatusCode() >= 300) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** What an error page is about, from its title. */

@@ -33,4 +33,27 @@ final class LoginConfig
     {
         return new self((string) $data['path'], (string) $data['username'], $data['user_field'] ?? null, $data['password_field'] ?? null, $data['alternate_username'] ?? null, (bool) ($data['direct'] ?? false));
     }
+
+    /**
+     * The app's login page: at one of the usual addresses, or the route the framework itself sends guests to ("login"),
+     * wherever it is (Laravellte: "/").
+     *
+     * @param list<Route> $routes
+     */
+    public static function pageAmong(array $routes): ?string
+    {
+        $pages = array_filter($routes, static fn (Route $r) => in_array('GET', $r->methods, true) && !str_contains($r->uri, '{'));
+        foreach ($pages as $route) {
+            if (in_array(trim($route->uri, '/'), ['login', 'admin/login', 'auth/login'], true)) {
+                return '/' . trim($route->uri, '/');
+            }
+        }
+        foreach ($pages as $route) {
+            if ($route->name === 'login' && !str_starts_with($route->uri, 'api/')) {
+                return '/' . trim($route->uri, '/');
+            }
+        }
+
+        return null;
+    }
 }
