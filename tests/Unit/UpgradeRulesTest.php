@@ -977,6 +977,42 @@ final class UpgradeRulesTest extends TestCase
         self::assertFalse((new \Gradus\Upgrade\Rule\LivewireModelRule())->appliesTo(self::laravelStep(11, 12, ['livewire/livewire' => 'v3.1.0'], ['livewire/livewire' => 'v3.8.15'])));
     }
 
+    public function testLivewireThreeViewsWithSeveralTopElementsGetOne(): void
+    {
+        $roots = \Gradus\Upgrade\Rule\LivewireRootRule::roots(...);
+        foreach ([
+            ['<div><p>a</p></div>', 1],
+            ["<title>Home</title>\n<div>a</div>", 2],
+            ["<div :class=\"a > b ? 'x' : 'y'\" @if(\$a > 1) hidden @endif><br><img src=\"a\"></div>\n<script>'<p>'</script>", 1],
+            ["{{-- <p> --}}\n@if(\$a)\n<div>a</div>\n@else\n<p>b</p>\n@endif", 1],
+            ["@foreach(\$a as \$b)\n<p>{{ \$b }}</p>\n@endforeach", 2],
+            ["<div>a</div>\n@push('js')\n<p>b</p>\n@endpush", 1],
+            ["<x-slot name=\"header\"><h1>a</h1></x-slot>\n<div>a</div>", 1],
+            ["<div>a</div>\n@include('modal')", 2],
+            ['<div><p>a</div>', null],
+            ["@extends('app')\n<div>a</div>\n<div>b</div>", null],
+        ] as [$view, $count]) {
+            self::assertSame($count, $roots($view), $view);
+        }
+
+        $this->file('app/Http/Livewire/Page.php', "<?php\nnamespace App\\Http\\Livewire;\nclass Page extends \\Livewire\\Component {\n    public function render() { return view('pages.home'); }\n}\n");
+        $this->file('app/Http/Livewire/Box/FileList.php', "<?php\nnamespace App\\Http\\Livewire\\Box;\nuse Livewire\\Component;\nclass FileList extends Component {}\n");
+        $two = "<div>a</div>\n<div>b</div>\n";
+        foreach (['pages/home', 'livewire/box/file-list', 'welcome'] as $view) {
+            $this->file("resources/views/{$view}.blade.php", $two);
+        }
+        // A component that only fills a slot of the layout puts nothing there.
+        $this->file('resources/views/components/title.blade.php', "@props(['title'])\n@if(\$title)\n<x-slot name=\"header\"><h1>{{ \$title }}</h1></x-slot>\n@endif\n");
+        self::assertSame(1, $roots("<x-title title=\"a\" />\n<div>a</div>", "{$this->dir}/resources/views"));
+        self::assertSame(2, $roots("<x-unknown />\n@include('components.title')\n<div>a</div>", "{$this->dir}/resources/views"));
+
+        $outcome = (new \Gradus\Upgrade\Rule\LivewireRootRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['resources/views/livewire/box/file-list.blade.php', 'resources/views/pages/home.blade.php'], $outcome->changedFiles);
+        self::assertSame("<div style=\"display: contents\">\n{$two}</div>\n", $this->read('resources/views/pages/home.blade.php'));
+        self::assertSame($two, $this->read('resources/views/welcome.blade.php'), 'not a component\'s view');
+    }
+
     public function testLivewireThreeEventsInComponents(): void
     {
         $this->file('app/Http/Livewire/Cart.php', <<<'PHP'

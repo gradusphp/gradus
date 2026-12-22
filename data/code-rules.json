@@ -140,6 +140,11 @@
         "change": "In Blade files: wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model, @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x'). {!! Livewire::styles() !!} and {!! Livewire::scripts() !!} → @livewireStyles and @livewireScripts.",
         "same": "Livewire 3 turned the default around: a plain wire:model no longer tells the server at every change, without any error."
     },
+    "livewire3-single-root": {
+        "when": "Livewire 3",
+        "change": "The view of a component with several elements at its top gets one around them: <div style=\"display: contents\">, which takes no part in the layout. A view whose tags do not match, or that uses @extends, is left.",
+        "same": "Livewire 3 refuses such a view in debug mode (\"Multiple root elements detected\"); Livewire 2 rendered it."
+    },
     "passport13-contract-view": {
         "when": "Passport 13",
         "change": "The model that uses Passport's HasApiTokens also implements OAuthenticatable; the authorization page is named with Passport::authorizationView(): the one the app published, or Passport 12's own, copied into resources/views/vendor/passport.",
@@ -271,27 +276,27 @@
         "same": "Version 5 writes that column on every logged change and publishes no migration for existing tables: without it every logged save fails. Nothing logged is lost: batch_uuid, which version 5 ignores, stays."
     },
     "laravel11-eager-limit": {
-        "when": "Laravel 10 \u2192 11 or later, with staudenmeir/eloquent-eager-limit",
+        "when": "Laravel 10 → 11 or later, with staudenmeir/eloquent-eager-limit",
         "change": "The package leaves, and the models drop its HasEagerLimit trait.",
         "same": "Laravel 11 limits eager-loaded relations per parent by itself, as the trait did. On Laravel 12 the trait's query grammar no longer starts."
     },
     "laravel11-password-rehash": {
-        "when": "Laravel 10 \u2192 11 or later, when the user model hashes every password it is given",
+        "when": "Laravel 10 → 11 or later, when the user model hashes every password it is given",
         "change": "config/hashing.php gets 'rehash_on_login' => false.",
         "same": "Laravel 11 hashes a password again at sign-in when the cost changed, and saves it through the model: a mutator with bcrypt($value) would hash the hash, and the user could sign in once and never again. Up to Laravel 10 nothing was hashed at sign-in."
     },
     "laravel-backup-config": {
         "when": "spatie/laravel-backup reaches version 8 or 9",
-        "change": "The notifications take their new names (BackupHasFailed \u2192 BackupHasFailedNotification), and config/backup.php gets the options version 9 requires ('relative_path', Slack's 'channel', 'username' and 'icon') as null.",
+        "change": "The notifications take their new names (BackupHasFailed → BackupHasFailedNotification), and config/backup.php gets the options version 9 requires ('relative_path', Slack's 'channel', 'username' and 'icon') as null.",
         "same": "With the old names nobody is told that a backup failed; without the options version 9 stops with an error. null is what the older versions did."
     },
     "logout-other-devices": {
-        "when": "Laravel 10 \u2192 11 or later, when the installed release writes the password's fingerprint in the session at sign-in",
+        "when": "Laravel 10 → 11 or later, when the installed release writes the password's fingerprint in the session at sign-in",
         "change": "After Auth::logoutOtherDevices() the session forgets that fingerprint (password_hash_*).",
         "same": "logoutOtherDevices() gives the password a new hash. Called while signing in, it left the old fingerprint in the session and the next page signed the user out: nobody could get in. The next page writes the new one, as it did before."
     },
     "carbon3-week": {
-        "when": "Carbon 3, when the app called Carbon::setWeekStartsAt() or has a language whose week does not start on Monday (pt_BR, es_MX, ja, he, ar, fa\u2026)",
+        "when": "Carbon 3, when the app called Carbon::setWeekStartsAt() or has a language whose week does not start on Monday (pt_BR, es_MX, ja, he, ar, fa…)",
         "change": "startOfWeek() becomes startOfWeek(\\Carbon\\Carbon::MONDAY), or the day the app had set; the same for endOfWeek(), startOf('week') and the like. setWeekStartsAt() and setWeekEndsAt() go.",
         "same": "Carbon 2 used Monday in every language, or the day set. Carbon 3 removed those methods and uses the day of the language, with no error: weekly figures would cover other days."
     },

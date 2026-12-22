@@ -486,6 +486,12 @@ final class LivewireEventsRule implements CodeRule
         return preg_match('/\bwire:[\w:.-]+\s*=\s*\\\\?["\'](?!.*\bwire:)([^<]*)$/s', $before, $m) === 1 && !preg_match('/["\']\s+[@:\w.-]+\s*=\s*\\\\?["\']/', $m[1]);
     }
 
+    /** A Livewire component, directly or through a class of the app. */
+    public static function isComponent(Stmt\Class_ $class, ClassIndex $index): bool
+    {
+        return self::component($class, $index) !== null;
+    }
+
     /**
      * The class names above a component (its traits included), in lower case, or null when it is not one or when the
      * app gives emit() or dispatch() a meaning of its own.
