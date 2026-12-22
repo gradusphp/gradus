@@ -49,7 +49,7 @@ final class Migrations
     public static function names(string $status): array
     {
         $names = [];
-        foreach (preg_split('/\R/', $status) ?: [] as $line) {
+        foreach (preg_split('/(?>\r\n|\n|\r)/', $status) ?: [] as $line) {
             // "  2024_01_01_000000_create_trips_table ..... Pending" (Laravel 9+) or "| No   | 2024_01_01_... |" (8).
             if (preg_match('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_\w+)\s.*\bPending\b/', $line, $m) || preg_match('/^\|\s*No\s*\|\s*(\S+)/', $line, $m)) {
                 $names[] = $m[1];

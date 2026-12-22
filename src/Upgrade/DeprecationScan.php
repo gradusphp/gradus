@@ -29,7 +29,7 @@ final class DeprecationScan
                     continue;
                 }
                 $result = $this->shell->run([$php, '-d', 'error_reporting=E_ALL', '-d', 'display_errors=stderr', '-l', $file->getPathname()], $projectPath, 60);
-                foreach (preg_split('/\R/', $result->errorOutput . "\n" . $result->output) ?: [] as $line) {
+                foreach (preg_split('/(?>\r\n|\n|\r)/', $result->errorOutput . "\n" . $result->output) ?: [] as $line) {
                     if (preg_match('/Deprecated:\s*(.+?) in (.+?) on line (\d+)/', $line, $m)) {
                         $relative = str_starts_with($m[2], $projectPath . '/') ? substr($m[2], strlen($projectPath) + 1) : $m[2];
                         $found[] = "{$relative}:{$m[3]} {$m[1]}";

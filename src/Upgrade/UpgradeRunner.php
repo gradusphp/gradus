@@ -2287,7 +2287,7 @@ final class UpgradeRunner
     /** A failure in one note: its first line and the line that says why (the last one, when the first ends with ":"). */
     private static function briefly(string $message): string
     {
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $message) ?: []), static fn (string $l) => $l !== '' && !str_starts_with($l, 'Installation failed')));
+        $lines = array_values(array_filter(array_map('trim', preg_split('/(?>\r\n|\n|\r)/', $message) ?: []), static fn (string $l) => $l !== '' && !str_starts_with($l, 'Installation failed')));
         $first = $lines[0] ?? '';
         if (count($lines) < 2 || !str_ends_with($first, ':')) {
             return $first;
@@ -2358,6 +2358,7 @@ final class UpgradeRunner
         }
         foreach (['require', 'require-dev'] as $section) {
             foreach ($json[$section] ?? [] as $package => $constraint) {
+                $constraint = $json[$section][$package] = self::forkConstraint((string) $constraint, $version);
                 if ($package === 'laravel/framework' || str_starts_with($package, 'illuminate/')) {
                     $json[$section][$package] = $section === 'require-dev' ? '*' : "{$constraint} || ^{$major}.0";
                 } elseif ($package === 'nesbot/carbon' && $major >= 11 && !str_contains((string) $constraint, '3')) {
@@ -2385,6 +2386,18 @@ final class UpgradeRunner
         return $relative;
     }
 
+    /**
+     * What a fork asks for, in a form that can be widened: "self.version" (released together with its family) is the
+     * version forked, and one exact release (simple-qrcode 3 wants bacon-qr-code 2.0.0, which refuses PHP 8) also takes
+     * the later ones of its major.
+     */
+    private static function forkConstraint(string $constraint, string $version): string
+    {
+        $constraint = str_replace('self.version', ltrim($version, 'v'), trim($constraint));
+
+        return preg_match('/^=?\s*v?(\d+\.\d+\.\d+)$/', $constraint, $m) ? "^{$m[1]}" : $constraint;
+    }
+
     /** Whether a package has a logger of its own (psr/log 3 gives its methods types that older implementations lack). */
     private static function implementsLogger(string $folder): bool
     {
@@ -2408,30 +2421,45 @@ final class UpgradeRunner
     private static function newerForForks(string $flat, array $forks): array
     {
         $newer = [];
+        foreach (self::majorsApart($flat) as [$holds, $shared, , $new, $other]) {
+            if (in_array($holds, $forks, true) && !in_array($shared, $forks, true) && !in_array($other, $forks, true)) {
+                $newer[$shared] = $new;
+            }
+        }
+
+        return $newer;
+    }
+
+    /**
+     * Two packages of a Composer failure that ask for two majors of a third one.
+     *
+     * @return list<array{string, string, string, string, string}> who asks for the older, the third package, the older
+     *                                                             constraint, the newer one, who asks for the newer
+     */
+    private static function majorsApart(string $flat): array
+    {
+        $apart = [];
+        $parser = new \Composer\Semver\VersionParser();
         foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
             preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ([^>]+?) -> satisfiable by#', $problem, $m, PREG_SET_ORDER);
-            foreach ($m as [, $fork, $package, $wants]) {
-                if (!in_array($fork, $forks, true) || in_array($package, $forks, true) || $package === 'laravel/framework') {
-                    continue;
-                }
-                foreach ($m as [, $other, $same, $asks]) {
-                    if ($same !== $package || in_array($other, $forks, true)) {
+            foreach ($m as [, $holds, $shared, $old]) {
+                foreach ($shared === 'laravel/framework' ? [] : $m as [, $other, $same, $new]) {
+                    if ($same !== $shared || $other === $holds) {
                         continue;
                     }
                     try {
-                        $parser = new \Composer\Semver\VersionParser();
-                        $theirs = $parser->parseConstraints($asks);
-                        $ours = $parser->parseConstraints($wants);
-                        if (!\Composer\Semver\Intervals::haveIntersections($theirs, $ours) && version_compare($theirs->getLowerBound()->getVersion(), $ours->getLowerBound()->getVersion(), '>')) {
-                            $newer[$package] = $asks;
-                        }
+                        [$ours, $theirs] = [$parser->parseConstraints($old), $parser->parseConstraints($new)];
                     } catch (\UnexpectedValueException) {
+                        continue;
+                    }
+                    if (!\Composer\Semver\Intervals::haveIntersections($theirs, $ours) && version_compare($theirs->getLowerBound()->getVersion(), $ours->getLowerBound()->getVersion(), '>')) {
+                        $apart["{$holds} {$shared}"] = [$holds, $shared, $old, $new, $other];
                     }
                 }
             }
         }
 
-        return $newer;
+        return array_values($apart);
     }
 
     /**
@@ -2771,6 +2799,20 @@ final class UpgradeRunner
             }
             $decision = $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
             if (($found = $once($decision)) !== null) {
+                return $found;
+            }
+        }
+
+        // Two of the app's requirements ask for two majors of a package it does not require itself (scottlaurent/accounting
+        // wants moneyphp/money 3, Cashier 16 wants 4), and the newest release of the first still asks for the older one.
+        foreach (self::majorsApart($flat) as [$holds, $shared, $old, $new]) {
+            if (!isset($direct[$holds], $project->dependencies[$holds]) || $shared === 'phpunit/phpunit' || is_dir("{$this->path}/packages/{$holds}")
+                || ($latest = $this->compatibility->check([$holds => $project->dependencies[$holds]], $next, $php)[$holds]->latestCompatible ?? null) === null
+                || ($this->compatibility->requiresOf($holds, $latest)[$shared] ?? null) !== $old) {
+                continue;
+            }
+            $installed = isset($locked[$holds]) && is_dir("{$this->path}/vendor/{$holds}");
+            if (($found = $once($this->decisions->holdsBack($holds, $shared, $old, $new, $installed, $this->usagesOf($holds)))) !== null) {
                 return $found;
             }
         }

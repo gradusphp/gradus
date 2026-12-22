@@ -68,6 +68,37 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $newer($problem, ['laravel/fortify']), 'never back to an older major');
     }
 
+    public function testWhatAForkAsksForCanBeWidened(): void
+    {
+        $as = static fn (string $constraint) => (new \ReflectionMethod(UpgradeRunner::class, 'forkConstraint'))->invoke(null, $constraint, 'v2.10.3');
+
+        self::assertSame('^2.10.3', $as('self.version'), '"self.version || ^3.0" is no constraint');
+        self::assertSame('^2.0.0', $as('2.0.0'), 'bacon-qr-code 2.0.0 refuses PHP 8, 2.0.8 does not');
+        self::assertSame('^5.0 || ^6.0', $as('^5.0 || ^6.0'));
+        self::assertSame('1.*', $as('1.*'));
+    }
+
+    public function testTwoRequirementsThatAskForTwoMajorsOfAThirdPackage(): void
+    {
+        $apart = (new \ReflectionMethod(UpgradeRunner::class, 'majorsApart'))->invoke(null, 'Problem 1 - laravel/cashier[v16.12.0, ..., 16.x-dev] require moneyphp/money ^4.0 -> satisfiable by moneyphp/money[v4.0.0-beta1, ..., v4.10.1]. '
+            . '- scottlaurent/accounting v0.4.0 requires moneyphp/money ^3.3.3 -> satisfiable by moneyphp/money[v3.3.3, 3.x-dev]. - You can only install one version of a package.');
+
+        self::assertSame([['scottlaurent/accounting', 'moneyphp/money', '^3.3.3', '^4.0', 'laravel/cashier']], $apart);
+    }
+
+    /** Without /u, \R also matches the byte 0x85, which is half of a letter in UTF-8 (the Chinese 配, Å): files came out broken. */
+    public function testNoPatternSplitsALetterInTwo(): void
+    {
+        $found = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (preg_match('/\\\\R(?![a-zA-Z])/', (string) file_get_contents($file->getPathname()))) {
+                $found[] = $file->getFilename();
+            }
+        }
+
+        self::assertSame([], $found, 'write (?>\r\n|\n|\r) instead');
+    }
+
     public function testAPackageKeptAsALocalForkIsNotMovedToANewerMajor(): void
     {
         $dir = sys_get_temp_dir() . '/lu-fork-' . bin2hex(random_bytes(4));

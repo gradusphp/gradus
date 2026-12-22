@@ -23,7 +23,7 @@ final class InstallPlan
         foreach ($this->expect as $binary => $extensions) {
             $process = new \Symfony\Component\Process\Process([$binary, '-m']);
             $process->run();
-            $loaded = array_map('strtolower', array_map('trim', preg_split('/\R/', $process->getOutput()) ?: []));
+            $loaded = array_map('strtolower', array_map('trim', preg_split('/(?>\r\n|\n|\r)/', $process->getOutput()) ?: []));
             foreach ($extensions as $ext) {
                 if (!in_array(strtolower($ext), $loaded, true)) {
                     $missing[] = "{$ext} on {$binary}";

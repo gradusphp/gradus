@@ -29,7 +29,7 @@ final class ShellResult
     public function tail(int $lines = 25): string
     {
         $text = preg_replace('/\e\[[0-9;]*m/', '', trim($this->output . "\n" . $this->errorOutput)) ?? '';
-        $all = preg_split('/\R/', $text) ?: [];
+        $all = preg_split('/(?>\r\n|\n|\r)/', $text) ?: [];
 
         return implode("\n", array_slice($all, -$lines));
     }

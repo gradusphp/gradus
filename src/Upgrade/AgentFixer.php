@@ -104,7 +104,7 @@ final class AgentFixer
         $problem = [];
         $recommended = 1;
         $why = '';
-        foreach (preg_split('/\R/u', $body) ?: [] as $line) {
+        foreach (preg_split('/(?>\r\n|\n|\r)/u', $body) ?: [] as $line) {
             $line = trim($line);
             if (preg_match('/^#{1,3}\s/', $line) && $options !== []) {
                 break;

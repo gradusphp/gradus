@@ -109,8 +109,8 @@ final class LocalModules
             return $output;
         }
         $module = '(?:' . implode('|', $modules) . ')';
-        $output = (string) preg_replace("#^\\s*- {$module}(?:\\[[^\\]]*\\]| [^\\s\\[]+)? requires? (?={$module} ).*\\R?#mi", '', $output);
-        $output = (string) preg_replace("#^\\s*- Root composer\\.json requires {$module} .*\\R?#mi", '', $output);
+        $output = (string) preg_replace("#^\\s*- {$module}(?:\\[[^\\]]*\\]| [^\\s\\[]+)? requires? (?={$module} ).*(?>\\r\\n|\\n|\\r)?#mi", '', $output);
+        $output = (string) preg_replace("#^\\s*- Root composer\\.json requires {$module} .*(?>\\r\\n|\\n|\\r)?#mi", '', $output);
 
         return (string) preg_replace("#(- ){$module}(?:\\[[^\\]]*\\]| (?!requires? )[^\\s\\[]+)? requires? #i", '$1Root composer.json requires ', $output);
     }

@@ -36,7 +36,7 @@ final class PassportRoutesRule implements CodeRule
             if (!str_contains($code, 'Passport::routes')) {
                 continue;
             }
-            $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\Passport\\\\)?Passport::routes\(\s*\);[ \t]*\R/m', '', $code);
+            $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\Passport\\\\)?Passport::routes\(\s*\);[ \t]*(?>\r\n|\n|\r)/m', '', $code);
             if ($new !== $code) {
                 file_put_contents($absolute, $new);
                 $changed[] = $relative;

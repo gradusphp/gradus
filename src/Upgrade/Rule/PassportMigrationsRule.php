@@ -40,7 +40,7 @@ final class PassportMigrationsRule implements CodeRule
             if (!str_contains($code, 'ignoreMigrations')) {
                 continue;
             }
-            $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\Passport\\\\)?Passport::ignoreMigrations\(\);[ \t]*\R/m', '', $code);
+            $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\Passport\\\\)?Passport::ignoreMigrations\(\);[ \t]*(?>\r\n|\n|\r)/m', '', $code);
             if ($new !== $code) {
                 $calledIgnore = true;
                 file_put_contents($absolute, $new);

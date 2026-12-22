@@ -25,7 +25,7 @@ final class TestRun
             foreach (['failure', 'error'] as $kind) {
                 if (isset($case->{$kind})) {
                     $message = trim((string) $case->{$kind});
-                    $lines = preg_split('/\R/', $message) ?: [];
+                    $lines = preg_split('/(?>\r\n|\n|\r)/', $message) ?: [];
                     // JUnit repeats the test name on the first line; the cause is on the next one.
                     $failed[$name] = trim($lines[1] ?? $lines[0] ?? $kind);
                 }

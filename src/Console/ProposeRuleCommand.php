@@ -193,7 +193,7 @@ final class ProposeRuleCommand extends Command
     /** The proposal without its heading (the issue's title), and how it was sent. */
     private static function body(string $text): string
     {
-        $text = trim((string) preg_replace('/^#\s*' . RuleProposals::HEADING . ':?.*\R+/u', '', trim($text), 1));
+        $text = trim((string) preg_replace('/^#\s*' . RuleProposals::HEADING . ':?.*(?>\r\n|\n|\r)+/u', '', trim($text), 1));
 
         return "{$text}\n\n_Sent with `gradus propose-rule`, read before sending by the person who ran the upgrade._\n";
     }

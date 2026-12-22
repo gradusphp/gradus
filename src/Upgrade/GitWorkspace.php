@@ -21,7 +21,7 @@ final class GitWorkspace
             throw new UpgradeFailed("{$this->path} is not a git repository: every upgrade step becomes a commit you can review or revert. Make a working copy with gradus init (--without-git copies a project that has no git).");
         }
         $dirty = array_filter(
-            preg_split('/\R/', trim($this->git(['status', '--porcelain', '--untracked-files=no'])->output)) ?: [],
+            preg_split('/(?>\r\n|\n|\r)/', trim($this->git(['status', '--porcelain', '--untracked-files=no'])->output)) ?: [],
             static fn (string $line) => $line !== '',
         );
         if ($dirty !== []) {

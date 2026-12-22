@@ -126,7 +126,7 @@ final class ResponseNormalizer
         $body = self::withoutUniqids($body);
 
         // Indentation is the template engine's (Livewire 3's block markers shift it), not the page's content.
-        $lines = array_map('trim', preg_split('/\R/', $body) ?: []);
+        $lines = array_map('trim', preg_split('/(?>\r\n|\n|\r)/', $body) ?: []);
 
         return trim(implode("\n", array_filter($lines, static fn (string $l) => $l !== ''))) . "\n";
     }

@@ -108,6 +108,6 @@ final class Migration
                 ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? (string) preg_replace('/[^\r\n]/', ' ', $t[1]) : $t[1]) : $t, @token_get_all($code)));
         }
 
-        return preg_split('/\R/', $code) ?: [];
+        return preg_split('/(?>\r\n|\n|\r)/', $code) ?: [];
     }
 }

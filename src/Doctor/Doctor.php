@@ -158,10 +158,10 @@ final class Doctor
         $dirty = trim($git(['status', '--porcelain', '--untracked-files=no'])->output);
         $checks[] = $dirty === ''
             ? Check::ok(self::GIT, 'No uncommitted changes')
-            : Check::fail(self::GIT, 'Uncommitted changes', count(preg_split('/\R/', $dirty) ?: []) . ' file(s): commit or stash them; the upgrade starts from a clean tree.');
+            : Check::fail(self::GIT, 'Uncommitted changes', count(preg_split('/(?>\r\n|\n|\r)/', $dirty) ?: []) . ' file(s): commit or stash them; the upgrade starts from a clean tree.');
 
         // Names only: remote URLs can embed access tokens.
-        $remotes = array_values(array_filter(preg_split('/\R/', trim($git(['remote'])->output)) ?: []));
+        $remotes = array_values(array_filter(preg_split('/(?>\r\n|\n|\r)/', trim($git(['remote'])->output)) ?: []));
         // A copy made by init keeps its remotes for fetching, with pushing disabled.
         $pushable = array_values(array_filter($remotes, static fn (string $r) => !str_contains($git(['remote', 'get-url', '--push', $r])->output, 'DISABLED-by-')));
         $checks[] = $remotes === []
@@ -370,7 +370,7 @@ final class Doctor
                 return [Check::warn(self::DATABASE, 'The database has no migrations table', 'Is it the app\'s database? Run `php artisan migrate` on the copy if it is a new, empty one.')];
             }
             $reason = '';
-            foreach (preg_split('/\R/', $output) ?: [] as $line) {
+            foreach (preg_split('/(?>\r\n|\n|\r)/', $output) ?: [] as $line) {
                 if (preg_match('/SQLSTATE|could not|refused|denied|unknown database|no such file/i', $line)) {
                     $reason = trim(preg_replace('/\(Connection:.*$/', '', $line) ?? $line);
                     break;

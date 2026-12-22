@@ -27,7 +27,7 @@ final class CopyEnvironment
      */
     public static function write(string $sourceEnv, string $targetEnv, array $overrides): array
     {
-        $lines = is_file($sourceEnv) ? (preg_split('/\R/', (string) file_get_contents($sourceEnv)) ?: []) : [];
+        $lines = is_file($sourceEnv) ? (preg_split('/(?>\r\n|\n|\r)/', (string) file_get_contents($sourceEnv)) ?: []) : [];
         $blanked = [];
         $seen = [];
         $out = [];
@@ -99,7 +99,7 @@ final class CopyEnvironment
     public static function read(string $file): array
     {
         $vars = [];
-        foreach (preg_split('/\R/', (string) @file_get_contents($file)) ?: [] as $line) {
+        foreach (preg_split('/(?>\r\n|\n|\r)/', (string) @file_get_contents($file)) ?: [] as $line) {
             if (preg_match('/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/', $line, $m)) {
                 $value = trim($m[2]);
                 if (preg_match('/^"(.*)"$/s', $value, $q) || preg_match("/^'(.*)'$/s", $value, $q)) {

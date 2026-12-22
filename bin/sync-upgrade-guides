@@ -30,7 +30,7 @@ $get = static function (string $url): ?string {
 /** The guide's items: every #### heading, and every ### heading with its own "Likelihood Of Impact" and no #### under it. */
 function items(string $markdown): array
 {
-    $lines = preg_split('/\R/', $markdown) ?: [];
+    $lines = preg_split('/(?>\r\n|\n|\r)/', $markdown) ?: [];
     $items = [];
     foreach ($lines as $i => $line) {
         if (str_starts_with($line, '#### ') && !str_starts_with($line, '#### Estimated Upgrade Time')) {

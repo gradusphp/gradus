@@ -308,7 +308,7 @@ final class DoctrineSchemaRule implements CodeRule
         $end = $statement->getEndFilePos() + 1;
         $before = strrpos(substr($this->code, 0, $start), "\n");
         $lineStart = $before === false ? 0 : $before + 1;
-        if (trim(substr($this->code, $lineStart, $start - $lineStart)) === '' && preg_match('/\G[ \t]*\R/', $this->code, $m, 0, $end)) {
+        if (trim(substr($this->code, $lineStart, $start - $lineStart)) === '' && preg_match('/\G[ \t]*(?>\r\n|\n|\r)/', $this->code, $m, 0, $end)) {
             [$start, $end] = [$lineStart, $end + strlen($m[0])];
         }
         $this->edits->replace($start, $end, '');

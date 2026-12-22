@@ -90,7 +90,7 @@ final class PhpInstallCommand extends Command
             } catch (\Throwable) {
                 continue;
             }
-            $loaded = array_map('strtolower', preg_split('/\R/', $shell->run([$installed[$v], '-m'], sys_get_temp_dir(), 30)->output) ?: []);
+            $loaded = array_map('strtolower', preg_split('/(?>\r\n|\n|\r)/', $shell->run([$installed[$v], '-m'], sys_get_temp_dir(), 30)->output) ?: []);
             $extensions[$v] = array_values(array_filter($extensions[$v] ?? [], static fn (string $e) => !in_array(strtolower($e), $loaded, true)));
         }
         $extensions = array_filter($extensions);

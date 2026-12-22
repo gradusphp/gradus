@@ -103,7 +103,7 @@ final class PhpUnitAttributesRule implements CodeRule
             // /** @test */ on one line
             $doc = "/**\n * " . trim(substr($doc, 3, -2)) . "\n */";
         }
-        foreach (preg_split('/\R/', $doc) ?: [] as $line) {
+        foreach (preg_split('/(?>\r\n|\n|\r)/', $doc) ?: [] as $line) {
             if (preg_match('/^\s*\*?\s*@(\w+)(?:\s+(.+?))?\s*$/', $line, $m) && array_key_exists($m[1], self::ATTRIBUTES)) {
                 $class = self::ATTRIBUTES[$m[1]];
                 $value = trim($m[2] ?? '');

@@ -77,7 +77,7 @@ final class EagerLimitRule implements CodeRule
         $start = $node->getStartFilePos();
         $end = $node->getEndFilePos() + 1;
         $line = strrpos(substr($code, 0, $start), "\n");
-        if ($line !== false && trim(substr($code, $line, $start - $line)) === '' && preg_match('/\G[ \t]*\R/', $code, $m, 0, $end)) {
+        if ($line !== false && trim(substr($code, $line, $start - $line)) === '' && preg_match('/\G[ \t]*(?>\r\n|\n|\r)/', $code, $m, 0, $end)) {
             $start = $line + 1;
             $end += strlen($m[0]);
         }

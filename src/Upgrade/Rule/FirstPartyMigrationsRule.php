@@ -54,7 +54,7 @@ final class FirstPartyMigrationsRule implements CodeRule
             $ignored = false;
             foreach (PhpFiles::in($projectPath, ['app', 'bootstrap', 'config', 'tests']) as $relative => $absolute) {
                 $code = (string) file_get_contents($absolute);
-                $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\' . $class . '\\\\)?' . $class . '::ignoreMigrations\(\);[ \t]*\R/m', '', $code);
+                $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\' . $class . '\\\\)?' . $class . '::ignoreMigrations\(\);[ \t]*(?>\r\n|\n|\r)/m', '', $code);
                 if ($new !== $code) {
                     $ignored = true;
                     file_put_contents($absolute, $new);

@@ -61,7 +61,7 @@ final class UpgradeNotes
      */
     public static function sections(string $markdown, int $old, int $new): string
     {
-        $lines = preg_split('/\R/', $markdown) ?: [];
+        $lines = preg_split('/(?>\r\n|\n|\r)/', $markdown) ?: [];
         $kept = [];
         $keeping = false;
         $level = null;

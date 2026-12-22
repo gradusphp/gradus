@@ -43,7 +43,7 @@ final class RemovedProvidersRule implements CodeRule
                 continue;
             }
             $gone = [];
-            $new = preg_replace_callback('/^[ \t]*\\\\?((?:\w+\\\\)+\w*Provider)::class[ \t]*,?[ \t]*(?:\/\/[^\n]*)?\R/m', static function (array $m) use ($autoload, &$gone): string {
+            $new = preg_replace_callback('/^[ \t]*\\\\?((?:\w+\\\\)+\w*Provider)::class[ \t]*,?[ \t]*(?:\/\/[^\n]*)?(?>\r\n|\n|\r)/m', static function (array $m) use ($autoload, &$gone): string {
                 if (str_starts_with($m[1], 'Illuminate\\') || self::exists($m[1], $autoload)) {
                     return $m[0];
                 }

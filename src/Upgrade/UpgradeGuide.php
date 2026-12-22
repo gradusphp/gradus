@@ -72,7 +72,7 @@ final class UpgradeGuide
                     }
                     continue;
                 }
-                foreach (preg_split('/\R/', $code) ?: [] as $i => $line) {
+                foreach (preg_split('/(?>\r\n|\n|\r)/', $code) ?: [] as $i => $line) {
                     if (preg_match($regex, $line)) {
                         $found[] = "{$file}:" . ($i + 1);
                     }

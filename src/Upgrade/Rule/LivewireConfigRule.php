@@ -44,7 +44,7 @@ final class LivewireConfigRule implements CodeRule
         $binding = "    // Fields bound to a model's attribute (wire:model=\"post.title\"), as in Livewire 2.\n    'legacy_model_binding' => true,\n";
         if (is_file($file)) {
             $code = (string) file_get_contents($file);
-            $new = $bindsModels && !str_contains($code, 'legacy_model_binding') ? (string) preg_replace('/^return\s*\[[ \t]*\R/m', "$0{$binding}\n", $code, 1) : $code;
+            $new = $bindsModels && !str_contains($code, 'legacy_model_binding') ? (string) preg_replace('/^return\s*\[[ \t]*(?>\r\n|\n|\r)/m', "$0{$binding}\n", $code, 1) : $code;
 
             return $new !== $code && file_put_contents($file, $new) !== false ? new RuleOutcome([self::FILE]) : new RuleOutcome();
         }
