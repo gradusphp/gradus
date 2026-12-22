@@ -13,7 +13,7 @@ use PhpParser\Node\Stmt;
  * - the admin panel is a panel provider now, not config/filament.php: one is written, App\Providers\Filament\
  *   AdminPanelProvider, which reads the same settings from config/filament.php (kept), and registered;
  * - FilamentUser::canAccessFilament() became canAccessPanel(Panel $panel): the same method, the new signature;
- * - a Livewire component outside the panel with a Filament table also needs Filament's forms (HasForms);
+ * - a Livewire component outside the panel, or a plain Widget, with a Filament table also needs Filament's forms (HasForms);
  * - a page that repeats a trait its Filament parent now uses itself (InteractsWithForms) stops loading: the copy goes;
  * - a table column's enum($labels) is gone: formatStateUsing() shows the same label, or the state when it has none.
  */
@@ -72,7 +72,9 @@ final class FilamentPanelRule implements CodeRule
                 }
                 $implements = array_map(static fn (Node\Name $n) => strtolower(ClassIndex::resolved($n)), $class->implements);
                 $parent = $class->extends === null ? '' : strtolower(ClassIndex::resolved($class->extends));
-                if (in_array('filament\tables\contracts\hastable', $implements, true) && !in_array('filament\forms\contracts\hasforms', $implements, true) && !str_starts_with($parent, 'filament\\')) {
+                if (in_array('filament\tables\contracts\hastable', $implements, true) && !in_array('filament\forms\contracts\hasforms', $implements, true) 
+                    // Filament's own tables, pages and relation managers have the forms; its plain Widget does not.
+                    && (!str_starts_with($parent, 'filament\\') || ($index->declaration(ClassIndex::resolved($class->extends)) !== null && !self::parentUses($index, ClassIndex::resolved($class->extends), 'Filament\\Forms\\Concerns\\InteractsWithForms')))) {
                     $edits->insert(end($class->implements)->getEndFilePos() + 1, ', \\Filament\\Forms\\Contracts\\HasForms');
                     $edits->insert((int) strpos($code, '{', $class->name->getEndFilePos()) + 1, "\n    use \\Filament\\Forms\\Concerns\\InteractsWithForms;\n");
                 }
