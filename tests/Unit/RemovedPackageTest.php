@@ -28,4 +28,20 @@ final class RemovedPackageTest extends TestCase
         self::assertSame(['acidjazz/humble' => ['app/User.php']], PackageUsages::stillUsingRemoved($dir), 'by its facade alias');
         exec('rm -rf ' . escapeshellarg($dir));
     }
+
+    public function testADeferredProviderDoesNothingByItself(): void
+    {
+        $path = sys_get_temp_dir() . '/gradus-deferred-' . bin2hex(random_bytes(4));
+        $provider = static fn (string $name, string $body) => mkdir("{$path}/vendor/acme/{$name}/src", 0777, true)
+            && file_put_contents("{$path}/vendor/acme/{$name}/composer.json", '{"extra": {"laravel": {"providers": ["Acme\\\\P"]}}}')
+            && file_put_contents("{$path}/vendor/acme/{$name}/src/P.php", "<?php class P extends S { {$body} }");
+        $provider('routes', 'function boot() {}');
+        $provider('agent', 'protected $defer = true;');
+        $provider('tinker', 'protected $defer = true; function boot() { $this->commands([]); }');
+
+        self::assertTrue(\Gradus\Project\PackageUsages::loadsItself($path, 'acme/routes'));
+        self::assertFalse(\Gradus\Project\PackageUsages::loadsItself($path, 'acme/agent'));
+        self::assertTrue(\Gradus\Project\PackageUsages::loadsItself($path, 'acme/tinker'));
+        exec('rm -rf ' . escapeshellarg($path));
+    }
 }

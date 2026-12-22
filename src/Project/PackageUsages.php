@@ -217,12 +217,27 @@ final class PackageUsages
         return $used;
     }
 
-    /** Laravel loads its service provider by itself: it can act (routes, middleware, macros) without any file naming it. */
+    /**
+     * Laravel loads its service provider by itself: it can act (routes, middleware, macros) without any file naming it.
+     * Not when it is deferred: then it waits for somebody to ask for what it provides.
+     */
     public static function loadsItself(string $path, string $package): bool
     {
         $json = json_decode((string) @file_get_contents("{$path}/vendor/{$package}/composer.json"), true);
 
-        return ($json['extra']['laravel']['providers'] ?? []) !== [];
+        foreach ((array) ($json['extra']['laravel']['providers'] ?? []) as $provider) {
+            $name = substr((string) strrchr('\\' . $provider, '\\'), 1);
+            $code = '';
+            foreach (['src', 'src/*', 'lib', '.'] as $sub) {
+                $code .= implode('', array_map(static fn (string $f) => (string) file_get_contents($f), glob("{$path}/vendor/{$package}/{$sub}/{$name}.php") ?: []));
+            }
+            // Artisan commands are there without anybody asking (laravel/tinker).
+            if (!preg_match('/\$defer\s*=\s*true\b|implements[^{]*\bDeferrableProvider\b/', $code) || str_contains($code, '->commands(')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
