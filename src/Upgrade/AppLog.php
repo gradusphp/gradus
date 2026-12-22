@@ -26,11 +26,16 @@ final class AppLog
         }
     }
 
-    /** @return list<string> distinct errors logged since the mark: the message and the first frames in the app's own code */
+    /**
+     * Distinct errors logged since the mark: the message and the first frames in the app's own code. Those the app did
+     * not log before the mark come first: a page that always failed says nothing about what broke.
+     *
+     * @return list<string>
+     */
     public function errorsSinceMark(int $limit = 12): array
     {
         clearstatcache();
-        $errors = [];
+        $errors = $older = [];
         foreach ($this->files() as $file) {
             $from = $this->mark[$file] ?? 0;
             $size = (int) filesize($file);
@@ -40,6 +45,8 @@ final class AppLog
             $handle = fopen($file, 'r');
             fseek($handle, max($from, $size - 4_000_000));
             $text = (string) stream_get_contents($handle);
+            fseek($handle, max(0, $from - 4_000_000));
+            $earlier = $from > 0 ? (string) fread($handle, min($from, 4_000_000)) : '';
             fclose($handle);
             foreach (preg_split('/^(?=\[\d{4}-\d\d-\d\d[ T][\d:.+-]+\] \w+\.[A-Z]+:)/m', $text) ?: [] as $entry) {
                 if (!preg_match('/^\[[^\]]+\] \w+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.*)$/m', $entry, $m)) {
@@ -52,14 +59,15 @@ final class AppLog
                     $frames[] = '    at ' . substr($frame, strlen($this->projectPath) + 1);
                 }
                 $key = $message;
-                $errors[$key] = $message . ($frames !== [] ? "\n" . implode("\n", $frames) : '');
-                if (count($errors) >= $limit) {
-                    break 2;
+                // As it was written there: the message above is shortened.
+                if (str_contains($earlier, substr((string) preg_replace('/\s*\{"(userId|exception)".*$/', '', $m[2]), 0, 200))) {
+                    $older[$key] = true;
                 }
+                $errors[$key] = $message . ($frames !== [] ? "\n" . implode("\n", $frames) : '');
             }
         }
 
-        return array_values($errors);
+        return array_slice(array_values([...array_diff_key($errors, $older), ...array_intersect_key($errors, $older)]), 0, $limit);
     }
 
     /** @return list<string> */

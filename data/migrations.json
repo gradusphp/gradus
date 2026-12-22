@@ -138,5 +138,39 @@
                 }
             ]
         }
+    },
+    "wireui/wireui": {
+        "2": {
+            "title": "WireUI 1 → 2",
+            "guide": "https://github.com/wireui/wireui/releases/tag/v2.0.0",
+            "instructions": [
+                "Components renamed: x-inputs.password, x-inputs.maskable, x-inputs.currency, x-inputs.number and x-inputs.phone → x-password, x-maskable, x-currency, x-number and x-phone; x-button.circle → x-mini-button with the attribute rounded; x-badge.circle → x-mini-badge with the attribute rounded; x-modal.card → x-modal-card.",
+                "The trait WireUi\\Traits\\Actions → WireUi\\Traits\\WireUiActions: same methods, $this->notification() and $this->dialog().",
+                "Attributes of the other components changed too: read each component the app uses in vendor/wireui/wireui/src and compare with the attributes the views pass. If the app has a published config/wireui.php or a Tailwind config with WireUI paths, compare them with the package's.",
+                "The baseline sees what a page says, not how it looks: list for the user the pages whose components changed."
+            ],
+            "residue": [
+                {
+                    "paths": [
+                        "resources/views"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "<\\/?x-(?:inputs\\.(?:password|maskable|currency|number|phone)|(?:button|badge)\\.circle|modal\\.card)\\b",
+                    "message": "renamed in WireUI 2 (x-password, x-mini-button rounded, x-modal-card…)"
+                },
+                {
+                    "paths": [
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
+                    "pattern": "WireUi\\\\Traits\\\\Actions\\b",
+                    "message": "renamed in WireUI 2 (WireUi\\Traits\\WireUiActions)"
+                }
+            ]
+        }
     }
 }

@@ -89,6 +89,20 @@ final class AgentLoopTest extends TestCase
         self::assertSame(["Method App\\Http\\Livewire\\Form::emit does not exist.\n    at app/Http/Livewire/Form.php(42):"], $errors);
     }
 
+    public function testErrorsTheAppAlreadyLoggedBeforeComeLast(): void
+    {
+        mkdir("{$this->dir}/storage/logs", 0777, true);
+        $file = "{$this->dir}/storage/logs/laravel.log";
+        $entry = static fn (string $message, int $user) => "[2026-11-21 10:00:00] local.ERROR: {$message} {\"userId\":{$user},\"exception\":\"x\"}\n";
+        file_put_contents($file, $entry('always failed', 1));
+        $log = new AppLog($this->dir);
+        $log->mark();
+        file_put_contents($file, $entry('always failed', 2) . $entry('broke now', 2), FILE_APPEND);
+
+        self::assertSame(['broke now', 'always failed'], $log->errorsSinceMark());
+        self::assertSame(['broke now'], $log->errorsSinceMark(1));
+    }
+
     public function testAgentChangesAreKeptButForbiddenFilesAndCommitsAreUndone(): void
     {
         $shell = new Shell();
