@@ -64,6 +64,7 @@ use Gradus\Upgrade\Rule\LaravelExcel4Rule;
 use Gradus\Upgrade\Rule\GuestRedirectRule;
 use Gradus\Upgrade\Rule\InterventionImageCacheRule;
 use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
+use Gradus\Upgrade\Rule\PackageMigrationsRule;
 use Gradus\Upgrade\Rule\PackageNamespaceRule;
 use Gradus\Upgrade\Rule\PassportMiddlewareResponsesRule;
 use Gradus\Upgrade\Rule\PassportMigrationsRule;
@@ -894,6 +895,7 @@ final class UpgradeRunner
         JetstreamComponentsRule::setAside($path);
         ConfigConstantsRule::setAside($path);
         PackageNamespaceRule::setAside($path);
+        PackageMigrationsRule::setAside($path);
 
         $this->widenLocalForks($next);
         $project = $inspector->inspect($path);
@@ -1297,7 +1299,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new ServedDisksRule()];
     }
@@ -2562,6 +2564,41 @@ final class UpgradeRunner
     }
 
     /**
+     * The app's requirements of a Composer failure that ask for a package nobody else is shown asking for.
+     *
+     * @param list<string> $direct the app's requirements
+     * @return list<array{string, string, string, list<string>}> who asks, for what, the constraint, the other requirements named
+     */
+    private static function askedAlone(string $flat, array $direct): array
+    {
+        $alone = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $roots);
+            preg_match_all('#- ([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| v?[0-9][^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ([^>]+?) -> satisfiable by#', $problem, $m, PREG_SET_ORDER);
+            foreach ($m as [, $holds, $shared, $old]) {
+                $others = array_values(array_diff(array_intersect($roots[1], $direct), [$holds, $shared, 'laravel/framework']));
+                if ($others !== [] && in_array($holds, $direct, true) && !in_array($shared, $direct, true) && $shared !== 'laravel/framework' && !str_starts_with($shared, 'illuminate/')) {
+                    $alone["{$holds} {$shared}"] = [$holds, $shared, $old, $others];
+                }
+            }
+        }
+
+        return array_values($alone);
+    }
+
+    private static function asksForNewer(string $old, string $new): bool
+    {
+        $parser = new \Composer\Semver\VersionParser();
+        try {
+            [$ours, $theirs] = [$parser->parseConstraints($old), $parser->parseConstraints($new)];
+        } catch (\UnexpectedValueException) {
+            return false;
+        }
+
+        return !\Composer\Semver\Intervals::haveIntersections($theirs, $ours) && version_compare($theirs->getLowerBound()->getVersion(), $ours->getLowerBound()->getVersion(), '>');
+    }
+
+    /**
      * The local forks that ask for an older major of a package this step moves accept the new one too.
      *
      * @param array<string, string> $bumps package => new constraint
@@ -2913,6 +2950,29 @@ final class UpgradeRunner
             $installed = isset($locked[$holds]) && is_dir("{$this->path}/vendor/{$holds}");
             if (($found = $once($this->decisions->holdsBack($holds, $shared, $old, $new, $installed, $this->usagesOf($holds)))) !== null) {
                 return $found;
+            }
+        }
+
+        // The same when Composer names only the first of the two (jenssegers/agent wants mobiledetectlib 2, Jetstream 5
+        // wants 4 and is just listed as required): what the other one asks for is read from its newest release.
+        foreach (self::askedAlone($flat, array_keys($direct)) as [$holds, $shared, $old, $others]) {
+            if (!isset($project->dependencies[$holds]) || $shared === 'phpunit/phpunit' || is_dir("{$this->path}/packages/{$holds}")
+                || ($latest = $this->compatibility->check([$holds => $project->dependencies[$holds]], $next, $php)[$holds]->latestCompatible ?? null) === null
+                || ($this->compatibility->requiresOf($holds, $latest)[$shared] ?? null) !== $old) {
+                continue;
+            }
+            foreach ($others as $other) {
+                $newest = isset($project->dependencies[$other]) ? $this->compatibility->check([$other => $project->dependencies[$other]], $next, $php)[$other]->latestCompatible ?? null : null;
+                $new = $newest !== null ? $this->compatibility->requiresOf($other, $newest)[$shared] ?? null : null;
+                if ($new === null || !self::asksForNewer($old, $new)) {
+                    continue;
+                }
+                $installed = isset($locked[$holds]) && is_dir("{$this->path}/vendor/{$holds}");
+                // Only its provider and alias listed in config/app.php, and a provider that adds nothing to the app: not used.
+                $usages = PackageUsages::loadsItself($this->path, $holds) ? $this->usagesOf($holds) : array_values(array_diff($this->usagesOf($holds), ['config/app.php']));
+                if (($found = $once($this->decisions->holdsBack($holds, $shared, $old, $new, $installed, $usages))) !== null) {
+                    return $found;
+                }
             }
         }
 

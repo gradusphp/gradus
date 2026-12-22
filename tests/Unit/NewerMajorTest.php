@@ -263,4 +263,15 @@ final class NewerMajorTest extends TestCase
         self::assertSame(['ext-curl'], $m->invoke(null, $require, '7.4', '8.2'), 'ext-redis has versions of its own');
         self::assertSame([], $m->invoke(null, $require, '7.4', '7.4'));
     }
+
+    public function testARequirementThatAsksForAnOlderMajorWhenComposerNamesOnlyThatOne(): void
+    {
+        $call = static fn (string $method, mixed ...$args) => (new \ReflectionMethod(UpgradeRunner::class, $method))->invoke(null, ...$args);
+        $flat = 'Problem 1 - Root composer.json requires jenssegers/agent ^2.6 -> satisfiable by jenssegers/agent[v2.6.0, ..., v2.6.4]. - Root composer.json requires laravel/jetstream ^5.6 -> satisfiable by laravel/jetstream[v5.6.0, 5.x-dev]. - jenssegers/agent[v2.6.0, ..., v2.6.4] require mobiledetect/mobiledetectlib ^2.7.6 -> satisfiable by mobiledetect/mobiledetectlib[2.8.32, ..., 2.x-dev].';
+
+        self::assertSame([['jenssegers/agent', 'mobiledetect/mobiledetectlib', '^2.7.6', ['laravel/jetstream']]], $call('askedAlone', $flat, ['jenssegers/agent', 'laravel/jetstream', 'laravel/framework']));
+        self::assertTrue($call('asksForNewer', '^2.7.6', '^4.8.08'));
+        self::assertFalse($call('asksForNewer', '^2.7.6', '^2.8|^4.0'));
+        self::assertFalse($call('asksForNewer', '^4.0', '^2.7'));
+    }
 }

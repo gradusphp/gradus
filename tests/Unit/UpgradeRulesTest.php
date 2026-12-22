@@ -1221,6 +1221,29 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringStartsWith('debug|info|notice', (require "{$this->dir}/config/log-viewer.php")['p']);
     }
 
+    public function testTheMigrationsANewReleaseAsksToPublish(): void
+    {
+        $log = 'vendor/rappasoft/laravel-authentication-log/database/migrations';
+        $this->file('composer.json', '{"require": {"rappasoft/laravel-authentication-log": "^2.0", "acme/calls": "^1.0", "acme/unused": "^1.0"}}');
+        $this->file("{$log}/create_authentication_log_table.php.stub", '<?php // create');
+        $this->file('vendor/acme/calls/database/migrations/create_calls_table.php.stub', '<?php');
+        $this->file('vendor/acme/unused/database/migrations/create_unused_table.php.stub', '<?php');
+        $this->file('database/migrations/2022_12_22_130653_create_authentication_log_table.php', '<?php');
+        $this->file('database/migrations/2023_01_01_000000_create_calls_table.php', '<?php');
+        \Gradus\Upgrade\Rule\PackageMigrationsRule::setAside($this->dir);
+        $this->file("{$log}/add_new_features_to_authentication_log_table.php.stub", '<?php // add');
+        $this->file('vendor/acme/calls/database/migrations/add_files_to_calls_table.php.stub', '<?php');
+        $this->file('vendor/acme/unused/database/migrations/add_files_to_unused_table.php.stub', '<?php');
+        $rule = new \Gradus\Upgrade\Rule\PackageMigrationsRule();
+        $outcome = $rule->apply($this->dir, self::laravelStep(12, 13));
+
+        self::assertSame(['database/migrations/2023_01_01_000001_add_new_features_to_authentication_log_table.php'], $outcome->changedFiles);
+        self::assertSame('<?php // add', $this->read($outcome->changedFiles[0]));
+        self::assertCount(2, $outcome->notes);
+        self::assertStringContainsString('acme/calls now offers one more migration to publish, add_files_to_calls_table', $outcome->notes[1]);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(12, 13))->changedFiles, 'once');
+    }
+
     public function testTheMiddlewaresHelperReadsAnyResponse(): void
     {
         $this->file('app/Http/Middleware/M.php', "<?php\nclass M {\n    private function p(\$data, \$response) { \$response->setContent(\$response->content()); }\n}\n");
