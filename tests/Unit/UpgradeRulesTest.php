@@ -1010,7 +1010,23 @@ final class UpgradeRulesTest extends TestCase
 
         self::assertSame(['resources/views/livewire/box/file-list.blade.php', 'resources/views/pages/home.blade.php'], $outcome->changedFiles);
         self::assertSame("<div style=\"display: contents\">\n{$two}</div>\n", $this->read('resources/views/pages/home.blade.php'));
+        $wrap = \Gradus\Upgrade\Rule\LivewireRootRule::wrap(...);
+        self::assertSame("<div style=\"display: contents\">\n<script>a()</script>\n</div>\n", $wrap("<script>a()</script>\n"));
+        self::assertSame('{{ $text }}', $wrap('{{ $text }}'));
         self::assertSame($two, $this->read('resources/views/welcome.blade.php'), 'not a component\'s view');
+    }
+
+    public function testARoutesFileLoadedTwiceIsToldOnce(): void
+    {
+        $group = static fn (string $name, string $first, string $last) => [$name => [
+            ['name' => $name, 'uri' => $first, 'methods' => ['GET'], 'winner' => false],
+            ['name' => $name, 'uri' => $last, 'methods' => ['GET'], 'winner' => true],
+        ]];
+        $twice = static fn (array $groups) => (new \ReflectionMethod(\Gradus\Upgrade\Rule\DuplicateRouteNamesRule::class, 'loadedTwice'))->invoke(null, $groups);
+        $web = [...$group('home', 'api', '/'), ...$group('login', 'api/login', 'login'), ...$group('posts.show', 'api/posts/{post}', 'posts/{post}')];
+
+        self::assertSame(['api' => ['home', 'login', 'posts.show']], $twice([...$web, ...$group('shop', 'store', 'shop')]));
+        self::assertSame([], $twice(array_slice($web, 0, 2)), 'two may be a coincidence');
     }
 
     public function testLivewireThreeComponentIds(): void

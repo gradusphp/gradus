@@ -65,7 +65,7 @@ final class DuplicateRouteNamesRule implements CodeRule
             return new RuleOutcome([], $notes);
         }
 
-        $changed = [];
+        $changed = $unlocated = [];
         $definitions = $this->namedDefinitions($projectPath);
         $edits = [];
         $sources = [];
@@ -80,7 +80,7 @@ final class DuplicateRouteNamesRule implements CodeRule
                 $definition = self::bestDefinition($definitions, $route);
                 $owners = $definition === null ? [] : array_filter($routes, static fn (array $r) => self::bestDefinition($definitions, $r) === $definition);
                 if ($definition === null || count($owners) !== 1) {
-                    $notes[] = "Route name \"{$name}\" is used by several routes; could not locate {$route['uri']} unambiguously: fix the duplicate name by hand.";
+                    $unlocated[$name] = "Route name \"{$name}\" is used by several routes; could not locate {$route['uri']} unambiguously: fix the duplicate name by hand.";
                     continue 2;
                 }
                 $located[] = [$route, $definition];
@@ -114,6 +114,12 @@ final class DuplicateRouteNamesRule implements CodeRule
                 $notes[] = "Route {$route['uri']} no longer carries the name \"{$name}\" (it pointed to {$winnerRoute['uri']} on the current version). Pages that read the current route's name (menus, language links) change on {$route['uri']}: review them.";
             }
         }
+        foreach (self::loadedTwice(array_intersect_key($groups, $unlocated)) as $prefix => $names) {
+            $unlocated = array_diff_key($unlocated, array_flip($names));
+            $some = implode(', ', array_slice($names, 0, 3)) . (count($names) > 3 ? ', …' : '');
+            $notes[] = count($names) . " route names ({$some}) each belong to two routes with the same address, one of them under \"{$prefix}/\": the same routes file seems to be loaded twice. From Laravel 11 route('{$names[0]}') leads to {$prefix}/, today it does not (forms and links on pages change address). In the code that loads the routes, register the ones under \"{$prefix}/\" last, or give their group a name prefix.";
+        }
+        $notes = [...$notes, ...array_values($unlocated)];
         foreach ($edits as $file => $fileEdits) {
             $absolute = "{$projectPath}/{$file}";
             file_put_contents($absolute, $fileEdits->applyTo($sources[$file] ?? (string) file_get_contents($absolute)));
@@ -121,6 +127,31 @@ final class DuplicateRouteNamesRule implements CodeRule
         }
 
         return new RuleOutcome($changed, $notes);
+    }
+
+    /**
+     * Names whose two routes differ by a prefix only, which today's version does not choose: three or more with the same one.
+     *
+     * @param array<string, list<array{name: ?string, uri: string, methods: list<string>, winner: bool}>> $groups
+     * @return array<string, list<string>> prefix => names
+     */
+    private static function loadedTwice(array $groups): array
+    {
+        $prefixes = [];
+        foreach ($groups as $name => $group) {
+            $uris = array_values(array_unique(array_map(static fn (array $r) => trim((string) $r['uri'], '/'), $group)));
+            $winner = array_values(array_filter($group, static fn (array $r) => $r['winner']))[0]['uri'] ?? null;
+            if (count($uris) !== 2 || $winner === null) {
+                continue;
+            }
+            $winner = trim((string) $winner, '/');
+            $other = $uris[0] === $winner ? $uris[1] : $uris[0];
+            if ($winner === '' ? $other !== '' : str_ends_with($other, "/{$winner}")) {
+                $prefixes[$winner === '' ? $other : substr($other, 0, -strlen("/{$winner}"))][] = (string) $name;
+            }
+        }
+
+        return array_filter($prefixes, static fn (array $names) => count($names) >= 3);
     }
 
     /** @return list<array{name: ?string, uri: string, methods: list<string>, winner: bool}> in registration order */

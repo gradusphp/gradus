@@ -96,6 +96,19 @@ final class FormLogin
         $looksLikeEmail = str_contains(strtolower($userField), 'mail') || ($userInput->count() > 0 && strtolower((string) $userInput->attr('type')) === 'email');
         $form[$userField] = $config->alternateUsername !== null && !$looksLikeEmail ? $config->alternateUsername : $config->username;
         $form[$passwordField] = $password;
+        // Terms to accept at every sign-in: a box the form does not go without.
+        foreach ($formNode->filter('input[type="checkbox"]') as $input) {
+            if (!$input instanceof \DOMElement) {
+                continue;
+            }
+            $box = $input->getAttribute('name');
+            if ($box !== '' && !str_ends_with($box, '[]') && $form->has($box) && ($input->hasAttribute('required') || preg_match('/^(?:accept|agree|terms|tos|privacy|consent)/i', $box))) {
+                $field = $form->get($box);
+                if ($field instanceof \Symfony\Component\DomCrawler\Field\ChoiceFormField) {
+                    $field->tick();
+                }
+            }
+        }
 
         // Judge the login by the form's own response, not by the page it redirects to:
         // a landing page that errors (already broken, or broken by the upgrade) is the

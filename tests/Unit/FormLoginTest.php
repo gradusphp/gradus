@@ -120,6 +120,26 @@ final class FormLoginTest extends TestCase
         self::assertStringContainsString('laravel_session=authenticated', $cookie);
     }
 
+    public function testTermsToAcceptAreAccepted(): void
+    {
+        $sent = '';
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent): MockResponse {
+            if ($method === 'POST') {
+                $sent = (string) $options['body'];
+
+                return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://app.test/home', 'Set-Cookie: s=1']]);
+            }
+
+            return new MockResponse('<form method="post" action="/login"><input name="email"><input type="password" name="password">'
+                . '<input type="checkbox" name="terms" value="1"><input type="checkbox" name="age" required><input type="checkbox" name="remember"></form>', ['response_headers' => ['Content-Type: text/html']]);
+        });
+
+        (new FormLogin($http))->login('http://app.test', new LoginConfig('/login', 'a@b.test'), 'secret');
+
+        parse_str($sent, $fields);
+        self::assertSame(['email' => 'a@b.test', 'password' => 'secret', 'terms' => '1', 'age' => 'on'], $fields);
+    }
+
     public function testRedirectBackToLoginMeansWrongCredentials(): void
     {
         $http = self::app(static fn () => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/admin']]));

@@ -152,7 +152,7 @@
     },
     "livewire3-single-root": {
         "when": "Livewire 3",
-        "change": "The view of a component with several elements at its top gets one around them: <div style=\"display: contents\">, which takes no part in the layout. A view whose tags do not match, or that uses @extends, is left.",
+        "change": "The view of a component with several elements at its top gets one around them: <div style=\"display: contents\">, which takes no part in the layout. A view that is only a <script> too. A view whose tags do not match, or that uses @extends, is left.",
         "same": "Livewire 3 refuses such a view in debug mode (\"Multiple root elements detected\"); Livewire 2 rendered it."
     },
     "passport13-contract-view": {

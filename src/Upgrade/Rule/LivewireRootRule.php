@@ -13,7 +13,7 @@ use PhpParser\Node\Stmt;
  * Livewire 3 refuses a component whose view has more than one element at its top (MultipleRootElementsDetectedException
  * in debug mode); Livewire 2 rendered the page and only complained in the browser's console. Such a view is wrapped in one
  * <div style="display: contents">, which takes no part in the layout. A view that cannot be read with certainty (tags that
- * do not match, @extends) is left as it is.
+ * do not match, @extends) is left as it is. The same for a view that is only a <script>, where Livewire 3 finds no element.
  */
 final class LivewireRootRule implements CodeRule
 {
@@ -94,7 +94,9 @@ final class LivewireRootRule implements CodeRule
 
     public static function wrap(string $code, ?string $viewsFolder = null): string
     {
-        if ((self::roots($code, $viewsFolder) ?? 0) < 2) {
+        $roots = self::roots($code, $viewsFolder);
+        // Only a <script>: Livewire 3 finds no element at all ("childNodes" on null).
+        if ($roots === null || $roots === 1 || ($roots === 0 && !str_contains($code, '<script'))) {
             return $code;
         }
 
