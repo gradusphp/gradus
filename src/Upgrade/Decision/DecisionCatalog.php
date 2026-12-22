@@ -212,6 +212,27 @@ final class DecisionCatalog
     }
 
     /**
+     * A plugin whose only secure releases are made for a later major of the package it extends (filament-lockscreen 3 wants
+     * Filament 4, the step goes to 3): following it takes everything else along, so it is the owner's choice.
+     *
+     * @param list<string> $ids the advisories
+     * @param list<string> $usages
+     */
+    public function secureNeedsNewerHost(string $package, string $installed, array $ids, string $secure, string $host, string $hostNow, string $hostNeeded, array $usages): Decision
+    {
+        $base = $this->noSecureRelease($package, $installed, $ids, $usages);
+
+        return new Decision($base->id, "{$package}: the secure releases need {$host} {$hostNeeded}, this step moves it to {$hostNow}",
+            "{$package}: the releases made for {$host} {$hostNow} have known vulnerabilities (" . implode(', ', $ids) . '; look them up on https://packagist.org/security-advisories/), so Composer refuses to install them. '
+            . "{$secure} is secure, and needs {$host} {$hostNeeded}. The app runs {$installed} today. " . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
+            [...$base->options, new DecisionOption('follow', "Move {$host} to {$hostNeeded} now", [
+                "{$package} becomes secure",
+                "Every other package that extends {$host} must have a release for it too, and the app's own code skips a major: more to adapt in one step",
+            ], [])],
+            $base->recommended, $base->why);
+    }
+
+    /**
      * The only secure (or compatible) release of a dependency needs a newer PHP than the one this step runs on.
      *
      * @param array<string, string> $packages name => why it needs the newer PHP

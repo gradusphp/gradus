@@ -1022,6 +1022,13 @@ final class UpgradeRunner
                 $result = $composer->update($bin, $allowInsecure);
                 continue;
             }
+            if (($decision = $this->secureNeedsNewerHost($project, $flat, $bumps, $require + $requireDev, $next, $php, $decidedHere)) !== null) {
+                foreach ($decision->actions as $action) {
+                    $this->runAction($action, $project, $next, $bin, $require, $requireDev);
+                }
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             foreach ($bumps as $name => $constraint) {
                 $dev = $project->dependencies[$name]->dev ?? false;
                 $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
@@ -1795,6 +1802,47 @@ final class UpgradeRunner
         }
 
         return [$require, $dev];
+    }
+
+    /**
+     * A bump taken only because the older releases are vulnerable, to one that wants another major of a package this step
+     * has just placed. The option chosen, or null when there is no such bump (or the owner wants to follow it).
+     *
+     * @param array<string, string> $bumps
+     * @param array<string, string> $chosen
+     * @param list<string> $decidedHere
+     */
+    private function secureNeedsNewerHost(Project $project, string $flat, array $bumps, array $chosen, int $next, string $php, array &$decidedHere): ?DecisionOption
+    {
+        $parser = new \Composer\Semver\VersionParser();
+        foreach ($bumps as $name => $constraint) {
+            $installed = self::locked($this->path)[$name] ?? null;
+            if ($installed === null || in_array("advisories-{$name}", $decidedHere, true)
+                || !preg_match('#Root composer\.json requires ' . preg_quote($name, '#') . ' [^\[]*?found ' . preg_quote($name, '#') . '\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)#', $flat, $m)
+                || !preg_match_all('/"([A-Z0-9][\w-]+)"/', $m[1], $ids)) {
+                continue;
+            }
+            $release = $this->compatibility->check([$name => new Dependency($name, $constraint, null, false)], $next, $php)[$name]->bestVersion ?? null;
+            foreach ($release === null ? [] : $this->compatibility->requiresOf($name, $release) as $host => $needed) {
+                if (!isset($chosen[$host], $project->dependencies[$host]) || $host === 'laravel/framework') {
+                    continue;
+                }
+                try {
+                    if (\Composer\Semver\Intervals::haveIntersections($parser->parseConstraints($needed), $parser->parseConstraints($chosen[$host]))) {
+                        continue;
+                    }
+                } catch (\UnexpectedValueException) {
+                    continue;
+                }
+                $decidedHere[] = "advisories-{$name}";
+                $option = $this->decide($this->decisions->secureNeedsNewerHost($name, $installed, $ids[1], $release, $host, $chosen[$host], $needed, $this->usagesOf($name)));
+                if ($option->actions !== []) {
+                    return $option;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

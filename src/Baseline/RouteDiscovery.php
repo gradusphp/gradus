@@ -43,8 +43,9 @@ final class RouteDiscovery
 
         $namespaces = self::applicationNamespaces($projectPath);
         $routeFiles = '';
-        foreach (glob("{$projectPath}/routes/*.php") ?: [] as $file) {
-            $routeFiles .= (string) file_get_contents($file);
+        // The prefix may be given where the files are loaded.
+        foreach ([...glob("{$projectPath}/routes/*.php") ?: [], "{$projectPath}/app/Providers/RouteServiceProvider.php", "{$projectPath}/bootstrap/app.php"] as $file) {
+            $routeFiles .= (string) @file_get_contents($file);
         }
 
         return array_map(static fn (array $r) => new Route(
@@ -79,14 +80,23 @@ final class RouteDiscovery
     }
 
     /**
-     * A closure route is the app's when its routes/ files name its first segment: a package's closures (Filament 2's
-     * filament/logout) are not, and their moving is the package's business.
+     * A closure route is the app's when its routes/ files name its first segment, in a string and as a whole: a package's
+     * closures (Filament 2's filament/logout, or app/logout where the panel is at /app) are not, and their moving is the
+     * package's business. "api" is the prefix Laravel itself gives to routes/api.php.
      */
     private static function inRouteFiles(string $uri, string $routeFiles): bool
     {
         $first = explode('/', trim($uri, '/'))[0];
 
-        return $first === '' || str_starts_with($first, '{') || str_contains($routeFiles, $first);
+        return in_array($first, ['', 'api'], true) || str_starts_with($first, '{') || preg_match('#[\'"/]' . preg_quote($first, '#') . '[\'"/]#', self::strings($routeFiles)) === 1;
+    }
+
+    /** The strings of some PHP code: paths in comments and class names are no routes. */
+    private static function strings(string $code): string
+    {
+        static $of = [];
+
+        return $of[md5($code)] ??= implode("\n", array_map(static fn (array $t) => $t[1], array_filter(token_get_all($code), static fn ($t) => is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true))));
     }
 
     /** @param list<string> $namespaces */

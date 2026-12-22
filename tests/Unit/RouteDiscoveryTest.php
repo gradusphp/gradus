@@ -43,6 +43,18 @@ final class RouteDiscoveryTest extends TestCase
         self::assertEquals($routes, array_map(static fn (Route $r) => Route::fromArray($r->toArray()), $routes), 'kept in the baseline file');
     }
 
+    public function testAPackagesClosureIsNotTheAppsWhenItsPrefixIsOnlyAWordInTheRouteFiles(): void
+    {
+        $row = static fn (string $uri) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => 'Closure', 'middleware' => ['web']];
+        file_put_contents("{$this->dir}/artisan", '<?php echo ' . var_export(json_encode(array_map($row, ['app/logout', 'shop/cart', 'tools', 'api/user', 'admin/x', '/', '{any}'])), true) . ';');
+        mkdir("{$this->dir}/routes");
+        mkdir("{$this->dir}/app/Providers", 0777, true);
+        file_put_contents("{$this->dir}/routes/web.php", "<?php\n// Register routes for your app here: '/app/x'\nRoute::get('/application', fn () => 1)->name('app.home');\nRoute::get('/shop/cart', fn () => 1);\nRoute::prefix(\"tools\")->group(fn () => 1);");
+        file_put_contents("{$this->dir}/app/Providers/RouteServiceProvider.php", "<?php Route::prefix('admin')->group(base_path('routes/admin.php'));");
+
+        self::assertSame([false, true, true, true, true, true, true], array_map(static fn (Route $r) => $r->isApplicationRoute(), (new RouteDiscovery(PHP_BINARY))->discover($this->dir)));
+    }
+
     public function testARouteToAMissingControllerDoesNotHideTheOthers(): void
     {
         file_put_contents("{$this->dir}/artisan", '<?php fwrite(STDERR, "Target class does not exist"); exit(1);');

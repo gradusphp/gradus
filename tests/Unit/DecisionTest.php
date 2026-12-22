@@ -154,4 +154,14 @@ final class DecisionTest extends TestCase
         self::assertSame('fork', $d->recommended);
         self::assertSame([['fork', 'arcanedev/log-viewer'], ['fork', 'arcanedev/support']], $d->option('fork')?->actions);
     }
+
+    public function testASecureReleaseMadeForALaterHostIsTheOwnersChoice(): void
+    {
+        $decision = (new \Gradus\Upgrade\Decision\DecisionCatalog([]))->secureNeedsNewerHost('acme/lockscreen', '1.1.1', ['PKSA-1'], '3.6.0', 'filament/filament', '^3.3', '^4.0|^5.0', ['app/Panel.php']);
+
+        self::assertSame('advisories-acme/lockscreen', $decision->id);
+        self::assertSame(['accept', 'remove', 'follow'], array_map(static fn ($o) => $o->id, $decision->options));
+        self::assertSame([], $decision->option('follow')->actions, 'the move Gradus would have made goes on');
+        self::assertSame('accept', $decision->recommended);
+    }
 }
