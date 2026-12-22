@@ -101,6 +101,20 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame('2.4.0', $verdict->bestVersion);
     }
 
+    public function testAnOlderReleaseThanTheInstalledOneIsNoReasonToStay(): void
+    {
+        $versions = [
+            self::version('3.3.62', ['php' => '^8.1', 'illuminate/database' => '^10.45|^11.0|^12.0']),
+            self::version('2.17.59', ['php' => '^8.0', 'illuminate/database' => '^8.6|^9.0|^10.0']),
+            self::version('2.0.14', ['php' => '^8.0']),
+        ];
+        $verdict = $this->compatibility->judge(new Dependency('filament/spatie-laravel-tags-plugin', '^2.0', '2.10.3', false), $versions, 12, '8.2');
+
+        self::assertSame(PackageVerdict::BUMP, $verdict->status);
+        self::assertSame('^3.3', $verdict->suggestedConstraint);
+        self::assertSame(PackageVerdict::OK, $this->compatibility->judge(new Dependency('filament/spatie-laravel-tags-plugin', '^2.0', '2.0.14', false), $versions, 12, '8.2')->status, 'installed itself');
+    }
+
     public function testNeedsMajorBump(): void
     {
         $verdict = $this->compatibility->judge(

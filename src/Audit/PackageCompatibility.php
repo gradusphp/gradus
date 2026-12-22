@@ -274,7 +274,10 @@ final class PackageCompatibility
         usort($compatible, static fn (string $a, string $b) => version_compare($b, $a));
         $latest = $compatible[0];
 
-        $insideCurrent = array_values(array_filter($compatible, fn (string $v) => Semver::satisfies($v, $dependency->constraint)));
+        // Older than what is installed does not count: before a package named the Laravel it supports, every release looks
+        // compatible (filament's tags plugin 2.0.14 on Laravel 12), and the app would stay on a major that does not install.
+        $inUse = $dependency->installed !== null && preg_match('/^v?\d+(\.\d+)*$/', $dependency->installed) ? ltrim($dependency->installed, 'v') : null;
+        $insideCurrent = array_values(array_filter($compatible, fn (string $v) => Semver::satisfies($v, $dependency->constraint) && ($inUse === null || version_compare($v, $inUse, '>='))));
         if ($insideCurrent !== []) {
             $status = PackageVerdict::OK;
             $best = $insideCurrent[0];
