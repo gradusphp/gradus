@@ -61,6 +61,9 @@ final class BaselineRecorder
      */
     public ?\Closure $restartServer = null;
 
+    /** @var array<string, string> URIs never opened, whatever the exclusions: their code empties the database (DatabaseResets) => the command */
+    public array $databaseResets = [];
+
     public function __construct(
         private readonly HttpClientInterface $http,
         private readonly ResponseNormalizer $normalizer,
@@ -182,6 +185,11 @@ final class BaselineRecorder
 
     private function pathFor(Route $route, ?string &$reason): ?string
     {
+        if (isset($this->databaseResets[$route->uri])) {
+            $reason = "empties the database ({$this->databaseResets[$route->uri]})";
+
+            return null;
+        }
         foreach ($this->excludes as $pattern) {
             if (preg_match($pattern, $route->uri)) {
                 $reason = 'excluded (possible side effects)';

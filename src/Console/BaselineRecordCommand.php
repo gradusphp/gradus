@@ -129,6 +129,7 @@ final class BaselineRecordCommand extends BaselineCommand
             }
             $recorder = $this->recorder($input, $this->authenticate($login, (string) $url, $input, $io));
             $recorder->restartServer = $this->restartServer;
+            $recorder->databaseResets = \Gradus\Baseline\DatabaseResets::in($project->path, $routes);
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $io->error($e->getMessage());
 
