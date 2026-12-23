@@ -1046,6 +1046,63 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame("<div id=\"{{ \$this->getId() }}\">{{ \$this->idea }}</div>\n", $this->read('resources/views/livewire/menu.blade.php'));
     }
 
+    public function testLivewireThreePageOfAPaginatedComponent(): void
+    {
+        $component = static fn (string $name, string $body) => "<?php\nnamespace App\\Http\\Livewire;\nuse Livewire\\Component;\nuse Livewire\\WithPagination;\nclass {$name} extends Component {\n{$body}\n}\n";
+        $this->file('app/Http/Livewire/Users.php', $component('Users', 'use WithPagination; public function a() { return "p$this->page" . $this->page; }'));
+        $this->file('app/Http/Livewire/Wizard.php', $component('Wizard', 'public function a() { return $this->page; }'));
+        $this->file('app/Http/Livewire/Search.php', $component('Search', 'use WithPagination; public function a() { $this->page = 1; return $this->page; }'));
+        $this->file('resources/views/livewire/users.blade.php', "<div>{{ \$this->page }}</div>\n");
+
+        $outcome = (new \Gradus\Upgrade\Rule\LivewireIdRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['app/Http/Livewire/Users.php', 'resources/views/livewire/users.blade.php'], $outcome->changedFiles);
+        self::assertStringContainsString('"p{$this->getPage()}" . $this->getPage()', $this->read('app/Http/Livewire/Users.php'));
+        self::assertSame("<div>{{ \$this->getPage() }}</div>\n", $this->read('resources/views/livewire/users.blade.php'));
+        self::assertCount(1, $outcome->notes);
+        self::assertStringContainsString('Search.php', $outcome->notes[0]);
+    }
+
+    public function testLivewireThreeDeclaresThePropertiesAComponentWrites(): void
+    {
+        $head = "<?php\nnamespace App\\Http\\Livewire;\nuse Livewire\\Component;\n";
+        $livewire = 'vendor/livewire/livewire/src';
+        $this->file("{$livewire}/Component.php", "<?php\nnamespace Livewire;\nabstract class Component { protected \$listeners = []; }\n");
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['Livewire\\\\' => ['{$this->dir}/{$livewire}'], 'App\\\\' => ['{$this->dir}/app']];\n");
+        $this->file('app/Http/Livewire/Chat.php', $head . <<<'PHP'
+            class Chat extends Component
+            {
+                public $open; // shown
+                protected $rows = 10;
+
+                public function load() { $this->count = 1; $this->open = true; [$this->first, $x] = [1, 2]; foreach ([1] as $this->last) {} $this->id = 3; $this->rules = []; }
+                public function calc() { $this->sum = 1; $this->tags[] = 1; $o = new class { function f() { $this->inner = 1; } }; }
+                public function getSumProperty() { return 2; }
+                public function render() { return view('chat', ['count' => $this->count]); }
+            }
+
+            PHP);
+        $this->file('app/Http/Livewire/Bare.php', $head . "class Bare extends Component\n{\n    use Sorts;\n\n    public function a() { \$this->total = 1; }\n}\n");
+        $this->file('app/Http/Livewire/Sorts.php', "<?php\nnamespace App\\Http\\Livewire;\ntrait Sorts {\n    public \$by;\n    public function s() { \$this->by = 1; \$this->order = 2; }\n}\n");
+        $this->file('app/Http/Livewire/Empty1.php', $head . "class Empty1 extends Component {\n    public function mount() { \$this->x = 1; }\n}\n");
+        $this->file('app/Http/Livewire/Given.php', $head . "class Given extends Component {\n    function a() { \$this->list = 1; \$this->data = ['u' => User::paginate(2)]; }\n    function render() { return view('v', ['list' => User::all()]); }\n}\n");
+        $this->file('app/Http/Livewire/Base.php', $head . "class Base extends Component {\n    function a() { \$this->title = 1; \$this->own = 2; }\n}\n");
+        $this->file('app/Http/Livewire/Child.php', "<?php\nnamespace App\\Http\\Livewire;\nclass Child extends Base {\n    protected string \$title = 'a';\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\LivewirePropertiesRule();
+
+        $outcome = $rule->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['app/Http/Livewire/Bare.php', 'app/Http/Livewire/Base.php', 'app/Http/Livewire/Chat.php', 'app/Http/Livewire/Empty1.php'], $outcome->changedFiles);
+        self::assertStringContainsString("    public \$open; // shown\n    public \$count;\n    public \$first;\n    public \$last;\n    protected \$rows = 10;\n", $this->read('app/Http/Livewire/Chat.php'));
+        self::assertStringNotContainsString('public $sum', $this->read('app/Http/Livewire/Chat.php'), 'a computed property would be hidden');
+        self::assertStringContainsString("    use Sorts;\n\n    public \$total;\n    public \$order;\n\n    public function a()", $this->read('app/Http/Livewire/Bare.php'));
+        self::assertStringContainsString("extends Component {\n    public \$x;\n\n    public function mount()", $this->read('app/Http/Livewire/Empty1.php'));
+        self::assertStringContainsString('public $own;', $this->read('app/Http/Livewire/Base.php'));
+        self::assertStringNotContainsString('public $title', $this->read('app/Http/Livewire/Base.php'), 'a class below declares it its own way');
+        self::assertCount(2, $outcome->notes);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles, 'idempotent');
+    }
+
     public function testLarapexChartsNineTakesTheValuesFirst(): void
     {
         $convert = \Gradus\Upgrade\Rule\LarapexChartsRule::convert(...);

@@ -142,8 +142,13 @@
     },
     "livewire3-component-id": {
         "when": "Livewire 3",
-        "change": "In components and in their views, $this->id → $this->getId(). Components with an $id property of their own, or that write to it, are left.",
-        "same": "In Livewire 3 a component's id is no longer a property: getId() returns it."
+        "change": "In components and in their views, $this->id → $this->getId(), and with WithPagination $this->page → $this->getPage(). Components with a property of their own by that name, or that write to it, are left; one that writes to $this->page is reported.",
+        "same": "In Livewire 3 a component's id and its page are no longer properties: getId() and getPage() return them."
+    },
+    "livewire3-undeclared-properties": {
+        "when": "Livewire 3",
+        "change": "In components: a property written ($this->total = …) but not declared in the class, in its traits or above it is declared (public $total;). Left and reported: a name render() also gives to the view with another value, and arrays holding pages of results or other objects.",
+        "same": "Livewire 2 passed such properties to the view and kept them between requests; Livewire 3 only knows the declared ones, and the action that writes them failed with \"Undefined variable\"."
     },
     "livewire3-model-live": {
         "when": "Livewire 3",
