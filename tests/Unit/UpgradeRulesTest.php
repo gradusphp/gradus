@@ -858,6 +858,46 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('return $e->redirectTo(); }', $this->read('app/Exceptions/Handler.php'));
     }
 
+    public function testTheLocalDiskStaysWhereLaravelElevenHadIt(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\LocalDiskRootRule();
+        self::assertTrue($rule->appliesTo(self::laravelStep(11, 12)));
+        self::assertFalse($rule->appliesTo(self::laravelStep(10, 12)), 'Laravel 10 gave no disk of its own');
+        foreach (["<?php\nreturn [\n    'default' => 'media',\n    'disks' => [\n        'media' => ['driver' => 'local', 'root' => public_path('media')],\n    ],\n];\n", "<?php\nreturn array('disks' => array('media' => ['driver' => 's3']));\n", "<?php\nreturn ['default' => 's3'];\n", null] as $code) {
+            @unlink("{$this->dir}/config/filesystems.php");
+            $this->file('config/app.php', "<?php\nreturn [];\n");
+            if ($code !== null) {
+                $this->file('config/filesystems.php', $code);
+            }
+            self::assertSame(['config/filesystems.php'], $rule->apply($this->dir, self::laravelStep(11, 12))->changedFiles);
+            $new = $this->read('config/filesystems.php');
+            self::assertNotNull(\Gradus\Upgrade\Rule\SourceEdits::parse($new), $new);
+            self::assertStringContainsString("'root' => storage_path('app'),", $new);
+            self::assertSame([], $rule->apply($this->dir, self::laravelStep(11, 12))->changedFiles, 'idempotent');
+        }
+        $this->file('config/filesystems.php', "<?php\nreturn ['disks' => [...disks()]];\n");
+        $outcome = $rule->apply($this->dir, self::laravelStep(11, 12));
+        self::assertSame([], $outcome->changedFiles);
+        self::assertCount(1, $outcome->notes);
+    }
+
+    public function testTheSortableScriptGetsItsReleaseForLivewireThree(): void
+    {
+        $tag = static fn (string $src, string $more = ''): string => "<script src=\"https://{$src}/dist/livewire-sortable.js\"{$more}></script>\n";
+        $this->file('resources/views/a.blade.php', $tag('unpkg.com/@nextapps-be/livewire-sortablejs@0.2.0') . $tag('cdn.jsdelivr.net/gh/livewire/sortable@v0.x.x') . $tag('cdn.jsdelivr.net/gh/livewire/sortable@v1.0.0') . $tag('unpkg.com/@nextapps-be/livewire-sortablejs@0.3.6'));
+        $this->file('resources/views/b.blade.php', $b = $tag('unpkg.com/@nextapps-be/livewire-sortablejs@0.2.0', ' integrity="sha384-x"'));
+        $this->file('package.json', '{"devDependencies": {"livewire-sortable": "^0.2.2", "@nextapps-be/livewire-sortablejs": "^0.4.0"}}');
+        $rule = new \Gradus\Upgrade\Rule\LivewireSortableRule();
+        $outcome = $rule->apply($this->dir, self::laravelStep(11, 12));
+
+        self::assertSame(['resources/views/a.blade.php'], $outcome->changedFiles);
+        self::assertSame($tag('unpkg.com/@nextapps-be/livewire-sortablejs@0.4.1') . $tag('cdn.jsdelivr.net/gh/livewire/sortable@v1.0.0') . $tag('cdn.jsdelivr.net/gh/livewire/sortable@v1.0.0') . $tag('unpkg.com/@nextapps-be/livewire-sortablejs@0.3.6'), $this->read('resources/views/a.blade.php'));
+        self::assertSame($b, $this->read('resources/views/b.blade.php'));
+        self::assertCount(2, $outcome->notes);
+        self::assertStringContainsString('npm install livewire-sortable@^1.0', $outcome->notes[1]);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(11, 12))->changedFiles, 'idempotent');
+    }
+
     public function testOnlyTheDiskLaravelTwelveServedKeepsServing(): void
     {
         $this->file('config/filesystems.php', "<?php\nreturn ['disks' => [\n    'local' => ['driver' => 'local', 'serve' => true],\n    'temp' => ['driver' => 'local', 'serve' => true],\n    'public' => ['driver' => 'local', 'url' => env('APP_URL').'/storage'],\n    'other' => ['driver' => 'local', 'serve' => true, 'url' => 'http://x.test/files'],\n]];\n");

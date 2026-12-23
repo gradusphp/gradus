@@ -91,10 +91,12 @@ final class AuditCommand extends Command
 
         $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
         $catalog = VersionCatalog::default();
+        $compatibility = new PackageCompatibility($http);
+        $compatibility->fitFrontendOf((string) $input->getArgument('path'));
         $auditor = new Auditor(
             $catalog,
             new ProjectInspector(),
-            new PackageCompatibility($http),
+            $compatibility,
             $input->getOption('no-security') ? null : new SecurityScanner(),
             new SecureReleaseChecker($http),
         );

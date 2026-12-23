@@ -150,6 +150,11 @@
         "change": "In components: a property written ($this->total = …) but not declared in the class, in its traits or above it is declared (public $total;). Left and reported: a name render() also gives to the view with another value, and arrays holding pages of results or other objects.",
         "same": "Livewire 2 passed such properties to the view and kept them between requests; Livewire 3 only knows the declared ones, and the action that writes them failed with \"Undefined variable\"."
     },
+    "livewire3-sortable": {
+        "when": "Livewire 3",
+        "change": "Script tags that load the wire:sortable script for Livewire 2 get its release for Livewire 3 (livewire-sortable 1.0, @nextapps-be/livewire-sortablejs 0.4). Installed with npm, the command to run is reported.",
+        "same": "The old script fails on Livewire 3 as the page opens, and nothing can be dragged; the attributes are the same."
+    },
     "livewire3-one-alpine": {
         "when": "Livewire 3",
         "change": "An Alpine the app loads itself (a script tag, or resources/js) starts only on the pages without Livewire; on the others the app's code uses Livewire's. A tag beside @livewireScripts is removed. After a change in resources/js, build the assets again.",
@@ -274,6 +279,11 @@
         "when": "Laravel 11",
         "change": "unsignedDecimal/Double/Float() in migrations become decimal/double/float()->unsigned(); double and float lose the total digits and places Laravel 11 no longer takes.",
         "same": "The removed methods stop a database from being built at all; existing columns are not touched."
+    },
+    "laravel12-local-disk": {
+        "when": "Laravel 11 → 12",
+        "change": "An app without a 'local' disk of its own gets the one Laravel 11 gave it, in config/filesystems.php: root storage_path('app').",
+        "same": "Laravel 12's default local disk is in storage/app/private: the files saved so far would no longer be found."
     },
     "laravel12-ordered-uuids": {
         "when": "Laravel 12",

@@ -11,7 +11,7 @@ Una major di Laravel alla volta. PHP viene alzato solo quando la major successiv
 
 Le major intermedie che non hanno nessuna release priva di vulnerabilità note vengono attraversate nello stesso passo della successiva, per esempio `Laravel 8 → 12 (via 9, 10, 11)`: Composer si rifiuta di installarle, e tanto non andrebbero mai in produzione. Le modifiche al codice vengono comunque applicate una major alla volta, un commit ciascuna, così una regressione si può far risalire alla sua major. Per verificare ogni major da sola, in una sandbox, passa `--allow-insecure-intermediate`.
 
-I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vincoli su `illuminate/*` e PHP, i conflitti, e le dipendenze che condivide con la release del framework di arrivo. I conflitti che emergono solo risolvendo l'intero albero vengono presi da una prova a vuoto di Composer.
+I controlli sui pacchetti usano i metadati di Packagist di ogni pacchetto: i vincoli su `illuminate/*` e PHP, i conflitti, e le dipendenze che condivide con la release del framework di arrivo. I conflitti che emergono solo risolvendo l'intero albero vengono presi da una prova a vuoto di Composer. Un pacchetto con una parte JavaScript installata tramite npm resta a una major che quel JavaScript sa leggere: con un client Inertia 1 o 2, `inertia-laravel` va alla 2 e non alla 3, che lascerebbe bianca ogni pagina nel browser.
 
 Un'app può anche usare un pacchetto che non ha mai dichiarato, perché lo portava con sé un altro. Quando un aggiornamento lo farebbe sparire, da quel momento lo richiede l'app stessa, e il report finale lo segnala tra le cose da rivedere.
 

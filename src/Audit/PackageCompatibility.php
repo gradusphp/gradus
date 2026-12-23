@@ -24,10 +24,34 @@ final class PackageCompatibility
     private const REQUIRED_DEV_OF_FRAMEWORK = ['phpunit/phpunit'];
 
     private readonly VersionParser $parser;
+    /** @var array<string, int> package => the first major the app's own JavaScript cannot talk to */
+    private array $beyondFrontend = [];
 
     public function __construct(private readonly HttpClientInterface $http)
     {
         $this->parser = new VersionParser();
+    }
+
+    /**
+     * Keeps the PHP half of a package at a major its JavaScript half, installed with npm, understands
+     * (data/frontend-pairs.json): inertia-laravel 3 with an older Inertia client answers 200 and shows a blank page.
+     */
+    public function fitFrontendOf(string $projectPath): void
+    {
+        $this->beyondFrontend = [];
+        $package = json_decode((string) @file_get_contents("{$projectPath}/package.json"), true) ?: [];
+        $npm = ($package['dependencies'] ?? []) + ($package['devDependencies'] ?? []);
+        foreach (json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/data/frontend-pairs.json'), true) ?: [] as $name => $pair) {
+            $clients = [];
+            foreach (is_array($pair) ? array_intersect_key($npm, array_flip($pair['npm'])) : [] as $constraint) {
+                if (is_string($constraint) && preg_match('/^[v^~=\s]*(\d+)/', $constraint, $m)) {
+                    $clients[] = (int) $m[1];
+                }
+            }
+            if ($clients !== [] && max($clients) < $pair['from']) {
+                $this->beyondFrontend[$name] = $pair['from'];
+            }
+        }
     }
 
     /**
@@ -67,6 +91,12 @@ final class PackageCompatibility
 
             $versions = $this->withFittingParts($name, $versions, $targetLaravel, $targetPhp);
             $verdicts[$name] = $this->judge($dependency, $versions, $targetLaravel, $targetPhp, $frameworkRelease);
+            if (($beyond = $this->beyondFrontend[$name] ?? null) !== null) {
+                $within = array_values(array_filter($versions, static fn (array $v) => self::major(ltrim((string) $v['version'], 'v')) < $beyond));
+                $verdict = $this->judge($dependency, $within, $targetLaravel, $targetPhp, $frameworkRelease);
+                // Nothing older runs on the target: the newer one is better than no upgrade.
+                $verdicts[$name] = $verdict->latestCompatible !== null ? $verdict : $verdicts[$name];
+            }
         }
 
         \Gradus\Console\Activity::done();

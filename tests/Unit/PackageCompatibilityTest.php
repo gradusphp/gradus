@@ -85,6 +85,38 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame('12.0.0', $verdict->latestCompatible, 'not 13, whose part wants Laravel 13');
     }
 
+    public function testThePhpHalfStaysAtAMajorTheAppsJavaScriptUnderstands(): void
+    {
+        $releases = [
+            self::version('v3.8.0', ['php' => '^8.2', 'laravel/framework' => '^11.35|^12.0|^13.0']),
+            self::version('v2.0.28', ['php' => '^8.1', 'laravel/framework' => '^10.0|^11.0|^12.0|^13.0']),
+            self::version('v1.3.4', ['php' => '~8.3.0|~8.4.0', 'laravel/framework' => '^11.0|^12.0']),
+        ];
+        $latest = static function (?string $package, array $releases): ?string {
+            $dir = sys_get_temp_dir() . '/gradus-pairs-' . bin2hex(random_bytes(4));
+            mkdir($dir);
+            if ($package !== null) {
+                file_put_contents("{$dir}/package.json", $package);
+            }
+            $compatibility = new PackageCompatibility(new MockHttpClient(static function (string $method, string $url) use ($releases) {
+                $name = str_contains($url, 'laravel/framework') ? 'laravel/framework' : 'inertiajs/inertia-laravel';
+
+                return new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['packages' => [$name => $name === 'laravel/framework' ? [self::version('v13.49.0', ['php' => '^8.3'])] : $releases]]));
+            }));
+            $compatibility->fitFrontendOf($dir);
+            @unlink("{$dir}/package.json");
+            rmdir($dir);
+
+            return $compatibility->check(['inertiajs/inertia-laravel' => new Dependency('inertiajs/inertia-laravel', '^1.3', '1.3.4', false)], 13, '8.5')['inertiajs/inertia-laravel']->latestCompatible;
+        };
+
+        self::assertSame('2.0.28', $latest('{"dependencies": {"@inertiajs/inertia": "^0.8.4", "@inertiajs/inertia-vue3": "^0.3.5"}}', $releases));
+        self::assertSame('2.0.28', $latest('{"devDependencies": {"@inertiajs/react": "^2.0"}}', $releases));
+        self::assertSame('3.8.0', $latest('{"dependencies": {"@inertiajs/vue3": "^3.0"}}', $releases));
+        self::assertSame('3.8.0', $latest(null, $releases), 'not known: as before');
+        self::assertSame('3.8.0', $latest('{"dependencies": {"@inertiajs/vue3": "^1.0"}}', [$releases[0], $releases[2]]), 'nothing older runs there');
+    }
+
     public function testCompatibleWithinCurrentConstraint(): void
     {
         $verdict = $this->compatibility->judge(

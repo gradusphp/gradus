@@ -143,7 +143,7 @@ Every item of the official upgrade guides, one by one, and who takes care of it 
 
 ## Laravel 12
 
-11 items; 3 handled with no work for you (rules, rector-laravel, data, Composer, nothing to do). [Official guide](https://laravel.com/docs/12.x/upgrade)
+11 items; 4 handled with no work for you (rules, rector-laravel, data, Composer, nothing to do). [Official guide](https://laravel.com/docs/12.x/upgrade)
 
 | Item | Impact | Covered by | Notes |
 |---|---|---|---|
@@ -156,7 +156,7 @@ Every item of the official upgrade guides, one by one, and who takes care of it 
 | Models and UUIDv7 | medium | Gradus rule (laravel12-ordered-uuids) |  |
 | Nested Array Request Merging | low | review check | Laravel 12's mergeIfMissing() reads 'a.b' keys as nested arrays |
 | Route Precedence | low | Gradus rule (duplicate-route-names) |  |
-| Local Filesystem Disk Default Root Path | low | review check | the app defines no 'local' disk: Laravel 12's default one stores in storage/app/private; define it with root storage_path('app') to keep the files where they are |
+| Local Filesystem Disk Default Root Path | low | Gradus rule (laravel12-local-disk) |  |
 | Image Validation Now Excludes SVGs | low | review check | Laravel 12's image rule rejects SVG files (they can carry scripts): add image:allow_svg only if SVG uploads are wanted |
 
 ## Laravel 13

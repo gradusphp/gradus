@@ -1088,17 +1088,8 @@
                 {
                     "title": "Local Filesystem Disk Default Root Path",
                     "impact": "low",
-                    "coverage": "review",
-                    "check": [
-                        {
-                            "pattern": "'local'\\s*=>",
-                            "message": "the app defines no 'local' disk: Laravel 12's default one stores in storage/app/private; define it with root storage_path('app') to keep the files where they are",
-                            "files": [
-                                "config/filesystems.php"
-                            ],
-                            "absent": true
-                        }
-                    ]
+                    "coverage": "rule",
+                    "by": "laravel12-local-disk"
                 },
                 {
                     "title": "Image Validation Now Excludes SVGs",

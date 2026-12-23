@@ -1,0 +1,8 @@
+{
+    "_comment": "PHP packages whose JavaScript half the app installs itself with npm, and that only talks to a server of its own major or lower. from: the first major of the PHP package that needs a client of that major too. npm: the client's packages (any of them). why: shown to the user.",
+    "inertiajs/inertia-laravel": {
+        "from": 3,
+        "npm": ["@inertiajs/vue3", "@inertiajs/vue2", "@inertiajs/react", "@inertiajs/svelte", "@inertiajs/core", "@inertiajs/inertia", "@inertiajs/inertia-vue", "@inertiajs/inertia-vue3", "@inertiajs/inertia-react", "@inertiajs/inertia-svelte"],
+        "why": "from 3 on the first page's data is in a script element, which older Inertia clients do not read: every page stays blank in the browser"
+    }
+}

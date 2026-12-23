@@ -135,7 +135,9 @@ final class UpgradeCommand extends Command
             }
             $password = $this->loginPassword($baselineDir, $input, $io);
             $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
-            $runner = new UpgradeRunner(VersionCatalog::default(), new PackageCompatibility($http), new SecureReleaseChecker($http), $io);
+            $compatibility = new PackageCompatibility($http);
+            $compatibility->fitFrontendOf($path);
+            $runner = new UpgradeRunner(VersionCatalog::default(), $compatibility, new SecureReleaseChecker($http), $io);
 
             $options = fn (bool $resume) => new UpgradeOptions(
                 path: $path,
