@@ -1093,6 +1093,24 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame($own, $this->read('app/Http/Livewire/Own.php'));
     }
 
+    public function testLivewireThreeMethodsNamedLikeItsBrowserFunctions(): void
+    {
+        $component = static fn (string $name, string $body) => "<?php\nnamespace App\\Http\\Livewire;\nuse Livewire\\Component;\nclass {$name} extends Component {\n{$body}\n}\n";
+        $this->file('app/Http/Livewire/Files.php', $component('Files', 'public function upload() { $file->upload(); } public function again() { $this->upload(); }'));
+        $this->file('app/Http/Livewire/Heard.php', $component('Heard', 'protected $listeners = ["x" => "upload"]; public function upload() {}'));
+        $this->file('app/Http/Livewire/Quiet.php', $component('Quiet', 'public function set() {}'));
+        $view = "<div><b wire:click.prevent=\"upload\" wire:target=\"photo, upload\"><i wire:submit='upload(1)'><u wire:click=\"uploadAll\"><input wire:model=\"upload\"></div>\n";
+        foreach (['files', 'heard', 'quiet'] as $name) {
+            $this->file("resources/views/livewire/{$name}.blade.php", $view);
+        }
+        $rule = new \Gradus\Upgrade\Rule\LivewireMethodNamesRule();
+
+        self::assertSame(['app/Http/Livewire/Files.php', 'resources/views/livewire/files.blade.php'], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles);
+        self::assertStringContainsString('function runUpload() { $file->upload(); } public function again() { $this->runUpload(); }', $this->read('app/Http/Livewire/Files.php'));
+        self::assertSame("<div><b wire:click.prevent=\"runUpload\" wire:target=\"photo, runUpload\"><i wire:submit='runUpload(1)'><u wire:click=\"uploadAll\"><input wire:model=\"upload\"></div>\n", $this->read('resources/views/livewire/files.blade.php'));
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles, 'idempotent');
+    }
+
     public function testLivewireThreeSaysTheAppStartsAnAlpineOfItsOwn(): void
     {
         $rule = new \Gradus\Upgrade\Rule\LivewireModelRule();

@@ -150,6 +150,11 @@
         "change": "In components: a property written ($this->total = …) but not declared in the class, in its traits or above it is declared (public $total;). Left and reported: a name render() also gives to the view with another value, and arrays holding pages of results or other objects.",
         "same": "Livewire 2 passed such properties to the view and kept them between requests; Livewire 3 only knows the declared ones, and the action that writes them failed with \"Undefined variable\"."
     },
+    "livewire3-method-names": {
+        "when": "Livewire 3",
+        "change": "A component's method called from its view with a name Livewire 3 keeps for the browser (wire:click=\"upload\"; also call, set, get, commit, watch…) gets another one, in the class and in the view: upload → runUpload. One that a listener, a test, a class below or another component's view may also use is left and reported.",
+        "same": "In Livewire 3 such an action runs the browser's own function: the component's method was never called, without any error."
+    },
     "livewire3-model-live": {
         "when": "Livewire 3",
         "change": "In Blade files: wire:model → wire:model.live, wire:model.debounce.500ms → wire:model.live.debounce.500ms, wire:model.defer → wire:model, @entangle('x') → @entangle('x').live, @entangle('x').defer → @entangle('x'). {!! Livewire::styles() !!} and {!! Livewire::scripts() !!} → @livewireStyles and @livewireScripts. An app that starts its own Alpine is told so: Livewire 3 brings one.",
