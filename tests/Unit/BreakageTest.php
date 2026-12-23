@@ -31,6 +31,18 @@ final class BreakageTest extends TestCase
         self::assertStringContainsString('no longer starts', $broken->causes()[0]['cause']);
     }
 
+    public function testASignInThatWorksAgainIsProgressEvenIfPagesBehindItShowProblems(): void
+    {
+        $locked = new Breakage([], [], ['/login' => 'Signing in no longer works: HTTP 500']);
+        $in = new Breakage([], [], ['/a' => 'HTTP 200 → 404.', '/b' => 'HTTP 200 → 500']);
+
+        self::assertTrue($in->isProgressSince($locked, 0));
+        self::assertSame([], $in->newSince($locked));
+        self::assertFalse((new Breakage(['A::a' => 'Error: x'], [], ['/a' => 'x']))->isProgressSince($locked, 0), 'a test that broke is new all the same');
+        self::assertFalse($locked->isProgressSince($locked, 0));
+        self::assertFalse($locked->isProgressSince($in, 0), 'and losing the sign-in is no progress');
+    }
+
     public function testProblemsAreGroupedByCauseBiggestFirst(): void
     {
         $b = new Breakage([

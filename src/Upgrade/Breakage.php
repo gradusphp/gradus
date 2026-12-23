@@ -70,7 +70,16 @@ final class Breakage
             return array_values(array_filter(array_diff($this->keys(), $before->keys()), static fn (string $k) => !str_starts_with($k, 'test:') && !str_starts_with($k, 'missing:')));
         }
 
-        return array_values(array_diff($this->keys(), $before->keys()));
+        // Nor pages behind a sign-in that failed.
+        $new = array_diff($this->keys(), $before->keys());
+
+        return array_values($before->signInFails() ? array_filter($new, static fn (string $k) => !str_starts_with($k, 'page:')) : $new);
+    }
+
+    /** Nobody could sign in: the pages were not compared at all, and that one problem stands for all of them. */
+    public function signInFails(): bool
+    {
+        return array_filter($this->pages, static fn (string $message) => str_contains($message, 'Signing in no longer works')) !== [];
     }
 
     /**
@@ -100,7 +109,9 @@ final class Breakage
     /** Fewer problems and none that $before did not have. */
     public function isProgressSince(self $before, int $testCount): bool
     {
-        return $this->size($testCount) < $before->size($testCount) && $this->newSince($before) === [];
+        $further = $before->signInFails() && !$this->signInFails() && $this->suiteError === null;
+
+        return ($further || $this->size($testCount) < $before->size($testCount)) && $this->newSince($before) === [];
     }
 
     /**

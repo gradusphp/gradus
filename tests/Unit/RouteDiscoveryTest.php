@@ -43,6 +43,17 @@ final class RouteDiscoveryTest extends TestCase
         self::assertEquals($routes, array_map(static fn (Route $r) => Route::fromArray($r->toArray()), $routes), 'kept in the baseline file');
     }
 
+    public function testAPackageKeepsItsRoutesWhenTheAppReplacesOneOfItsClasses(): void
+    {
+        file_put_contents("{$this->dir}/composer.json", '{"autoload": {"psr-4": {"App\\\\": "app/", "Livewire\\\\": "overrides/livewire/"}}}');
+        mkdir("{$this->dir}/vendor/composer");
+        file_put_contents("{$this->dir}/vendor/composer/installed.json", '{"packages": [{"name": "livewire/livewire", "autoload": {"psr-4": {"Livewire\\\\": "src/"}}}]}');
+        $row = static fn (string $uri, string $action) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => $action, 'middleware' => ['web']];
+        file_put_contents("{$this->dir}/artisan", '<?php echo ' . var_export(json_encode([$row('livewire/livewire.js.map', 'Livewire\Controllers\LivewireJavaScriptAssets@maps'), $row('a', 'App\Http\A')]), true) . ';');
+
+        self::assertSame([false, true], array_map(static fn (Route $r) => $r->isApplicationRoute(), (new RouteDiscovery(PHP_BINARY))->discover($this->dir)));
+    }
+
     public function testAPackagesClosureIsNotTheAppsWhenItsPrefixIsOnlyAWordInTheRouteFiles(): void
     {
         $row = static fn (string $uri) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => 'Closure', 'middleware' => ['web']];

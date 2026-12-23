@@ -67,7 +67,8 @@ final class RouteDiscovery
 
     /**
      * The namespaces of the app's own code: the PSR-4 ones in its composer.json, since not every app is App\\
-     * (Firefly III is FireflyIII\\, older apps were renamed with app:name).
+     * (Firefly III is FireflyIII\\, older apps were renamed with app:name). Not one an installed package has too: an app
+     * that replaces one class of Livewire (Akaunting's overrides/) does not own Livewire's routes.
      *
      * @return list<string>
      */
@@ -76,7 +77,13 @@ final class RouteDiscovery
         $composer = json_decode((string) @file_get_contents("{$projectPath}/composer.json"), true);
         $namespaces = array_map('strval', array_keys((array) ($composer['autoload']['psr-4'] ?? [])));
 
-        return array_values(array_unique(array_filter(['App\\', ...$namespaces], static fn (string $n) => $n !== '')));
+        $installed = json_decode((string) @file_get_contents("{$projectPath}/vendor/composer/installed.json"), true) ?: [];
+        $packages = [];
+        foreach ($installed['packages'] ?? $installed as $package) {
+            $packages += (array) ($package['autoload']['psr-4'] ?? []);
+        }
+
+        return array_values(array_unique(array_filter(['App\\', ...$namespaces], static fn (string $n) => $n !== '' && ($n === 'App\\' || !isset($packages[$n])))));
     }
 
     /**
