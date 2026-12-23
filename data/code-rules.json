@@ -150,9 +150,14 @@
         "change": "In components: a property written ($this->total = …) but not declared in the class, in its traits or above it is declared (public $total;). Left and reported: a name render() also gives to the view with another value, and arrays holding pages of results or other objects.",
         "same": "Livewire 2 passed such properties to the view and kept them between requests; Livewire 3 only knows the declared ones, and the action that writes them failed with \"Undefined variable\"."
     },
+    "livewire3-one-alpine": {
+        "when": "Livewire 3",
+        "change": "An Alpine the app loads itself (a script tag, or resources/js) starts only on the pages without Livewire; on the others the app's code uses Livewire's. A tag beside @livewireScripts is removed. After a change in resources/js, build the assets again.",
+        "same": "Livewire 3 brings its own Alpine and starts it. With two on a page, lists show their rows twice and Livewire's updates can stop in the browser, while the server sees no error."
+    },
     "livewire3-method-names": {
         "when": "Livewire 3",
-        "change": "A component's method called from its view with a name Livewire 3 keeps for the browser (wire:click=\"upload\"; also call, set, get, commit, watch…) gets another one, in the class and in the view: upload → runUpload. One that a listener, a test, a class below or another component's view may also use is left and reported.",
+        "change": "A component's method called from its view with a name Livewire 3 keeps for the browser (wire:click=\"upload\"; also call, set, get, commit, watch…) gets another one, in the class and in the view: upload → runUpload. A method with a name Livewire 3 added to its component class gets another one too: getId($favorite) → ownGetId($favorite). One that a listener, a test, a class below or another component's view may also use is left and reported.",
         "same": "In Livewire 3 such an action runs the browser's own function: the component's method was never called, without any error."
     },
     "livewire3-model-live": {
@@ -208,7 +213,7 @@
     "vendor-return-types": {
         "when": "Every step",
         "change": "App methods that override a library method get the native return type the library now declares, read from vendor/.",
-        "same": "What PHP demands for the class to load; the method's code does not change."
+        "same": "What PHP demands for the class to load. A method that returned nothing now says return null, which is what it gave."
     },
     "vendor-method-visibility": {
         "when": "Every step",

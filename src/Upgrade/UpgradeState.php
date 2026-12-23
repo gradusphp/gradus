@@ -37,6 +37,8 @@ final class UpgradeState
         public array $log = ['commits' => [], 'toReview' => [], 'notes' => []],
         /** @var array<string, string> locked versions when the current step started */
         public array $stepLockBefore = [],
+        /** @var array<string, string>|null files whose class did not load before the upgrade; null: not checked */
+        public readonly ?array $classesBefore = null,
     ) {
     }
 
@@ -54,7 +56,7 @@ final class UpgradeState
         $steps = array_map(static fn (array $s) => new UpgradeStep($s['kind'], $s['from'], $s['to'], $s['reason'], $s['via'], $s['insecureTarget']), $data['steps']);
 
         return new self($data['branch'], $data['startBranch'], $data['currentPhp'], $data['target'], $data['allowInsecureIntermediate'], $steps,
-            $data['done'], $data['stoppedIn'], $data['testsBefore'], $data['unstable'], $data['log'], $data['stepLockBefore'] ?? []);
+            $data['done'], $data['stoppedIn'], $data['testsBefore'], $data['unstable'], $data['log'], $data['stepLockBefore'] ?? [], $data['classesBefore'] ?? null);
     }
 
     public function save(string $path): void
@@ -75,6 +77,7 @@ final class UpgradeState
             'unstable' => $this->unstable,
             'log' => $this->log,
             'stepLockBefore' => $this->stepLockBefore,
+            'classesBefore' => $this->classesBefore,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
     }
 

@@ -45,28 +45,7 @@ final class LivewireModelRule implements CodeRule
             }
         }
 
-        $own = self::ownAlpine($projectPath);
-
-        return new RuleOutcome($changed, $own === [] ? [] : [implode(', ', $own) . ': the app starts its own Alpine, and Livewire 3 starts one too on every page with @livewireScripts. Two at once can open and close a menu at the same click. '
-            . 'Take the app\'s out (the import and Alpine.start(), or the script tag), rebuild the assets, and give @livewireStyles and @livewireScripts to the layouts that use Alpine without them.']);
-    }
-
-    /** Scripts and views that load Alpine themselves. @return list<string> */
-    private static function ownAlpine(string $projectPath): array
-    {
-        $found = [];
-        foreach (glob("{$projectPath}/resources/js/*.{js,ts}", GLOB_BRACE) ?: [] as $file) {
-            if (preg_match('/^(?!\s*\/\/).*(?:import\s[^;\n]*|require\(\s*)[\'"]alpinejs[\'"]/m', (string) file_get_contents($file))) {
-                $found[] = 'resources/js/' . basename($file);
-            }
-        }
-        foreach (BladeFiles::in($projectPath) as $relative => $absolute) {
-            if (preg_match('/<script[^>]*(?:alpinejs|\/alpine(?:\.min)?\.js)/i', (string) file_get_contents($absolute))) {
-                $found[] = $relative;
-            }
-        }
-
-        return $found;
+        return new RuleOutcome($changed);
     }
 
     public static function convert(string $code): string

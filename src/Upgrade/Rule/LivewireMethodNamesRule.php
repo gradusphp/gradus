@@ -13,11 +13,14 @@ use PhpParser\Node\Stmt;
 /**
  * In Livewire 3 wire:click="upload" is the browser's own $wire.upload(), not the component's upload() method: the button
  * does nothing, without any error on the server. The method gets another name (upload → runUpload), in its class and in
- * its views. Where something else may call it by name, it is left: the migration's check (data/migrations.json) reports it.
+ * its views. The same for a name that is now a method of Livewire's own component class (getId($favorite)): PHP does not
+ * load the component, and the pages that show it fail. Where something else may call it by name, it is left: the migration's check (data/migrations.json) reports it.
  */
 final class LivewireMethodNamesRule implements CodeRule
 {
     private const TAKEN = ['on', 'el', 'js', 'get', 'set', 'call', 'hook', 'commit', 'watch', 'entangle', 'dispatch', 'dispatchTo', 'dispatchSelf', 'upload', 'uploadMultiple', 'removeUpload', 'cancelUpload'];
+    /** Methods Livewire 3 added to its component class, and calls itself. */
+    private const ITS_OWN = ['id', 'getId', 'setId', 'setName', 'js', 'pull', 'stream', 'tap', 'getAttributes', 'getFormObjects', 'skipMount', 'skipHydrate'];
 
     public function id(): string
     {
@@ -26,7 +29,7 @@ final class LivewireMethodNamesRule implements CodeRule
 
     public function title(): string
     {
-        return 'Livewire 3: component methods named like its own browser functions (upload, call, set…) get another name';
+        return 'Livewire 3: component methods named like its own browser functions (upload, call, set…) or like a method of its component class (getId…) get another name';
     }
 
     public function appliesTo(StepContext $step): bool
@@ -67,8 +70,9 @@ final class LivewireMethodNamesRule implements CodeRule
             if (isset($parents[strtolower((string) $class->namespacedName)])) {
                 continue; // a class below may call it, or have its own
             }
-            foreach (self::TAKEN as $name) {
-                $new = 'run' . ucfirst($name);
+            foreach (array_unique([...self::ITS_OWN, ...self::TAKEN]) as $name) {
+                $its = in_array($name, self::ITS_OWN, true);
+                $new = ($its ? 'own' : 'run') . ucfirst($name);
                 if ($class->getMethod($name) === null || $class->getMethod($new) !== null || preg_match('/call\(\s*[\'"]' . $name . '[\'"]/', $tests) || self::namedInAString($class, $name)) {
                     continue;
                 }
@@ -82,7 +86,7 @@ final class LivewireMethodNamesRule implements CodeRule
                         $files[$file] = $renamed;
                     }
                 }
-                if ($files === []) {
+                if ($files === [] && !$its) {
                     continue; // never called from the browser
                 }
                 $code = (string) file_get_contents("{$projectPath}/{$relative}");
@@ -102,9 +106,10 @@ final class LivewireMethodNamesRule implements CodeRule
     /** The actions (wire:click="upload", wire:submit.prevent="upload(1)") and what waits for them (wire:target). */
     public static function inView(string $blade, string $name, string $new): string
     {
+        $blade = (string) preg_replace('/(\$this->)' . $name . '(?=\s*\()/', '${1}' . $new, $before = $blade);
         $renamed = (string) preg_replace('/(\bwire:(?!model|target|key|loading|ignore|id\b)[\w.:-]+=["\']\s*)' . $name . '\b(?!\s*[-.])/', '${1}' . $new, $blade);
-        if ($renamed === $blade) {
-            return $blade;
+        if ($renamed === $before) {
+            return $before;
         }
 
         return (string) preg_replace_callback('/\bwire:target=(["\'])([^"\']*)\1/', static fn (array $m) => 'wire:target=' . $m[1]

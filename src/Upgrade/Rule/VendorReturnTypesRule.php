@@ -13,7 +13,8 @@ use PhpParser\Node\Stmt;
  * Excel 4…). An app class that overrides such a method without the type no longer loads: "Declaration of
  * App\Http\Request::getSchemeAndHttpHost() must be compatible with Symfony\…\Request::getSchemeAndHttpHost(): string".
  * The override gets the parent's return type, read from the installed vendor code. That is what PHP demands,
- * so the app's behavior does not change; the class just loads again.
+ * so the app's behavior does not change; the class just loads again. A method that returned nothing somewhere
+ * (`return;`, or no return at its end) gave null: with a type PHP wants it written, `return null;`.
  */
 final class VendorReturnTypesRule implements CodeRule
 {
@@ -77,6 +78,9 @@ final class VendorReturnTypesRule implements CodeRule
                         $close = self::closingParenOfParams($tokens, $method);
                         if ($close !== null) {
                             $edits->insert($close + 1, ': ' . self::typeToString($parentMethod->returnType, $owner));
+                            if (!self::writeReturns($method, $parentMethod->returnType, $code, $edits)) {
+                                $notes[] = "{$relative}: {$name}() must now return " . self::typeToString($parentMethod->returnType, $owner) . ", as {$owner} declares, and what it returns does not fit: fix it by hand.";
+                            }
                         }
                         break;
                     }
@@ -89,6 +93,90 @@ final class VendorReturnTypesRule implements CodeRule
         }
 
         return new RuleOutcome($changed, $notes);
+    }
+
+    /** What the method returns, written as its new type asks. @return bool false when it cannot be */
+    private static function writeReturns(Stmt\ClassMethod $method, Node $type, string $code, SourceEdits $edits): bool
+    {
+        if ($method->stmts === null) {
+            return true;
+        }
+        $returns = [];
+        if (!self::ownReturns($method->stmts, $returns)) {
+            return true; // a generator
+        }
+        $plain = $type instanceof Node\Identifier ? strtolower($type->toString()) : null;
+        if ($plain === 'void') {
+            $fits = true;
+            foreach ($returns as $return) {
+                if ($return->expr instanceof Node\Expr\ConstFetch && strtolower($return->expr->name->toString()) === 'null') {
+                    $edits->replace($return->getStartFilePos(), $return->getEndFilePos() + 1, 'return;');
+                } elseif ($return->expr !== null) {
+                    $fits = false;
+                }
+            }
+
+            return $fits;
+        }
+        $null = $type instanceof Node\NullableType || in_array($plain, ['mixed', 'null'], true)
+            || ($type instanceof Node\UnionType && array_filter($type->types, static fn (Node $t) => $t instanceof Node\Identifier && strtolower($t->toString()) === 'null') !== []);
+        $empty = array_filter($returns, static fn (Stmt\Return_ $r) => $r->expr === null);
+        if (!$null) {
+            return $empty === [];
+        }
+        foreach ($empty as $return) {
+            $edits->replace($return->getStartFilePos(), $return->getEndFilePos() + 1, 'return null;');
+        }
+        if (!self::leaves($method->stmts)) {
+            $last = $method->stmts === [] ? null : $method->stmts[count($method->stmts) - 1];
+            if ($last === null) {
+                $edits->insert($method->getEndFilePos(), ' return null; ');
+            } else {
+                $start = (int) strrpos(substr($code, 0, $last->getStartFilePos()), "\n") + 1;
+                $indent = substr($code, $start, $last->getStartFilePos() - $start);
+                $edits->insert($last->getEndFilePos() + 1, trim($indent) === '' ? "\n\n{$indent}return null;" : ' return null;');
+            }
+        }
+
+        return true;
+    }
+
+    /** The return statements of this body, not of the functions and classes in it. @param list<Stmt\Return_> $returns @return bool false for a generator */
+    private static function ownReturns(array $nodes, array &$returns): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Node\Expr\Yield_ || $node instanceof Node\Expr\YieldFrom) {
+                return false;
+            }
+            if (!$node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
+                continue;
+            }
+            if ($node instanceof Stmt\Return_) {
+                $returns[] = $node;
+            }
+            foreach ($node->getSubNodeNames() as $name) {
+                if (!self::ownReturns(is_array($node->$name) ? $node->$name : [$node->$name], $returns)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** The body never reaches its end: it returns or throws before. @param list<Node> $stmts */
+    private static function leaves(array $stmts): bool
+    {
+        $last = $stmts === [] ? null : $stmts[count($stmts) - 1];
+
+        return match (true) {
+            $last instanceof Stmt\Return_, $last instanceof Stmt\Expression && ($last->expr instanceof Node\Expr\Throw_ || $last->expr instanceof Node\Expr\Exit_) => true,
+            $last instanceof Stmt\If_ => $last->else !== null && self::leaves($last->stmts) && self::leaves($last->else->stmts)
+                && array_filter($last->elseifs, static fn (Stmt\ElseIf_ $e) => !self::leaves($e->stmts)) === [],
+            $last instanceof Stmt\TryCatch => ($last->finally !== null && self::leaves($last->finally->stmts))
+                || (self::leaves($last->stmts) && array_filter($last->catches, static fn (Stmt\Catch_ $c) => !self::leaves($c->stmts)) === []),
+            default => false,
+        };
     }
 
     /**

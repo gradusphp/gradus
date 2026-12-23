@@ -15,8 +15,9 @@ gradus verify . --base=main -o verify.md
 1. installs the base's lock and runs the tests there;
 2. installs the change's lock and compares the tests by name: new failures, and tests that stopped running;
 3. compares the baseline recorded on the base (pages that already differ on the base are not blamed on the change);
-4. looks for code still using an API the change's packages removed, and for errors the app logged;
-5. checks that the lock installs on the PHP the change claims to support.
+4. loads every class of the app, and reports the ones that loaded on the base and no longer do, even when no test or page uses them;
+5. looks for code still using an API the change's packages removed, and for errors the app logged;
+6. checks that the lock installs on the PHP the change claims to support.
 
 Nothing is committed; the copy ends on the branch it was on. `-o` writes the report as Markdown, ready to paste into the pull request.
 

@@ -13,7 +13,8 @@ use PhpParser\Node\Stmt;
  * Livewire 3 refuses a component whose view has more than one element at its top (MultipleRootElementsDetectedException
  * in debug mode); Livewire 2 rendered the page and only complained in the browser's console. Such a view is wrapped in one
  * <div style="display: contents">, which takes no part in the layout. A view that cannot be read with certainty (tags that
- * do not match, @extends) is left as it is. The same for a view that is only a <script>, where Livewire 3 finds no element.
+ * do not match, @extends) is left as it is. The same for a view that is only a <script>, where Livewire 3 finds no element, and for an
+ * empty one.
  */
 final class LivewireRootRule implements CodeRule
 {
@@ -81,11 +82,20 @@ final class LivewireRootRule implements CodeRule
                 explode('/', $m[1]),
             ))];
         }
-        $views = [];
+        // view($view): the names that variable gets.
+        $views = $inVariables = [];
+        foreach (SourceEdits::walk($render->stmts ?? []) as $node) {
+            if ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Name && strtolower($node->name->getLast()) === 'view'
+                && ($node->args[0] ?? null) instanceof Node\Arg && $node->args[0]->value instanceof Node\Expr\Variable && is_string($node->args[0]->value->name)) {
+                $inVariables[$node->args[0]->value->name] = true;
+            }
+        }
         foreach (SourceEdits::walk($render->stmts ?? []) as $node) {
             if ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Name && strtolower($node->name->getLast()) === 'view'
                 && ($node->args[0] ?? null) instanceof Node\Arg && $node->args[0]->value instanceof String_) {
                 $views[] = str_replace('/', '.', $node->args[0]->value->value);
+            } elseif ($node instanceof Node\Expr\Assign && $node->var instanceof Node\Expr\Variable && is_string($node->var->name) && $node->expr instanceof String_ && isset($inVariables[$node->var->name])) {
+                $views[] = str_replace('/', '.', $node->expr->value);
             }
         }
 
@@ -95,8 +105,9 @@ final class LivewireRootRule implements CodeRule
     public static function wrap(string $code, ?string $viewsFolder = null): string
     {
         $roots = self::roots($code, $viewsFolder);
-        // Only a <script>: Livewire 3 finds no element at all ("childNodes" on null).
-        if ($roots === null || $roots === 1 || ($roots === 0 && !str_contains($code, '<script'))) {
+        // Only a <script>, or nothing but comments: Livewire 3 finds no element at all ("childNodes" on null, "missing root tag").
+        $empty = trim((string) preg_replace('/\{\{--.*?--\}\}|<!--.*?-->/s', '', $code)) === '';
+        if ($roots === null || $roots === 1 || ($roots === 0 && !$empty && !str_contains($code, '<script'))) {
             return $code;
         }
 

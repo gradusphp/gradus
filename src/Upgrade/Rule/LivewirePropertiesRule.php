@@ -16,6 +16,7 @@ use PhpParser\Node\Stmt;
  *
  * Left as they are, where declaring would change more than it keeps: a name render() also gives to the view (an empty
  * property would hide that value), and arrays holding pages of results or other objects, which Livewire 3 refuses to keep.
+ * A declared one that collects such objects ($this->items[] = $item) is reported: Livewire 2 kept them as JSON.
  */
 final class LivewirePropertiesRule implements CodeRule
 {
@@ -71,6 +72,9 @@ final class LivewirePropertiesRule implements CodeRule
         $edits = $codes = $notes = [];
         foreach ($components as ['file' => $file, 'code' => $code, 'class' => $class]) {
             $given = self::givenToTheView($class);
+            foreach (self::collectsObjects($class) as $name => $line) {
+                $notes[] = "{$file}:{$line}: \${$name} collects objects. Livewire 3 keeps only plain values, models, collections, enums and dates in a public property, and fails with \"Property type not supported\" on any other: if they are something else, keep only what the view needs (a title, an id), or give them to the view from render().";
+            }
             $add = [];
             foreach (self::written($class, $index) as $name => $keepable) {
                 if (in_array($name, self::LIVEWIRES_OWN, true) || isset($below[strtolower((string) $class->namespacedName)][$name])
@@ -167,6 +171,37 @@ final class LivewirePropertiesRule implements CodeRule
         }
 
         return $names;
+    }
+
+    /** Public properties that get $this->name[] = $x where $x is used as an object. @return array<string, int> name => line */
+    private static function collectsObjects(Stmt\Class_ $class): array
+    {
+        $public = [];
+        foreach ($class->getProperties() as $property) {
+            foreach ($property->isPublic() ? $property->props : [] as $item) {
+                $public[$item->name->toString()] = true;
+            }
+        }
+        $found = [];
+        foreach ($class->getMethods() as $method) {
+            $objects = $added = [];
+            foreach (self::ownCode($method->stmts ?? []) as $node) {
+                if (($node instanceof Expr\MethodCall || $node instanceof Expr\PropertyFetch) && $node->var instanceof Expr\Variable && is_string($node->var->name) && $node->var->name !== 'this') {
+                    // One with an id is a model, almost always: Livewire 3 keeps those.
+                    $objects[$node->var->name] = ($objects[$node->var->name] ?? true) && !($node->name instanceof Node\Identifier && $node->name->toString() === 'id');
+                } elseif ($node instanceof Expr\Assign && $node->var instanceof Expr\ArrayDimFetch && $node->var->var instanceof Expr\PropertyFetch && $node->var->var->var instanceof Expr\Variable
+                    && $node->var->var->var->name === 'this' && $node->var->var->name instanceof Node\Identifier && $node->expr instanceof Expr\Variable && is_string($node->expr->name)) {
+                    $added[$node->var->var->name->toString()] = [$node->expr->name, $node->getStartLine()];
+                }
+            }
+            foreach ($added as $name => [$variable, $line]) {
+                if (isset($public[$name]) && ($objects[$variable] ?? false)) {
+                    $found[$name] ??= $line;
+                }
+            }
+        }
+
+        return $found;
     }
 
     /** An array is kept by Livewire 2 whatever is in it (as JSON); Livewire 3 stops at objects it does not know. */

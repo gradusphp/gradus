@@ -37,6 +37,7 @@ use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
 use Gradus\Upgrade\Rule\JetstreamComponentsRule;
 use Gradus\Upgrade\Rule\JetstreamViewsRule;
 use Gradus\Upgrade\Rule\FilamentPanelRule;
+use Gradus\Upgrade\Rule\LivewireAlpineRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
 use Gradus\Upgrade\Rule\LivewireEventsRule;
 use Gradus\Upgrade\Rule\LivewireMethodNamesRule;
@@ -313,6 +314,8 @@ final class UpgradeRunner
         if ($this->git->branchExists($branch)) {
             throw new UpgradeFailed("Branch {$branch} already exists: delete it or pass --branch.");
         }
+        // Classes that do not load today (dead code, a package that was never installed) are not the upgrade's.
+        $classesBefore = ClassLoading::failures($path, $phpBinary);
 
         // The current version first, before the branch exists: if the starting point is not sound, nothing is left behind.
         if ($runTests) {
@@ -374,7 +377,7 @@ final class UpgradeRunner
         $this->git->createBranch($branch);
         $this->io->writeln("Working on branch <info>{$branch}</info> (from {$startBranch}). Nothing is pushed.");
         $this->state = new UpgradeState($branch, $startBranch, $currentPhp, $target, $options->allowInsecureIntermediate, $steps,
-            testsBefore: $this->before !== null ? ['names' => $this->before->names, 'failed' => $this->before->failed] : null, unstable: $this->unstable);
+            testsBefore: $this->before !== null ? ['names' => $this->before->names, 'failed' => $this->before->failed] : null, unstable: $this->unstable, classesBefore: $classesBefore);
         $this->state->save($path);
 
         if (!$this->git->isTracked('composer.lock')) {
@@ -720,7 +723,7 @@ final class UpgradeRunner
     /** The quick check covers it all: only test failures, not too many to filter on. */
     private function quickCheckApplies(Breakage $b): bool
     {
-        return $b->failures !== [] && count($b->failures) <= 300 && $b->pages === [] && $b->residue === [] && $b->missing === [] && $b->suiteError === null;
+        return $b->failures !== [] && count($b->failures) <= 300 && $b->pages === [] && $b->residue === [] && $b->missing === [] && $b->classes === [] && $b->suiteError === null;
     }
 
     /** @param list<string> $files */
@@ -1432,7 +1435,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireRootRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LivewireMethodNamesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new ServedDisksRule()];
     }
@@ -2280,7 +2283,7 @@ final class UpgradeRunner
         $details = [];
         $this->log->mark();
         self::forgetCompiledViews($this->path);
-        [$failures, $missingTests, $pages, $residue, $suiteError] = [[], [], [], [], null];
+        [$failures, $missingTests, $pages, $residue, $suiteError, $classes] = [[], [], [], [], null, []];
 
         // An app that was already on that major worked with what is left in it: something to clean up, not what broke.
         $already = array_map(static fn (Migration $m) => $m->title, Migration::installed($this->lockedAtStart()));
@@ -2302,6 +2305,16 @@ final class UpgradeRunner
             $residue["{$package} removed"] = $files;
             $problems[] = "{$package} was removed, and the app still uses its classes in: " . implode(', ', array_slice($files, 0, 8)) . (count($files) > 8 ? ', … and ' . (count($files) - 8) . ' more' : '');
             $details[] = "### {$package} was removed\n\nIts classes are gone, and these files still use them. Rewrite them without it, keeping what they do where possible:\n" . implode("\n", array_map(static fn (string $f) => "- {$f}", $files));
+        }
+
+        // Pages and tests show only the classes they reach.
+        if ($this->state->classesBefore !== null) {
+            $classes = array_diff_key(ClassLoading::failures($this->path, $bin) ?? [], $this->state->classesBefore);
+            if ($classes !== []) {
+                $lines = array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys($classes), $classes);
+                $problems[] = count($classes) . " class(es) of the app no longer load after {$step->label()}:\n  - " . implode("\n  - ", array_slice($lines, 0, 8)) . (count($lines) > 8 ? "\n  - … and " . (count($lines) - 8) . ' more' : '');
+                $details[] = "### Classes that no longer load\n\nThey loaded before the upgrade; what uses them now fails, even where no recorded page or test shows it:\n" . implode("\n", array_map(static fn (string $l) => "- {$l}", $lines));
+            }
         }
 
         if ($this->tests !== null && $this->before !== null) {
@@ -2377,7 +2390,7 @@ final class UpgradeRunner
             if (preg_match('/Composer detected issues in your platform: ([^\n]*?)(?: in \/|\n|$)/', $all, $env)) {
                 throw new UpgradeFailed("The app does not run on PHP {$bin}: {$env[1]}\nThis is the environment, not the code: run the step with the PHP its lock needs (--php-binary), then upgrade --resume.", $all, false);
             }
-            throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true, new Breakage($failures, $missingTests, $pages, $residue, $suiteError));
+            throw new UpgradeFailed(implode("\n", $problems), implode("\n\n", $details), true, new Breakage($failures, $missingTests, $pages, $residue, $suiteError, $classes));
         }
     }
 

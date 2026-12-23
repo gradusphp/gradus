@@ -10,6 +10,7 @@ use Gradus\Baseline\TestUser;
 use Gradus\Baseline\TestUserManager;
 use Gradus\Upgrade\AppLog;
 use Gradus\Upgrade\BaselineVerifier;
+use Gradus\Upgrade\ClassLoading;
 use Gradus\Upgrade\Composer;
 use Gradus\Upgrade\GitWorkspace;
 use Gradus\Upgrade\Migration;
@@ -68,6 +69,7 @@ final class ChangeVerifier
             $this->checkout($base);
             $this->mustInstall($composer, $before, $base);
             $lockBefore = UpgradeRunner::locked($this->path);
+            $classesBefore = ClassLoading::failures($this->path, $before);
             $tests = $runTests && $suite->exists() ? $suite : null;
             if ($tests !== null && ($reason = $tests->unsafeReason($testDbIsDisposable)) !== null) {
                 throw new UpgradeFailed($reason);
@@ -113,6 +115,11 @@ final class ChangeVerifier
             }
             $lockAfter = UpgradeRunner::locked($this->path);
             $result->packages = self::packageChanges($lockBefore, $lockAfter);
+
+            $classes = $classesBefore === null ? [] : array_diff_key(ClassLoading::failures($this->path, $after) ?? [], $classesBefore);
+            if ($classes !== []) {
+                $result->problems[] = count($classes) . " class(es) of the app no longer load on {$head}: " . implode('; ', array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys(array_slice($classes, 0, 8)), array_slice($classes, 0, 8))) . (count($classes) > 8 ? ' …' : '');
+            }
 
             $log = new AppLog($this->path);
             $log->mark();

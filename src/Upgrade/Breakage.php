@@ -16,6 +16,7 @@ final class Breakage
      * @param list<string> $missing tests that no longer run
      * @param array<string, string> $pages page => what broke
      * @param array<string, list<string>> $residue migration title => places still using the removed API
+     * @param array<string, string> $classes file => why its class no longer loads
      */
     public function __construct(
         public readonly array $failures = [],
@@ -23,6 +24,7 @@ final class Breakage
         public readonly array $pages = [],
         public readonly array $residue = [],
         public readonly ?string $suiteError = null,
+        public readonly array $classes = [],
     ) {
     }
 
@@ -42,6 +44,9 @@ final class Breakage
         foreach (array_keys($this->pages) as $page) {
             $keys[] = "page:{$page}";
         }
+        foreach (array_keys($this->classes) as $file) {
+            $keys[] = "class:{$file}";
+        }
         foreach ($this->residue as $title => $places) {
             foreach ($places as $place) {
                 $keys[] = "residue:{$title}:{$place}";
@@ -57,7 +62,7 @@ final class Breakage
      */
     public function size(int $testCount): int
     {
-        $size = count($this->failures) + count($this->missing) + count($this->pages) + array_sum(array_map('count', $this->residue));
+        $size = count($this->failures) + count($this->missing) + count($this->pages) + count($this->classes) + array_sum(array_map('count', $this->residue));
 
         return $this->suiteError !== null ? max($size, $testCount) + 1 : $size;
     }
@@ -95,7 +100,7 @@ final class Breakage
         if ($this->suiteError !== null && $before->suiteError !== null && self::normalize(self::suiteCause($before->suiteError)) !== self::normalize(self::suiteCause($this->suiteError))) {
             $moved['suite:the whole suite'] = [self::suiteCause($before->suiteError), self::suiteCause($this->suiteError)];
         }
-        foreach ([['test:', $this->failures, $before->failures], ['page:', $this->pages, $before->pages]] as [$prefix, $now, $was]) {
+        foreach ([['test:', $this->failures, $before->failures], ['page:', $this->pages, $before->pages], ['class:', $this->classes, $before->classes]] as [$prefix, $now, $was]) {
             foreach ($now as $key => $message) {
                 if (isset($was[$key]) && self::normalize($was[$key]) !== self::normalize($message)) {
                     $moved[$prefix . $key] = [$was[$key], $message];
@@ -131,6 +136,9 @@ final class Breakage
         }
         foreach ($this->pages as $page => $message) {
             $groups[self::normalize($message)][] = "page {$page}";
+        }
+        foreach ($this->classes as $file => $message) {
+            $groups['A class no longer loads: ' . self::normalize($message)][] = $file;
         }
         foreach ($this->residue as $title => $places) {
             foreach ($places as $place) {

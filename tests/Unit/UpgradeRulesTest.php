@@ -215,6 +215,19 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('public function host(): string {', $this->read('app/Http/AdminRequest.php'), 'through an app class in between');
     }
 
+    public function testAMethodThatReturnedNothingSaysNullOnceItHasAType(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app']];\n");
+        $this->file('vendor/lib/src/ToModel.php', "<?php\nnamespace Lib;\ninterface ToModel { public function model(array \$r): ?array; public function log(): void; public function name(): string; }\n");
+        $this->file('app/Taxes.php', "<?php\nnamespace App;\n\nclass Taxes implements \\Lib\\ToModel\n{\n    public function model(array \$r)\n    {\n        if (!\$r) {\n            return;\n        }\n        \$f = function () { return; };\n        if (\$f) {\n            return [1];\n        }\n    }\n\n    public function log() { return null; }\n\n    public function name() { return; }\n}\n");
+        $notes = (new VendorReturnTypesRule())->apply($this->dir, self::laravelStep(8, 10))->notes;
+
+        $code = $this->read('app/Taxes.php');
+        self::assertStringContainsString("        if (!\$r) {\n            return null;\n        }\n        \$f = function () { return; };\n        if (\$f) {\n            return [1];\n        }\n\n        return null;\n    }", $code);
+        self::assertStringContainsString('log(): void { return; }', $code);
+        self::assertCount(1, $notes, 'name() cannot return nothing as a string');
+    }
+
     public function testOverridesGetTheParametersTheLibraryNowDeclares(): void
     {
         $this->file('vendor/composer/autoload_psr4.php', "<?php\n\$vendorDir = dirname(__DIR__);\n\$baseDir = dirname(\$vendorDir);\nreturn ['Lib\\\\' => [\$vendorDir . '/lib/src'], 'App\\\\' => [\$baseDir . '/app'], 'Tests\\\\' => [\$baseDir . '/tests']];\n");
@@ -1109,19 +1122,52 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringContainsString('function runUpload() { $file->upload(); } public function again() { $this->runUpload(); }', $this->read('app/Http/Livewire/Files.php'));
         self::assertSame("<div><b wire:click.prevent=\"runUpload\" wire:target=\"photo, runUpload\"><i wire:submit='runUpload(1)'><u wire:click=\"uploadAll\"><input wire:model=\"upload\"></div>\n", $this->read('resources/views/livewire/files.blade.php'));
         self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles, 'idempotent');
+
+        $this->file('app/Http/Livewire/Stars.php', $component('Stars', 'public function render() { $y->getId(); return view("livewire.stars", [$this->getId($x)]); } public function getId($favorite) { return $this->id; }'));
+        $this->file('resources/views/livewire/stars.blade.php', "<div>{{ \$this->getId(1) }}</div>\n");
+        self::assertSame(['app/Http/Livewire/Stars.php', 'resources/views/livewire/stars.blade.php'], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles);
+        self::assertStringContainsString('$y->getId(); return view("livewire.stars", [$this->ownGetId($x)]); } public function ownGetId($favorite)', $this->read('app/Http/Livewire/Stars.php'));
+        self::assertSame("<div>{{ \$this->ownGetId(1) }}</div>\n", $this->read('resources/views/livewire/stars.blade.php'));
     }
 
-    public function testLivewireThreeSaysTheAppStartsAnAlpineOfItsOwn(): void
+    public function testLivewireThreeViewsNamedInAVariableAndEmptyOnesGetARoot(): void
     {
-        $rule = new \Gradus\Upgrade\Rule\LivewireModelRule();
-        $this->file('resources/js/app.js', "// import Alpine from 'alpinejs'\n");
-        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->notes);
+        $this->file('app/Http/Livewire/Browser.php', "<?php\nnamespace App\\Http\\Livewire;\nclass Browser extends \\Livewire\\Component {\n public \$menu = []; public \$rows = [];\n public function render() { \$view = 'livewire.none'; if (x()) { \$view = 'livewire.two'; } foreach (items() as \$item) { \$item->isActive(); \$this->menu[] = \$item; } foreach (rows() as \$row) { \$row->id; \$this->rows[] = \$row; } return view(\$view); }\n}\n");
+        $this->file('resources/views/livewire/none.blade.php', "\n");
+        $this->file('resources/views/livewire/two.blade.php', "<b></b><i></i>\n");
+        $changed = (new \Gradus\Upgrade\Rule\LivewireRootRule())->apply($this->dir, self::laravelStep(10, 12))->changedFiles;
+        self::assertSame(['resources/views/livewire/none.blade.php', 'resources/views/livewire/two.blade.php'], $changed);
+        self::assertStringStartsWith('<div style="display: contents">', $this->read('resources/views/livewire/none.blade.php'));
 
-        $this->file('resources/js/app.js', "import Alpine from 'alpinejs';\nAlpine.start();\n");
-        $this->file('resources/views/layouts/app.blade.php', "<script defer src=\"https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js\"></script>\n");
-        $notes = $rule->apply($this->dir, self::laravelStep(10, 12))->notes;
-        self::assertCount(1, $notes);
-        self::assertStringStartsWith('resources/js/app.js, resources/views/layouts/app.blade.php: ', $notes[0]);
+        $notes = (new \Gradus\Upgrade\Rule\LivewirePropertiesRule())->apply($this->dir, self::laravelStep(10, 12))->notes;
+        self::assertCount(1, $notes, 'rows with an id are models, which Livewire 3 keeps');
+        self::assertStringContainsString('$menu collects objects', $notes[0]);
+    }
+
+    public function testLivewireThreeAndTheAppShareOneAlpine(): void
+    {
+        $this->file('resources/js/app.js', "import './bootstrap';\nimport Alpine from 'alpinejs';\nimport focus from '@alpinejs/focus';\n\nwindow.Alpine = Alpine;\nAlpine.plugin(focus);\n\nAlpine.start();\n");
+        $this->file('resources/js/old.js', "require('./bootstrap');\n\nrequire('alpinejs');\n");
+        $this->file('resources/js/none.js', "// import Alpine from 'alpinejs'\n");
+        $this->file('resources/js/odd.js', "window.Alpine = require('alpinejs').default;\n");
+        $this->file('resources/views/layouts/app.blade.php', "<head>\n    <script defer src=\"https://unpkg.com/@alpinejs/focus@3.x.x/dist/cdn.min.js\"></script>\n    <script defer src=\"https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js\"></script>\n</head>\n@livewireScripts\n");
+        $this->file('resources/views/layouts/guest.blade.php', "<script src=\"{{ asset('vendor/alpine.js') }}\" integrity=\"sha\" defer></script>\n{{-- <script src=\"/alpine.js\"></script> --}}\n");
+        $rule = new \Gradus\Upgrade\Rule\LivewireAlpineRule();
+        $outcome = $rule->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['resources/js/app.js', 'resources/js/old.js', 'resources/views/layouts/app.blade.php', 'resources/views/layouts/guest.blade.php'], $outcome->changedFiles);
+        $app = $this->read('resources/js/app.js');
+        self::assertStringContainsString("import OwnAlpine from 'alpinejs';\n", $app);
+        self::assertStringContainsString("const Alpine = window.Livewire ? window.Alpine : OwnAlpine;\nimport focus from '@alpinejs/focus';\n\nwindow.Alpine = Alpine;\nAlpine.plugin(focus);\n\ndocument.readyState === 'loading' ? ", $app);
+        self::assertStringEndsWith(": window.Livewire || Alpine.start();\n", $app);
+        self::assertStringContainsString("() => window.Livewire || require('alpinejs')) : window.Livewire || require('alpinejs');", $this->read('resources/js/old.js'));
+        self::assertSame("<head>\n    <script defer src=\"https://unpkg.com/@alpinejs/focus@3.x.x/dist/cdn.min.js\"></script>\n</head>\n@livewireScripts\n", $this->read('resources/views/layouts/app.blade.php'));
+        $guest = $this->read('resources/views/layouts/guest.blade.php');
+        self::assertStringContainsString("if (!window.Livewire) { var s = document.createElement('script'); s.integrity = \"sha\"; s.src = \"{{ asset('vendor/alpine.js') }}\";", $guest);
+        self::assertStringEndsWith("{{-- <script src=\"/alpine.js\"></script> --}}\n", $guest);
+        self::assertCount(2, $outcome->notes);
+        self::assertStringStartsWith('resources/js/odd.js: ', $outcome->notes[0]);
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->changedFiles, 'idempotent');
     }
 
     public function testLivewireThreeDeclaresThePropertiesAComponentWrites(): void
