@@ -36,7 +36,7 @@ final class LoginConfig
 
     /**
      * The app's login page: at one of the usual addresses, or the route the framework itself sends guests to ("login"),
-     * wherever it is (Laravellte: "/"), or the page whose own address the app's sign-in code takes the form at.
+     * wherever it is (Laravellte: "/").
      *
      * @param list<Route> $routes
      */
@@ -53,9 +53,23 @@ final class LoginConfig
                 return '/' . trim($route->uri, '/');
             }
         }
+
+        return null;
+    }
+
+    /**
+     * Without one of those, the page whose own address the app's sign-in code takes the form at. A guess: it may be another
+     * kind of user's (Invoice Ninja's client/login lets in customers, not the staff), so nobody getting in is no error.
+     *
+     * @param list<Route> $routes
+     */
+    public static function guessedAmong(array $routes): ?string
+    {
+        $pages = array_filter($routes, static fn (Route $r) => in_array('GET', $r->methods, true) && !str_contains($r->uri, '{'));
         foreach ($routes as $form) {
-            // LoginController@login, AuthController@authenticate, …: not the action that shows the page, nor api/.
-            if (!in_array('POST', $form->methods, true) || str_starts_with($form->uri, 'api/')
+            // LoginController@login, AuthController@authenticate, …: not the action that shows the page, nor api/, nor
+            // the framework's own (broadcasting/auth is BroadcastController@authenticate).
+            if (!in_array('POST', $form->methods, true) || str_starts_with($form->uri, 'api/') || str_starts_with(ltrim($form->action, '\\'), 'Illuminate\\')
                 || !preg_match('/(?:\\\\(?:Log|Sign)in(?:Controller)?@(?!register|logout|signout)\w+|@\w*(?:log|sign)_?in\w*|@authenticate)$/i', $form->action)) {
                 continue;
             }

@@ -175,9 +175,11 @@ final class FormLoginTest extends TestCase
         self::assertNull(LoginConfig::pageAmong([$route('home', 'home')]));
 
         $post = static fn (string $uri, string $action) => new \Gradus\Baseline\Route(['POST'], $uri, null, $action, ['web']);
-        self::assertSame('/', LoginConfig::pageAmong([$route('/', 'index'), $route('register', 'register'), $post('register', 'App\Http\Controllers\RegisterController@register'), $post('/', 'App\Http\Controllers\LoginController@login')]));
-        self::assertSame('/enter', LoginConfig::pageAmong([$route('enter', null), $post('enter', 'App\Http\Controllers\AuthController@authenticate')]));
-        self::assertNull(LoginConfig::pageAmong([$route('/', 'index'), $post('/', 'App\Http\Controllers\HomeController@store'), $route('api/enter', null), $post('api/enter', 'App\Http\Controllers\AuthController@login')]));
+        self::assertSame('/', LoginConfig::guessedAmong([$route('/', 'index'), $route('register', 'register'), $post('register', 'App\Http\Controllers\RegisterController@register'), $post('/', 'App\Http\Controllers\LoginController@login')]));
+        self::assertSame('/enter', LoginConfig::guessedAmong([$route('enter', null), $post('enter', 'App\Http\Controllers\AuthController@authenticate')]));
+        self::assertNull(LoginConfig::guessedAmong([$route('/', 'index'), $post('/', 'App\Http\Controllers\HomeController@store'), $route('api/enter', null), $post('api/enter', 'App\Http\Controllers\AuthController@login')]));
+        self::assertNull(LoginConfig::guessedAmong([$route('broadcasting/auth', null), $post('broadcasting/auth', '\Illuminate\Broadcasting\BroadcastController@authenticate')]));
+        self::assertNull(LoginConfig::pageAmong([$route('enter', null), $post('enter', 'App\Http\Controllers\AuthController@authenticate')]), 'a guess, told apart: nobody getting in there is no error');
     }
 
     public function testALoginPageThatShowsItsFormToEveryone(): void

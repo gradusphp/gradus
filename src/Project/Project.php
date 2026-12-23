@@ -36,8 +36,20 @@ final class Project
         return array_filter(
             $this->dependencies,
             // A package from the app's own repositories (a fork kept in packages/) is the app's code: Packagist does
-            // not decide which Laravel it supports, its composer.json does.
-            fn (Dependency $d) => $d->name !== 'laravel/framework' && str_contains($d->name, '/') && !in_array($d->name, $this->localPackages, true),
+            // not decide which Laravel it supports, its composer.json does. illuminate/*, when
+            // no package of that name is installed, is a part of the framework: it moves with it (frameworkParts()).
+            fn (Dependency $d) => $d->name !== 'laravel/framework' && !self::isFrameworkPart($d) && str_contains($d->name, '/') && !in_array($d->name, $this->localPackages, true),
         );
+    }
+
+    /** @return array<string, Dependency> illuminate/* packages the app requires beside laravel/framework, which provides them */
+    public function frameworkParts(): array
+    {
+        return array_filter($this->dependencies, self::isFrameworkPart(...));
+    }
+
+    private static function isFrameworkPart(Dependency $d): bool
+    {
+        return $d->installed === null && str_starts_with($d->name, 'illuminate/');
     }
 }

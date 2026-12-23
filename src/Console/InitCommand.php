@@ -343,10 +343,14 @@ final class InitCommand extends Command
     {
         $routes = (new RouteDiscovery($bin))->discover($target);
         $login = null;
+        $guessed = false;
         if (!$input->getOption('no-login')) {
             $login = $input->getOption('login-url');
             if ($login === null) {
                 $login = \Gradus\Baseline\LoginConfig::pageAmong($routes);
+                if ($login === null && ($login = \Gradus\Baseline\LoginConfig::guessedAmong($routes)) !== null) {
+                    $guessed = $input->getOption('sign-in-as') === null;
+                }
             }
             if ($login === null) {
                 $io->writeln('No login page found (pass --login-url): only the pages open without signing in are recorded.');
@@ -376,6 +380,13 @@ final class InitCommand extends Command
                 };
             }
             $code = $command?->run($record, $output);
+            if ($code !== 0 && $guessed) {
+                $io->warning("{$login} looked like the login page, but nobody could sign in there (see above): only the pages open without signing in are recorded. If the app has another login page, run init again on a new folder with --login-url.");
+                unset($args['--login-url'], $args['--create-test-user']);
+                $record = new ArrayInput($args);
+                $record->setInteractive(false);
+                $code = $command?->run($record, $output);
+            }
             if ($code !== 0) {
                 throw new UpgradeFailed('The baseline could not be recorded (see above): fix the cause, then run gradus baseline:record on the copy.');
             }

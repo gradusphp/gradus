@@ -49,6 +49,9 @@ final class LocalModulesTest extends TestCase
         $project = (new ProjectInspector())->inspect($this->app);
         self::assertArrayNotHasKey('shop/backend', $project->dependencies);
         self::assertSame('^2.5', $project->dependencies['intervention/image']->constraint);
+        // A part of the framework: never looked up on its own (its release 1.1 asks for no Laravel, so it looked compatible).
+        self::assertArrayNotHasKey('illuminate/support', $project->upgradablePackages());
+        self::assertSame(['illuminate/support'], array_keys($project->frameworkParts()));
     }
 
     public function testConstraintsMoveWhereTheyAreWritten(): void

@@ -1757,6 +1757,12 @@ final class UpgradeRunner
             $require['php'] = "^{$minPhp}";
         }
 
+        foreach ($project->frameworkParts() as $name => $part) {
+            if (!\Composer\Semver\Semver::satisfies("{$major}.999.0", $part->constraint)) {
+                $part->dev ? $dev[$name] = "^{$major}.0" : $require[$name] = "^{$major}.0";
+            }
+        }
+
         // Named so nothing below reuses the variable: it must hold for every package of the loop.
         $replacements = PackageReplacement::all();
         $undecided = [];
