@@ -14,12 +14,14 @@ use Gradus\Upgrade\StepContext;
  */
 final class FirstPartyMigrationsRule implements CodeRule
 {
-    /** package => [class, major, a migration of its own the app may already have] */
+    /** Packages whose ignoreMigrations() was taken out here: the rule runs again when an upgrade resumes, and the call is gone then. */
+    private const ASIDE = '.gradus/ignored-migrations.json';
+    /** package => [class, major, a migration of its own the app may already have, the table it makes] */
     private const PACKAGES = [
-        'laravel/sanctum' => ['Sanctum', 4, '*personal_access_tokens*'],
-        'laravel/cashier' => ['Cashier', 15, '*customer_columns*'],
-        'laravel/telescope' => ['Telescope', 5, '*telescope_entries*'],
-        'laravel/cashier-paddle' => ['Cashier', 2, '*create_customers_table*'],
+        'laravel/sanctum' => ['Sanctum', 4, '*personal_access_tokens*', 'personal_access_tokens'],
+        'laravel/cashier' => ['Cashier', 15, '*customer_columns*', 'subscriptions'],
+        'laravel/telescope' => ['Telescope', 5, '*telescope_entries*', 'telescope_entries'],
+        'laravel/cashier-paddle' => ['Cashier', 2, '*create_customers_table*', 'customers'],
     ];
 
     public function id(): string
@@ -47,11 +49,13 @@ final class FirstPartyMigrationsRule implements CodeRule
     {
         $changed = [];
         $notes = [];
-        foreach (self::PACKAGES as $package => [$class, $major, $own]) {
+        $before = json_decode((string) @file_get_contents("{$projectPath}/" . self::ASIDE), true) ?: [];
+        $aside = $before;
+        foreach (self::PACKAGES as $package => [$class, $major, $own, $table]) {
             if (!$step->packageReachesMajor($package, $major)) {
                 continue;
             }
-            $ignored = false;
+            $ignored = in_array($package, $before, true);
             foreach (PhpFiles::in($projectPath, ['app', 'bootstrap', 'config', 'tests']) as $relative => $absolute) {
                 $code = (string) file_get_contents($absolute);
                 $new = (string) preg_replace('/^[ \t]*\\\\?(?:Laravel\\\\' . $class . '\\\\)?' . $class . '::ignoreMigrations\(\);[ \t]*(?>\r\n|\n|\r)/m', '', $code);
@@ -63,7 +67,10 @@ final class FirstPartyMigrationsRule implements CodeRule
             }
             $source = "{$projectPath}/vendor/{$package}/database/migrations";
             $target = "{$projectPath}/database/migrations";
-            if ($ignored || !is_dir($source) || !is_dir($target) || (glob("{$target}/{$own}") ?: []) !== []) {
+            if ($ignored) {
+                $aside[] = $package;
+            }
+            if ($ignored || !is_dir($source) || !is_dir($target) || (glob("{$target}/{$own}") ?: []) !== [] || self::makes($target, $table)) {
                 continue;
             }
             $copied = [];
@@ -78,6 +85,23 @@ final class FirstPartyMigrationsRule implements CodeRule
             }
         }
 
+        if (($aside = array_values(array_unique($aside))) !== $before) {
+            @mkdir(dirname("{$projectPath}/" . self::ASIDE), 0700, true);
+            file_put_contents("{$projectPath}/" . self::ASIDE, json_encode($aside));
+        }
+
         return new RuleOutcome(array_values(array_unique($changed)), $notes);
+    }
+
+    /** True when a migration of the app, whatever its name, creates the table. */
+    private static function makes(string $migrations, string $table): bool
+    {
+        foreach (glob("{$migrations}/*.php") ?: [] as $file) {
+            if (preg_match('/(?:->|::)create\(\s*[\'"]' . $table . '[\'"]/', (string) file_get_contents($file))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -320,9 +320,10 @@
             "major": 3,
             "auto": true,
             "rename_class": {
-                "Livewire\\ImplicitRouteBinding": "Livewire\\Drawer\\ImplicitRouteBinding"
+                "Livewire\\ImplicitRouteBinding": "Livewire\\Drawer\\ImplicitRouteBinding",
+                "Livewire\\Redirector": "Livewire\\Features\\SupportRedirects\\Redirector"
             },
-            "why": "Livewire 3 moved the class that binds a page component's route parameters (same methods)"
+            "why": "Livewire 3 moved the class that binds a page component's route parameters, and the one redirect() returns in a component (same methods): an action that declares the old one as its return type fails"
         },
         {
             "package": "league/glide-symfony",

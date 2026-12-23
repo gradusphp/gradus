@@ -132,6 +132,8 @@ final class UpgradeRunner
     private ?string $raisedPhp = null;
     /** @var array<string, array<string, mixed>> decisions the agent found that wait for the owner's answer */
     private array $agentDecisions = [];
+    /** @var list<string> files the agent changed that no commit has yet: after a stop they are still its work, not a manual fix */
+    private array $agentFiles = [];
     /** @var array{attempts?: int, seconds?: int, output?: int, context?: int} what the agent used in this run */
     private array $agentUsage = [];
     /** @var array<int, string> step index => the PHP the owner chose for it (kept in the state, for --resume) */
@@ -292,8 +294,8 @@ final class UpgradeRunner
 
         if ($options->resume) {
             $this->state = $previous;
-            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions]
-                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => [], 'agentDecisions' => []];
+            ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions, 'agentFiles' => $this->agentFiles]
+                = $previous->log + ['commits' => [], 'toReview' => [], 'notes' => [], 'answers' => [], 'decided' => [], 'hints' => [], 'raised' => [], 'usage' => [], 'agentDecisions' => [], 'agentFiles' => []];
             $this->mergedFromPhp = $previous->log['mergedFrom'] ?? null;
             $this->notes = array_values(array_filter($this->notes, static fn (string $n) => !str_contains($n, 'upgrade --resume')));
             $this->before = $previous->testsBefore !== null ? new TestRun($previous->testsBefore['names'], $previous->testsBefore['failed']) : null;
@@ -517,7 +519,7 @@ final class UpgradeRunner
 
     private function saveState(): void
     {
-        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions, 'mergedFrom' => $this->mergedFromPhp];
+        $this->state->log = ['commits' => $this->commits, 'toReview' => $this->toReview, 'notes' => $this->notes, 'answers' => $this->answers, 'decided' => $this->decided, 'hints' => $this->agentHints, 'raised' => $this->raisedSteps, 'usage' => $this->agentUsage, 'agentDecisions' => $this->agentDecisions, 'agentFiles' => $this->agentFiles, 'mergedFrom' => $this->mergedFromPhp];
         $this->state->save($this->path);
     }
 
@@ -545,7 +547,7 @@ final class UpgradeRunner
                 $this->saveState();
             }
         }
-        $changed = [];
+        $changed = $this->agentFiles = $resumed ? array_values(array_filter($this->agentFiles, fn (string $f) => trim($this->shell->run(['git', 'status', '--porcelain', '--', $f], $this->path, 30)->output) !== '')) : [];
         $attempts = 0;
 
         if ($resumed && $this->git->hasChanges()) {
@@ -598,8 +600,8 @@ final class UpgradeRunner
                     } elseif ($now->newSince($best) === [] && $now->size($testCount) === $best->size($testCount) && ($moved = $now->movedSince($best)) !== []) {
                         // Past the first error, onto the next: kept (the next attempt starts from there), but it is
                         // not fewer problems, so it counts toward the patience. Except a suite that stops on a new
-                        // error: the one before is fixed, and each such error hides the whole suite.
-                        $stalled = isset($moved['suite:the whole suite']) ? 0 : $stalled + 1;
+                        // error, or a sign-in that does: the one before is fixed, and each such error hides all the rest.
+                        $stalled = isset($moved['suite:the whole suite']) || self::signInMoved($moved) ? 0 : $stalled + 1;
                         foreach (array_slice($moved, 0, 3, true) as $key => [$was, $is]) {
                             $this->io->writeln('  ' . substr($key, (int) strpos($key, ':') + 1) . ': now ' . mb_strimwidth(trim((string) strtok($is, "\n")), 0, 150, '…'));
                         }
@@ -665,8 +667,10 @@ final class UpgradeRunner
 
         $changed = array_values(array_unique($changed));
         if ($changed !== []) {
-            $sha = $this->commit("{$step->label()}: agent fix, verified by Gradus\n\nWritten by your AI agent ({$this->fixer->label()}), verified by Gradus (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
-            $this->toReview[] = "Commit {$sha}: code written by {$this->fixer->label()} — verified, but read it like any other change.";
+            $agent = $this->fixer?->label() ?? 'in the run before';
+            $sha = $this->commit("{$step->label()}: agent fix, verified by Gradus\n\nWritten by your AI agent ({$agent}), verified by Gradus (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
+            $this->toReview[] = "Commit {$sha}: code written by " . ($this->fixer?->label() ?? 'your AI agent') . ' — verified, but read it like any other change.';
+            $this->agentFiles = [];
         }
         if ($this->git->hasChanges()) {
             $this->commit("{$step->label()}: manual fix\n\nChanges found in the working tree on upgrade --resume, verified by Gradus.");
@@ -698,6 +702,12 @@ final class UpgradeRunner
             . "\n\nThe full report (page diffs, the errors the app logged, every failing test) is in report.md: look up only what this cause needs.", $report];
     }
 
+    /** The sign-in still fails, on another error: no page behind it could be seen. @param array<string, array{string, string}> $moved */
+    private static function signInMoved(array $moved): bool
+    {
+        return array_filter($moved, static fn (array $m) => str_contains($m[0], 'Signing in no longer works') && str_contains($m[1], 'Signing in no longer works')) !== [];
+    }
+
     /** The command that runs this tool: the .phar, or bin/gradus from a checkout. */
     private static function toolEntry(): string
     {
@@ -720,11 +730,13 @@ final class UpgradeRunner
             return;
         }
         $this->commit("{$step->label()}: agent progress, verified by Gradus (" . ($from !== null ? "{$from} → " : '') . "{$to} problem(s) left)\n\nWritten by your AI agent ({$this->fixer->label()}). Not the end of the step: verified only as fewer problems and none new. Files:\n- " . implode("\n- ", $files), $files);
+        $this->agentFiles = array_values(array_diff($this->agentFiles, $files));
     }
 
     /** Takes an attempt's files back to the last commit (new files go). @param list<string> $files */
     private function discard(array $files): void
     {
+        $this->agentFiles = array_values(array_diff($this->agentFiles, $files));
         foreach (array_unique($files) as $file) {
             if ($this->shell->run(['git', 'cat-file', '-e', "HEAD:{$file}"], $this->path, 30)->ok()) {
                 $this->shell->run(['git', 'checkout', 'HEAD', '--', $file], $this->path, 30);
@@ -739,7 +751,7 @@ final class UpgradeRunner
      * @return list<string> files changed
      */
     /** @param array<string, string> $files reference files beside the task (the full report…) */
-    private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context, array $files = []): array
+    private function askAgent(UpgradeStep $step, string $goal, string $problem, array $context, array $files = [], bool $again = false): array
     {
         if ($this->upgradeNotes !== '') {
             $files['upgrade-notes.md'] = $this->upgradeNotes;
@@ -755,6 +767,8 @@ final class UpgradeRunner
         $this->io->writeln(sprintf('  %d file(s) changed%s (%s).', count($result['changed']),
             $result['restored'] !== [] ? ', put back (not the agent\'s to change): ' . implode(', ', $result['restored']) : '',
             self::usageText((int) ($result['seconds'] ?? 0), $usage)));
+        $this->agentFiles = array_values(array_unique([...$this->agentFiles, ...$result['changed']]));
+        $this->saveState();
         foreach ($result['sensitive'] as $file) {
             $this->toReview[] = "{$file} was changed by {$this->fixer->label()}: make sure it does not hide a regression.";
         }
@@ -776,8 +790,39 @@ final class UpgradeRunner
             $this->applyAgentDecision($step, $option);
             $this->saveState();
         }
+        // A file that is no longer PHP may be one no recorded page loads: told to the agent now, once.
+        $broken = $again ? [] : self::notPhp($this->path, $result['changed']);
+        if ($broken !== []) {
+            $this->io->writeln('  Syntax error in ' . implode(', ', array_keys($broken)) . ": back to {$this->fixer->label()}…");
+
+            return array_values(array_unique([...$result['changed'], ...$this->askAgent($step, 'Files you just changed are no longer valid PHP. Fix their syntax, and nothing else.',
+                "## Syntax errors\n\n" . implode("\n", array_map(static fn (string $f, string $why) => "- {$f}: {$why}", array_keys($broken), $broken)), $context, [], true)]));
+        }
 
         return $result['changed'];
+    }
+
+    /**
+     * The files among these that PHP cannot read, with the reason.
+     *
+     * @param list<string> $files
+     * @return array<string, string>
+     */
+    public static function notPhp(string $path, array $files): array
+    {
+        $broken = [];
+        foreach ($files as $file) {
+            if (!str_ends_with($file, '.php') || str_ends_with($file, '.blade.php') || !is_file("{$path}/{$file}")) {
+                continue;
+            }
+            try {
+                Rule\SourceEdits::parser()->parse((string) file_get_contents("{$path}/{$file}"));
+            } catch (\PhpParser\Error $e) {
+                $broken[$file] = $e->getMessage();
+            }
+        }
+
+        return $broken;
     }
 
     private function agentUsageNote(): string

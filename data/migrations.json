@@ -59,6 +59,17 @@
                     "extensions": [
                         "php"
                     ],
+                    "pattern": "wire:(?!model|target|key|loading|ignore|id\\b)[\\w.:-]+=[\"'](on|el|js|get|set|call|hook|commit|watch|entangle|dispatch|dispatchTo|dispatchSelf|upload|uploadMultiple|removeUpload|cancelUpload)\\b(?!\\s*[-.])",
+                    "message": "in Livewire 3 this name is one of the browser's own functions, so the component's method never runs, without any error: rename the method, here and in its class"
+                },
+                {
+                    "paths": [
+                        "resources/views",
+                        "app"
+                    ],
+                    "extensions": [
+                        "php"
+                    ],
                     "pattern": "wire:click\\.prefetch\\b",
                     "message": "removed in Livewire 3"
                 },

@@ -187,23 +187,25 @@ final class AgentFixer
         $this->pageCommand = $this->agent->allowTestCommand($command) ? $command : null;
     }
 
+    /** What the agent may run, told to it: each command on its own, since any of them may be missing (--skip-tests). */
     private function testsRule(): string
     {
-        if ($this->testCommand === null) {
-            return '';
+        $rules = '';
+        if ($this->testCommand !== null) {
+            $command = implode(' ', $this->testCommand);
+            // --list-tests loads every test class without running one: a test file that stops the whole suite shows there,
+            // while --filter on one test would not see it.
+            $rules .= "\n- You may run the app's tests to check your work: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow). "
+                . "To check that the whole suite loads, without running it: `{$command} --list-tests`.";
         }
-        $command = implode(' ', $this->testCommand);
+        if ($this->lintCommand !== null) {
+            $rules .= "\n- Check the syntax of every PHP file you changed, written exactly so: `" . implode(' ', $this->lintCommand) . ' path/to/File.php`.';
+        }
+        if ($this->pageCommand !== null) {
+            $rules .= "\n- To see a page the report lists (its error, its status before the upgrade), as the app's test user: `" . implode(' ', $this->pageCommand) . ' /the/page`.';
+        }
 
-        $pages = $this->pageCommand !== null
-            ? "\n- To see a page the report lists (its error, its status before the upgrade), as the app's test user: `" . implode(' ', $this->pageCommand) . ' /the/page`.'
-            : '';
-
-        $lint = $this->lintCommand !== null ? "\n- To check a file's syntax: `" . implode(' ', $this->lintCommand) . ' path/to/File.php`.' : '';
-
-        // --list-tests loads every test class without running one: a test file that stops the whole suite shows there,
-        // while --filter on one test would not see it.
-        return "\n- You may run the app's tests to check your work: `{$command}` (add `--filter <test name>` to run a few; the whole suite is slow). "
-            . "To check that the whole suite loads, without running it: `{$command} --list-tests`.{$lint}{$pages} Any other command is refused.";
+        return $rules === '' ? '' : "{$rules}\n- Any other command is refused.";
     }
 
     private function task(string $stepLabel, string $goal, string $problem, array $context): string

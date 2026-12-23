@@ -12,7 +12,8 @@ use PhpParser\Node\Stmt;
 /**
  * Livewire 3 keeps a component's id out of its properties: $this->id fails ("Property [$id] not found on component"),
  * getId() returns it. A component with an $id of its own, or that writes to it, means something else by it.
- * The same for the page of a component with WithPagination: $this->page is gone, getPage() returns it.
+ * The same for the page of a component with WithPagination: $this->page is gone, getPage() returns it, and a 'page' in
+ * $queryString answers ?page=2 with "Property $page does not exist" (WithPagination keeps the page in the address itself).
  */
 final class LivewireIdRule implements CodeRule
 {
@@ -49,6 +50,9 @@ final class LivewireIdRule implements CodeRule
                     continue;
                 }
                 $names = array_fill_keys(LivewireRootRule::viewsOf($class, $relative), true);
+                if (!self::declares($class, $index, 'page')) {
+                    self::dropFromQueryString($edits, $code, $class);
+                }
                 foreach (self::METHODS as $property => $method) {
                     if ($property === 'page' && !self::paginates($class, $index)) {
                         continue;
@@ -89,6 +93,33 @@ final class LivewireIdRule implements CodeRule
         }
 
         return new RuleOutcome(array_values(array_unique($changed)), $notes);
+    }
+
+    private static function dropFromQueryString(SourceEdits $edits, string $code, Stmt\Class_ $class): void
+    {
+        $places = [$class->getMethod('queryString')];
+        foreach ($class->getProperties() as $property) {
+            $places[] = $property->props[0]->name->toString() === 'queryString' ? $property : null;
+        }
+        foreach (SourceEdits::walk(array_filter($places)) as $array) {
+            foreach ($array instanceof Expr\Array_ ? $array->items : [] as $item) {
+                $name = $item->key ?? $item->value;
+                if (!$name instanceof Node\Scalar\String_ || $name->value !== 'page' || $array->getAttribute('parent') instanceof Node\ArrayItem) {
+                    continue;
+                }
+                $start = $item->getStartFilePos();
+                $end = $item->getEndFilePos() + 1;
+                preg_match('/\G\s*,/', $code, $comma, 0, $end);
+                $end += strlen($comma[0] ?? '');
+                $line = strrpos("\n" . substr($code, 0, $start), "\n");
+                if (trim(substr($code, $line, $start - $line)) === '' && preg_match('/\G[ \t]*\r?\n/', $code, $rest, 0, $end)) {
+                    [$start, $end] = [$line, $end + strlen($rest[0])]; // the whole line was its own
+                } elseif (preg_match('/\G[ \t]+/', $code, $rest, 0, $end)) {
+                    $end += strlen($rest[0]);
+                }
+                $edits->replace($start, $end, '');
+            }
+        }
     }
 
     private static function convertClass(SourceEdits $edits, string $code, Stmt\Class_ $class, string $property, string $method): void

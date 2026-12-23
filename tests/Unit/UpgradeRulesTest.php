@@ -661,6 +661,21 @@ final class UpgradeRulesTest extends TestCase
         self::assertStringNotContainsString('ignoreMigrations', $this->read('app/Providers/AuthServiceProvider.php'));
     }
 
+    public function testSanctumsMigrationIsNotCopiedOverTheAppsOwn(): void
+    {
+        $step = self::laravelStep(10, 12, ['laravel/sanctum' => 'v3.3.3'], ['laravel/sanctum' => 'v4.1.0']);
+        $rule = new \Gradus\Upgrade\Rule\FirstPartyMigrationsRule();
+        $this->file('vendor/laravel/sanctum/database/migrations/2019_12_14_000001_create_personal_access_tokens_table.php', '<?php');
+        $this->file('database/migrations/2020_01_01_000000_x.php', '<?php');
+        $this->file('app/A.php', "<?php\nSanctum::ignoreMigrations();\n");
+        self::assertSame(['app/A.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'again after a resume: the call is gone, not the choice');
+
+        unlink("{$this->dir}/.gradus/ignored-migrations.json");
+        $this->file('database/migrations/2020_01_01_000000_x.php', "<?php\nSchema::create('personal_access_tokens', function (\$t) {});\n");
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'the table is made by a migration with another name');
+    }
+
     public function testANamespaceThePackageMovedItselfIsFollowed(): void
     {
         $this->file('composer.json', (string) json_encode(['require' => ['tonysm/turbo-laravel' => '^1.0', 'acme/same' => '^1.0']]));
@@ -1061,6 +1076,34 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame("<div>{{ \$this->getPage() }}</div>\n", $this->read('resources/views/livewire/users.blade.php'));
         self::assertCount(1, $outcome->notes);
         self::assertStringContainsString('Search.php', $outcome->notes[0]);
+    }
+
+    public function testLivewireThreeKeepsThePageInTheAddressByItself(): void
+    {
+        $component = static fn (string $name, string $body) => "<?php\nnamespace App\\Http\\Livewire;\nuse Livewire\\Component;\nclass {$name} extends Component {\n{$body}\n}\n";
+        $this->file('app/Http/Livewire/Users.php', $component('Users', "    protected \$queryString = [\n        'q' => ['except' => ''],\n        'page' => ['except' => 1],\n        'sort',\n    ];"));
+        $this->file('app/Http/Livewire/Logs.php', $component('Logs', "    protected \$queryString = ['page', 'q' => ['as' => 'page']];"));
+        $this->file('app/Http/Livewire/Own.php', $own = $component('Own', "    public \$page = 1;\n    protected \$queryString = ['page'];"));
+
+        $outcome = (new \Gradus\Upgrade\Rule\LivewireIdRule())->apply($this->dir, self::laravelStep(10, 12));
+
+        self::assertSame(['app/Http/Livewire/Logs.php', 'app/Http/Livewire/Users.php'], $outcome->changedFiles);
+        self::assertStringContainsString("[\n        'q' => ['except' => ''],\n        'sort',\n    ];", $this->read('app/Http/Livewire/Users.php'));
+        self::assertStringContainsString("\$queryString = ['q' => ['as' => 'page']];", $this->read('app/Http/Livewire/Logs.php'));
+        self::assertSame($own, $this->read('app/Http/Livewire/Own.php'));
+    }
+
+    public function testLivewireThreeSaysTheAppStartsAnAlpineOfItsOwn(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\LivewireModelRule();
+        $this->file('resources/js/app.js', "// import Alpine from 'alpinejs'\n");
+        self::assertSame([], $rule->apply($this->dir, self::laravelStep(10, 12))->notes);
+
+        $this->file('resources/js/app.js', "import Alpine from 'alpinejs';\nAlpine.start();\n");
+        $this->file('resources/views/layouts/app.blade.php', "<script defer src=\"https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js\"></script>\n");
+        $notes = $rule->apply($this->dir, self::laravelStep(10, 12))->notes;
+        self::assertCount(1, $notes);
+        self::assertStringStartsWith('resources/js/app.js, resources/views/layouts/app.blade.php: ', $notes[0]);
     }
 
     public function testLivewireThreeDeclaresThePropertiesAComponentWrites(): void

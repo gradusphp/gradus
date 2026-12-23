@@ -155,6 +155,43 @@ final class AgentLoopTest extends TestCase
         self::assertStringContainsString('Keep the behavior identical', $agent->prompt);
     }
 
+    public function testTheAgentIsToldEachCommandItMayRunEvenWithoutTests(): void
+    {
+        $fixer = new AgentFixer(new \Gradus\Agent\ClaudeCodeAdapter(), $this->dir, new Shell());
+        $rule = static fn () => (new \ReflectionMethod(AgentFixer::class, 'testsRule'))->invoke($fixer);
+        self::assertSame('', $rule());
+
+        $fixer->allowLint(['/usr/bin/php8.3', '-l']); // --skip-tests: no test command
+        self::assertStringContainsString('`/usr/bin/php8.3 -l path/to/File.php`', $rule());
+        self::assertStringNotContainsString('phpunit', $rule());
+        self::assertStringContainsString('Any other command is refused', $rule());
+    }
+
+    public function testFilesTheAgentLeftUnreadableAreFound(): void
+    {
+        file_put_contents("{$this->dir}/app/A.php", "<?php\nclass A { useB, C; }\n");
+        file_put_contents("{$this->dir}/app/B.php", "<?php\nclass B { use C; }\n");
+        file_put_contents("{$this->dir}/resources/views/a.blade.php", "@if(\$a) <?php if ?> @endif");
+
+        self::assertSame(['app/A.php'], array_keys(\Gradus\Upgrade\UpgradeRunner::notPhp($this->dir, ['app/A.php', 'app/B.php', 'app/gone.php', 'resources/views/a.blade.php'])));
+    }
+
+    public function testASignInThatFailsFurtherOnIsProgress(): void
+    {
+        $moved = static fn (array $m) => (new \ReflectionMethod(\Gradus\Upgrade\UpgradeRunner::class, 'signInMoved'))->invoke(null, $m);
+
+        self::assertTrue($moved(['page:/login' => ['Signing in no longer works: A', 'Signing in no longer works: B']]));
+        self::assertFalse($moved(['page:/users' => ['HTTP 500: A', 'HTTP 500: B']]));
+    }
+
+    public function testMethodsNamedLikeLivewiresOwnFunctionsAreFound(): void
+    {
+        file_put_contents("{$this->dir}/resources/views/f.blade.php", "<b wire:click=\"upload\">\n<b wire:change.debounce=\"upload(1)\">\n<b wire:click=\"uploadFile\">\n<b wire:model=\"upload\">\n<b wire:target=\"upload\">\n<b wire:click=\"set-x\">\n<b wire:click=\"\$set('a', 1)\">\n");
+        $left = Migration::installed(['livewire/livewire' => '3.6.4'])[0]->residueIn($this->dir);
+
+        self::assertSame(['1', '2'], array_map(static fn (string $l) => explode(':', $l)[1], $left));
+    }
+
     public function testClaudeMayRunTheTestsAndNoOtherCommand(): void
     {
         $claude = new \Gradus\Agent\ClaudeCodeAdapter();
