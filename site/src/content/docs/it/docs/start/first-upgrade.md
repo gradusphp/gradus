@@ -99,7 +99,7 @@ Vedi [Decisioni](/it/docs/guides/decisions/).
 
 ### Quando si ferma
 
-Dice perché, e ogni commit fatto fin lì resta sul branch. Vedi [Stop e ripresa](/it/docs/guides/resume/).
+Dice perché, quali file cambiare e quali pagine li usano, e ogni commit fatto fin lì resta sul branch. In un terminale chiede se il tuo agente deve correggerli e proseguire; altrimenti finisce con il comando per farlo, `gradus upgrade … --resume --agent=…`. Vedi [Stop e ripresa](/it/docs/guides/resume/).
 
 ## 4. Rivedi e portalo nel tuo progetto
 

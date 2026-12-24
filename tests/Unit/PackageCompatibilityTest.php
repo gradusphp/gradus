@@ -404,6 +404,8 @@ final class PackageCompatibilityTest extends TestCase
                 'acme/sheets' => $versions,
                 'acme/actions' => [self::version('v5.12.7', ['acme/sheets' => '^4.23']), self::version('v5.0.0', ['acme/sheets' => '^4.0'])],
                 'acme/moved' => [self::version('v3.0.0', ['acme/sheets' => '^4.0 || ^5.0']), self::version('v2.0.0', ['acme/sheets' => '^4.0'])],
+                'acme/export' => [['name' => 'acme/export'] + self::version('v13.0.0', ['acme/sheets' => '^4.0 || ^5.0', 'acme/buttons' => '^13.0']), self::version('v12.0.0', ['acme/sheets' => '^4.0'])],
+                'acme/buttons' => [self::version('v13.0.0', ['illuminate/console' => '^13']), self::version('v12.0.0', ['illuminate/console' => '^12'])],
                 'laravel/framework' => [self::version('v13.49.0', ['acme/sheets' => '^5.0']), self::version('v12.78.0', ['acme/sheets' => '^4.0'])],
             ];
             $http = new MockHttpClient(static function (string $method, string $url) use ($packages, $advisories) {
@@ -427,6 +429,8 @@ final class PackageCompatibilityTest extends TestCase
         self::assertNull($at('^4.23', [$new, $old]), 'accepting the new one would not be enough');
         self::assertNotNull($at('^4.23', [$new], by: 'acme/actions', laravel: 12), 'its newest release still wants 4');
         self::assertNull($at('^4.23', [$new], by: 'acme/moved'), 'its newest release takes the fixed one');
+        self::assertNull($at('^4.23', [$new], by: 'acme/moved', laravel: 12), 'and nothing keeps it from this Laravel');
+        self::assertNotNull($at('^4.23', [$new], by: 'acme/export', laravel: 12), 'its newest release takes the fixed one, but only for Laravel 13');
         self::assertNull($at('^4.23', [$new], by: 'acme/actions', laravel: 13), 'the new Laravel wants the fixed major: accepting the old one leads nowhere');
     }
 }

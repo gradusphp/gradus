@@ -105,6 +105,8 @@ final class PackageUsages
                     array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
                     static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
                 )), 'aliases' => array_map('strval', array_keys($locked['extra']['laravel']['aliases'] ?? []))];
+                $removed[$package]['aliases'] = array_values(array_unique([...$removed[$package]['aliases'], ...array_keys(array_filter(self::aliasesOfTheApp($path),
+                    static fn (string $class) => array_filter($removed[$package]['namespaces'], static fn (string $ns) => str_starts_with($class, $ns)) !== []))]));
             }
         }
         @mkdir(dirname($file), 0700, true);
@@ -126,32 +128,21 @@ final class PackageUsages
                 if (str_starts_with($file, 'config/')) {
                     return false;
                 }
-                $code = self::withoutComments((string) file_get_contents("{$path}/{$file}"));
-                foreach ($removed[$package]['namespaces'] as $namespace) {
-                    $name = preg_quote(rtrim($namespace, '\\'), '/');
-                    preg_match_all('/^\s*use\s+\\\\?' . $name . '\\\\([\w\\\\]+?)(?:\s+as\s+(\w+))?\s*;/m', $code, $imports, PREG_SET_ORDER);
-                    $rest = (string) preg_replace('/^\s*use\s+\\\\?' . $name . '\\\\[^;]+;/m', '', $code);
-                    if (preg_match('/(?<![\w\\\\])\\\\?' . $name . '\\\\/', $rest)) {
-                        return true;
-                    }
-                    foreach ($imports as $import) {
-                        $short = $import[2] ?? substr((string) strrchr('\\' . $import[1], '\\'), 1);
-                        if (preg_match('/(?<![\w\\\\$>])' . preg_quote($short, '/') . '\b/', $rest)) {
-                            return true;
-                        }
-                    }
-                }
 
-                return false;
+                return self::codeUses((string) file_get_contents("{$path}/{$file}"), $removed[$package]);
             }));
         }
 
-        // Facades called by their global alias (\Nexmo::message()), which no namespace shows.
+        // Facades called by their global alias (\Nexmo::message()), which no namespace shows. Not a name that is somebody
+        // else's by now: the package that replaced it.
+        $taken = $removed === [] ? [] : self::aliasesNow($path);
         foreach ($removed as $package => $data) {
+            $data['aliases'] = array_values(array_filter($data['aliases'] ?? [], static fn (string $alias) => !isset($taken[$alias])
+                || array_filter($data['namespaces'], static fn (string $ns) => str_starts_with($taken[$alias], $ns)) !== []));
             foreach (($data['aliases'] ?? []) === [] || self::isInstalled($path, (string) $package) ? [] : AppFolders::with($path, ['app', 'routes', 'database', 'resources/views', 'src']) as $dir) {
                 foreach (is_dir("{$path}/{$dir}") ? AppFolders::files("{$path}/{$dir}") : [] as $file) {
                     if ($file->isFile() && str_ends_with($file->getFilename(), '.php')
-                        && preg_match('/(?<![\w\\\\$>])\\\\?(?:' . implode('|', array_map(static fn (string $a) => preg_quote($a, '/'), $data['aliases'])) . ')::/', self::withoutComments((string) file_get_contents($file->getPathname())))) {
+                        && self::codeUses((string) file_get_contents($file->getPathname()), ['aliases' => $data['aliases']])) {
                         $using[$package][] = substr($file->getPathname(), strlen($path) + 1);
                     }
                 }
@@ -160,6 +151,62 @@ final class PackageUsages
         }
 
         return array_filter($using);
+    }
+
+    /** Whether a piece of the app's code (its imports included) uses a package removed that way. */
+    public static function usesRemoved(string $path, string $package, string $code): bool
+    {
+        $removed = json_decode((string) @file_get_contents("{$path}/" . self::REMOVED), true) ?: [];
+
+        return isset($removed[$package]) && self::codeUses($code, $removed[$package]);
+    }
+
+    /** @param array{namespaces?: list<string>, aliases?: list<string>} $removed */
+    private static function codeUses(string $code, array $removed): bool
+    {
+        $code = self::withoutComments($code);
+        foreach ($removed['namespaces'] ?? [] as $namespace) {
+            $name = preg_quote(rtrim($namespace, '\\'), '/');
+            preg_match_all('/^\s*use\s+\\\\?' . $name . '\\\\([\w\\\\]+?)(?:\s+as\s+(\w+))?\s*;/m', $code, $imports, PREG_SET_ORDER);
+            $rest = (string) preg_replace('/^\s*use\s+\\\\?' . $name . '\\\\[^;]+;/m', '', $code);
+            if (preg_match('/(?<![\w\\\\])\\\\?' . $name . '\\\\/', $rest)) {
+                return true;
+            }
+            foreach ($imports as $import) {
+                $short = $import[2] ?? substr((string) strrchr('\\' . $import[1], '\\'), 1);
+                if (preg_match('/(?<![\w\\\\$>])' . preg_quote($short, '/') . '\b/', $rest)) {
+                    return true;
+                }
+            }
+        }
+        $aliases = implode('|', array_map(static fn (string $a) => preg_quote($a, '/'), $removed['aliases'] ?? []));
+
+        return $aliases !== '' && preg_match('/(?<![\w\\\\$>])\\\\?(?:' . $aliases . ')::/', $code) === 1;
+    }
+
+    /**
+     * The short names config/app.php gives to classes ('Nexmo' => Nexmo\Laravel\Facade\Nexmo::class), as older apps do.
+     *
+     * @return array<string, string> alias => class
+     */
+    private static function aliasesOfTheApp(string $path): array
+    {
+        $code = self::withoutComments((string) @file_get_contents("{$path}/config/app.php"));
+        preg_match_all('/[\'"](\w+)[\'"]\s*=>\s*[\'"]?\\\\{0,2}([A-Za-z_][\w\\\\]*)(?:::class|[\'"])/', $code, $m, PREG_SET_ORDER);
+
+        return array_column(array_map(static fn (array $a) => [$a[1], str_replace('\\\\', '\\', $a[2])], $m), 1, 0);
+    }
+
+    /** @return array<string, string> alias => class, of the app and of the packages installed now */
+    private static function aliasesNow(string $path): array
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        $aliases = self::aliasesOfTheApp($path);
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+            $aliases += array_map(static fn ($class) => ltrim((string) $class, '\\'), (array) ($package['extra']['laravel']['aliases'] ?? []));
+        }
+
+        return $aliases;
     }
 
     private static function isInstalled(string $path, string $package): bool

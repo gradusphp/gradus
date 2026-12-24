@@ -26,6 +26,25 @@ final class RemovedPackageTest extends TestCase
         self::assertSame(['acidjazz/humble' => ['app/User.php']], PackageUsages::stillUsingRemoved($dir));
         file_put_contents("{$dir}/app/User.php", "<?php\n\\Humble::message(); // Humble::x()\nMyHumble::a();\n");
         self::assertSame(['acidjazz/humble' => ['app/User.php']], PackageUsages::stillUsingRemoved($dir), 'by its facade alias');
+        file_put_contents("{$dir}/config/app.php", "<?php\nreturn ['aliases' => ['Humble' => Other\\Facade::class]];\n");
+        self::assertSame([], PackageUsages::stillUsingRemoved($dir), 'the name is of what replaced it now');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
+    public function testAShortNameGivenInTheAppsConfigCountsToo(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app", 0777, true);
+        mkdir("{$dir}/config", 0777, true);
+        file_put_contents("{$dir}/composer.json", '{}');
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'nexmo/laravel', 'version' => '2.0.0', 'autoload' => ['psr-4' => ['Nexmo\\Laravel\\' => 'src/']]]]]));
+        file_put_contents("{$dir}/config/app.php", "<?php\nreturn ['aliases' => ['App' => Illuminate\\Support\\Facades\\App::class, 'Sms' => Nexmo\\Laravel\\Facade\\Nexmo::class]];\n");
+        PackageUsages::rememberRemoved($dir, 'nexmo/laravel');
+        file_put_contents("{$dir}/composer.lock", '{"packages": []}');
+        file_put_contents("{$dir}/config/app.php", "<?php\nreturn ['aliases' => []];\n");
+        file_put_contents("{$dir}/app/A.php", "<?php\nclass A { function x() { \\App::y(); } }\n");
+        file_put_contents("{$dir}/app/B.php", "<?php\nclass B { function x() { Sms::message(); } }\n");
+        self::assertSame(['nexmo/laravel' => ['app/B.php']], PackageUsages::stillUsingRemoved($dir));
         exec('rm -rf ' . escapeshellarg($dir));
     }
 

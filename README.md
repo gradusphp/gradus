@@ -183,9 +183,11 @@ gradus verify . --base=main -o verify.md
 ### Resume after a stop
 
 ```bash
-# fix what was reported, committed or not, then:
-gradus upgrade /path/to/copy --resume [--agent=claude]
+gradus upgrade /path/to/copy --resume --agent=claude   # your AI agent gets the reported files, fixes them, and Gradus goes on
+gradus upgrade /path/to/copy --resume                  # or: after fixing them yourself, committed or not
 ```
+
+In a terminal Gradus asks whether your agent should fix it and go on, so a yes is enough; the commands are for later, or for where nobody can answer. The stop names the files to change and, under each one, the pages and actions that use it (from the app's routes), with the ones the baseline does not check.
 
 The run's position is kept in `.gradus/upgrade-state.json`. If the stop was in verification, the uncommitted changes are verified as the fix, committed, and the run continues with the next step. If it was in dependencies, the step starts again.
 

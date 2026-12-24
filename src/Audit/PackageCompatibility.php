@@ -370,12 +370,57 @@ final class PackageCompatibility
     }
 
     /**
+     * Whether a release is made for a Laravel after this one: it says so itself, or a sister package it requires does
+     * (yajra/laravel-datatables-export 13 → yajra/laravel-datatables-buttons 13 → illuminate/console ^13).
+     *
+     * @param array<string, mixed> $release
+     */
+    private function needsLaterLaravel(array $release, int $laravel): bool
+    {
+        $parser = new VersionParser();
+        $later = static function (array $require) use ($laravel, $parser): bool {
+            foreach ($require as $name => $constraint) {
+                if (($name === 'laravel/framework' || str_starts_with((string) $name, 'illuminate/'))
+                    && !\Composer\Semver\Intervals::haveIntersections($parser->parseConstraints((string) $constraint), $parser->parseConstraints("^{$laravel}.0"))
+                    && \Composer\Semver\Intervals::haveIntersections($parser->parseConstraints((string) $constraint), $parser->parseConstraints('>=' . ($laravel + 1)))) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $require = (array) ($release['require'] ?? []);
+        if ($later($require)) {
+            return true;
+        }
+        $vendor = strtok((string) ($release['name'] ?? ''), '/') . '/';
+        foreach ($vendor === '/' ? [] : $require as $name => $constraint) {
+            if (!str_starts_with((string) $name, $vendor)) {
+                continue;
+            }
+            $sister = null;
+            foreach (MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $name))->toArray()['packages'][$name] ?? []) as $version) {
+                if (VersionParser::parseStability((string) $version['version']) === 'stable' && Semver::satisfies(ltrim((string) $version['version'], 'v'), (string) $constraint)
+                    && ($sister === null || version_compare(ltrim((string) $version['version'], 'v'), ltrim((string) $sister['version'], 'v'), '>'))) {
+                    $sister = $version;
+                }
+            }
+            if ($sister !== null && $later((array) ($sister['require'] ?? []))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The advisories of the last RECENT_DAYS that alone keep Composer from installing a package: the releases asked for
      * have no other known vulnerability, and none of them is free of these.
      *
      * @param string $constraint the releases the app (or what needs the package) accepts
      * @param list<string> $ids the advisories Composer named
-     * @param string|null $neededBy the package that asks for it: when its newest release takes a fixed one, there is nothing to wait for
+     * @param string|null $neededBy the package that asks for it: when its newest release takes a fixed one, there is nothing to
+     *     wait for, unless that release is for a later Laravel than the step's
      * @param int|null $laravel the Laravel the step goes to: the same, when that takes a fixed one (Carbon 3 instead of 2)
      * @return array{advisories: array<string, array{title: string, link: string, reported: string, days: int, affected: string}>, fixedIn: ?string}|null
      */
@@ -422,7 +467,8 @@ final class PackageCompatibility
                         $newest = $version;
                     }
                 }
-                if ($newest !== null && (!isset($newest['require'][$package]) || $takesFixed($newest['require'][$package]))) {
+                if ($newest !== null && (!isset($newest['require'][$package]) || $takesFixed($newest['require'][$package]))
+                    && ($laravel === null || !$this->needsLaterLaravel($newest, $laravel))) {
                     return null;
                 }
             }

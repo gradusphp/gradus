@@ -99,7 +99,7 @@ See [Decisions](/docs/guides/decisions/).
 
 ### When it stops
 
-It says why, and every commit made so far stays on the branch. See [Stops and resume](/docs/guides/resume/).
+It says why, which files to change and which pages use them, and every commit made so far stays on the branch. In a terminal it asks whether your agent should fix them and go on; otherwise it ends with the command that does it, `gradus upgrade … --resume --agent=…`. See [Stops and resume](/docs/guides/resume/).
 
 ## 4. Review and bring it into your project
 

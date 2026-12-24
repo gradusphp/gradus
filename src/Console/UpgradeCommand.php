@@ -137,9 +137,9 @@ final class UpgradeCommand extends Command
             $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
             $compatibility = new PackageCompatibility($http);
             $compatibility->fitFrontendOf($path);
-            $runner = new UpgradeRunner(VersionCatalog::default(), $compatibility, new SecureReleaseChecker($http), $io);
+            $runner = static fn () => new UpgradeRunner(VersionCatalog::default(), $compatibility, new SecureReleaseChecker($http), $io);
 
-            $options = fn (bool $resume) => new UpgradeOptions(
+            $options = fn (bool $resume, ?\Gradus\Agent\AgentAdapter $agent) => new UpgradeOptions(
                 path: $path,
                 currentPhp: $input->getOption('php'),
                 targetLaravel: $input->getOption('target') !== null ? (int) $input->getOption('target') : null,
@@ -166,17 +166,31 @@ final class UpgradeCommand extends Command
                 interactive: $input->isInteractive(),
             );
             $resume = (bool) $input->getOption('resume');
-            for ($attempt = 0; ; $attempt++) {
+            $told = $installed = false;
+            while (true) {
                 try {
-                    return $runner->run($options($resume)) === 0 ? self::SUCCESS : self::FAILURE;
+                    return $runner()->run($options($resume, $agent)) === 0 ? self::SUCCESS : self::FAILURE;
                 } catch (PhpMissing $e) {
                     // The machine, not the app: offer to install what is missing, then go on from where it stopped.
                     $io->error(['Upgrade stopped.', $e->getMessage()]);
-                    if ($attempt > 0 || !$this->installMissing($e, $input, $io)) {
+                    if ($installed || !$this->installMissing($e, $input, $io)) {
                         throw $e;
                     }
+                    $installed = true;
                     $resume = $resume || UpgradeState::load($path) !== null;
                     $io->writeln($resume ? 'Installed: going on from where the upgrade stopped.' : 'Installed: starting again.');
+                } catch (UpgradeFailed $e) {
+                    // What code can fix: a yes is enough to hand it to the agent and go on, instead of a command to copy.
+                    if (!$e->fixable || $e instanceof NeedsDecision || !$input->isInteractive()) {
+                        throw $e;
+                    }
+                    $io->error(['Upgrade stopped.', $e->getMessage()]);
+                    $told = true;
+                    $io->writeln('Nothing is lost: every commit made so far stays on the branch, and the upgrade goes on from here.');
+                    if (($next = AgentQuestion::afterStop($io, $agent)) === null) {
+                        throw $e;
+                    }
+                    [$agent, $resume, $told] = [$next, true, false];
                 }
             }
         } catch (NeedsDecision $e) {
@@ -191,13 +205,17 @@ final class UpgradeCommand extends Command
 
             return self::FAILURE;
         } catch (UpgradeFailed $e) {
-            if (!$e instanceof PhpMissing) {
+            if (!$e instanceof PhpMissing && !($told ?? false)) {
                 $io->error(['Upgrade stopped.', $e->getMessage()]);
             }
             if ($e->details !== '' && $output->isVerbose()) {
                 $io->writeln($e->details);
             }
-            $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
+            if ($e->fixable) {
+                $io->writeln(self::howToGoOn($path, $agent));
+            } else {
+                $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
+            }
             $io->writeln('<fg=gray>To give up on this copy instead: gradus cleanup --discard-upgrade (it asks you to type the folder name; the project is not touched).</>');
 
             return self::FAILURE;
@@ -206,6 +224,27 @@ final class UpgradeCommand extends Command
 
             return self::FAILURE;
         }
+    }
+
+    /**
+     * The stop is only a pause: the command that hands the reported files to the agent and goes on from here.
+     *
+     * @return list<string>
+     */
+    public static function howToGoOn(string $path, ?\Gradus\Agent\AgentAdapter $used): array
+    {
+        $registry = AgentRegistry::default();
+        $agent = ($used ?? $registry->firstInstalled())?->id() ?? 'claude';
+        $others = implode(', ', array_diff(array_keys($registry->all()), [$agent]));
+        $resume = 'gradus upgrade ' . ($path === '.' ? '' : (preg_match('#^[\w./~-]+$#', $path) ? $path : escapeshellarg($path)) . ' ') . '--resume';
+
+        return [
+            '<options=bold>To go on from here</> (every commit made so far stays on the branch; keep this copy, and do not start a new upgrade):',
+            $used === null
+                ? "  <info>{$resume} --agent={$agent}</info>   <fg=gray># your AI agent gets the files above, fixes them, Gradus verifies and goes on (or: {$others})</>"
+                : "  <info>{$resume} --agent={$agent}</info>   <fg=gray># more attempts for your agent, from the progress it made (or: {$others})</>",
+            "  <info>{$resume}</info>   <fg=gray># after fixing them yourself in this copy, committed or not</>",
+        ];
     }
 
     /** Shows php:install's commands for what is missing and, in a terminal, asks to run them. */

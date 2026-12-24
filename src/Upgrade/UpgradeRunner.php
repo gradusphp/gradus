@@ -183,8 +183,8 @@ final class UpgradeRunner
             $path = rtrim((string) (realpath($options->path) ?: $options->path), '/');
             if ($this->state !== null) {
                 $this->saveState();
-                if (!$e instanceof NeedsDecision) {
-                    $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: gradus upgrade --resume' . ($options->agent === null ? ' (add --agent=<id> to let your coding agent try)' : '');
+                if (!$e instanceof NeedsDecision && !$e->fixable) { // for what code can fix, UpgradeCommand ends with the commands
+                    $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: gradus upgrade --resume';
                 }
             }
             if (TestUser::load($path) !== null) {
@@ -1099,12 +1099,6 @@ final class UpgradeRunner
                         continue 2;
                     }
                 }
-            }
-            // Nothing else to move: the newest release of what needs it may take the fixed one and be out of reach here (made
-            // for the Laravel after this one, yajra/laravel-datatables-export 13). Waiting or accepting comes before removing.
-            if ($bumps === [] && $this->acceptsRecentAdvisories($flat, $bin, $decidedHere, $next, outOfReach: true)) {
-                $result = $composer->update($bin, $allowInsecure);
-                continue;
             }
             if ($bumps === []) {
                 // Nothing Gradus can choose alone: a choice for the owner, or the failure as it is.
@@ -2329,10 +2323,12 @@ final class UpgradeRunner
         }
 
         // Removed by a decision, with code that still calls it: broken, whether a page shows it or not.
+        $routes = AffectedRoutes::fromBaseline($this->path, $this->options->baselineDir ?? "{$this->path}/.gradus/baseline");
         foreach (PackageUsages::stillUsingRemoved($this->path) as $package => $files) {
             $residue["{$package} removed"] = $files;
-            $problems[] = "{$package} was removed, and the app still uses its classes in: " . implode(', ', array_slice($files, 0, 8)) . (count($files) > 8 ? ', … and ' . (count($files) - 8) . ' more' : '');
-            $details[] = "### {$package} was removed\n\nIts classes are gone, and these files still use them. Rewrite them without it, keeping what they do where possible:\n" . implode("\n", array_map(static fn (string $f) => "- {$f}", $files));
+            $lines = array_map(fn (string $f) => implode("\n    ", [$f, ...$routes?->describe($f, fn (string $code) => PackageUsages::usesRemoved($this->path, $package, $code)) ?? []]), $files);
+            $problems[] = "{$package} was removed, and the app still uses its classes in:\n  - " . implode("\n  - ", array_slice($lines, 0, 8)) . (count($lines) > 8 ? "\n  - … and " . (count($lines) - 8) . ' more' : '');
+            $details[] = "### {$package} was removed\n\nIts classes are gone, and these files still use them. Rewrite them without it, keeping what they do where possible:\n- " . implode("\n- ", $lines);
         }
 
         // Pages and tests show only the classes they reach.
@@ -2345,7 +2341,7 @@ final class UpgradeRunner
                 $classes = array_diff_key($classes, $tests);
             }
             if ($classes !== []) {
-                $lines = array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys($classes), $classes);
+                $lines = array_map(static fn (string $file, string $why) => implode("\n    ", ["{$file}: {$why}", ...$routes?->describe($file) ?? []]), array_keys($classes), $classes);
                 $problems[] = count($classes) . " class(es) of the app no longer load after {$step->label()}:\n  - " . implode("\n  - ", array_slice($lines, 0, 8)) . (count($lines) > 8 ? "\n  - … and " . (count($lines) - 8) . ' more' : '');
                 $details[] = "### Classes that no longer load\n\nThey loaded before the upgrade; what uses them now fails, even where no recorded page or test shows it:\n" . implode("\n", array_map(static fn (string $l) => "- {$l}", $lines));
             }
@@ -3023,7 +3019,7 @@ final class UpgradeRunner
      * @param list<string> $decidedHere decisions already applied in this step
      * @return bool true when something was accepted: Composer can try again
      */
-    private function acceptsRecentAdvisories(string $flat, string $bin, array &$decidedHere, ?int $laravel = null, bool $outOfReach = false): bool
+    private function acceptsRecentAdvisories(string $flat, string $bin, array &$decidedHere, ?int $laravel = null): bool
     {
         $direct = LocalModules::requirements($this->path) + LocalModules::requirements($this->path, dev: true);
         $accepted = false;
@@ -3032,7 +3028,7 @@ final class UpgradeRunner
                 continue;
             }
             // The app's own requirement can move to another major: only when no release at all is free of them.
-            $recent = $this->compatibility->onlyRecentAdvisories($package, isset($direct[$package]) ? '*' : $constraint, $ids, $outOfReach ? null : $by, $laravel);
+            $recent = $this->compatibility->onlyRecentAdvisories($package, isset($direct[$package]) ? '*' : $constraint, $ids, $by, $laravel);
             // A local fork can take the fixed major at once (unsafeForForks): nobody else will release it.
             if ($recent === null || ($recent['fixedIn'] !== null && $by !== null && is_dir("{$this->path}/packages/{$by}"))) {
                 continue;

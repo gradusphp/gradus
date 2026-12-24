@@ -260,8 +260,18 @@ final class InitCommand extends Command
             '',
             ...\Gradus\Setup\TryInBrowser::lines($target, $php, $bin, $url),
         ]);
+        $upgrade = $this->getApplication()?->find('upgrade');
+        if (($ready ?? 0) !== 0 || !$input->isInteractive() || $input->getOption('no-baseline') || $upgrade === null) {
+            return self::SUCCESS;
+        }
+        $io->newLine();
+        if (!$io->confirm('Start the upgrade now? It works in the copy only', true)) {
+            return self::SUCCESS;
+        }
+        $agent = AgentQuestion::beforeUpgrade($io);
 
-        return self::SUCCESS;
+        return $upgrade->run(new ArrayInput(['path' => $target, '--php' => $php, ...($agent !== null ? ['--agent' => $agent->id()] : []),
+            ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
     }
 
     /** Explains why git is worth having and asks (or reads --without-git) whether to copy the files instead. */
