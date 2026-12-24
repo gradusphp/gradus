@@ -72,6 +72,7 @@ use Gradus\Upgrade\Rule\DispatchNowRule;
 use Gradus\Upgrade\Rule\DuplicateRouteNamesRule;
 use Gradus\Upgrade\Rule\LaravelExcel4Rule;
 use Gradus\Upgrade\Rule\GuestRedirectRule;
+use Gradus\Upgrade\Rule\InterventionImageBindingRule;
 use Gradus\Upgrade\Rule\InterventionImageCacheRule;
 use Gradus\Upgrade\Rule\LaravelNineBuiltinMiddlewareRule;
 use Gradus\Upgrade\Rule\PackageMigrationsRule;
@@ -1003,6 +1004,11 @@ final class UpgradeRunner
             // framework also accepts (dms/phpunit-arraysubset-asserts: PHPUnit 10.5 under Laravel 12) keeps that one.
             $output = LocalModules::asRequiredByTheApp($path, $result->output . "\n" . $result->errorOutput);
             $flat = (string) preg_replace('/\s+/', ' ', $output);
+            // Before anything is moved, forked or removed for it: an advisory just published is likely to be fixed soon.
+            if ($this->acceptsRecentAdvisories($flat, $bin, $decidedHere, $next)) {
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             // A local fork asks for the major of a sister package that this step leaves behind, or for a package of its own
             // that only accepts the old Laravel (nativephp/electron 0.6 → laravel/prompts 0.1): its next major, where one exists.
             $through = [];
@@ -1436,7 +1442,7 @@ final class UpgradeRunner
     private static function laravelRules(): array
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
-            new InterventionImageCacheRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
+            new InterventionImageCacheRule(), new InterventionImageBindingRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
             new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new LocalDiskRootRule(), new ServedDisksRule()];
@@ -1516,6 +1522,10 @@ final class UpgradeRunner
             $latest = $composer->update($newBin, false, ['laravel/framework']);
             $frameworkNow = self::locked($path)['laravel/framework'] ?? null;
             // Only releases Composer blocks for vulnerabilities would run on the new PHP: the step joins the next major.
+            if (!$latest->ok() && $this->acceptsInLastStep($latest->output . ' ' . $latest->errorOutput, $newBin)) {
+                $latest = $composer->update($newBin, false, ['laravel/framework']);
+                $frameworkNow = self::locked($path)['laravel/framework'] ?? null;
+            }
             if (!$latest->ok() && str_contains($latest->output . $latest->errorOutput, 'affected by security advisories')) {
                 $this->restoreComposerFiles();
                 throw new MergePhpStep("The newest Laravel {$frameworkBefore} release for PHP {$step->to} needs dependencies blocked for vulnerabilities:\n" . $latest->tail(15));
@@ -1586,6 +1596,9 @@ final class UpgradeRunner
                     . ".\nGo on with the PHP you have, if the target Laravel runs on it: start again with --target-php={$step->from}. Or move the package that requires them to a newer major first.");
             }
             $result = $composer->update($newBin, false, $only);
+            if (!$result->ok() && $this->acceptsInLastStep($result->output . ' ' . $result->errorOutput, $newBin)) {
+                $result = $composer->update($newBin, false, $only);
+            }
             if (!$result->ok()) {
                 $this->restoreComposerFiles();
                 // A release that works on the new PHP may need more than the old one (Laravel Excel 4 needs 8.3,
@@ -1596,6 +1609,11 @@ final class UpgradeRunner
                 $needed = self::phpNeededBy($result->output . $result->errorOutput);
                 if ($needed !== null && version_compare($needed, $step->from, '>') && version_compare($needed, $step->to, '<')) {
                     throw new SplitPhpStep($needed);
+                }
+                // The newer major that runs on the new PHP does not fit yet (Filament 5 under Laravel 12): half of the way
+                // may need none (openspout 4.2x up to PHP 8.4, 4.32 from 8.3).
+                if (str_contains($result->output . $result->errorOutput, 'could not be resolved to an installable set') && ($middle = $this->phpBetween($step->from, $step->to)) !== null) {
+                    throw new SplitPhpStep($middle);
                 }
                 throw new UpgradeFailed("Composer could not resolve the dependencies for PHP {$step->from}–{$step->to}:\n" . $result->tail(30));
             }
@@ -1985,7 +2003,9 @@ final class UpgradeRunner
                     continue;
                 }
                 $decidedHere[] = "advisories-{$name}";
-                $option = $this->decide($this->decisions->secureNeedsNewerHost($name, $installed, $ids[1], $release, $host, $chosen[$host], $needed, $this->usagesOf($name)));
+                $recent = $this->compatibility->onlyRecentAdvisories($name, $chosen[$name] ?? $project->dependencies[$name]->constraint, $ids[1]);
+                $option = $this->decide($this->decisions->secureNeedsNewerHost($name, $installed, $ids[1], $release, $host, $chosen[$host], $needed, $this->usagesOf($name),
+                    $recent === null ? null : $this->decisions->recentAdvisory($name, $chosen[$name] ?? $project->dependencies[$name]->constraint, $recent, null, $installed)));
                 if ($option->actions !== []) {
                     return $option;
                 }
@@ -2312,6 +2332,12 @@ final class UpgradeRunner
         // Pages and tests show only the classes they reach.
         if ($this->state->classesBefore !== null) {
             $classes = array_diff_key(ClassLoading::failures($this->path, $bin) ?? [], $this->state->classesBefore);
+            $tests = array_filter($classes, ClassLoading::isTest(...), ARRAY_FILTER_USE_KEY);
+            if ($tests !== []) {
+                $this->toReview[] = count($tests) . " test class(es) no longer load after {$step->label()}; the app itself does not use them: "
+                    . implode('; ', array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys(array_slice($tests, 0, 5)), array_slice($tests, 0, 5))) . (count($tests) > 5 ? '; …' : '');
+                $classes = array_diff_key($classes, $tests);
+            }
             if ($classes !== []) {
                 $lines = array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys($classes), $classes);
                 $problems[] = count($classes) . " class(es) of the app no longer load after {$step->label()}:\n  - " . implode("\n  - ", array_slice($lines, 0, 8)) . (count($lines) > 8 ? "\n  - … and " . (count($lines) - 8) . ' more' : '');
@@ -2970,10 +2996,10 @@ final class UpgradeRunner
                 $this->io->writeln("  {$action[1]} {$constraint}.");
                 break;
             case 'accept-advisories':
-                $this->composer->acceptAdvisories($bin, explode(' ', $action[2]));
-                $this->io->writeln("  {$action[1]} stays, with the known vulnerabilities it has today ({$action[2]}).");
-                $this->toReview[] = "{$action[1]} stays with known vulnerabilities, accepted in composer.json (policy.advisories.ignore-id: {$action[2]}): no release fixes them. Plan its replacement.";
+                $this->acceptAdvisories($action, $bin);
                 break;
+            case 'wait':
+                $this->stopToWait($action[1]);
             case 'raise-php':
                 throw new RaiseStepPhp($action[1]);
             case 'agent':
@@ -2982,6 +3008,100 @@ final class UpgradeRunner
             default:
                 throw new UpgradeFailed("Unknown decision action: {$action[0]}");
         }
+    }
+
+    /**
+     * Composer refuses a package only for advisories of the last weeks: the owner waits for the fix (the run stops), or
+     * accepts them.
+     *
+     * @param list<string> $decidedHere decisions already applied in this step
+     * @return bool true when something was accepted: Composer can try again
+     */
+    private function acceptsRecentAdvisories(string $flat, string $bin, array &$decidedHere, ?int $laravel = null): bool
+    {
+        $direct = LocalModules::requirements($this->path) + LocalModules::requirements($this->path, dev: true);
+        $accepted = false;
+        foreach (self::blockedByAdvisories($flat) as [$by, $package, $constraint, $ids]) {
+            if ($package === 'laravel/framework' || in_array("advisories-{$package}", $decidedHere, true)) {
+                continue;
+            }
+            // The app's own requirement can move to another major: only when no release at all is free of them.
+            $recent = $this->compatibility->onlyRecentAdvisories($package, isset($direct[$package]) ? '*' : $constraint, $ids, $by, $laravel);
+            // A local fork can take the fixed major at once (unsafeForForks): nobody else will release it.
+            if ($recent === null || ($recent['fixedIn'] !== null && $by !== null && is_dir("{$this->path}/packages/{$by}"))) {
+                continue;
+            }
+            $decidedHere[] = "advisories-{$package}";
+            $option = $this->decide($this->decisions->recentAdvisory($package, $constraint, $recent, $by, self::locked($this->path)[$package] ?? null));
+            foreach ($option->actions as $action) {
+                if ($action[0] === 'wait') {
+                    $this->stopToWait($package);
+                }
+                $this->acceptAdvisories($action, $bin);
+                $accepted = true;
+            }
+        }
+
+        return $accepted;
+    }
+
+    /**
+     * The same for a PHP step no Laravel step follows. Another one joins the Laravel step after it (MergePhpStep), which
+     * may bring the fixed release, or asks then.
+     */
+    private function acceptsInLastStep(string $output, string $bin): bool
+    {
+        $next = $this->state->steps[$this->state->done + 1] ?? null;
+        if ($next !== null && $next->kind === UpgradeStep::LARAVEL) {
+            return false;
+        }
+        $decidedHere = [];
+        try {
+            return $this->acceptsRecentAdvisories((string) preg_replace('/\s+/', ' ', $output), $bin, $decidedHere);
+        } catch (UpgradeFailed $e) {
+            $this->restoreComposerFiles();
+            throw $e;
+        }
+    }
+
+    /** @param list<string> $action accept-advisories (see DecisionOption) */
+    private function acceptAdvisories(array $action, string $bin): void
+    {
+        $this->composer->acceptAdvisories($bin, explode(' ', $action[2]));
+        if (($action[3] ?? '') === 'recent') {
+            $this->io->writeln("  {$action[1]}: its recent advisory is accepted for now ({$action[2]}).");
+            $this->toReview[] = "composer.json accepts a recent security advisory of {$action[1]} (policy.advisories.ignore-id: {$action[2]}): as soon as a fixed release is out, take it out of there and run composer update {$action[1]} -W.";
+
+            return;
+        }
+        $this->io->writeln("  {$action[1]} stays, with the known vulnerabilities it has today ({$action[2]}).");
+        $this->toReview[] = "{$action[1]} stays with known vulnerabilities, accepted in composer.json (policy.advisories.ignore-id: {$action[2]}): no release fixes them. Plan its replacement.";
+    }
+
+    private function stopToWait(string $package): never
+    {
+        throw new UpgradeFailed("Waiting for a release of {$package} without its recent security advisory (composer.json restored): nothing is wrong with the app.\n"
+            . "Run upgrade --resume in some days. To go on now, accepting the risk: upgrade --resume --decide=advisories-{$package}=accept.");
+    }
+
+    /**
+     * What Composer did not load for security advisories, and who asks for it.
+     *
+     * @return list<array{?string, string, string, list<string>}> the package that asks (null: the app), the package, the constraint, the advisories
+     */
+    private static function blockedByAdvisories(string $flat): array
+    {
+        preg_match_all('#(Root composer\.json|[a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*)? requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found \2\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)#', $flat, $m, PREG_SET_ORDER);
+
+        return array_map(static fn (array $f) => [$f[1] === 'Root composer.json' ? null : $f[1], $f[2], $f[3], self::advisoryIds($f[4])], $m);
+    }
+
+    /** @return list<string> */
+    private static function advisoryIds(string $list): array
+    {
+        preg_match_all('/"([A-Z0-9][\w-]+)"/', $list, $ids);
+
+        return $ids[1];
     }
 
     /**
@@ -3224,10 +3344,10 @@ final class UpgradeRunner
 
         // 4. One of the app's requirements, in every release, asks for a dependency whose releases are all vulnerable.
         foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
-            preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $problem, $m, PREG_SET_ORDER);
+            preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? ([a-z0-9_.-]+/[a-z0-9_.-]+) ((?:(?! -> ).)+?) -> found [^ ]+?\[[^\]]*\] but these were not loaded, because they are affected by security advisories \(([^)]*)\)#', $problem, $m, PREG_SET_ORDER);
             preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+)#', $problem, $roots);
             $owners = array_values(array_unique(array_filter($roots[1], static fn (string $r) => isset($direct[$r]) && $r !== 'laravel/framework')));
-            foreach (array_reverse($m) as [, $package, $other, $old]) { // the newest releases come last
+            foreach (array_reverse($m) as [, $package, $other, $old, $list]) { // the newest releases come last
                 $through = null;
                 // Further down (Monica: countries-laravel → coollection → ia-collection → Carbon 2): the requirement of the app it starts from.
                 if (!isset($direct[$package]) && count($owners) === 1) {
@@ -3242,7 +3362,7 @@ final class UpgradeRunner
                     continue;
                 }
                 $installed = isset($locked[$package]) && is_dir("{$this->path}/vendor/{$package}");
-                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through, true))) !== null) {
+                if (($found = $once($this->decisions->holdsBack($package, $other, $old, $new, $installed, $this->usagesOf($package), $through, self::advisoryIds($list)))) !== null) {
                     return $found;
                 }
             }

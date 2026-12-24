@@ -47,6 +47,16 @@ Always in this order:
 - **require a new major**;
 - run the step on a **newer PHP** (the servers switch with that deploy);
 - **keep a package with no safe release**: every release has known vulnerabilities, and the app already runs one. Those advisories are written in `composer.json` as accepted (a new one blocks Composer again), and the package is listed to replace;
+- **wait** for a fixed release, when what blocks a package is a security advisory just published (below);
 - hand **guidance to the agent** for the code.
+
+## A security advisory just published
+
+Composer refuses releases with known vulnerabilities. When an advisory is a few hours old, that can block a package half of the Laravel apps use, only because the fixed release is not out yet. For advisories published in the **last 30 days**, with no fixed release the step can use, Gradus never proposes to remove the package. It shows the advisory, when it was reported, and two options:
+
+- **wait** (recommended): the upgrade stops there, every finished step stays on its branch, and `gradus upgrade --resume` goes on by itself once the fixed release is out;
+- **accept**: go on now, knowing the risk. Read the advisory first, and check whether your app exposes it. Only that advisory is written in `composer.json` (`policy.advisories.ignore-id`), a new one blocks Composer again, and the summary reminds you to take it out when the fix is out.
+
+After 30 days a fix is no longer something to count on: Gradus offers the usual ways out (remove or replace the package, its code rewritten by your AI agent), and accepting the advisory stays possible.
 
 `--fork-unmaintained` answers "fork" for every package without a release, for unattended runs. The known cases are in [Rules and data](/docs/reference/rules/#known-decisions).

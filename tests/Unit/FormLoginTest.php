@@ -264,4 +264,34 @@ final class FormLoginTest extends TestCase
         $this->expectExceptionMessage('No form with a password field');
         (new FormLogin($http))->login('http://app.test', new LoginConfig('/home', 'tester'), 'secret');
     }
+
+    public function testASignInTheAppPutsOffIsTriedAgainAfterTheTimeItAsks(): void
+    {
+        $page = '<form method="POST" action="/login"><input type="email" name="email"><input type="password" name="password"></form>';
+        $posts = 0;
+        $limited = 1;
+        $http = new MockHttpClient(function (string $method, string $url) use ($page, &$posts, &$limited) {
+            if ($method === 'POST') {
+                return ++$posts <= $limited
+                    ? new MockResponse('Too Many Attempts.', ['http_code' => 429, 'response_headers' => ['retry-after: 42']])
+                    : new MockResponse('', ['http_code' => 302, 'response_headers' => ['location: http://app.test/home', 'set-cookie: laravel_session=s1; path=/']]);
+            }
+
+            return new MockResponse(str_ends_with($url, '/home') ? '<h1>Home</h1>' : $page, ['response_headers' => ['content-type: text/html']]);
+        });
+        $slept = [];
+        $login = new FormLogin($http, null, function (int $seconds) use (&$slept): void { $slept[] = $seconds; });
+
+        self::assertStringContainsString('laravel_session=s1', $login->login('http://app.test', new LoginConfig('/login', 'a@b.test'), 'secret'));
+        self::assertSame([42], $slept);
+
+        [$posts, $limited, $slept] = [0, 99, []];
+        try {
+            $login->login('http://app.test', new LoginConfig('/login', 'a@b.test'), 'secret');
+            self::fail('it cannot wait for ever');
+        } catch (LoginFailed $e) {
+            self::assertStringContainsString('HTTP 429', $e->getMessage());
+            self::assertCount(2, $slept);
+        }
+    }
 }

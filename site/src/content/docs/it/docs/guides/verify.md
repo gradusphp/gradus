@@ -15,7 +15,7 @@ gradus verify . --base=main -o verify.md
 1. installa il lock della base ed esegue lì i test;
 2. installa il lock della modifica e confronta i test per nome: nuovi fallimenti, e test che hanno smesso di girare;
 3. confronta la baseline registrata sulla base (le pagine che differiscono già sulla base non vengono attribuite alla modifica);
-4. carica tutte le classi dell'app e segnala quelle che sulla base si caricavano e ora non più, anche se nessun test e nessuna pagina le usa;
+4. carica tutte le classi dell'app e segnala quelle che sulla base si caricavano e ora non più, anche se nessun test e nessuna pagina le usa (le classi dei test vengono solo annotate);
 5. cerca codice che usa ancora un'API rimossa dai pacchetti della modifica, ed errori registrati dall'app;
 6. controlla che il lock si installi sul PHP che la modifica dichiara di supportare.
 

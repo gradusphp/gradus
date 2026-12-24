@@ -117,6 +117,11 @@ final class ChangeVerifier
             $result->packages = self::packageChanges($lockBefore, $lockAfter);
 
             $classes = $classesBefore === null ? [] : array_diff_key(ClassLoading::failures($this->path, $after) ?? [], $classesBefore);
+            $testClasses = array_filter($classes, ClassLoading::isTest(...), ARRAY_FILTER_USE_KEY);
+            if ($testClasses !== []) {
+                $result->notes[] = count($testClasses) . " test class(es) no longer load on {$head}; the app itself does not use them: " . implode(', ', array_slice(array_keys($testClasses), 0, 8)) . (count($testClasses) > 8 ? ' …' : '');
+                $classes = array_diff_key($classes, $testClasses);
+            }
             if ($classes !== []) {
                 $result->problems[] = count($classes) . " class(es) of the app no longer load on {$head}: " . implode('; ', array_map(static fn (string $file, string $why) => "{$file}: {$why}", array_keys(array_slice($classes, 0, 8)), array_slice($classes, 0, 8))) . (count($classes) > 8 ? ' …' : '');
             }

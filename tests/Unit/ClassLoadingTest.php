@@ -34,6 +34,8 @@ final class ClassLoadingTest extends TestCase
         $class('C', 'class C extends \Component {}');
         $class('Http/D', 'final class D extends \Component { public function getId($x) {} }');
         $class('helpers', 'exit("never run");');
+        mkdir("{$this->dir}/app/fork");
+        file_put_contents("{$this->dir}/app/fork/Own.php", "<?php\nnamespace Acme\\Fork;\nclass Own extends \\Gone {}\n");
 
         $failures = (array) ClassLoading::failures($this->dir, PHP_BINARY);
 
@@ -45,5 +47,15 @@ final class ClassLoadingTest extends TestCase
 
         file_put_contents("{$this->dir}/vendor/autoload.php", '<?php exit(1);');
         self::assertNull(ClassLoading::failures($this->dir, PHP_BINARY), 'not checked is not the same as fine');
+    }
+
+    public function testTestClassesAreToldFromTheAppsOwn(): void
+    {
+        foreach (['tests/DuskTestCase.php', 'packages/acme/cloudder/tests/CloudderTest.php', 'Modules/Blog/Tests/Unit/PostTest.php'] as $test) {
+            self::assertTrue(ClassLoading::isTest($test), $test);
+        }
+        foreach (['app/Http/Controllers/Tests/ExamController.php', 'app/Tests/Exam.php', 'src/Contests/Prize.php', 'packages/acme/x/src/A.php'] as $own) {
+            self::assertFalse(ClassLoading::isTest($own), $own);
+        }
     }
 }

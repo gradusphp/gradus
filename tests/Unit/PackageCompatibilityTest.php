@@ -395,4 +395,38 @@ final class PackageCompatibilityTest extends TestCase
         self::assertFalse(PackageCompatibility::sameNamespaces([], ['Acme\\']), 'not known');
         self::assertFalse(PackageCompatibility::sameNamespaces(['Acme\\'], []), 'not known');
     }
+
+    public function testAdvisoriesOfTheLastWeeksAreToldFromOldOnes(): void
+    {
+        $versions = array_map(static fn (string $v) => self::version($v, ['php' => '^8.2']), ['v5.16.0', 'v5.15.0', 'v4.33.0', 'v4.23.0']);
+        $at = static function (string $constraint, array $advisories, string $now = '2026-12-24 09:00:00', ?string $by = null, ?int $laravel = null) use ($versions) {
+            $packages = [
+                'acme/sheets' => $versions,
+                'acme/actions' => [self::version('v5.12.7', ['acme/sheets' => '^4.23']), self::version('v5.0.0', ['acme/sheets' => '^4.0'])],
+                'acme/moved' => [self::version('v3.0.0', ['acme/sheets' => '^4.0 || ^5.0']), self::version('v2.0.0', ['acme/sheets' => '^4.0'])],
+                'laravel/framework' => [self::version('v13.49.0', ['acme/sheets' => '^5.0']), self::version('v12.78.0', ['acme/sheets' => '^4.0'])],
+            ];
+            $http = new MockHttpClient(static function (string $method, string $url) use ($packages, $advisories) {
+                preg_match('#p2/(.+)\.json#', $url, $m);
+
+                return new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(isset($m[1]) ? ['packages' => [$m[1] => $packages[$m[1]]]] : ['advisories' => ['acme/sheets' => $advisories]]));
+            });
+
+            return (new PackageCompatibility($http))->onlyRecentAdvisories('acme/sheets', $constraint, ['PKSA-new', 'PKSA-old'], $by, $laravel, new \DateTimeImmutable($now, new \DateTimeZone('UTC')));
+        };
+        $new = ['advisoryId' => 'PKSA-new', 'title' => 'DoS', 'link' => 'https://example.test/a', 'affectedVersions' => '>=3.4.0,<5.16.0', 'reportedAt' => '2026-12-23 06:37:16'];
+        $old = ['advisoryId' => 'PKSA-old', 'title' => 'XXE', 'link' => null, 'affectedVersions' => '<5.0', 'reportedAt' => '2025-01-01 00:00:00'];
+
+        $found = $at('^4.23', [$new]);
+        self::assertSame(['PKSA-new'], array_keys($found['advisories'] ?? []));
+        self::assertSame(1, $found['advisories']['PKSA-new']['days']);
+        self::assertSame('5.16.0', $found['fixedIn']);
+        self::assertNotNull($at('^4.23', [$new], '2027-01-22 09:00:00'), 'the thirtieth day');
+        self::assertNull($at('^4.23', [$new], '2027-01-23 09:00:00'), 'no fix after a month: not one to wait for');
+        self::assertNull($at('^4.23 || ^5.0', [$new]), 'a fixed release is there: something else is in the way');
+        self::assertNull($at('^4.23', [$new, $old]), 'accepting the new one would not be enough');
+        self::assertNotNull($at('^4.23', [$new], by: 'acme/actions', laravel: 12), 'its newest release still wants 4');
+        self::assertNull($at('^4.23', [$new], by: 'acme/moved'), 'its newest release takes the fixed one');
+        self::assertNull($at('^4.23', [$new], by: 'acme/actions', laravel: 13), 'the new Laravel wants the fixed major: accepting the old one leads nowhere');
+    }
 }

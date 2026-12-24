@@ -6,7 +6,7 @@ namespace Gradus\Upgrade\Rule;
 
 use PhpParser\Node\Stmt;
 
-/** Adds lines at the start of AppServiceProvider::boot(), where Laravel apps configure the framework and its packages. */
+/** Adds lines at the start of AppServiceProvider::boot() (written when missing), where Laravel apps configure the framework and its packages. */
 final class ProviderBoot
 {
     private const FILE = 'app/Providers/AppServiceProvider.php';
@@ -28,12 +28,17 @@ final class ProviderBoot
         return self::FILE;
     }
 
-    /** @return bool false when the app has no such method: nothing is written */
+    /** @return bool false when the app has no such provider: nothing is written */
     public static function prepend(string $projectPath, string $comment, string $line): bool
     {
         $file = "{$projectPath}/" . self::file($projectPath);
         $code = (string) @file_get_contents($file);
+        $provider = null;
         foreach (SourceEdits::walk(SourceEdits::parse($code) ?? []) as $node) {
+            // Laravel's own ServiceProvider has no boot(): one of another parent may, and would no longer run.
+            if ($node instanceof Stmt\Class_ && $node->extends?->getLast() === 'ServiceProvider' && preg_match('/^use\s+Illuminate\\\\Support\\\\ServiceProvider\s*;/m', $code)) {
+                $provider = $node;
+            }
             if (!$node instanceof Stmt\ClassMethod || $node->name->toLowerString() !== 'boot' || $node->stmts === null) {
                 continue;
             }
@@ -44,6 +49,12 @@ final class ProviderBoot
             }
             $edits = new SourceEdits();
             $edits->insert($brace + 1, "\n        // {$comment}\n        {$line}" . ($node->stmts === [] ? '' : "\n"));
+
+            return file_put_contents($file, $edits->applyTo($code)) !== false;
+        }
+        if ($provider !== null) {
+            $edits = new SourceEdits();
+            $edits->insert($provider->getEndFilePos(), "\n    public function boot()\n    {\n        // {$comment}\n        {$line}\n    }\n");
 
             return file_put_contents($file, $edits->applyTo($code)) !== false;
         }

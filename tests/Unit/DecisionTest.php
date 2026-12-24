@@ -164,4 +164,44 @@ final class DecisionTest extends TestCase
         self::assertSame([], $decision->option('follow')->actions, 'the move Gradus would have made goes on');
         self::assertSame('accept', $decision->recommended);
     }
+
+    public function testARecentAdvisoryIsWaitedForOrAcceptedAndNothingIsRemovedForIt(): void
+    {
+        $catalog = new DecisionCatalog();
+        $recent = ['advisories' => ['PKSA-1' => ['title' => 'DoS', 'link' => 'https://example.test/a', 'reported' => '2026-12-23', 'days' => 1, 'affected' => '>=3.4.0,<5.16.0']], 'fixedIn' => '5.16.0'];
+        $d = $catalog->recentAdvisory('openspout/openspout', '^4.23', $recent, 'filament/actions', 'v4.28.0');
+
+        self::assertSame('advisories-openspout/openspout', $d->id);
+        self::assertSame(['wait', 'accept'], array_map(static fn ($o) => $o->id, $d->options));
+        self::assertSame('wait', $d->recommended);
+        self::assertStringContainsString('5.16.0 fixes it, and filament/actions does not accept it yet', $d->problem);
+        self::assertStringContainsString('with the same vulnerability', $d->problem);
+        self::assertSame([['accept-advisories', 'openspout/openspout', 'PKSA-1', 'recent']], $d->option('accept')->actions);
+        self::assertStringContainsString('does not have this vulnerability today', $catalog->recentAdvisory('openspout/openspout', '^4.23', $recent, null, null)->problem);
+
+        $host = $catalog->secureNeedsNewerHost('acme/lockscreen', '1.1.1', ['PKSA-1'], '3.6.0', 'filament/filament', '^3.3', '^4.0', ['app/Panel.php'], $d);
+        self::assertSame(['wait', 'accept', 'follow'], array_map(static fn ($o) => $o->id, $host->options));
+        self::assertSame('wait', $host->recommended);
+    }
+
+    public function testAnOldAdvisoryCanBeAcceptedToo(): void
+    {
+        $d = (new DecisionCatalog())->holdsBack('acme/panel', 'acme/sheets', '^4.23', '^5.0', true, ['app/Panel.php'], 'acme/actions', ['PKSA-1']);
+
+        self::assertSame(['remove', 'accept'], array_map(static fn ($o) => $o->id, $d->options));
+        self::assertSame('remove', $d->recommended);
+        self::assertSame([['accept-advisories', 'acme/sheets', 'PKSA-1']], $d->option('accept')->actions);
+    }
+
+    public function testWhatComposerBlocksForAdvisoriesIsReadFromItsMessage(): void
+    {
+        $read = new \ReflectionMethod(\Gradus\Upgrade\UpgradeRunner::class, 'blockedByAdvisories');
+        $why = 'but these were not loaded, because they are affected by security advisories ("PKSA-fzw3-cjhk-3239")';
+
+        self::assertSame([
+            ['filament/actions', 'openspout/openspout', '^4.23', ['PKSA-fzw3-cjhk-3239']],
+            [null, 'acme/sheets', '^4.0', ['PKSA-fzw3-cjhk-3239']],
+        ], $read->invoke(null, "- Root composer.json requires filament/x ^5.0 -> satisfiable by filament/x[5.4.1]. - filament/actions[v5.12.1, ..., v5.12.7] require openspout/openspout ^4.23 -> found openspout/openspout[v4.23.0, ..., v4.33.0] {$why}. "
+            . "Problem 2 - Root composer.json requires acme/sheets ^4.0 -> found acme/sheets[v4.0.0] {$why}."));
+    }
 }

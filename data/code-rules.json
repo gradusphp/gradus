@@ -285,6 +285,11 @@
         "change": "An app without a 'local' disk of its own gets the one Laravel 11 gave it, in config/filesystems.php: root storage_path('app').",
         "same": "Laravel 12's default local disk is in storage/app/private: the files saved so far would no longer be found."
     },
+    "laravel13-intervention-image": {
+        "when": "Laravel 13 with Intervention Image 2, or intervention/image-laravel releases that use the same name",
+        "change": "The boot() of the app's service provider takes Laravel's own 'image' service out: `$this->app->removeDeferredServices(['image'])`.",
+        "same": "Laravel 13 has a new image service, registered as 'image' like Intervention Image's: it would take its place, and Image::make() or an injected ImageManager would fail on the first image."
+    },
     "laravel12-ordered-uuids": {
         "when": "Laravel 12",
         "change": "`use …\\Concerns\\HasUuids;` becomes `use …\\Concerns\\HasVersion4Uuids as HasUuids;`; HasVersion7Uuids becomes HasUuids.",

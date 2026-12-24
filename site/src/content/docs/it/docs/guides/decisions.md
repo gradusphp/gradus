@@ -49,6 +49,16 @@ Sempre in quest'ordine:
 - **richiedere una nuova major**;
 - eseguire il passo su un **PHP più recente** (i server cambiano con quel deploy);
 - **tenere un pacchetto senza release sicure**: tutte le sue release hanno vulnerabilità note, e l'app ne usa già una. Quegli avvisi vengono scritti in `composer.json` come accettati (uno nuovo blocca di nuovo Composer), e il pacchetto finisce fra quelli da sostituire;
+- **aspettare** una release corretta, quando a bloccare un pacchetto è un avviso di sicurezza appena pubblicato (vedi sotto);
 - passare **indicazioni all'agente** per il codice.
+
+## Un avviso di sicurezza appena pubblicato
+
+Composer rifiuta le release con vulnerabilità note. Quando un avviso è uscito da poche ore, questo può bloccare un pacchetto usato da metà delle app Laravel solo perché la release corretta non è ancora uscita. Per gli avvisi pubblicati negli **ultimi 30 giorni**, senza una release corretta che il passo possa usare, Gradus non propone mai di rimuovere il pacchetto. Mostra l'avviso, quando è stato segnalato, e due opzioni:
+
+- **wait**, aspettare (consigliata): l'aggiornamento si ferma lì, ogni passo finito resta sul suo branch, e `gradus upgrade --resume` prosegue da solo quando la release corretta è uscita;
+- **accept**, accettare: proseguire subito, conoscendo il rischio. Leggi prima l'avviso e verifica se la tua app è esposta. In `composer.json` viene scritto solo quell'avviso (`policy.advisories.ignore-id`), uno nuovo blocca di nuovo Composer, e il riepilogo ti ricorda di toglierlo quando esce la correzione.
+
+Dopo 30 giorni non si può più contare su una correzione: Gradus offre le soluzioni abituali (rimuovere o sostituire il pacchetto, con il codice riscritto dal tuo agente AI), e accettare l'avviso resta possibile.
 
 `--fork-unmaintained` risponde "fork" per ogni pacchetto senza release, per le esecuzioni non sorvegliate. I casi noti sono in [Regole e dati](/it/docs/reference/rules/#decisioni-note).

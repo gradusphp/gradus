@@ -21,6 +21,8 @@ final class PackageCompatibility
 {
     private const METADATA_URL = 'https://repo.packagist.org/p2/%s.json';
     private const ADVISORIES_URL = 'https://packagist.org/api/security-advisories/?packages[]=%s';
+    /** How long after its publication a fix for an advisory can still be expected any day. */
+    public const RECENT_DAYS = 30;
     private const REQUIRED_DEV_OF_FRAMEWORK = ['phpunit/phpunit'];
 
     private readonly VersionParser $parser;
@@ -365,6 +367,82 @@ final class PackageCompatibility
         }
 
         return null;
+    }
+
+    /**
+     * The advisories of the last RECENT_DAYS that alone keep Composer from installing a package: the releases asked for
+     * have no other known vulnerability, and none of them is free of these.
+     *
+     * @param string $constraint the releases the app (or what needs the package) accepts
+     * @param list<string> $ids the advisories Composer named
+     * @param string|null $neededBy the package that asks for it: when its newest release takes a fixed one, there is nothing to wait for
+     * @param int|null $laravel the Laravel the step goes to: the same, when that takes a fixed one (Carbon 3 instead of 2)
+     * @return array{advisories: array<string, array{title: string, link: string, reported: string, days: int, affected: string}>, fixedIn: ?string}|null
+     */
+    public function onlyRecentAdvisories(string $package, string $constraint, array $ids, ?string $neededBy = null, ?int $laravel = null, ?\DateTimeImmutable $now = null): ?array
+    {
+        $now ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        try {
+            $versions = MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? []);
+            $known = $this->http->request('GET', sprintf(self::ADVISORIES_URL, $package))->toArray()['advisories'][$package] ?? [];
+            $recent = $old = [];
+            foreach ($known as $advisory) {
+                $id = (string) ($advisory['advisoryId'] ?? '');
+                $reported = new \DateTimeImmutable((string) ($advisory['reportedAt'] ?? '1970-01-01'), new \DateTimeZone('UTC'));
+                $days = max(0, intdiv($now->getTimestamp() - $reported->getTimestamp(), 86400));
+                if ($days > self::RECENT_DAYS || !in_array($id, $ids, true)) {
+                    $old[] = (string) $advisory['affectedVersions'];
+                    continue;
+                }
+                $recent[$id] = ['title' => (string) ($advisory['title'] ?? ''), 'link' => (string) ($advisory['link'] ?? ''), 'reported' => $reported->format('Y-m-d'), 'days' => $days, 'affected' => (string) $advisory['affectedVersions']];
+            }
+            $in = static fn (string $number, array $ranges): bool => array_filter($ranges, static fn (string $range) => Semver::satisfies($number, $range)) !== [];
+            $blocked = $secure = [];
+            foreach ($versions as $version) {
+                $number = ltrim((string) $version['version'], 'v');
+                if (VersionParser::parseStability($number) !== 'stable' || $in($number, $old)) {
+                    continue;
+                }
+                $hit = $in($number, array_column($recent, 'affected'));
+                if (!$hit) {
+                    $secure[] = $number;
+                }
+                if (Semver::satisfies($number, $constraint)) {
+                    if (!$hit) {
+                        return null; // a release without it is there: something else is in the way
+                    }
+                    $blocked[] = $number;
+                }
+            }
+            $takesFixed = static fn (?string $wanted): bool => $wanted !== null && Semver::satisfiedBy($secure, $wanted) !== [];
+            if ($neededBy !== null) {
+                $newest = null;
+                foreach (MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $neededBy))->toArray()['packages'][$neededBy] ?? []) as $version) {
+                    if (VersionParser::parseStability((string) $version['version']) === 'stable' && ($newest === null || version_compare(ltrim($version['version'], 'v'), ltrim($newest['version'], 'v'), '>'))) {
+                        $newest = $version;
+                    }
+                }
+                if ($newest !== null && (!isset($newest['require'][$package]) || $takesFixed($newest['require'][$package]))) {
+                    return null;
+                }
+            }
+            if ($laravel !== null) {
+                $framework = self::latestStableOfMajor(MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, 'laravel/framework'))->toArray()['packages']['laravel/framework'] ?? []), $laravel);
+                if ($takesFixed($framework['require'][$package] ?? null)) {
+                    return null;
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($blocked === []) {
+            return null;
+        }
+        usort($blocked, 'version_compare');
+        $fixed = array_values(array_filter($secure, static fn (string $v) => version_compare($v, (string) end($blocked), '>')));
+        usort($fixed, 'version_compare');
+
+        return ['advisories' => $recent, 'fixedIn' => $fixed[0] ?? null];
     }
 
     /**

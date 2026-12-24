@@ -19,9 +19,22 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class FormLogin
 {
-    /** @param DirectLogin|null $direct for a baseline that signs in through the app, not its form (LoginConfig::$direct) */
-    public function __construct(private readonly HttpClientInterface $http, private readonly ?DirectLogin $direct = null)
+    private const MAX_WAITS = 2;
+    private const MAX_WAIT = 90;
+
+    /** @var callable(int): void */
+    private $sleep;
+
+    /**
+     * @param DirectLogin|null $direct for a baseline that signs in through the app, not its form (LoginConfig::$direct)
+     * @param (callable(int): void)|null $sleep
+     */
+    public function __construct(private readonly HttpClientInterface $http, private readonly ?DirectLogin $direct = null, ?callable $sleep = null)
     {
+        $this->sleep = $sleep ?? static function (int $seconds): void {
+            \Gradus\Console\Activity::status("Waiting {$seconds} s: the app limits how often one may sign in");
+            sleep($seconds);
+        };
     }
 
     /** @return string Value for a Cookie header carrying the authenticated session. */
@@ -40,6 +53,23 @@ final class FormLogin
      * @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string}
      */
     public function session(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
+    {
+        // The app's own limit (Fortify: 5 sign-ins a minute), reached by Gradus's checks one after the other on a small,
+        // fast app: nothing is broken, wait as told and sign in again.
+        for ($waits = 0; ; $waits++) {
+            try {
+                return $this->answeredSession($baseUrl, $config, $password);
+            } catch (LoginFailed $e) {
+                if ($e->retryAfter === null || $e->retryAfter > self::MAX_WAIT || $waits >= self::MAX_WAITS) {
+                    throw $e;
+                }
+                ($this->sleep)(max(1, $e->retryAfter));
+            }
+        }
+    }
+
+    /** @return array{Origin: string, Cookie: string, 'X-CSRF-TOKEN'?: string, 'X-XSRF-TOKEN'?: string} */
+    private function answeredSession(string $baseUrl, LoginConfig $config, #[\SensitiveParameter] string $password): array
     {
         try {
             return $this->signIn($baseUrl, $config, $password);
@@ -67,7 +97,7 @@ final class FormLogin
         $page = $this->open($browser, $loginUrl, $baseUrl);
         $status = $browser->getInternalResponse()->getStatusCode();
         if ($status >= 400) {
-            throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}" . self::pageSays($page) . '.');
+            throw new LoginFailed("The login page {$loginUrl} answered HTTP {$status}" . self::pageSays($page) . '.', self::retryAfter($browser));
         }
 
         $formNode = self::loginForm($page);
@@ -145,7 +175,7 @@ final class FormLogin
             }
             $this->openFirstPage($browser, $baseUrl);
         } elseif ($status >= 400) {
-            throw new LoginFailed("Submitting the login form returned HTTP {$status}" . ($status === 419 ? ' (CSRF/session expired: is SESSION_DOMAIN or APP_URL pointing elsewhere?)' : '') . '.');
+            throw new LoginFailed("Submitting the login form returned HTTP {$status}" . ($status === 419 ? ' (CSRF/session expired: is SESSION_DOMAIN or APP_URL pointing elsewhere?)' : '') . '.', self::retryAfter($browser));
         } elseif (self::loginForm($result) !== null) {
             // Some apps re-render the form with errors instead of redirecting.
             throw new LoginFailed('Still on a login form after submitting: wrong credentials, inactive user, or the form needs more (captcha, 2FA).');
@@ -193,6 +223,18 @@ final class FormLogin
     }
 
     /** What an error page is about, from its title. */
+    /** Seconds until the app takes another sign-in; null when that is not what it answered. */
+    private static function retryAfter(HttpBrowser $browser): ?int
+    {
+        $response = $browser->getInternalResponse();
+        if ($response->getStatusCode() !== 429) {
+            return null;
+        }
+        $seconds = (int) $response->getHeader('Retry-After');
+
+        return $seconds > 0 ? $seconds : 60;
+    }
+
     private static function pageSays(Crawler $page): string
     {
         try {

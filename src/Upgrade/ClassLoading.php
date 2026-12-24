@@ -63,6 +63,15 @@ final class ClassLoading
         }
     }
 
+    /**
+     * The app's own tests, or those of a module or of a package kept in packages/: no user runs them, and the test suite
+     * says better what is wrong with them. Under app/, "tests" can be anything (an exam app's).
+     */
+    public static function isTest(string $file): bool
+    {
+        return preg_match('#^(?!app/)(?:.+/)?tests/#i', $file) === 1;
+    }
+
     /** The classes Composer would find by their name: files of functions, or run as scripts, are never loaded. @return array<string, string> class => file */
     private static function classes(string $path): array
     {
@@ -80,7 +89,14 @@ final class ClassLoading
                     }
                     $class = $prefix . str_replace('/', '\\', substr($relative, strlen($folder) + 1, -4));
                     $short = substr((string) strrchr('\\' . $class, '\\'), 1);
-                    if (preg_match('/^\w+$/', $short) && preg_match('/^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+' . $short . '\b/mi', (string) file_get_contents($absolute))) {
+                    $code = (string) file_get_contents($absolute);
+                    // Another namespace than its folder's: a local fork under an app's "Packages\\": "packages/", which its
+                    // own composer.json loads. By this name it would only be declared twice.
+                    $namespace = preg_match('/^\s*(?:<\?php\s+)?(?:declare\([^)]*\);\s*)?namespace\s+([\w\\\\]+)\s*[;{]/mi', $code, $m) ? $m[1] : '';
+                    if (strcasecmp($namespace, substr($class, 0, -strlen($short) - 1)) !== 0) {
+                        continue;
+                    }
+                    if (preg_match('/^\w+$/', $short) && preg_match('/^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+' . $short . '\b/mi', $code)) {
                         $classes[$class] = $relative;
                     }
                 }

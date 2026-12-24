@@ -226,4 +226,27 @@ final class GuideRulesTest extends TestCase
         self::assertSame('<nav class="custom"></nav>', $this->read('resources/views/vendor/pagination/bootstrap-3.blade.php'));
         self::assertContains('resources/views/vendor/pagination/bootstrap-3.blade.php', $outcome->changedFiles);
     }
+
+    public function testInterventionImageKeepsItsNameUnderLaravelThirteen(): void
+    {
+        $rule = new \Gradus\Upgrade\Rule\InterventionImageBindingRule();
+        $step = static fn (array $locked) => new StepContext(new UpgradeStep(UpgradeStep::LARAVEL, '12', '13', ''), [13], '8.4', '8.4', $locked, $locked);
+        self::assertFalse($rule->appliesTo($step(['laravel/framework' => 'v13.49.0'])));
+        self::assertTrue($rule->appliesTo($step(['intervention/image' => '2.7.2'])));
+
+        $head = "<?php\nnamespace App\\Providers;\nuse Illuminate\\Support\\ServiceProvider;\nclass AppServiceProvider extends ServiceProvider\n{\n";
+        $this->file('app/Providers/AppServiceProvider.php', $head . "    public function register() {}\n}\n");
+        $rule->apply($this->dir, $step(['intervention/image' => '2.7.2']));
+        $code = $this->read('app/Providers/AppServiceProvider.php');
+        self::assertStringContainsString("    public function boot()\n    {\n        // 'image' stays", $code, 'boot() is written when the provider has none');
+        self::assertStringContainsString("removeDeferredServices(['image']);\n    }\n}\n", $code);
+
+        $facade = 'vendor/intervention/image-laravel/src/Facades/Image.php';
+        $locked = ['intervention/image' => '3.11.0', 'intervention/image-laravel' => '1.5.9'];
+        $this->file('app/Providers/AppServiceProvider.php', $head . "    public function boot(): void {}\n}\n");
+        $this->file($facade, "<?php class Image { public const BINDING = 'intervention.image'; }");
+        self::assertSame([], $rule->apply($this->dir, $step($locked))->changedFiles, 'the newer releases have a name of their own');
+        $this->file($facade, "<?php class Image { public const BINDING = 'image'; }");
+        self::assertSame(['app/Providers/AppServiceProvider.php'], $rule->apply($this->dir, $step($locked))->changedFiles);
+    }
 }

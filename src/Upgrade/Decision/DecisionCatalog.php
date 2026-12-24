@@ -152,8 +152,9 @@ final class DecisionCatalog
      * needs intervention/image 2, the step requires 4).
      *
      * @param list<string> $usages
+     * @param list<string> $advisories what is known against every release of the other package it accepts
      */
-    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null, bool $vulnerable = false): Decision
+    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null, array $advisories = []): Decision
     {
         $via = $through !== null ? " (through {$through})" : '';
         $options = [];
@@ -177,8 +178,15 @@ final class DecisionCatalog
             [$recommended, $why] = ['remove', "the conflict comes from {$through}, which {$package} pulls in: only removing or replacing {$package} solves it."];
         }
 
+        if ($advisories !== [] && $installed && $usages !== []) {
+            $options[] = new DecisionOption('accept', "Keep it with the {$other} it accepts, telling Composer that these advisories are known (policy.advisories.ignore-id in composer.json)", [
+                'The app runs code with a known vulnerability that has gone unfixed for weeks: read the advisories, and check whether your app exposes them',
+                'Only these advisories are accepted: a new one blocks Composer again',
+            ], [['accept-advisories', $other, implode(' ', $advisories)]]);
+        }
+
         return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}{$via}, the upgrade moves it to {$newConstraint}",
-            "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. " . ($vulnerable ? "Every {$other} it accepts has known vulnerabilities, so Composer refuses to install them. " : '')
+            "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. " . ($advisories !== [] ? "Every {$other} it accepts has known vulnerabilities (" . implode(', ', $advisories) . '; look them up on https://packagist.org/security-advisories/), so Composer refuses to install them. ' : '')
             . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
             $options, $recommended, $why);
     }
@@ -212,15 +220,56 @@ final class DecisionCatalog
     }
 
     /**
+     * What Composer refuses is refused for advisories published in the last weeks only: a fixed release is likely on its
+     * way, so nothing the app uses is removed for it. The owner waits, or accepts the risk knowing what it is.
+     *
+     * @param array{advisories: array<string, array{title: string, link: string, reported: string, days: int, affected: string}>, fixedIn: ?string} $recent
+     * @param string|null $neededBy the package that asks for it; null when the app does
+     * @param string|null $installed the version the app runs today
+     */
+    public function recentAdvisory(string $package, string $constraint, array $recent, ?string $neededBy, ?string $installed): Decision
+    {
+        $has = $installed !== null && array_filter($recent['advisories'], static function (array $a) use ($installed): bool {
+            try {
+                return \Composer\Semver\Semver::satisfies(ltrim($installed, 'v'), $a['affected']);
+            } catch (\UnexpectedValueException) {
+                return false;
+            }
+        }) !== [];
+        $days = min(array_column($recent['advisories'], 'days'));
+        $age = $days === 0 ? 'today' : ($days === 1 ? 'yesterday' : "{$days} days ago");
+        $list = implode('; ', array_map(static fn (string $id, array $a) => "{$id}, reported on {$a['reported']}: {$a['title']}" . ($a['link'] !== '' ? " ({$a['link']})" : ''), array_keys($recent['advisories']), $recent['advisories']));
+        $ids = implode(' ', array_keys($recent['advisories']));
+
+        return new Decision("advisories-{$package}", "{$package} has a security advisory published {$age}, with no fixed release this step can use yet",
+            "{$package} {$constraint}" . ($neededBy !== null ? " (needed by {$neededBy})" : '') . ": Composer refuses every release for {$list}. "
+            . ($recent['fixedIn'] !== null ? "{$recent['fixedIn']} fixes it, and " . ($neededBy !== null ? "{$neededBy} does not accept it yet. " : 'does not fit this step. ') : '')
+            . ($has ? "The app runs {$installed} today, with the same vulnerability." : 'The app does not have this vulnerability today.')
+            . ' After an advisory this recent, a release that fixes it (or that accepts the fixed one) usually follows: no reason to remove a package for it.',
+            [
+                new DecisionOption('wait', 'Wait for the fixed release', [
+                    'The upgrade stops here, with every finished step on its branch; the app in production is not touched',
+                    'Run upgrade --resume in some days: once Composer finds a fixed release, it goes on by itself',
+                ], [['wait', $package]]),
+                new DecisionOption('accept', "Go on now, accepting the risk (policy.advisories.ignore-id in composer.json: {$ids})", [
+                    $has ? 'The vulnerability the app has today stays: read the advisory, and check whether your app exposes it' : 'The upgraded app gets a known vulnerability it does not have today: read the advisory, and check whether your app exposes it',
+                    'Only what is listed here is accepted: a new advisory blocks Composer again',
+                    'To take out of composer.json, with an update of the package, as soon as the fixed release is out',
+                ], [['accept-advisories', $package, $ids, 'recent']]),
+            ], 'wait', 'the advisory is only ' . ($days <= 1 ? 'hours old' : "{$days} days old") . ', and a fixed release is the clean way out. If you cannot wait, read it and accept it knowingly.');
+    }
+
+    /**
      * A plugin whose only secure releases are made for a later major of the package it extends (filament-lockscreen 3 wants
      * Filament 4, the step goes to 3): following it takes everything else along, so it is the owner's choice.
      *
      * @param list<string> $ids the advisories
      * @param list<string> $usages
+     * @param Decision|null $recent the choice for advisories just published (recentAdvisory), when they are the only ones
      */
-    public function secureNeedsNewerHost(string $package, string $installed, array $ids, string $secure, string $host, string $hostNow, string $hostNeeded, array $usages): Decision
+    public function secureNeedsNewerHost(string $package, string $installed, array $ids, string $secure, string $host, string $hostNow, string $hostNeeded, array $usages, ?Decision $recent = null): Decision
     {
-        $base = $this->noSecureRelease($package, $installed, $ids, $usages);
+        $base = $recent ?? $this->noSecureRelease($package, $installed, $ids, $usages);
 
         return new Decision($base->id, "{$package}: the secure releases need {$host} {$hostNeeded}, this step moves it to {$hostNow}",
             "{$package}: the releases made for {$host} {$hostNow} have known vulnerabilities (" . implode(', ', $ids) . '; look them up on https://packagist.org/security-advisories/), so Composer refuses to install them. '
