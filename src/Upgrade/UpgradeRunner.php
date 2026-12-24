@@ -1100,6 +1100,12 @@ final class UpgradeRunner
                     }
                 }
             }
+            // Nothing else to move: the newest release of what needs it may take the fixed one and be out of reach here (made
+            // for the Laravel after this one, yajra/laravel-datatables-export 13). Waiting or accepting comes before removing.
+            if ($bumps === [] && $this->acceptsRecentAdvisories($flat, $bin, $decidedHere, $next, outOfReach: true)) {
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             if ($bumps === []) {
                 // Nothing Gradus can choose alone: a choice for the owner, or the failure as it is.
                 // The PHP the lock is resolved for (the lowest the servers may still run), not the binary running Composer.
@@ -3017,7 +3023,7 @@ final class UpgradeRunner
      * @param list<string> $decidedHere decisions already applied in this step
      * @return bool true when something was accepted: Composer can try again
      */
-    private function acceptsRecentAdvisories(string $flat, string $bin, array &$decidedHere, ?int $laravel = null): bool
+    private function acceptsRecentAdvisories(string $flat, string $bin, array &$decidedHere, ?int $laravel = null, bool $outOfReach = false): bool
     {
         $direct = LocalModules::requirements($this->path) + LocalModules::requirements($this->path, dev: true);
         $accepted = false;
@@ -3026,7 +3032,7 @@ final class UpgradeRunner
                 continue;
             }
             // The app's own requirement can move to another major: only when no release at all is free of them.
-            $recent = $this->compatibility->onlyRecentAdvisories($package, isset($direct[$package]) ? '*' : $constraint, $ids, $by, $laravel);
+            $recent = $this->compatibility->onlyRecentAdvisories($package, isset($direct[$package]) ? '*' : $constraint, $ids, $outOfReach ? null : $by, $laravel);
             // A local fork can take the fixed major at once (unsafeForForks): nobody else will release it.
             if ($recent === null || ($recent['fixedIn'] !== null && $by !== null && is_dir("{$this->path}/packages/{$by}"))) {
                 continue;
