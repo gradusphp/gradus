@@ -58,6 +58,15 @@ final class AgentQuestionTest extends TestCase
         self::assertNull(AgentQuestion::afterStop($this->answering('n'), null, $one));
     }
 
+    public function testWithoutATerminalNobodyIsAsked(): void
+    {
+        $code = 'require $argv[1]; $i = new Symfony\Component\Console\Input\ArgvInput([]); echo json_encode([$i->isInteractive(), Gradus\Console\AgentQuestion::canAsk($i)]);';
+        $process = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code, dirname(__DIR__, 2) . '/vendor/autoload.php']);
+        $process->mustRun();
+
+        self::assertSame('[true,false]', $process->getOutput(), 'Symfony alone would take the default answer, yes');
+    }
+
     public function testWithSeveralAgentsOneIsChosen(): void
     {
         $two = new AgentRegistry([self::agent('claude', true), self::agent('codex', true)]);

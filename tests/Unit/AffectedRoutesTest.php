@@ -55,7 +55,7 @@ final class AffectedRoutesTest extends TestCase
     public function testOnlyTheRoutesThatRunTheBrokenCodeAreNamed(): void
     {
         self::assertSame([
-            'used by: POST /visits, GET /visits/remind',
+            'used at least by: POST /visits, GET /visits/remind',
             'not checked by the baseline, try them by hand once the file is fixed',
         ], $this->routes()->describe('app/Http/Controllers/VisitController.php', static fn (string $code) => str_contains($code, 'Nexmo::')));
     }
@@ -63,14 +63,14 @@ final class AffectedRoutesTest extends TestCase
     public function testAClassThatDoesNotLoadTakesDownAllItsRoutes(): void
     {
         self::assertSame([
-            'used by: GET /visits, GET /visits/{visit}, POST /visits, GET /visits/remind',
+            'used at least by: GET /visits, GET /visits/{visit}, POST /visits, GET /visits/remind',
             'POST /visits, GET /visits/remind: not checked by the baseline, try them by hand once the file is fixed',
         ], $this->routes()->describe('app/Http/Controllers/VisitController.php'));
     }
 
     public function testAClassIsFollowedToTheControllerThatNamesIt(): void
     {
-        self::assertSame(['used by (through app/Http/Controllers/VisitController.php): GET /visits'], $this->routes()->describe('app/Services/Slots.php'));
+        self::assertSame(['used at least by (through app/Http/Controllers/VisitController.php): GET /visits'], $this->routes()->describe('app/Services/Slots.php'));
         self::assertSame(['no route leads straight to it: Gradus cannot tell which pages use it'], $this->routes()->describe('app/Services/Alone.php'));
     }
 
@@ -80,6 +80,7 @@ final class AffectedRoutesTest extends TestCase
 
         self::assertStringContainsString("gradus upgrade '../my app' --resume --agent=codex", $lines);
         self::assertStringContainsString('do not start a new upgrade', $lines);
+        self::assertStringContainsString('gradus upgrade --resume --skip-tests --agent=', strip_tags(implode("\n", UpgradeCommand::howToGoOn('.', null, ' --skip-tests'))));
         self::assertStringContainsString('gradus upgrade --resume --agent=', strip_tags(implode("\n", UpgradeCommand::howToGoOn('.', null))));
     }
 }

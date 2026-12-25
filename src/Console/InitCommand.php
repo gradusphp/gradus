@@ -261,7 +261,7 @@ final class InitCommand extends Command
             ...\Gradus\Setup\TryInBrowser::lines($target, $php, $bin, $url),
         ]);
         $upgrade = $this->getApplication()?->find('upgrade');
-        if (($ready ?? 0) !== 0 || !$input->isInteractive() || $input->getOption('no-baseline') || $upgrade === null) {
+        if (($ready ?? 0) !== 0 || !AgentQuestion::canAsk($input) || $input->getOption('no-baseline') || $upgrade === null) {
             return self::SUCCESS;
         }
         $io->newLine();
@@ -271,6 +271,7 @@ final class InitCommand extends Command
         $agent = AgentQuestion::beforeUpgrade($io);
 
         return $upgrade->run(new ArrayInput(['path' => $target, '--php' => $php, ...($agent !== null ? ['--agent' => $agent->id()] : []),
+            ...($input->getOption('composer') !== null ? ['--composer' => $input->getOption('composer')] : []),
             ...($binaries !== [] ? ['--php-binary' => array_map(static fn ($v, $p) => "{$v}={$p}", array_keys($binaries), $binaries)] : [])]), $output);
     }
 

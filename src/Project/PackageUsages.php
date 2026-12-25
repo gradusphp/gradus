@@ -80,14 +80,24 @@ final class PackageUsages
                     continue;
                 }
                 $autoload = $package['autoload'] ?? [];
-                $found[$name] = ['version' => ltrim((string) $package['version'], 'v'), 'dev' => $dev, 'namespaces' => array_values(array_filter(
-                    array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
-                    static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
-                ))];
+                $found[$name] = ['version' => ltrim((string) $package['version'], 'v'), 'dev' => $dev, 'namespaces' => array_values(array_filter(self::namespaces($autoload), static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\')))];
             }
         }
 
         return $found;
+    }
+
+    /**
+     * The namespaces a package brings. PSR-0 names often have no backslash at the end (Laracasts\Flash).
+     *
+     * @param array<string, mixed> $autoload
+     * @return list<string>
+     */
+    private static function namespaces(array $autoload): array
+    {
+        $old = array_map(static fn ($ns) => str_contains(trim((string) $ns, '\\'), '\\') ? trim((string) $ns, '\\') . '\\' : (string) $ns, array_keys($autoload['psr-0'] ?? []));
+
+        return array_values(array_unique([...array_map('strval', array_keys($autoload['psr-4'] ?? [])), ...$old]));
     }
 
     private const REMOVED = '.gradus/removed-packages.json';
@@ -101,12 +111,12 @@ final class PackageUsages
         foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $locked) {
             if ($locked['name'] === $package) {
                 $autoload = $locked['autoload'] ?? [];
-                $removed[$package] = ['version' => (string) $locked['version'], 'dev' => false, 'namespaces' => array_values(array_filter(
-                    array_map('strval', array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))),
-                    static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'),
-                )), 'aliases' => array_map('strval', array_keys($locked['extra']['laravel']['aliases'] ?? []))];
-                $removed[$package]['aliases'] = array_values(array_unique([...$removed[$package]['aliases'], ...array_keys(array_filter(self::aliasesOfTheApp($path),
-                    static fn (string $class) => array_filter($removed[$package]['namespaces'], static fn (string $ns) => str_starts_with($class, $ns)) !== []))]));
+                $removed[$package] = ['version' => (string) $locked['version'], 'dev' => false, 'namespaces' => array_values(array_filter(self::namespaces($autoload), static fn (string $ns) => strlen($ns) > 4 && str_ends_with($ns, '\\'))), 'aliases' => []];
+                $classes = array_map(static fn ($class) => ltrim((string) $class, '\\'), (array) ($locked['extra']['laravel']['aliases'] ?? []));
+                $classes += array_filter(self::aliasesOfTheApp($path),
+                    static fn (string $class) => array_filter($removed[$package]['namespaces'], static fn (string $ns) => str_starts_with($class, $ns)) !== []);
+                $removed[$package]['aliases'] = array_map('strval', array_keys($classes));
+                $removed[$package]['classes'] = $classes;
             }
         }
         @mkdir(dirname($file), 0700, true);
@@ -134,11 +144,12 @@ final class PackageUsages
         }
 
         // Facades called by their global alias (\Nexmo::message()), which no namespace shows. Not a name that is somebody
-        // else's by now: the package that replaced it.
+        // else's by now: the package that replaced it, or one that has that very class.
         $taken = $removed === [] ? [] : self::aliasesNow($path);
         foreach ($removed as $package => $data) {
             $data['aliases'] = array_values(array_filter($data['aliases'] ?? [], static fn (string $alias) => !isset($taken[$alias])
-                || array_filter($data['namespaces'], static fn (string $ns) => str_starts_with($taken[$alias], $ns)) !== []));
+                || (($taken[$alias] === ($data['classes'][$alias] ?? null) || array_filter($data['namespaces'], static fn (string $ns) => str_starts_with($taken[$alias], $ns)) !== [])
+                    && !self::isProvided($path, $taken[$alias]))));
             foreach (($data['aliases'] ?? []) === [] || self::isInstalled($path, (string) $package) ? [] : AppFolders::with($path, ['app', 'routes', 'database', 'resources/views', 'src']) as $dir) {
                 foreach (is_dir("{$path}/{$dir}") ? AppFolders::files("{$path}/{$dir}") : [] as $file) {
                     if ($file->isFile() && str_ends_with($file->getFilename(), '.php')
@@ -209,6 +220,29 @@ final class PackageUsages
         return $aliases;
     }
 
+    /** Whether an installed package has the class (Illuminate's Model, whose namespace laravel/legacy-factories shares). */
+    private static function isProvided(string $path, string $class): bool
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $package) {
+            foreach (['psr-4', 'psr-0'] as $standard) {
+                foreach ($package['autoload'][$standard] ?? [] as $prefix => $dirs) {
+                    if (!str_starts_with($class, (string) $prefix)) {
+                        continue;
+                    }
+                    $file = str_replace('\\', '/', $standard === 'psr-4' ? substr($class, strlen((string) $prefix)) : $class) . '.php';
+                    foreach ((array) $dirs as $dir) {
+                        if (is_file(rtrim("{$path}/vendor/{$package['name']}/{$dir}", '/') . "/{$file}")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static function isInstalled(string $path, string $package): bool
     {
         $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
@@ -233,7 +267,7 @@ final class PackageUsages
                 unset($before[$replaced]);
             }
             $autoload = $package['autoload'] ?? [];
-            $provided = [...$provided, ...array_keys(($autoload['psr-4'] ?? []) + ($autoload['psr-0'] ?? []))];
+            $provided = [...$provided, ...self::namespaces($autoload)];
         }
         $needles = [];
         foreach ($before as $name => $package) {

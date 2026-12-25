@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gradus\Audit;
 
 use Composer\MetadataMinifier\MetadataMinifier;
+use Composer\Semver\Intervals;
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use Gradus\Project\Dependency;
@@ -28,6 +29,9 @@ final class PackageCompatibility
     private readonly VersionParser $parser;
     /** @var array<string, int> package => the first major the app's own JavaScript cannot talk to */
     private array $beyondFrontend = [];
+
+    /** @var array<string, list<array<string, mixed>>> releases of the sister packages looked at already */
+    private array $sisters = [];
 
     public function __construct(private readonly HttpClientInterface $http)
     {
@@ -371,26 +375,15 @@ final class PackageCompatibility
 
     /**
      * Whether a release is made for a Laravel after this one: it says so itself, or a sister package it requires does
-     * (yajra/laravel-datatables-export 13 → yajra/laravel-datatables-buttons 13 → illuminate/console ^13).
+     * (yajra/laravel-datatables-export 13 → yajra/laravel-datatables-buttons 13 → illuminate/console ^13), in every
+     * release of it that would do.
      *
      * @param array<string, mixed> $release
      */
     private function needsLaterLaravel(array $release, int $laravel): bool
     {
-        $parser = new VersionParser();
-        $later = static function (array $require) use ($laravel, $parser): bool {
-            foreach ($require as $name => $constraint) {
-                if (($name === 'laravel/framework' || str_starts_with((string) $name, 'illuminate/'))
-                    && !\Composer\Semver\Intervals::haveIntersections($parser->parseConstraints((string) $constraint), $parser->parseConstraints("^{$laravel}.0"))
-                    && \Composer\Semver\Intervals::haveIntersections($parser->parseConstraints((string) $constraint), $parser->parseConstraints('>=' . ($laravel + 1)))) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
-        $require = (array) ($release['require'] ?? []);
-        if ($later($require)) {
+        $require = self::requirementsOf($release);
+        if (self::laravelFit($require, $laravel) > 0) {
             return true;
         }
         $vendor = strtok((string) ($release['name'] ?? ''), '/') . '/';
@@ -398,19 +391,45 @@ final class PackageCompatibility
             if (!str_starts_with((string) $name, $vendor)) {
                 continue;
             }
-            $sister = null;
-            foreach (MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $name))->toArray()['packages'][$name] ?? []) as $version) {
-                if (VersionParser::parseStability((string) $version['version']) === 'stable' && Semver::satisfies(ltrim((string) $version['version'], 'v'), (string) $constraint)
-                    && ($sister === null || version_compare(ltrim((string) $version['version'], 'v'), ltrim((string) $sister['version'], 'v'), '>'))) {
-                    $sister = $version;
+            $later = null;
+            foreach ($this->sisters[$name] ??= MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $name))->toArray()['packages'][$name] ?? []) as $version) {
+                $number = ltrim((string) $version['version'], 'v');
+                if (VersionParser::parseStability($number) !== 'stable' || !Semver::satisfies($number, $constraint)) {
+                    continue;
+                }
+                $later = self::laravelFit(self::requirementsOf($version), $laravel) > 0;
+                if (!$later) {
+                    break;
                 }
             }
-            if ($sister !== null && $later((array) ($sister['require'] ?? []))) {
+            if ($later === true) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /** @param array<string, string> $require @return int 0 when a release goes with this Laravel (or says nothing), 1 when it is for later ones, -1 for older ones */
+    private static function laravelFit(array $require, int $laravel): int
+    {
+        $parser = new VersionParser();
+        foreach ($require as $name => $constraint) {
+            if (($name === 'laravel/framework' || str_starts_with($name, 'illuminate/'))
+                && !Intervals::haveIntersections($wanted = $parser->parseConstraints($constraint), $parser->parseConstraints("^{$laravel}.0"))) {
+                return Intervals::haveIntersections($wanted, $parser->parseConstraints('>=' . ($laravel + 1))) ? 1 : -1;
+            }
+        }
+
+        return 0;
+    }
+
+    /** @param array<string, mixed> $release @return array<string, string> what it requires, "self.version" (Filament's sister packages) as the version it is */
+    private static function requirementsOf(array $release): array
+    {
+        $own = ltrim((string) ($release['version'] ?? '*'), 'v');
+
+        return array_map(static fn ($constraint) => str_replace('self.version', $own, (string) $constraint), (array) ($release['require'] ?? []));
     }
 
     /**
@@ -419,8 +438,8 @@ final class PackageCompatibility
      *
      * @param string $constraint the releases the app (or what needs the package) accepts
      * @param list<string> $ids the advisories Composer named
-     * @param string|null $neededBy the package that asks for it: when its newest release takes a fixed one, there is nothing to
-     *     wait for, unless that release is for a later Laravel than the step's
+     * @param string|null $neededBy the package that asks for it: when a release of it for the step's Laravel takes a fixed one
+     *     (or does without the package), there is nothing to wait for
      * @param int|null $laravel the Laravel the step goes to: the same, when that takes a fixed one (Carbon 3 instead of 2)
      * @return array{advisories: array<string, array{title: string, link: string, reported: string, days: int, affected: string}>, fixedIn: ?string}|null
      */
@@ -461,15 +480,18 @@ final class PackageCompatibility
             }
             $takesFixed = static fn (?string $wanted): bool => $wanted !== null && Semver::satisfiedBy($secure, $wanted) !== [];
             if ($neededBy !== null) {
-                $newest = null;
-                foreach (MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $neededBy))->toArray()['packages'][$neededBy] ?? []) as $version) {
-                    if (VersionParser::parseStability((string) $version['version']) === 'stable' && ($newest === null || version_compare(ltrim($version['version'], 'v'), ltrim($newest['version'], 'v'), '>'))) {
-                        $newest = $version;
+                $releases = array_filter(MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $neededBy))->toArray()['packages'][$neededBy] ?? []),
+                    static fn (array $version) => VersionParser::parseStability((string) $version['version']) === 'stable');
+                usort($releases, static fn (array $a, array $b) => version_compare(ltrim((string) $b['version'], 'v'), ltrim((string) $a['version'], 'v')));
+                $stuck = false; // a release that wants a blocked one was seen: older ones without the package did not have it yet
+                foreach ($releases as $i => $release) {
+                    $wanted = $release['require'][$package] ?? null;
+                    if ($wanted !== null ? !$takesFixed($wanted) : $stuck) {
+                        $stuck = true;
+                    } elseif ($i === 0 ? $laravel === null || !$this->needsLaterLaravel($release, $laravel)
+                        : $laravel !== null && self::laravelFit(self::requirementsOf($release), $laravel) === 0 && !$this->needsLaterLaravel($release, $laravel)) {
+                        return null;
                     }
-                }
-                if ($newest !== null && (!isset($newest['require'][$package]) || $takesFixed($newest['require'][$package]))
-                    && ($laravel === null || !$this->needsLaterLaravel($newest, $laravel))) {
-                    return null;
                 }
             }
             if ($laravel !== null) {

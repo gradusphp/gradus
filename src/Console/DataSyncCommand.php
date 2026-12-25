@@ -11,7 +11,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\HttpClient\HttpClient;
 
 #[AsCommand(name: 'data:sync', description: 'Refresh data/versions.json (Laravel and PHP release cycles) from endoflife.date.')]
 final class DataSyncCommand extends Command
@@ -23,7 +22,7 @@ final class DataSyncCommand extends Command
         $current = is_file($file) ? $file : VersionCatalog::bundledFile();
         $old = json_decode((string) @file_get_contents($current), true);
 
-        $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
+        $http = \Gradus\Audit\PackagistClient::create();
         $data = (new CatalogSynchronizer($http))->build();
         @mkdir(dirname($file), 0755, true);
         file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");

@@ -406,6 +406,10 @@ final class PackageCompatibilityTest extends TestCase
                 'acme/moved' => [self::version('v3.0.0', ['acme/sheets' => '^4.0 || ^5.0']), self::version('v2.0.0', ['acme/sheets' => '^4.0'])],
                 'acme/export' => [['name' => 'acme/export'] + self::version('v13.0.0', ['acme/sheets' => '^4.0 || ^5.0', 'acme/buttons' => '^13.0']), self::version('v12.0.0', ['acme/sheets' => '^4.0'])],
                 'acme/buttons' => [self::version('v13.0.0', ['illuminate/console' => '^13']), self::version('v12.0.0', ['illuminate/console' => '^12'])],
+                'acme/middle' => [self::version('v4.0.0', ['acme/sheets' => '^5.0', 'illuminate/support' => '^13']), self::version('v3.1.0', ['acme/sheets' => '^5.0', 'illuminate/support' => '^12']), self::version('v2.0.0', ['acme/sheets' => '^4.0', 'illuminate/support' => '^11 || ^12']), self::version('v1.0.0', ['illuminate/support' => '^12'])],
+                'acme/older' => [self::version('v4.0.0', ['acme/sheets' => '^5.0', 'illuminate/support' => '^13']), self::version('v2.0.0', ['acme/sheets' => '^4.0', 'illuminate/support' => '^12']), self::version('v1.0.0', ['illuminate/support' => '^12'])],
+                'acme/both' => [['name' => 'acme/both'] + self::version('v13.0.0', ['acme/sheets' => '^5.0', 'acme/buttons' => '^12.0 || ^13.0'])],
+                'acme/self' => [['name' => 'acme/self'] + self::version('v13.0.0', ['acme/sheets' => '^5.0', 'acme/buttons' => 'self.version'])],
                 'laravel/framework' => [self::version('v13.49.0', ['acme/sheets' => '^5.0']), self::version('v12.78.0', ['acme/sheets' => '^4.0'])],
             ];
             $http = new MockHttpClient(static function (string $method, string $url) use ($packages, $advisories) {
@@ -431,6 +435,10 @@ final class PackageCompatibilityTest extends TestCase
         self::assertNull($at('^4.23', [$new], by: 'acme/moved'), 'its newest release takes the fixed one');
         self::assertNull($at('^4.23', [$new], by: 'acme/moved', laravel: 12), 'and nothing keeps it from this Laravel');
         self::assertNotNull($at('^4.23', [$new], by: 'acme/export', laravel: 12), 'its newest release takes the fixed one, but only for Laravel 13');
+        self::assertNull($at('^4.23', [$new], by: 'acme/middle', laravel: 12), 'not the newest, but a release for Laravel 12 takes the fixed one');
+        self::assertNotNull($at('^4.23', [$new], by: 'acme/older', laravel: 12), 'the release without the package is from before it needed it');
+        self::assertNull($at('^4.23', [$new], by: 'acme/both', laravel: 12), 'the sister package has a release for Laravel 12 too');
+        self::assertNotNull($at('^4.23', [$new], by: 'acme/self', laravel: 12), 'the sister package of the same version is for Laravel 13');
         self::assertNull($at('^4.23', [$new], by: 'acme/actions', laravel: 13), 'the new Laravel wants the fixed major: accepting the old one leads nowhere');
     }
 }

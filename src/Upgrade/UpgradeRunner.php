@@ -99,6 +99,7 @@ use Gradus\Upgrade\Rule\VendorMethodVisibilityRule;
 use Gradus\Upgrade\Rule\VendorPropertyTypesRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Applies the audit's plan on a new git branch, one commit per concern:
@@ -968,6 +969,8 @@ final class UpgradeRunner
             // Replacements already edited composer.json: leave the tree as the last commit, so --resume can start.
             $this->restoreComposerFiles();
             throw $e;
+        } catch (TransportExceptionInterface $e) {
+            throw $this->packagistSilent($e);
         }
         $this->extensionsFollowPhp($this->mergedFromPhp ?? $this->state->phpAfterDone(), $php, $bin);
         $require += $replacementConstraints['require'];
@@ -1134,6 +1137,8 @@ final class UpgradeRunner
             // A decision to make, or the owner's choice to run the step on another PHP: back to the last commit.
             $this->restoreComposerFiles();
             throw $e;
+        } catch (TransportExceptionInterface $e) {
+            throw $this->packagistSilent($e);
         }
         if ($allowInsecure) {
             $this->toReview[] = "Laravel {$next} was installed with --no-security-blocking (--allow-insecure-intermediate): never deploy this commit.";
@@ -1569,6 +1574,7 @@ final class UpgradeRunner
                         $this->restoreComposerFiles();
                         throw new SplitPhpStep($middle);
                     }
+                    $this->restoreComposerFiles();
                     throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
                         . ".\nConsider --target-php with an older PHP that is still supported.");
                 }
@@ -1592,6 +1598,7 @@ final class UpgradeRunner
                     $by = $indirect[$package]['requiredBy'] ?? [];
                     $owners[] = $package . ($by !== [] ? ' (required by ' . implode(', ', $by) . ')' : '');
                 }
+                $this->restoreComposerFiles();
                 throw new UpgradeFailed("These packages have no release for PHP {$step->to} that the app's other packages accept: " . implode(', ', $owners)
                     . ".\nGo on with the PHP you have, if the target Laravel runs on it: start again with --target-php={$step->from}. Or move the package that requires them to a newer major first.");
             }
@@ -1620,6 +1627,7 @@ final class UpgradeRunner
         }
         $old = self::platformFailures($composer->checkPlatformReqs($oldBin));
         if ($old !== []) {
+            $this->restoreComposerFiles();
             throw new UpgradeFailed("The lock no longer installs on PHP {$step->from}: " . implode(', ', $old));
         }
         $this->keepUsedPackages($indirectBefore, $newBin, false);
@@ -3602,6 +3610,14 @@ final class UpgradeRunner
         }
         $this->forks = [];
         $this->git->restorePublishedAssets();
+    }
+
+    /** The network, not the app: the tree goes back to the last commit, so the upgrade can go on from here later. */
+    private function packagistSilent(TransportExceptionInterface $e): UpgradeFailed
+    {
+        $this->restoreComposerFiles();
+
+        return new UpgradeFailed("Packagist did not answer, also when asked again ({$e->getMessage()}). Nothing is wrong with the app: check the connection, then run upgrade --resume.");
     }
 
     /** @return array{dev: bool, constraint: string}|null how composer.json requires a package */

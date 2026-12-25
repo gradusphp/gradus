@@ -48,6 +48,28 @@ final class RemovedPackageTest extends TestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    public function testAShortNameStillGivenToTheRemovedPackageIsNotSomebodyElses(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));
+        foreach (['app', 'config', 'vendor/laravel/framework/src/Illuminate/Database/Eloquent'] as $folder) {
+            mkdir("{$dir}/{$folder}", 0777, true);
+        }
+        touch("{$dir}/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php");
+        $framework = ['name' => 'laravel/framework', 'version' => 'v12.0.0', 'autoload' => ['psr-4' => ['Illuminate\\' => 'src/Illuminate/']]];
+        file_put_contents("{$dir}/composer.json", '{}');
+        file_put_contents("{$dir}/config/app.php", "<?php\nreturn ['aliases' => ['Flash' => Laracasts\\Flash\\Flash::class, 'Eloquent' => Illuminate\\Database\\Eloquent\\Model::class]];\n");
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [$framework,
+            ['name' => 'laracasts/flash', 'version' => '3.2.0', 'autoload' => ['psr-0' => ['Laracasts\\Flash' => 'src/']], 'extra' => ['laravel' => ['aliases' => ['Flash' => 'Laracasts\\Flash\\Flash']]]],
+            ['name' => 'laravel/legacy-factories', 'version' => '1.4.0', 'autoload' => ['psr-4' => ['Illuminate\\Database\\Eloquent\\' => 'src/']]]]]));
+        PackageUsages::rememberRemoved($dir, 'laracasts/flash');
+        PackageUsages::rememberRemoved($dir, 'laravel/legacy-factories');
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [$framework]]));
+        file_put_contents("{$dir}/app/A.php", "<?php\nclass A { function x() { \\Flash::success('ok'); \\Eloquent::unguard(); } }\n");
+
+        self::assertSame(['laracasts/flash' => ['app/A.php']], PackageUsages::stillUsingRemoved($dir), 'its leftover alias counts; Eloquent is still Laravel\'s');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testADeferredProviderDoesNothingByItself(): void
     {
         $path = sys_get_temp_dir() . '/gradus-deferred-' . bin2hex(random_bytes(4));

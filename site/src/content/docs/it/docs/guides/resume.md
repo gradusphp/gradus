@@ -29,7 +29,7 @@ Quando il codice va cambiato, Gradus chiede nel terminale se il tuo agente AI de
 ```text
 nexmo/laravel was removed, and the app still uses its classes in:
   - app/Http/Controllers/AppointmentController.php
-    used by: POST /appointments
+    used at least by: POST /appointments
     not checked by the baseline, try it by hand once the file is fixed
 ```
 

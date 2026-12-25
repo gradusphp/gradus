@@ -24,7 +24,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\HttpClient\HttpClient;
 
 #[AsCommand(name: 'audit', description: 'Analyse a Laravel project (read-only): upgrade plan, package compatibility, known vulnerabilities, risk.')]
 final class AuditCommand extends Command
@@ -89,7 +88,7 @@ final class AuditCommand extends Command
             return self::INVALID;
         }
 
-        $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
+        $http = \Gradus\Audit\PackagistClient::create();
         $catalog = VersionCatalog::default();
         $compatibility = new PackageCompatibility($http);
         $compatibility->fitFrontendOf((string) $input->getArgument('path'));

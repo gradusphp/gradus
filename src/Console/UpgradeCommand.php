@@ -24,7 +24,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\HttpClient\HttpClient;
 
 #[AsCommand(name: 'upgrade', description: 'Apply the upgrade plan on a new git branch, one commit per change, verifying tests and baseline after every step')]
 final class UpgradeCommand extends Command
@@ -134,7 +133,7 @@ final class UpgradeCommand extends Command
                 $lock->acquire();
             }
             $password = $this->loginPassword($baselineDir, $input, $io);
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
+            $http = \Gradus\Audit\PackagistClient::create();
             $compatibility = new PackageCompatibility($http);
             $compatibility->fitFrontendOf($path);
             $runner = static fn () => new UpgradeRunner(VersionCatalog::default(), $compatibility, new SecureReleaseChecker($http), $io);
@@ -181,7 +180,7 @@ final class UpgradeCommand extends Command
                     $io->writeln($resume ? 'Installed: going on from where the upgrade stopped.' : 'Installed: starting again.');
                 } catch (UpgradeFailed $e) {
                     // What code can fix: a yes is enough to hand it to the agent and go on, instead of a command to copy.
-                    if (!$e->fixable || $e instanceof NeedsDecision || !$input->isInteractive()) {
+                    if (!$e->fixable || $e instanceof NeedsDecision || !AgentQuestion::canAsk($input)) {
                         throw $e;
                     }
                     $io->error(['Upgrade stopped.', $e->getMessage()]);
@@ -212,7 +211,7 @@ final class UpgradeCommand extends Command
                 $io->writeln($e->details);
             }
             if ($e->fixable) {
-                $io->writeln(self::howToGoOn($path, $agent));
+                $io->writeln(self::howToGoOn($path, $agent, self::sameOptions($input)));
             } else {
                 $io->writeln('Every commit made so far stays on the branch: review it, fix what is reported and run upgrade --resume, or delete the branch to start over.');
             }
@@ -227,16 +226,32 @@ final class UpgradeCommand extends Command
     }
 
     /**
+     * The options this run was given that the resumed one needs too, as they are typed.
+     */
+    private static function sameOptions(InputInterface $input): string
+    {
+        $same = '';
+        foreach (['php-binary', 'composer', 'baseline-dir', 'skip-tests', 'test-db-is-disposable'] as $name) {
+            foreach (is_array($value = $input->getOption($name)) ? $value : [$value] as $one) {
+                $same .= $one === null || $one === false ? '' : " --{$name}" . ($one === true ? '' : '=' . (preg_match('#^[\w./~=-]+$#', (string) $one) ? $one : escapeshellarg((string) $one)));
+            }
+        }
+
+        return $same;
+    }
+
+    /**
      * The stop is only a pause: the command that hands the reported files to the agent and goes on from here.
      *
+     * @param string $options what else the run was started with
      * @return list<string>
      */
-    public static function howToGoOn(string $path, ?\Gradus\Agent\AgentAdapter $used): array
+    public static function howToGoOn(string $path, ?\Gradus\Agent\AgentAdapter $used, string $options = ''): array
     {
         $registry = AgentRegistry::default();
         $agent = ($used ?? $registry->firstInstalled())?->id() ?? 'claude';
         $others = implode(', ', array_diff(array_keys($registry->all()), [$agent]));
-        $resume = 'gradus upgrade ' . ($path === '.' ? '' : (preg_match('#^[\w./~-]+$#', $path) ? $path : escapeshellarg($path)) . ' ') . '--resume';
+        $resume = 'gradus upgrade ' . ($path === '.' ? '' : (preg_match('#^[\w./~-]+$#', $path) ? $path : escapeshellarg($path)) . ' ') . '--resume' . $options;
 
         return [
             '<options=bold>To go on from here</> (every commit made so far stays on the branch; keep this copy, and do not start a new upgrade):',

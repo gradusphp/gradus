@@ -6,12 +6,22 @@ namespace Gradus\Console;
 
 use Gradus\Agent\AgentAdapter;
 use Gradus\Agent\AgentRegistry;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /** In a terminal, a yes instead of a command to copy: whether the user's AI agent does what rules cannot. */
 final class AgentQuestion
 {
     private const NOBODY = 'no';
+
+    /**
+     * Whether somebody is there to answer. Symfony calls a run without a terminal (a CI job, cron, nohup) interactive too,
+     * and answers with the default: nobody would have said yes to the agent. Nor is a question seen in a file.
+     */
+    public static function canAsk(InputInterface $input): bool
+    {
+        return $input->isInteractive() && @stream_isatty(STDIN) && @stream_isatty(STDOUT);
+    }
 
     /** @param AgentAdapter|null $used the agent that ran already */
     public static function afterStop(SymfonyStyle $io, ?AgentAdapter $used, ?AgentRegistry $registry = null): ?AgentAdapter

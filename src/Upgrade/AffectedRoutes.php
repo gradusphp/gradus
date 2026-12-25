@@ -67,7 +67,7 @@ final class AffectedRoutes
                 $unseen[$name] = $name;
             }
         }
-        $by = 'used by' . ($through !== [] ? ' (through ' . implode(', ', array_slice($through, 0, 3)) . (count($through) > 3 ? ', …' : '') . ')' : '') . ': ' . self::list($names);
+        $by = 'used at least by' . ($through !== [] ? ' (through ' . implode(', ', array_slice($through, 0, 3)) . (count($through) > 3 ? ', …' : '') . ')' : '') . ': ' . self::list($names);
         if ($unseen === []) {
             return [$by];
         }
