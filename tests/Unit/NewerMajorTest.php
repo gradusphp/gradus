@@ -146,6 +146,43 @@ final class NewerMajorTest extends TestCase
         (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
     }
 
+    public function testAStepThatIsUndoneLeavesNothingChangedForTheResume(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-undone-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/public/js/filament", 0777, true);
+        $shell = new \Gradus\Upgrade\Shell();
+        $shell->mustRun(['git', 'init', '-q'], $dir);
+        $files = ['composer.json', 'composer.lock', 'public/js/filament/app.js'];
+        foreach ($files as $file) {
+            file_put_contents("{$dir}/{$file}", "{}\n");
+        }
+        $git = new \Gradus\Upgrade\GitWorkspace($dir, $shell);
+        $git->commit('start', $files);
+        foreach ($files as $file) {
+            file_put_contents("{$dir}/{$file}", "{\"new\": 1}\n");
+        }
+        $runner = (new \ReflectionClass(UpgradeRunner::class))->newInstanceWithoutConstructor();
+        foreach (['path' => $dir, 'shell' => $shell, 'git' => $git] as $name => $value) {
+            (new \ReflectionProperty($runner, $name))->setValue($runner, $value);
+        }
+
+        (new \ReflectionMethod($runner, 'restoreComposerFiles'))->invoke($runner);
+        $left = trim($shell->run(['git', 'status', '--porcelain'], $dir)->output);
+        $shell->run(['rm', '-rf', $dir], sys_get_temp_dir());
+
+        self::assertSame('', $left);
+    }
+
+    public function testAResumedUpgradeSaysTheLaravelItStartedFrom(): void
+    {
+        $php = new \Gradus\Audit\UpgradeStep('php', '8.2', '8.5', '', [], false);
+        $laravel = new \Gradus\Audit\UpgradeStep('laravel', '12', '13', '', [], false);
+        $state = static fn (array $steps) => new \Gradus\Upgrade\UpgradeState('gradus/laravel-13', 'main', '8.2', 13, false, $steps);
+
+        self::assertSame('12', $state([$php, $laravel])->startedFromLaravel());
+        self::assertNull($state([$php])->startedFromLaravel());
+    }
+
     public function testTheFilesARuleMakesAreInItsCommit(): void
     {
         $dir = sys_get_temp_dir() . '/lu-new-' . bin2hex(random_bytes(4));

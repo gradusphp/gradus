@@ -241,7 +241,7 @@ final class UpgradeRunner
         $this->io->title('Gradus — upgrade' . ($options->resume ? ' (resumed)' : ''));
         $this->io->definitionList(
             ['Project' => $path],
-            ['From' => $options->resume ? "Laravel {$previous->steps[0]->from} on PHP {$currentPhp} (now Laravel {$project->laravelInstalled})" : "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
+            ['From' => $options->resume ? "Laravel " . ($previous->startedFromLaravel() ?? $project->laravelInstalled) . " on PHP {$currentPhp} (now Laravel {$project->laravelInstalled})" : "Laravel {$project->laravelInstalled} on PHP {$currentPhp}"],
             ['To' => "Laravel {$target} on PHP " . array_reduce($steps, static fn (string $php, UpgradeStep $s) => $s->kind === UpgradeStep::PHP ? $s->to : $php, $currentPhp)],
             ['Agent' => $options->agent?->label() ?? 'none (stops at what rules cannot fix)'],
         );
@@ -3587,7 +3587,10 @@ final class UpgradeRunner
         }
     }
 
-    /** Back to the last commit's composer.json and lock, without the local forks this step made. */
+    /**
+     * Back to the last commit's composer.json and lock, without the local forks this step made. An install that did run
+     * also published files again (Filament's assets): left there, --resume would refuse the tree as changed.
+     */
     private function restoreComposerFiles(): void
     {
         $this->shell->run(['git', 'checkout', '--', 'composer.json', 'composer.lock', ...LocalModules::files($this->path)], $this->path, 60);
@@ -3598,6 +3601,7 @@ final class UpgradeRunner
             $this->shell->run(['rm', '-rf', $fork], $this->path, 60);
         }
         $this->forks = [];
+        $this->git->restorePublishedAssets();
     }
 
     /** @return array{dev: bool, constraint: string}|null how composer.json requires a package */

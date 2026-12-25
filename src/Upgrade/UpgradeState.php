@@ -42,6 +42,18 @@ final class UpgradeState
     ) {
     }
 
+    /** The Laravel major the upgrade started from; null when no step changes it (the first step may be a PHP one). */
+    public function startedFromLaravel(): ?string
+    {
+        foreach ($this->steps as $step) {
+            if ($step->kind === UpgradeStep::LARAVEL) {
+                return $step->from;
+            }
+        }
+
+        return null;
+    }
+
     public static function file(string $path): string
     {
         return "{$path}/.gradus/upgrade-state.json";
