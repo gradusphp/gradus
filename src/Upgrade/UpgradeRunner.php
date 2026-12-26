@@ -680,7 +680,7 @@ final class UpgradeRunner
         $changed = array_values(array_unique($changed));
         if ($changed !== []) {
             $agent = $this->fixer?->label() ?? 'in the run before';
-            $sha = $this->commit("{$step->label()}: agent fix, verified by Gradus\n\nWritten by your AI agent ({$agent}), verified by Gradus (tests and baseline). Files:\n- " . implode("\n- ", $changed), $changed);
+            $sha = $this->commit("{$step->label()}: agent fix, verified by Gradus\n\nWritten by your AI agent ({$agent}), verified by Gradus (" . self::verifiedWith($this->tests !== null, $this->verifier->available()) . "). Files:\n- " . implode("\n- ", $changed), $changed);
             $this->toReview[] = "Commit {$sha}: code written by " . ($this->fixer?->label() ?? 'your AI agent') . ' — verified, but read it like any other change.';
             $this->agentFiles = [];
         }
@@ -835,6 +835,17 @@ final class UpgradeRunner
         }
 
         return $broken;
+    }
+
+    /** What stood behind "verified": a run with --skip-tests, or without a baseline, must not claim both. */
+    public static function verifiedWith(bool $tests, bool $baseline): string
+    {
+        return match (true) {
+            $tests && $baseline => 'tests and baseline',
+            $tests => 'tests only: no baseline recorded',
+            $baseline => 'baseline only: the tests were not run',
+            default => 'neither tests nor baseline: only that the app starts',
+        };
     }
 
     /**

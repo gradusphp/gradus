@@ -17,4 +17,12 @@ final class TestsVerifyLittleTest extends TestCase
         self::assertStringContainsString('3 of 4 tests already fail', $said);
         self::assertStringContainsString('(2 test(s)): Access denied If they pass', $said);
     }
+
+    public function testTheCommitSaysWhatVerifiedIt(): void
+    {
+        self::assertSame('tests and baseline', UpgradeRunner::verifiedWith(true, true));
+        self::assertStringContainsString('tests were not run', UpgradeRunner::verifiedWith(false, true));
+        self::assertStringContainsString('no baseline', UpgradeRunner::verifiedWith(true, false));
+        self::assertStringContainsString('neither', UpgradeRunner::verifiedWith(false, false));
+    }
 }
