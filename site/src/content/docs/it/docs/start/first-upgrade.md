@@ -81,7 +81,7 @@ Un commit per ogni modifica. Per ogni passo:
 3. **Verifica.** I test, confrontati per nome con l'esecuzione prima dell'upgrade, e la baseline, pagina per pagina.
 4. **L'agente**, solo quando qualcosa si è rotto: una causa alla volta, con le note di upgrade dei pacchetti stessi. Un tentativo che lascia meno problemi viene committato; uno che non lo fa viene annullato.
 
-`--agent` è facoltativo ma consigliato: quasi ogni app reale ha qualcosa di specifico che nessuna regola può conoscere. Senza, l'esecuzione si ferma dove il codice va cambiato e dice cosa; lo sistemi tu e fai `--resume`.
+`--agent` è facoltativo ma consigliato: le sole regole bastano a molte app ([i nostri risultati](/it/docs/reference/tested-apps/)), ma non per il codice che ha solo la tua. Senza, l'esecuzione si ferma dove il codice va cambiato e dice cosa; lo sistemi tu e fai `--resume`.
 
 ### Mentre lavora
 

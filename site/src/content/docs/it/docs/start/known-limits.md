@@ -54,3 +54,5 @@ Gradus sostituisce i pacchetti abbandonati e rimuove quelli assorbiti da Laravel
 ## Su cosa è stato provato
 
 Prima di ogni release, Gradus aggiorna nove app reali usando la stessa build che installi (il `.phar`). Cinque sono app private, quattro sono pubbliche: BookStack, Koel, Monica e Akaunting. Partono da Laravel 8–12 e PHP 7.4–8.5. La tua app è diversa da tutte queste. Se Gradus si ferma dove non dovrebbe, o cambia qualcosa che non dovrebbe, [apri una issue](https://github.com/gradusphp/gradus/issues): è così che questa lista si accorcia.
+
+Prima della 0.1.0 lo abbiamo provato, con le sole regole, anche su centinaia di app pubbliche prese da GitHub: [tutti i risultati](/it/docs/reference/tested-apps/), compresi i punti in cui si è fermato e ciò che i numeri non dimostrano.

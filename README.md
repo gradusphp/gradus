@@ -361,7 +361,7 @@ Gradus 0.1 is a public preview. In short:
 - code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
 - unused packages, broken routes and database settings come in 0.2.0, dead code in 0.3.0 (see the roadmap).
 
-The full list, and what Gradus has been tested on: [Known limits](https://getgradus.dev/docs/start/known-limits/).
+The full list: [Known limits](https://getgradus.dev/docs/start/known-limits/). Every public app we tried, also where Gradus stopped: [Tested apps](https://getgradus.dev/docs/reference/tested-apps/).
 
 ## Roadmap
 

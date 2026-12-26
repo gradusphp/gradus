@@ -54,3 +54,5 @@ Gradus replaces abandoned packages and removes those Laravel absorbed, but it do
 ## What it has been tested on
 
 Before every release, Gradus upgrades nine real apps with the release build itself (the `.phar` you install). Five of them are private apps, and four are public: BookStack, Koel, Monica and Akaunting. They start on Laravel 8 to 12 and PHP 7.4 to 8.5. Your app is different from all of them. If Gradus stops where it should not, or changes something it should not, please [open an issue](https://github.com/gradusphp/gradus/issues): that is how this list gets shorter.
+
+Before 0.1.0 we also ran it, with rules alone, on hundreds of public apps from GitHub: [every result](/docs/reference/tested-apps/), including where it stopped and what the figures do not prove.

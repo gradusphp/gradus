@@ -1,0 +1,47 @@
+---
+title: App provate
+description: Com'è andata quando Gradus ha aggiornato 634 versioni di app Laravel pubbliche con le sole regole, comprese quelle in cui si è fermato.
+tableOfContents: false
+sidebar:
+  order: 5
+---
+
+import TestedApps from '../../../../../components/TestedApps.astro';
+
+Prima della release 0.1.0 abbiamo provato Gradus su app Laravel pubbliche prese da GitHub, ognuna nella sua copia, **con le sole regole e senza agente AI**. Qui sotto ci sono tutte le prove, anche quelle che si sono fermate.
+
+<TestedApps lang="it" part="figures" />
+
+**Completata** vuol dire che ogni passo fino a Laravel 13 ha superato i controlli di Gradus. **Ferma** vuol dire che Gradus ha trovato qualcosa che non poteva cambiare in sicurezza, ha conservato i commit fatti fino a lì e ha detto cosa correggere. Non è un giudizio sull'app: quasi sempre è il lavoro che un aggiornamento richiede a una persona o a un [agente](/it/docs/guides/agent/).
+
+## Cosa questi numeri non dicono
+
+- **Con la tua app può andare peggio.** Molte regole di Gradus sono nate da uno stop su queste stesse app, che quindi non sono un campione indipendente. Molte, inoltre, sono piccole.
+- **I test delle app non sono stati eseguiti.** La prova è la [baseline](/it/docs/guides/baseline/): le pagine aperte prima e dopo ogni passo. Form, job ed email non sono stati controllati.
+- **Alcune hanno poche pagine da verificare**, perché sono soprattutto API, richiedono dati che non avevamo o mostrano poco all'utente di test. Nella tabella sono segnate, e il loro risultato è meno solido.
+- **Alcune sono andate avanti accettando un avviso di sicurezza recente**, quasi sempre quello su `openspout/openspout` uscito durante le prove. In quel caso Gradus consiglia di aspettare la release corretta; noi abbiamo risposto "accetta" per proseguire. Anche queste sono segnate.
+- **Altre 119 app sono escluse**: non si avviavano sulla nostra macchina nella loro versione originale, oppure il codice o i pacchetti non sono più online.
+- **Le versioni di Gradus usate sono più di una.** Le prove sono state fatte tra il 23 e il 26 dicembre 2026 con build successive della 0.1.0, e non tutte le app sono state ripetute con l'ultima.
+
+## Perché si è fermato
+
+<TestedApps lang="it" part="stops" />
+
+Uno stop può avere più cause: qui c'è la prima segnalata da Gradus.
+
+## Con un agente AI
+
+Abbiamo poi affidato 12 delle app ferme a un agente (Claude Code), con build di poco precedenti. "Poco" vuol dire fino a 3 giri e 10 file modificati, "medio" fino a 8 giri e 40 file, "tanto" tutto ciò che va oltre.
+
+<TestedApps lang="it" part="agent" />
+
+- **Akaunting** è stata completata al terzo tentativo: i primi due si sono fermati, in parte per difetti di Gradus ora corretti. Nel browser le pagine dopo l'accesso davano ancora errore, e abbiamo corretto due file a mano.
+- **Forumium e Roadmap** non sono mai arrivate all'agente: l'avviso su `openspout/openspout` era appena uscito e bloccava i loro pacchetti.
+
+## Tutte le prove
+
+Ogni nome porta al codice esatto che abbiamo provato. "Codice più recente" vuol dire che un commit precedente non era stato registrato o non esiste più, quindi abbiamo preso l'ultimo. "Pagine con contenuto" conta gli indirizzi che hanno risposto con una pagina, su tutti quelli registrati. Gli errori sono accorciati dal resoconto di Gradus.
+
+<TestedApps lang="it" part="table" />
+
+Questi progetti sono dei loro autori e non sono affiliati a Gradus. Se qualcosa sul tuo è sbagliato, [apri una issue](https://github.com/gradusphp/gradus/issues) e lo correggiamo.

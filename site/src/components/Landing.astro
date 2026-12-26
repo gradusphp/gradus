@@ -4,6 +4,7 @@ import '@fontsource/overpass/600.css';
 import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import { copy, apps, steps, demo, decisionExample, type Lang } from '../i18n/landing';
+import tested from '../data/tested-apps.json';
 import LangMenu from './LangMenu.astro';
 import LangRedirect from './LangRedirect.astro';
 import ThemeToggle from './ThemeToggle.astro';
@@ -183,6 +184,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
           </div>
         ))}
       </div>
+      <p class="results">{t.proof.results(tested.filter((a) => a.done).length, tested.length)} <a href={t.proof.resultsHref}>{t.proof.resultsLink}</a></p>
       <p class="fine">{t.proof.note}</p>
       <figure class="recording">
         <h3>{t.proof.recording.title}</h3>
@@ -537,6 +539,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .tests { font-weight: 800; font-size: 1.35rem; }
   .num small { color: var(--muted); font-size: 0.85rem; }
   .fine { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 1.25rem; }
+  .results { max-width: 62ch; margin-top: 1.5rem; }
   .recording { margin: clamp(2rem, 5vw, 3rem) 0 0; }
   .recording h3 { font-size: 1.15rem; margin: 0 0 0.75rem; }
   .recording img { display: block; width: 100%; max-width: 921px; height: auto; border-top: 3px solid var(--ink); background: #272822; }

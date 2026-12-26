@@ -1,0 +1,47 @@
+---
+title: Tested apps
+description: What happened when Gradus upgraded 634 public Laravel app versions with rules alone, including the ones where it stopped.
+tableOfContents: false
+sidebar:
+  order: 5
+---
+
+import TestedApps from '../../../../components/TestedApps.astro';
+
+Before release 0.1.0 we ran Gradus on public Laravel apps from GitHub, each on its own copy, **with rules alone and no AI agent**. Every run is listed below, also the ones that stopped.
+
+<TestedApps lang="en" part="figures" />
+
+**Completed** means that every step up to Laravel 13 passed Gradus's checks. **Stopped** means that Gradus met something it could not change safely, kept the commits made so far and said what to fix. It says nothing bad about the app: most of these stops are the work an upgrade needs from a person or an [agent](/docs/guides/agent/).
+
+## What these figures do not say
+
+- **Your app may do worse.** Many of Gradus's rules were written after a stop on one of these same apps, so they are not an independent sample. Many are also small.
+- **The apps' own tests were not run.** The proof is the [baseline](/docs/guides/baseline/): pages opened before and after each step. Forms, jobs and mails were not checked.
+- **Some have few pages to check**, because they are mostly an API, need data we did not have, or show little to the test user. They are marked in the table, and their result is weaker.
+- **Some went on by accepting a recent security advisory**, almost always one on `openspout/openspout` published during the tests. There Gradus recommends waiting for the fixed release; we answered "accept" to go on. They are marked too.
+- **119 more apps are left out**: they could not be started on our machine in their original version, or their code or packages are no longer online.
+- **More than one build was used.** The runs were made between 23 and 26 December 2026 with successive builds of 0.1.0, and not every app was repeated on the last one.
+
+## Why it stopped
+
+<TestedApps lang="en" part="stops" />
+
+A stop can have more than one cause: here is the first one Gradus reported.
+
+## With an AI agent
+
+We then gave 12 of the stopped apps to an agent (Claude Code), with slightly earlier builds. "Little" is up to 3 rounds and 10 files changed, "medium" up to 8 rounds and 40 files, "much" anything beyond.
+
+<TestedApps lang="en" part="agent" />
+
+- **Akaunting** completed at the third try: the first two stopped, partly because of defects in Gradus, now fixed. In the browser its signed-in pages still failed, and we corrected two files by hand.
+- **Forumium and Roadmap** never reached the agent: the `openspout/openspout` advisory had just been published and blocked their packages.
+
+## All the runs
+
+Each name links to the exact code we tried. "Newer code" means that an earlier commit was not recorded or is gone, so we took the latest one. "Pages with content" counts the addresses that answered with a page, out of all those recorded. Errors are shortened from Gradus's report.
+
+<TestedApps lang="en" part="table" />
+
+These projects belong to their authors and are not affiliated with Gradus. If something about yours is wrong, [open an issue](https://github.com/gradusphp/gradus/issues) and we will correct it.

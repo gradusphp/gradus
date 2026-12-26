@@ -86,6 +86,9 @@ export const copy = {
       lead: 'We took an old public release of each app, from the days they ran Laravel 8, and let Gradus take it to Laravel 13 and PHP 8.5. Where rules were not enough, an AI agent fixed the code, and Gradus verified every change.',
       cols: { app: 'App', from: 'Started from', php: 'PHP', tests: 'Tests passing', commits: 'Commits', agent: 'by the agent' },
       to: 'Laravel 13, PHP 8.5',
+      results: (done: number, all: number) => `With rules alone, without an agent, ${done} of ${all} public app versions reached Laravel 13.`,
+      resultsLink: 'See every run, also the ones that stopped',
+      resultsHref: '/docs/reference/tested-apps/',
       note: 'Their maintainers made the same journey by hand, over years, and the current releases are already modern. These are sandbox copies; the projects are not affiliated with Gradus.',
       recording: {
         title: 'One of them, recorded',
@@ -260,6 +263,9 @@ export const copy = {
       lead: 'Abbiamo preso una vecchia release pubblica di ogni app, di quando giravano su Laravel 8, e Gradus l\'ha portata a Laravel 13 e PHP 8.5. Dove le regole non bastavano, un agente AI ha corretto il codice e Gradus ha verificato ogni modifica.',
       cols: { app: 'App', from: 'Partenza', php: 'PHP', tests: 'Test che passano', commits: 'Commit', agent: 'dell\'agente' },
       to: 'Laravel 13, PHP 8.5',
+      results: (done: number, all: number) => `Con le sole regole, senza agente, ${done} versioni di app pubbliche su ${all} sono arrivate a Laravel 13.`,
+      resultsLink: 'Guarda tutte le prove, anche quelle che si sono fermate',
+      resultsHref: '/it/docs/reference/tested-apps/',
       note: 'I loro manutentori hanno fatto lo stesso percorso a mano, in anni, e le release attuali sono già moderne. Queste sono copie in sandbox; i progetti non sono affiliati a Gradus.',
       recording: {
         title: 'Una di queste, registrata',

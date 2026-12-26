@@ -1,0 +1,191 @@
+---
+// The results page (docs/reference/tested-apps): figures, stops and the table, all from src/data/tested-apps.json, which is
+// exported from the register of the runs. Without JavaScript every row is shown and the filters are hidden.
+import data from '../data/tested-apps.json';
+import { copy } from '../i18n/tested-apps';
+
+interface Props { lang: 'en' | 'it'; part: 'figures' | 'stops' | 'agent' | 'table' }
+interface App {
+  id: string; repo: string; ref: string; commit: string; laravel: string; php: string; done: boolean; pages: number[]; commits: number;
+  weak?: boolean; again?: boolean; newer?: boolean; accepted?: string[]; step?: string; cause?: string; detail?: string;
+  agent?: { level: string; rounds?: number; minutes?: number; files?: number };
+}
+const { lang, part } = Astro.props;
+const t = copy[lang];
+const apps = data as App[];
+const done = apps.filter((a) => a.done);
+const stopped = apps.filter((a) => !a.done);
+const once = apps.filter((a) => !a.again);
+const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
+const causes = ['pages', 'classes', 'removed', 'dependencies', 'mirror'].map((id) => ({ id, n: stopped.filter((a) => a.cause === id).length }));
+const most = Math.max(...causes.map((c) => c.n));
+const majors = [...new Set(apps.map((a) => a.laravel.split('.')[0]))].sort((a, b) => Number(a) - Number(b));
+const levels = ['little', 'medium', 'much', 'none'];
+const tried = apps.filter((a) => a.agent).sort((a, b) => levels.indexOf(a.agent!.level) - levels.indexOf(b.agent!.level) || a.repo.localeCompare(b.repo));
+const source = (a: App) => `https://github.com/${a.repo}/tree/${a.commit}`;
+---
+{part === 'figures' && (
+  <div class="not-content figures">
+    <p class="main"><strong>{pct(done.length, apps.length)}</strong> <span>{t.main(done.length, apps.length)}</span></p>
+    <div class="split" aria-hidden="true"><span style={`flex:${done.length}`}></span><span style={`flex:${stopped.length}`}></span></div>
+    <p class="key"><span class="ok">{t.completed}: {done.length}</span><span class="stop">{t.stopped}: {stopped.length}</span></p>
+    <p>{t.once(once.filter((a) => a.done).length, once.length, pct(once.filter((a) => a.done).length, once.length))}</p>
+  </div>
+)}
+
+{part === 'stops' && (
+  <ul class="not-content stops">
+    {causes.map((c) => (
+      <li>
+        <span class="n">{c.n}</span>
+        <span class="what"><strong>{t.causes[c.id].name}.</strong> {t.causes[c.id].text}<span class="bar" style={`width:${(c.n / most) * 100}%`} aria-hidden="true"></span></span>
+      </li>
+    ))}
+  </ul>
+)}
+
+{part === 'agent' && (
+  <div class="not-content scroll" tabindex="0" role="region" aria-label={t.agentTable}>
+    <table>
+      <thead><tr><th>{t.app}</th><th>{t.effort}</th><th class="num">{t.rounds}</th><th class="num">{t.minutes}</th><th class="num">{t.files}</th></tr></thead>
+      <tbody>
+        {tried.map((a) => (
+          <tr>
+            <td><a href={source(a)}>{a.repo}</a> <small>{a.ref}</small></td>
+            <td><strong>{t.levels[a.agent!.level]}</strong></td>
+            <td class="num">{a.agent!.rounds ?? '–'}</td><td class="num">{a.agent!.minutes ?? '–'}</td><td class="num">{a.agent!.files ?? '–'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
+
+{part === 'table' && (
+  <div class="not-content tested" data-pagefind-ignore data-count={t.count} data-more={t.more} data-empty={t.empty}>
+    <form class="filters" hidden>
+      <label class="wide">{t.search}<input type="search" name="q" autocomplete="off" placeholder={t.searchHint} /></label>
+      <label>{t.from}<select name="from"><option value="">{t.all}</option>{majors.map((m) => <option value={m}>Laravel {m}</option>)}</select></label>
+      <label>{t.result}
+        <select name="result">
+          <option value="">{t.all}</option>
+          <option value="done">{t.completed}</option>
+          <option value="weak">{t.completedWeak}</option>
+          <option value="stopped">{t.stopped}</option>
+          {causes.map((c) => <option value={c.id}>{t.stopped}: {t.causes[c.id].name}</option>)}
+          <option value="accepted">{t.acceptedFilter}</option>
+        </select>
+      </label>
+    </form>
+    <p class="count" role="status"></p>
+    <table>
+      <thead><tr><th>{t.app}</th><th>{t.from}</th><th>{t.result}</th><th class="num">{t.pages}</th></tr></thead>
+      <tbody>
+        {apps.map((a) => (
+          <tr data-from={a.laravel.split('.')[0]} data-tags={[a.done ? 'done' : 'stopped', a.done && a.weak && 'weak', a.cause, a.accepted && 'accepted'].filter(Boolean).join(' ')}>
+            <td class="app"><a href={source(a)}>{a.repo.split('/')[0]}/<wbr />{a.repo.split('/')[1]}</a><small>{a.ref}{a.newer && ` · ${t.newer}`}</small></td>
+            <td class="from">Laravel {a.laravel}<small>PHP {a.php}</small></td>
+            <td class="res">
+              <span class={a.done ? 'ok' : 'stop'}>{a.done ? t.completed : t.stoppedAt(a.step!)}</span>
+              {a.cause && <small>{t.causes[a.cause].name}: <code>{a.detail}</code></small>}
+              {a.done && a.weak && <small>{t.weak}</small>}
+              {a.accepted && <small>{t.accepted} <code>{a.accepted.join(', ')}</code></small>}
+              {a.agent && <small>{t.withAgent}: {t.levels[a.agent.level].toLowerCase()}</small>}
+            </td>
+            <td class="num" data-label={t.pages}>{t.of(a.pages[0], a.pages[1])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <button type="button" class="more" hidden></button>
+  </div>
+)}
+
+<script>
+  const box = document.querySelector<HTMLElement>('.tested');
+  if (box) {
+    const form = box.querySelector<HTMLFormElement>('.filters')!;
+    const count = box.querySelector<HTMLElement>('.count')!;
+    const more = box.querySelector<HTMLButtonElement>('.more')!;
+    const rows = [...box.querySelectorAll<HTMLTableRowElement>('tbody tr')].map((el) => ({ el, text: el.textContent!.toLowerCase(), tags: el.dataset.tags!.split(' ') }));
+    const PAGE = 50;
+    let limit = PAGE;
+    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
+    const draw = () => {
+      const q = field('q').trim().toLowerCase();
+      const from = field('from');
+      const result = field('result');
+      let found = 0;
+      for (const r of rows) {
+        const ok = (!q || r.text.includes(q)) && (!from || r.el.dataset.from === from) && (!result || r.tags.includes(result));
+        r.el.hidden = !ok || ++found > limit;
+      }
+      count.textContent = !found ? box.dataset.empty! : box.dataset.count!.replace('{n}', String(Math.min(found, limit))).replace('{total}', String(found));
+      more.hidden = found <= limit;
+      more.textContent = box.dataset.more!.replace('{n}', String(Math.min(PAGE, found - limit)));
+    };
+    form.hidden = false;
+    form.addEventListener('input', () => { limit = PAGE; draw(); });
+    form.addEventListener('submit', (e) => e.preventDefault());
+    more.addEventListener('click', () => { limit += PAGE; draw(); });
+    draw();
+  }
+</script>
+
+<style>
+  .figures, .stops, .scroll, .tested {
+    --ok: #57b98a; --stop: #e0705f;
+    margin-top: 1.25rem; color: var(--sl-color-gray-2);
+  }
+  :global(:root[data-theme='light']) :is(.figures, .stops, .scroll, .tested) { --ok: #1d7a4d; --stop: #b8301f; }
+  strong { color: var(--sl-color-white); }
+  .figures p { margin: 0; }
+  .main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; }
+  .main strong { font-size: clamp(2.8rem, 9vw, 4.2rem); line-height: 1; font-weight: 800; }
+  .main span { font-size: var(--sl-text-lg); max-width: 30ch; line-height: 1.35; }
+  .split { display: flex; gap: 3px; height: 0.6rem; margin: 1rem 0 0.5rem; }
+  .split span:first-child { background: var(--ok); }
+  .split span:last-child { background: var(--stop); }
+  .key { display: flex; justify-content: space-between; font-size: var(--sl-text-sm); font-weight: 600; margin-bottom: 1rem !important; }
+  .ok { color: var(--ok); }
+  .stop { color: var(--stop); }
+  .stops { list-style: none; padding: 0; display: grid; gap: 1rem; }
+  .stops li { display: grid; grid-template-columns: 3rem 1fr; align-items: baseline; }
+  .stops .n { font-size: var(--sl-text-2xl); font-weight: 800; color: var(--sl-color-white); font-variant-numeric: tabular-nums; }
+  .stops .bar { display: block; height: 4px; margin-top: 0.4rem; background: var(--stop); }
+  .filters:not([hidden]) { display: grid; grid-template-columns: 2fr 1fr 1.6fr; gap: 0.75rem; }
+  .filters label { display: grid; gap: 0.25rem; font-size: var(--sl-text-sm); font-weight: 600; min-width: 0; }
+  .filters :is(input, select) { width: 100%; font: inherit; font-weight: 400; padding: 0.5rem 0.6rem; color: var(--sl-color-white); background: var(--sl-color-black); border: 1px solid var(--sl-color-gray-4); border-radius: 0.3rem; }
+  .count { margin: 0.9rem 0 0.4rem; font-size: var(--sl-text-sm); }
+  .scroll { overflow-x: auto; }
+  .scroll table { display: table; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--sl-text-sm); line-height: 1.45; }
+  th { text-align: start; color: var(--sl-color-gray-3); font-weight: 600; }
+  th, td { padding: 0.6rem 0.9rem 0.6rem 0; vertical-align: top; border-bottom: 1px solid var(--sl-color-gray-5); }
+  .num { text-align: end; padding-inline-end: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tested table { display: table; table-layout: fixed; } /* docs.css makes tables scrolling blocks */
+  .tested th:nth-child(1) { width: 31%; } .tested th:nth-child(2) { width: 17%; } .tested th:nth-child(4) { width: 13%; }
+  .tested th.num { white-space: normal; }
+  .scroll .num { padding-inline-start: 0.9rem; }
+  small { color: var(--sl-color-gray-3); font-size: var(--sl-text-xs); }
+  .tested small { display: block; }
+  .tested td code { white-space: normal; overflow-wrap: anywhere; font-size: inherit; }
+  .app { overflow-wrap: anywhere; }
+  .from { white-space: nowrap; }
+  .res > span { font-weight: 600; }
+  a { color: var(--sl-color-text-accent); }
+  .more { margin-top: 1rem; padding: 0.55rem 1rem; font: inherit; font-size: var(--sl-text-sm); color: var(--sl-color-white); background: none; border: 1px solid var(--sl-color-gray-4); border-radius: 0.3rem; cursor: pointer; }
+  .more:hover { border-color: var(--sl-color-white); }
+  [hidden] { display: none !important; }
+  @media (max-width: 40rem) {
+    .filters:not([hidden]) { grid-template-columns: 1fr 1fr; }
+    .filters .wide { grid-column: 1 / -1; }
+    .tested :is(table, tbody) { display: block; }
+    .tested thead { display: none; }
+    .tested tr { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; padding: 0.8rem 0; border-bottom: 1px solid var(--sl-color-gray-5); }
+    .tested td { padding: 0; border: 0; width: auto; }
+    .tested .res { grid-column: 1 / -1; }
+    .tested .num { grid-column: 1 / -1; text-align: start; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+    .tested .num::before { content: attr(data-label) ': '; }
+  }
+</style>
