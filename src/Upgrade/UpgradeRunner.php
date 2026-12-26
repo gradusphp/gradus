@@ -857,13 +857,17 @@ final class UpgradeRunner
             $found = $this->compatibility->check([$action[1] => new Dependency($action[1], '*', null, false)], (int) $step->to, $php)[$action[1]] ?? null;
             if ($found?->bestVersion === null) {
                 $this->notes[] = "{$action[1]}: no release for Laravel {$step->to} on PHP {$php}; the agent was told, install a replacement by hand.";
+                $this->agentHints[] = self::notInstalled($action[1], "it has no release for Laravel {$step->to} on PHP {$php}");
                 continue;
             }
             $constraint = PackageCompatibility::caret($found->bestVersion);
             $this->composer->require($bin, [$action[1] => $constraint], false);
-            if (!$this->composer->update($bin, false, [$action[1]])->ok()) {
+            $result = $this->composer->update($bin, false, [$action[1]]);
+            if (!$result->ok()) {
                 $this->restoreComposerFiles();
                 $this->notes[] = "{$action[1]} {$constraint} could not be installed with the step's dependencies; install it by hand.";
+                $this->io->writeln("  {$action[1]} {$constraint} does not install with the step's dependencies: the agent is told to do without it.");
+                $this->agentHints[] = self::notInstalled($action[1], self::composerReason($action[1], $result->output . "\n" . $result->errorOutput));
                 continue;
             }
             $installed[] = "{$action[1]} {$constraint}";
@@ -872,6 +876,22 @@ final class UpgradeRunner
             $this->io->writeln('  Installed by your decision: ' . implode(', ', $installed) . '.');
             $this->commit("{$step->label()}: " . implode(', ', $installed) . " (decided by the owner)", ['composer.json', 'composer.lock']);
         }
+    }
+
+    /** What the agent reads after an answer Gradus could not carry out: without it, it asks for the same package again. */
+    public static function notInstalled(string $package, string $why): string
+    {
+        return "to install {$package}, but it cannot be installed here ({$why}). Do not ask for it again: solve the problem without it.";
+    }
+
+    /** The line of Composer's refusal that says what the package needs. */
+    public static function composerReason(string $package, string $output): string
+    {
+        $text = (string) preg_replace('/\s+/', ' ', $output);
+
+        return preg_match('/- (' . preg_quote($package, '/') . '\S* \S+ requires .+?)(?: -> .*?(?:(conflicts with your root composer\.json require \([^)]*\))|$)| - |$)/', $text, $m) === 1
+            ? mb_strimwidth($m[1], 0, 240, '…') . (isset($m[2]) ? "; it {$m[2]}" : '')
+            : 'Composer finds no set of packages with it';
     }
 
     /** @param array{output: int, context: int, turns?: int}|null $usage */

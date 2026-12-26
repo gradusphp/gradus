@@ -47,6 +47,6 @@ The model is your agent's own setting: Gradus never chooses one.
 
 ## If something needs you
 
-When the agent finds that keeping a feature identical is not possible (an API removed with no equivalent), it says so in a "Decision needed" section, and the run pauses like any other [decision](/docs/guides/decisions/).
+When the agent finds that keeping a feature identical is not possible (an API removed with no equivalent), it says so in a "Decision needed" section, and the run pauses like any other [decision](/docs/guides/decisions/). If you choose a package that Composer then refuses, the agent is told why and solves the problem without it.
 
 When a fix it made is one every app on the same versions would need (a method a Laravel contract added, an API a package renamed), the agent also writes a "Rule proposal": in general terms, without your code. Gradus keeps it in the copy and tells you at the end; nothing is sent. You can read it and send it with [`propose-rule`](/docs/guides/contributing-rules/), so the next upgrade, yours or anyone's, gets it as a rule.
