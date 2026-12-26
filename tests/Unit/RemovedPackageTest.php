@@ -31,6 +31,28 @@ final class RemovedPackageTest extends TestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    public function testAClassOfTheSameNameImportedFromAnotherPackageIsNotTheAlias(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app", 0777, true);
+        file_put_contents("{$dir}/composer.json", '{}');
+        file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'pragmarx/countries-laravel', 'version' => '0.7.0', 'autoload' => ['psr-4' => ['PragmaRX\\CountriesLaravel\\Package\\' => 'src/']],
+            'extra' => ['laravel' => ['aliases' => ['Countries' => 'PragmaRX\\CountriesLaravel\\Package\\Facade']]]]]]));
+        PackageUsages::rememberRemoved($dir, 'pragmarx/countries-laravel');
+        file_put_contents("{$dir}/composer.lock", '{"packages": []}');
+        foreach (['use PragmaRX\Countries\Package\Countries;', 'use Other\Lands as Countries;', "use Other\\{\n    A,\n    Countries\n};", 'use A\B, Other\Countries;'] as $import) {
+            file_put_contents("{$dir}/app/A.php", "<?php\nnamespace App;\n{$import}\nclass A { function x() { app(Countries::class); } }\n");
+            self::assertSame([], PackageUsages::stillUsingRemoved($dir), $import);
+        }
+        foreach (['use Countries;', 'use \Countries;', 'use Other\Countries as Lands;', 'use Other\Lands;'] as $import) {
+            file_put_contents("{$dir}/app/A.php", "<?php\nnamespace App;\n{$import}\nclass A { function x() { Countries::all(); } }\n");
+            self::assertSame(['pragmarx/countries-laravel' => ['app/A.php']], PackageUsages::stillUsingRemoved($dir), $import);
+        }
+        file_put_contents("{$dir}/app/A.php", "<?php\nuse Other\\Countries;\nclass A { function x() { \\Countries::all(); } }\n");
+        self::assertSame(['pragmarx/countries-laravel' => ['app/A.php']], PackageUsages::stillUsingRemoved($dir), 'the alias, by its full name');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testAShortNameGivenInTheAppsConfigCountsToo(): void
     {
         $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));

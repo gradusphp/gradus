@@ -190,9 +190,34 @@ final class PackageUsages
                 }
             }
         }
-        $aliases = implode('|', array_map(static fn (string $a) => preg_quote($a, '/'), $removed['aliases'] ?? []));
+        foreach ($removed['aliases'] ?? [] as $alias) {
+            // A file that imports a class of that name from somewhere else means that one (PragmaRX\Countries\Package\Countries
+            // where the removed package had a Countries facade): only \Countries:: is still the alias.
+            $slash = self::importsAnother($code, $alias) ? '\\\\' : '\\\\?';
+            if (preg_match('/(?<![\w\\\\$>])' . $slash . preg_quote($alias, '/') . '::/', $code)) {
+                return true;
+            }
+        }
 
-        return $aliases !== '' && preg_match('/(?<![\w\\\\$>])\\\\?(?:' . $aliases . ')::/', $code) === 1;
+        return false;
+    }
+
+    /** Whether the file's imports give the short name to a class in a namespace (use A\B\Name; use A\B as Name; use A\{Name}). */
+    private static function importsAnother(string $code, string $short): bool
+    {
+        preg_match_all('/^\s*use\s+(?!function\b|const\b)([^;(]+);/m', $code, $imports);
+        foreach ($imports[1] as $import) {
+            [$prefix, $names] = preg_match('/^(.*)\{(.*)\}\s*$/s', $import, $group) ? [$group[1], $group[2]] : ['', $import];
+            foreach (explode(',', $names) as $name) {
+                [$class, $as] = [...preg_split('/\s+as\s+/i', trim($name)) ?: [], null];
+                $class = ltrim(trim($prefix) . $class, '\\');
+                if (str_contains($class, '\\') && ($as ?? substr((string) strrchr($class, '\\'), 1)) === $short) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Gradus\Setup;
 
+use Gradus\Doctor\Doctor;
+
 /**
  * The copy's .env, written from the project's: the same app (APP_KEY, so encrypted data still reads; the database
  * driver and server), with everything that reaches the outside world switched off. Mail goes to the log, queues run
@@ -18,6 +20,8 @@ final class CopyEnvironment
     private const SETTING = '/(TIMEOUT|TTL|LIFETIME|LENGTH|EXPIR(E|ES|Y|ATION)|YEARS|DAYS|HOURS|MINUTES|SECONDS|ATTEMPTS|PER_MIN(UTE)?)$/i';
     /** What the copy needs to keep: its own key and the database it connects to. */
     private const KEEP = ['APP_KEY', 'DB_PASSWORD', 'REDIS_PASSWORD'];
+    /** The password of a separate database for the tests (DB_TEST_PASSWORD): blank, every test that needs it fails. Kept when that database is on this machine. */
+    private const TEST_DATABASE = '/^(DB_TEST(ING)?_PASSWORD|TEST(ING)?_DB_PASSWORD|DB_PASSWORD_TEST(ING)?)$/';
     /** What the app signs its own tokens with: no service behind it, and empty the whole API fails. The copy gets a new one. */
     private const OWN_SIGNING = '/^JWT_(?:\w+_)?SECRET$/';
 
@@ -28,6 +32,7 @@ final class CopyEnvironment
     public static function write(string $sourceEnv, string $targetEnv, array $overrides): array
     {
         $lines = is_file($sourceEnv) ? (preg_split('/(?>\r\n|\n|\r)/', (string) file_get_contents($sourceEnv)) ?: []) : [];
+        $vars = self::read($sourceEnv);
         $blanked = [];
         $seen = [];
         $out = [];
@@ -51,7 +56,7 @@ final class CopyEnvironment
                 $out[] = "{$name}=" . bin2hex(random_bytes(32));
                 continue;
             }
-            if (!in_array($name, self::KEEP, true) && preg_match(self::SERVICE_SECRET, $name) && ($line !== $m[0] || trim($m[3], " \"'") !== '') && !self::isSetting($name, $m[3])) {
+            if (!in_array($name, self::KEEP, true) && preg_match(self::SERVICE_SECRET, $name) && ($line !== $m[0] || trim($m[3], " \"'") !== '') && !self::isSetting($name, $m[3]) && !self::isLocalTestDatabase($name, $vars)) {
                 $out[] = "{$name}=";
                 $blanked[] = $name;
                 continue;
@@ -112,6 +117,18 @@ final class CopyEnvironment
         }
 
         return $vars;
+    }
+
+    /** @param array<string, string> $vars the project's .env */
+    private static function isLocalTestDatabase(string $name, array $vars): bool
+    {
+        if (!preg_match(self::TEST_DATABASE, $name)) {
+            return false;
+        }
+        $host = $vars[str_replace('PASSWORD', 'HOST', $name)] ?? '';
+        $host = $host !== '' ? $host : ($vars['DB_HOST'] ?? '');
+
+        return $host === '' || preg_match(Doctor::LOCAL_HOSTS, $host) === 1;
     }
 
     /** A plain number under a name that only looks like a secret's (API_TOKEN_EXPIRATION_YEARS=15). */

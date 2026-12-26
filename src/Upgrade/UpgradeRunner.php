@@ -326,6 +326,10 @@ final class UpgradeRunner
             $this->io->section("Tests on the current version (PHP {$currentPhp})");
             $this->before = $tests->run($phpBinary);
             $this->io->writeln(sprintf('%d tests, %d failing before any change (not blamed on the upgrade).', $this->before->count(), count($this->before->failed)));
+            if (($little = self::testsVerifyLittle($this->before->count(), $this->before->failed)) !== null) {
+                $this->io->warning($little);
+                $this->notes[] = $little;
+            }
         } else {
             $this->notes[] = $options->skipTests ? 'Tests skipped (--skip-tests).' : 'No PHPUnit suite found: only the baseline verifies the upgrade.';
         }
@@ -831,6 +835,26 @@ final class UpgradeRunner
         }
 
         return $broken;
+    }
+
+    /**
+     * Most of the suite failing before anything changed: "no new failures" would then say nothing, and the cause is often
+     * a setting of the copy (the tests' database), not the app.
+     *
+     * @param array<string, string> $failed test => message
+     */
+    public static function testsVerifyLittle(int $count, array $failed): ?string
+    {
+        if (count($failed) * 2 <= $count) {
+            return null;
+        }
+        $errors = array_count_values(array_map(static fn (string $m) => mb_strimwidth(trim((string) strtok(trim($m), "\n")), 0, 200, '…'), $failed));
+        arsort($errors);
+        $first = (string) array_key_first($errors);
+
+        return sprintf('%d of %d tests already fail before the upgrade, so the tests verify little of it.', count($failed), $count)
+            . ($first !== '' ? " Most common error ({$errors[$first]} test(s)): {$first}" : '')
+            . ' If they pass in your project, a setting of this copy is missing (.env, .env.testing, the database of the tests): fix it and start again.';
     }
 
     private function agentUsageNote(): string
@@ -2401,7 +2425,7 @@ final class UpgradeRunner
                 $problems[] = "Tests broke after {$step->label()}:\n  - " . implode("\n  - ", array_slice($lines, 0, 15));
                 $details[] = "### Tests\n\nRun them with: {$bin} vendor/bin/phpunit\n\n" . implode("\n", array_map(static fn ($l) => "- {$l}", $lines));
             } else {
-                $this->io->writeln(sprintf('Tests: %d run, no new failures.', $after->count()));
+                $this->io->writeln(sprintf('Tests: %d run, no new failures%s.', $after->count(), $this->before->failed === [] ? '' : ' (' . count($this->before->failed) . ' failed before the upgrade)'));
             }
         }
         if ($this->verifier->available()) {

@@ -65,6 +65,20 @@ final class InitTest extends TestCase
         self::assertSame('900', $env['RESET_PASSWORD_LINK_EXPIRES']);
     }
 
+    public function testTheTestsKeepThePasswordOfTheirOwnLocalDatabase(): void
+    {
+        $write = function (string ...$lines): array {
+            file_put_contents("{$this->dir}/source.env", implode("\n", $lines));
+
+            return CopyEnvironment::write("{$this->dir}/source.env", "{$this->dir}/.env", []);
+        };
+        self::assertSame(['TEST_API_PASSWORD'], $write('DB_HOST=db.example.com', 'DB_TEST_HOST=127.0.0.1', 'DB_TEST_PASSWORD=pw', 'TEST_API_PASSWORD=x'));
+        self::assertSame('pw', CopyEnvironment::read("{$this->dir}/.env")['DB_TEST_PASSWORD']);
+        self::assertSame([], $write('DB_HOST=localhost', 'TEST_DB_PASSWORD=pw'), 'no host of its own: the one of the app');
+        self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=127.0.0.1', 'DB_TEST_HOST=db.example.com', 'DB_TEST_PASSWORD=pw'), 'on another server');
+        self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=db.example.com', 'DB_TEST_PASSWORD=pw'));
+    }
+
     public function testAPrivateKeyOverSeveralLinesIsBlankedWhole(): void
     {
         file_put_contents("{$this->dir}/source.env", implode("\n", [

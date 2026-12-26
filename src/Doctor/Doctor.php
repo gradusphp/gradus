@@ -36,7 +36,7 @@ final class Doctor
     public const AGENT = 'Agent';
 
     /** Hosts that point at this machine or a local container: a database there is presumably a copy. */
-    private const LOCAL_HOSTS = '/^(localhost|127\.\d+\.\d+\.\d+|::1|0\.0\.0\.0|host\.docker\.internal|mysql|mariadb|db|database|pgsql|postgres|postgresql|sqlsrv)$|\.(test|local|localhost|invalid)$/i';
+    public const LOCAL_HOSTS = '/^(localhost|127\.\d+\.\d+\.\d+|::1|0\.0\.0\.0|host\.docker\.internal|mysql|mariadb|db|database|pgsql|postgres|postgresql|sqlsrv)$|\.(test|local|localhost|invalid)$/i';
 
     /** Variables that look like credentials for an outside service (a copy with them set can charge, message or notify for real). */
     private const SERVICE_KEY = '/(SECRET|TOKEN|API_?KEY|ACCESS_KEY|WEBHOOK|_DSN$|_SID$)/i';
