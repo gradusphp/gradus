@@ -8,7 +8,7 @@ interface Props { lang: 'en' | 'it'; part: 'figures' | 'stops' | 'agent' | 'tabl
 interface App {
   id: string; repo: string; ref: string; commit: string; laravel: string; php: string; done: boolean; pages: number[]; commits: number;
   weak?: boolean; again?: boolean; newer?: boolean; accepted?: string[]; step?: string; cause?: string; detail?: string;
-  agent?: { level: string; rounds?: number; minutes?: number; files?: number };
+  agent?: { level: string; rounds: number; minutes: number; files: number; drawn?: boolean; weak?: boolean };
 }
 const { lang, part } = Astro.props;
 const t = copy[lang];
@@ -44,22 +44,23 @@ const source = (a: App) => `https://github.com/${a.repo}/tree/${a.commit}`;
   </ul>
 )}
 
-{part === 'agent' && (
+{part === 'agent' && (<>
+  <p class="not-content figures"><span class="main"><strong>{t.of(tried.filter((a) => a.agent!.level !== 'none').length, tried.length)}</strong> <span>{t.agentMain}</span></span></p>
   <div class="not-content scroll" tabindex="0" role="region" aria-label={t.agentTable}>
     <table>
       <thead><tr><th>{t.app}</th><th>{t.effort}</th><th class="num">{t.rounds}</th><th class="num">{t.minutes}</th><th class="num">{t.files}</th></tr></thead>
       <tbody>
         {tried.map((a) => (
           <tr>
-            <td><a href={source(a)}>{a.repo}</a> <small>{a.ref}</small></td>
+            <td><a href={source(a)}>{a.repo}</a> <small>{[a.ref, a.agent!.drawn ? t.drawn : t.chosen, a.agent!.weak && t.fewPages].filter(Boolean).join(' · ')}</small></td>
             <td><strong>{t.levels[a.agent!.level]}</strong></td>
-            <td class="num">{a.agent!.rounds ?? '–'}</td><td class="num">{a.agent!.minutes ?? '–'}</td><td class="num">{a.agent!.files ?? '–'}</td>
+            <td class="num">{a.agent!.rounds}</td><td class="num">{a.agent!.minutes}</td><td class="num">{a.agent!.files}</td>
           </tr>
         ))}
       </tbody>
     </table>
   </div>
-)}
+</>)}
 
 {part === 'table' && (
   <div class="not-content tested" data-pagefind-ignore data-count={t.count} data-more={t.more} data-empty={t.empty}>

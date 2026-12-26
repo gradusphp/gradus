@@ -31,12 +31,13 @@ A stop can have more than one cause: here is the first one Gradus reported.
 
 ## With an AI agent
 
-We then gave 12 of the stopped apps to an agent (Claude Code), with slightly earlier builds. "Little" is up to 3 rounds and 10 files changed, "medium" up to 8 rounds and 40 files, "much" anything beyond.
+We then gave 20 of the stopped apps to an agent (Claude Code), all with the same build: 12 chosen by us and 8 drawn at random from the others. "Little" is up to 3 rounds and 10 files changed, "medium" up to 8 rounds and 40 files, "much" anything beyond. Minutes are the agent's own, not the whole run.
 
 <TestedApps lang="en" part="agent" />
 
-- **Akaunting** completed at the third try: the first two stopped, partly because of defects in Gradus, now fixed. In the browser its signed-in pages still failed, and we corrected two files by hand.
-- **Forumium and Roadmap** never reached the agent: the `openspout/openspout` advisory had just been published and blocked their packages.
+- **The proof is the same as above**: pages compared before and after, without the apps' own tests. Where less than half of the pages showed their content, the table says so.
+- **Akaunting completed at the second run.** In the first one its database was empty and the test user had few permissions, so Gradus could compare only 5 pages with content. It reported the upgrade as completed and barely verified, and in the browser almost every page after sign-in was broken. We repeated it with sample data and an administrator: 88 pages with content, the agent fixed the cause, and the 30 pages we opened in the browser matched the original. The figures are those of the second run. This is why your copy should hold [realistic data](/docs/guides/baseline/).
+- **Payvel, Juzaweb and Ctrlpanel** did not complete. The first two ran into a limit of Gradus in choosing or forking their packages. Ctrlpanel needs a person to replace an abandoned payment library, so its agent never started.
 
 ## All the runs
 

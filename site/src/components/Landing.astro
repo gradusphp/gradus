@@ -27,6 +27,10 @@ const rates = ['8', '9', '10', '11', '12'].map((major) => {
   const runs = tested.filter((a) => a.laravel.split('.')[0] === major);
   return { major, all: runs.length, done: runs.filter((a) => a.done).length };
 });
+// The stopped apps given to an agent, by how much work it took.
+const agentRuns = tested.flatMap((a) => ('agent' in a && a.agent ? [a.agent] : []));
+const agentDone = agentRuns.filter((r) => r.level !== 'none').length;
+const efforts = (['little', 'medium', 'much', 'none'] as const).map((level) => ({ level, n: agentRuns.filter((r) => r.level === level).length })).filter((e) => e.n);
 const github = 'https://github.com/gradusphp/gradus';
 // Long install commands wrap after a slash of the URL, never inside a word.
 const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
@@ -133,6 +137,19 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       </dl>
       <p class="fine">{t.proof.caveat}</p>
       <p class="results"><a href={t.proof.resultsHref}>{t.proof.resultsLink}</a></p>
+
+      <h3 class="full-title">{t.proof.agent.title(agentDone, agentRuns.length)}</h3>
+      <p class="section-lead">{t.proof.agent.lead(agentRuns.filter((r) => !r.drawn).length, agentRuns.filter((r) => r.drawn).length)}</p>
+      <dl class="rates efforts" aria-label={t.proof.agent.effort}>
+        {efforts.map((e) => (
+          <div>
+            <dt>{t.proof.agent.levels[e.level][0]}<small>{t.proof.agent.levels[e.level][1]}</small></dt>
+            <dd><span class:list={['rate', e.level === 'none' && 'left']} aria-hidden="true"><span style={`width:${pct(e.n, agentRuns.length)}`}></span></span><strong>{e.n}</strong></dd>
+          </div>
+        ))}
+      </dl>
+      <p class="fine">{t.proof.agent.caveat(agentRuns.filter((r) => r.weak && r.level !== 'none').length)}</p>
+      <p class="results"><a href={t.proof.agent.href}>{t.proof.agent.link}</a></p>
 
       <h3 class="full-title">{t.proof.full.title}</h3>
       <p class="section-lead">{t.proof.full.lead}</p>
@@ -570,6 +587,11 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .rate { height: 0.65rem; background: var(--line); }
   .rate span { display: block; height: 100%; background: var(--ok); }
   @media (max-width: 40rem) { .rates > div { grid-template-columns: 5.2rem 1fr; } .rates dd { grid-template-columns: 1fr 2.8rem 5.2rem; gap: 0.5rem; } }
+  .efforts > div { grid-template-columns: 17rem 1fr; }
+  .efforts dt small { display: block; font-weight: 400; }
+  .efforts dd { grid-template-columns: 1fr 2rem; }
+  .rate.left span { background: var(--muted); }
+  @media (max-width: 40rem) { .efforts > div { grid-template-columns: 1fr; row-gap: 0.25rem; } .efforts dd { grid-template-columns: 1fr 2rem; } }
   .results { margin-top: 1rem; font-weight: 600; }
   .full-title { font-size: clamp(1.35rem, 2.6vw, 1.75rem); margin: clamp(3rem, 6vw, 4rem) 0 0; max-width: 32ch; }
   .recording { margin: clamp(2rem, 5vw, 3rem) 0 0; }

@@ -31,12 +31,13 @@ Uno stop può avere più cause: qui c'è la prima segnalata da Gradus.
 
 ## Con un agente AI
 
-Abbiamo poi affidato 12 delle app ferme a un agente (Claude Code), con build di poco precedenti. "Poco" vuol dire fino a 3 giri e 10 file modificati, "medio" fino a 8 giri e 40 file, "tanto" tutto ciò che va oltre.
+Abbiamo poi affidato 20 delle app ferme a un agente (Claude Code), tutte con la stessa build: 12 scelte da noi e 8 sorteggiate tra le altre. "Poco" vuol dire fino a 3 giri e 10 file modificati, "medio" fino a 8 giri e 40 file, "tanto" tutto ciò che va oltre. I minuti sono quelli di lavoro dell'agente, non dell'intera prova.
 
 <TestedApps lang="it" part="agent" />
 
-- **Akaunting** è stata completata al terzo tentativo: i primi due si sono fermati, in parte per difetti di Gradus ora corretti. Nel browser le pagine dopo l'accesso davano ancora errore, e abbiamo corretto due file a mano.
-- **Forumium e Roadmap** non sono mai arrivate all'agente: l'avviso su `openspout/openspout` era appena uscito e bloccava i loro pacchetti.
+- **La verifica è la stessa di prima**: pagine confrontate prima e dopo, senza i test delle app. Dove meno di metà delle pagine mostrava il suo contenuto, la tabella lo dice.
+- **Akaunting è stata completata alla seconda prova.** Nella prima il database era vuoto e l'utente di test aveva pochi permessi, quindi Gradus poteva confrontare solo 5 pagine con contenuto. L'aggiornamento risultava completato ma poco verificato, e nel browser quasi tutte le pagine dopo l'accesso erano rotte. L'abbiamo ripetuta con dati di esempio e un amministratore: 88 pagine con contenuto, l'agente ha corretto la causa e le 30 pagine aperte nel browser corrispondevano all'originale. I numeri sono quelli della seconda prova. Ecco perché la tua copia dovrebbe avere [dati realistici](/it/docs/guides/baseline/).
+- **Payvel, Juzaweb e Ctrlpanel** non sono state completate. Le prime due hanno incontrato un limite di Gradus nella scelta o nel fork dei loro pacchetti. Per Ctrlpanel serve una persona che sostituisca una libreria di pagamento abbandonata, quindi l'agente non è mai partito.
 
 ## Tutte le prove
 
