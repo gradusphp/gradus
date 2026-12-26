@@ -156,6 +156,8 @@ final class UpgradeRunner
     private ?TestSuite $tests = null;
     private ?TestRun $before = null;
     private BaselineVerifier $verifier;
+    /** @var array<string, string> packages this step keeps at a middle major, for the plugins that stop there => constraint */
+    private array $settledHosts = [];
     /** A PHP step merged into the Laravel step that follows (MergePhpStep): the PHP the app ran on before it. */
     private ?string $mergedFromPhp = null;
     private AppLog $log;
@@ -587,6 +589,7 @@ final class UpgradeRunner
         $testCount = $this->before?->count() ?? 0;
         $lastFailure = null;
         while (true) {
+            $this->refreshForks($bin);
             try {
                 // After an attempt, a quick look first: when none of the tests that failed passes now, the attempt
                 // made no progress, and the whole suite and baseline need not run to know it.
@@ -633,6 +636,7 @@ final class UpgradeRunner
                         $this->io->writeln(sprintf('  No progress (%d problem(s), %d new): attempt taken back.', $now->size($testCount), count($new)));
                         $this->discard($this->lastAttemptFiles);
                         $changed = array_values(array_diff($changed, $this->lastAttemptFiles));
+                        $this->refreshForks($bin);
                         $now = $best;
                     }
                 } elseif ($now !== null && $this->fixer !== null) {
@@ -1014,6 +1018,7 @@ final class UpgradeRunner
         $next = (int) $step->to;
         $reached = [...$step->via, $next];
         $lockedBefore = self::locked($path);
+        $this->settledHosts = [];
         $indirectBefore = PackageUsages::indirect($path);
         // Rules that must read the app while it still runs on the old version (and its PHP, when this step also
         // brings a new PHP: an old major may not even boot on it).
@@ -1423,6 +1428,18 @@ final class UpgradeRunner
         }
     }
 
+    /**
+     * The app runs the copy of a local fork in vendor/, and the fixes (the agent's, or by hand before a --resume) are made
+     * in packages/: copied over when the two differ, or no fix there would ever count.
+     */
+    private function refreshForks(string $bin): void
+    {
+        $behind = LocalModules::changedForks($this->path);
+        if ($behind !== []) {
+            $this->composer->reinstall($bin, $behind);
+        }
+    }
+
     /** Filament's own rules for the majors the step crosses, then what PHP still demands of the classes that extend it. */
     private function applyFilamentUpgrade(StepContext $context): void
     {
@@ -1591,6 +1608,7 @@ final class UpgradeRunner
         $composer = $this->composer;
         $laravel = $this->target;
         $lockedBefore = self::locked($path);
+        $this->settledHosts = [];
         $indirectBefore = PackageUsages::indirect($path);
         // The lock must install on both versions: deploy the code first, then switch PHP. Change as little as possible:
         // when the current lock already installs on the new PHP, no package moves at all.
@@ -1911,6 +1929,15 @@ final class UpgradeRunner
                 $bumps[$name] = $bump;
             }
         }
+        if ($bumps === []) {
+            return [];
+        }
+        // Nor may it leave behind a plugin that stops one major before (Filament 4 when a plugin has nothing for Filament 5).
+        [$bumps, $settled] = $this->compatibility->withinReach($bumps, $project->upgradablePackages(), $chosen + $constraints, $this->settledHosts, $laravel, $php);
+        foreach (array_diff_key($settled, $this->settledHosts) as $host => $constraint) {
+            $this->toReview[] = "{$host} goes to {$constraint}, not to its newest major: a package of the app has no release for that one yet.";
+        }
+        $this->settledHosts = $settled;
 
         return $bumps;
     }
@@ -2742,6 +2769,8 @@ final class UpgradeRunner
             $this->shell->mustRun(['cp', '-R', $source, $target], $path, 120);
             $this->shell->run(['rm', '-rf', "{$target}/.git"], $path, 30);
         }
+        // The parts released together with a package it must accept (filament/notifications with filament/filament) too.
+        $widen += self::releasedTogether($widen, array_keys($json['require'] ?? []), self::locked($path));
         foreach (['require', 'require-dev'] as $section) {
             foreach ($json[$section] ?? [] as $package => $constraint) {
                 $constraint = $json[$section][$package] = self::forkConstraint((string) $constraint, $version);
@@ -2770,6 +2799,29 @@ final class UpgradeRunner
         $this->composer->addPathRepository($bin, $relative);
 
         return $relative;
+    }
+
+    /**
+     * Of these packages, the ones of the same vendor installed at the same version as one that moves: they move with it.
+     *
+     * @param array<string, string> $moving package => new constraint
+     * @param list<string> $packages
+     * @param array<string, string> $installed
+     * @return array<string, string>
+     */
+    private static function releasedTogether(array $moving, array $packages, array $installed): array
+    {
+        $with = [];
+        foreach ($moving as $host => $constraint) {
+            foreach ($packages as $package) {
+                if (!isset($moving[$package]) && isset($installed[$host], $installed[$package]) && $installed[$package] === $installed[$host]
+                    && strstr($package, '/', true) === strstr($host, '/', true)) {
+                    $with[$package] = $constraint;
+                }
+            }
+        }
+
+        return $with;
     }
 
     /**
@@ -3397,14 +3449,17 @@ final class UpgradeRunner
         // A requirement that only asks for an older psr/log than Laravel's Monolog: a fork takes the newer one, whose only
         // change is types that matter to who writes a logger.
         preg_match_all('#([a-z0-9_.-]+/[a-z0-9_.-]+)(?:\[[^\]]*\]| (?:v?[0-9]|dev-)[^ ]*) requires? psr/log ((?:(?! -> ).)+?) -> satisfiable#', $flat, $m, PREG_SET_ORDER);
-        foreach (preg_match('/only one of these can be installed: psr\/log\[/', $flat) ? $m : [] as [, $package, $wants]) {
+        foreach (preg_match('/only one of these can be installed: psr\/log\[|don\'t install psr\/log /', $flat) ? [...$m, ...self::silentlyOnOldLog($this->path, $flat)] : [] as [, $package, $wants]) {
             if (!isset($direct[$package], $locked[$package]) || is_dir("{$this->path}/packages/{$package}") || !is_dir("{$this->path}/vendor/{$package}")
-                || \Composer\Semver\Semver::satisfies('3.0.0', $wants) || self::implementsLogger("{$this->path}/vendor/{$package}")
+                || \Composer\Semver\Semver::satisfies('3.0.0', $wants)
                 // The release installed now is the one a fork keeps: it must be the one asking, not another package under it.
                 || !str_contains((string) @file_get_contents("{$this->path}/vendor/{$package}/composer.json"), '"psr/log"')) {
                 continue;
             }
-            $decision = $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
+            // A logger of its own has to follow psr/log 3's types: its fork needs work, not only a wider constraint.
+            $decision = self::implementsLogger("{$this->path}/vendor/{$package}")
+                ? $this->decisions->holdsBack($package, 'psr/log', $wants, '^3.0', true, $this->usagesOf($package))
+                : $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
             if (($found = $once($decision)) !== null) {
                 return $found;
             }
@@ -3474,6 +3529,33 @@ final class UpgradeRunner
         }
 
         return null;
+    }
+
+    /**
+     * The same requirement when Composer only names it, and says "don't install psr/log 3" without who asks for the older
+     * one (paypal/rest-api-sdk-php, whose one release left wants psr/log 1): read from the installed package.
+     *
+     * @return list<array{string, string, string}> as the lines of the message: all of it, the package, what it asks for
+     */
+    private static function silentlyOnOldLog(string $path, string $flat): array
+    {
+        $found = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            if (!str_contains($problem, "don't install psr/log ")) {
+                continue;
+            }
+            preg_match_all('#Root composer\.json requires ([a-z0-9_.-]+/[a-z0-9_.-]+) [^\[]*?-> satisfiable by \1\[([^\]]*)\]#', $problem, $roots, PREG_SET_ORDER);
+            foreach ($roots as [$line, $package, $versions]) {
+                $json = json_decode((string) @file_get_contents("{$path}/vendor/{$package}/composer.json"), true);
+                $wants = $json['require']['psr/log'] ?? null;
+                // Only while the release installed is the one Composer would take: a newer one may ask for something else.
+                if ($package !== 'laravel/framework' && is_string($wants) && ltrim(trim($versions), 'v') === ltrim((string) (self::locked($path)[$package] ?? ''), 'v')) {
+                    $found[] = [$line, $package, $wants];
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

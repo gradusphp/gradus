@@ -34,6 +34,7 @@ gradus init [project] [options]
 | `--db-database=…` | Name of the copy's database (with --copy-database: the new one; without: an existing copy). Default: &lt;project database&gt;_upgrade |
 | `--login-url=…` | Page with the login form, if not /login |
 | `--sign-in-as=…` | Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end |
+| `--param=…` | Value for a parameter in the addresses of the baseline's pages, instead of the one from the first row of its table: --param=company_id=3 (can be repeated) |
 | `--no-login` | Record the baseline without signing in (only public pages)<br/>**When to use it:** When nobody can sign in on the copy (users who live in another service): only the public pages go in the baseline. |
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |

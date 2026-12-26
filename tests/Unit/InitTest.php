@@ -128,6 +128,7 @@ final class InitTest extends TestCase
             new Route(['GET', 'HEAD'], 'people/{contact:slug}/edit', null, 'C@edit', ['web']),
             new Route(['GET', 'HEAD'], 'categories/{category}', null, 'Cat@show', ['web']),
             new Route(['GET', 'HEAD'], 'reports/{year}', null, 'R@show', ['web']),
+            new Route(['GET', 'HEAD'], '{contact_id}/{categoryId}/{year_id}', null, 'R@tenant', ['web']),
             new Route(['DELETE'], 'contacts/{contact}', null, 'C@destroy', ['web']),
         ];
 
@@ -136,6 +137,7 @@ final class InitTest extends TestCase
         self::assertSame('7', $values['contact'], 'the first binding wins: {contact} is the id');
         self::assertSame('3', $values['category'], 'category → categories');
         self::assertArrayNotHasKey('year', $values, 'no table: those pages are skipped');
+        self::assertSame(['7', '3', null], [$values['contact_id'] ?? null, $values['categoryId'] ?? null, $values['year_id'] ?? null], '{company_id} is the id of a company');
     }
 
     public function testTheCopySignsItsTokensWithAKeyOfItsOwn(): void

@@ -291,17 +291,7 @@ final class PackageCompatibility
             }
             $others = array_diff_key($family, [$name => true]);
             $names = static fn (array $release, array $parts): bool => array_intersect_key((array) ($release['require'] ?? []), $parts) !== [];
-            $accepts = function (array $release) use ($others): bool {
-                foreach ($others as $parts) {
-                    foreach (array_intersect_key((array) ($release['require'] ?? []), $parts) as $part => $wanted) {
-                        if (!$this->overlaps((string) $wanted, $parts[$part])) {
-                            return false;
-                        }
-                    }
-                }
-
-                return true;
-            };
+            $accepts = fn (array $release): bool => array_filter($others, fn (array $parts): bool => !$this->acceptsParts($release, $parts)) === [];
             $usable = array_values(array_filter($releases[$name], fn (array $r) => version_compare(ltrim((string) $r['version'], 'v'), $installed, '>=') && $this->supports($r, $targetLaravel, $targetPhp)));
             $within = array_values(array_filter($usable, fn (array $r) => $this->satisfiedBy(ltrim((string) $r['version'], 'v'), $constraints[$name])));
             if ($within === []) {
@@ -335,6 +325,103 @@ final class PackageCompatibility
         }
 
         return $found;
+    }
+
+    /**
+     * The newest major of a package others extend can be out of reach for one of them: Filament 5 for a plugin that stops
+     * at Filament 4, while Filament 4 runs on this Laravel and every plugin has a release for it. Then the package goes to
+     * the lowest major that leaves the fewest of them behind, its plugins to their releases for it, and later bumps of the
+     * same step do not take them past it.
+     *
+     * @param array<string, string> $bumps package => new constraint
+     * @param array<string, Dependency> $dependencies the app's packages that may move
+     * @param array<string, string> $constraints every requirement of the app, as it is now
+     * @param array<string, string> $settled the packages kept at a major this way earlier in the step => their constraint
+     * @return array{array<string, string>, array<string, string>} the bumps to make, the packages settled
+     */
+    public function withinReach(array $bumps, array $dependencies, array $constraints, array $settled, int $targetLaravel, string $targetPhp): array
+    {
+        $bumps = array_diff_key($bumps, $settled);
+        $releases = [];
+        $usable = function (string $name) use (&$releases, $dependencies, $targetLaravel, $targetPhp): array {
+            $installed = ltrim((string) ($dependencies[$name]->installed ?? ''), 'v');
+
+            return $releases[$name] ??= array_values(array_filter($this->stableReleases($name), fn (array $r) => $this->supports($r, $targetLaravel, $targetPhp)
+                && (!preg_match('/^\d+(\.\d+)*$/', $installed) || version_compare(ltrim((string) $r['version'], 'v'), $installed, '>='))));
+        };
+        $partsAt = function (string $host, int $major) use ($usable): ?array {
+            foreach ($usable($host) as $release) {
+                if (self::major(ltrim((string) $release['version'], 'v')) === $major) {
+                    return [$host => "^{$major}.0"] + array_fill_keys(array_keys((array) ($release['require'] ?? []), 'self.version', true), "^{$major}.0");
+                }
+            }
+
+            return null;
+        };
+        foreach ($bumps as $host => $bump) {
+            if (!preg_match('/^\^(\d+)/', $bump, $to) || !preg_match('/(\d+)/', $constraints[$host] ?? '', $from) || (int) $to[1] <= (int) $from[1] + 1 || ($newest = $partsAt($host, (int) $to[1])) === null) {
+                continue;
+            }
+            $extending = array_values(array_filter(array_keys(array_diff_key($dependencies, [$host => true])),
+                static fn (string $name) => array_filter($usable($name), static fn (array $r) => array_intersect_key((array) ($r['require'] ?? []), $newest) !== []) !== []));
+            $behind = fn (array $parts): int => count(array_filter($extending, fn (string $name) => array_filter($usable($name), fn (array $r) => $this->acceptsParts($r, $parts)) === []));
+            $best = $behind($newest);
+            $nearest = null;
+            for ($major = (int) $from[1] + 1; $major < (int) $to[1]; $major++) {
+                $parts = $partsAt($host, $major);
+                if ($parts !== null && ($left = $behind($parts)) < $best) {
+                    [$best, $nearest] = [$left, "^{$major}.0"];
+                }
+            }
+            if ($nearest !== null) {
+                $settled[$host] = $nearest;
+
+                return [[$host => $nearest] + $this->followers(array_diff_key($dependencies, $settled), [$host => $nearest] + $constraints, [$host => $nearest], $targetLaravel, $targetPhp), $settled];
+            }
+        }
+        // What goes past a package settled before (Livewire 4 beside Filament 4, a plugin's release for Filament 5) stays.
+        foreach ($settled as $host => $constraint) {
+            $parts = preg_match('/^\^(\d+)/', $constraint, $m) ? $partsAt($host, (int) $m[1]) : null;
+            foreach ($parts === null ? [] : $bumps as $name => $bump) {
+                $within = array_filter($usable($name), fn (array $r) => $this->satisfiedBy(ltrim((string) $r['version'], 'v'), $bump));
+                $refuses = $within !== [] && array_filter($within, fn (array $r) => $this->acceptsParts($r, $parts)) === [];
+                foreach ($refuses ? [] : array_keys($parts) as $part) {
+                    $ofPart = array_filter($usable($part), fn (array $r) => $this->satisfiedBy(ltrim((string) $r['version'], 'v'), $constraint));
+                    $refuses = $refuses || ($ofPart !== [] && array_filter($ofPart, fn (array $r) => !isset($r['require'][$name]) || $this->overlaps((string) $r['require'][$name], $bump)) === []);
+                }
+                if ($refuses) {
+                    unset($bumps[$name]);
+                }
+            }
+        }
+
+        return [$bumps, $settled];
+    }
+
+    /** Whether a release works with these versions of the packages it names. @param array<string, mixed> $release @param array<string, string> $parts */
+    private function acceptsParts(array $release, array $parts): bool
+    {
+        foreach (array_intersect_key((array) ($release['require'] ?? []), $parts) as $part => $wanted) {
+            // Released together with it: the same number.
+            if (!$this->overlaps($wanted === 'self.version' ? ltrim((string) $release['version'], 'v') : (string) $wanted, $parts[$part])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return list<array<string, mixed>> newest first; empty when Packagist does not know it */
+    private function stableReleases(string $package): array
+    {
+        try {
+            return array_values(array_filter(
+                MetadataMinifier::expand($this->http->request('GET', sprintf(self::METADATA_URL, $package))->toArray()['packages'][$package] ?? []),
+                static fn (array $v) => VersionParser::parseStability((string) $v['version']) === 'stable',
+            ));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -582,7 +669,9 @@ final class PackageCompatibility
             $floor = $installed !== null && ctype_digit(explode('.', ltrim($installed, 'v'))[0]) ? self::major($installed) : null;
             // Newer than what is installed: a later major, or a later release of the same major when the constraint
             // pins a minor ("3.5.*" while 3.16 supports the target).
-            $forward = $floor === null ? $compatible : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor
+            // A branch is installed ("dev-develop" as ^12.0): the constraint says which major it stands for.
+            $branch = $floor === null && $installed !== null && preg_match('/^\D*(\d+)/', $dependency->constraint, $c) ? (int) $c[1] : null;
+            $forward = $floor === null ? array_values(array_filter($compatible, static fn (string $v) => $branch === null || self::major($v) >= $branch)) : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor
                 || (self::major($v) === $floor && version_compare(ltrim($v, 'v'), ltrim((string) $installed, 'v'), '>'))));
             if ($forward === []) {
                 return new PackageVerdict($dependency, PackageVerdict::BLOCKED, null, "No release newer than {$installed} supports Laravel {$targetLaravel} with PHP {$targetPhp}.");

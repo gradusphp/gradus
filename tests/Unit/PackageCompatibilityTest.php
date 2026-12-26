@@ -179,6 +179,55 @@ final class PackageCompatibilityTest extends TestCase
         self::assertSame([], $compatibility->followers($dependencies, $constraints, [], 12, '8.2'));
     }
 
+    public function testAPackageOthersExtendStopsAtTheMajorTheyAllReach(): void
+    {
+        $parts = ['filament/forms' => 'self.version'];
+        $packages = [
+            'filament/filament' => [self::version('5.1.0', $parts), self::version('4.17.7', $parts), self::version('3.3.62', $parts)],
+            'filament/forms' => [self::version('5.1.0', ['livewire/livewire' => '^4.1']), self::version('4.17.7', ['livewire/livewire' => '^3.5']), self::version('3.3.62', ['livewire/livewire' => '^3.5'])],
+            'filament/media' => [self::version('5.1.0', $parts), self::version('4.17.7', $parts), self::version('3.3.62', $parts)],
+            'acme/calendar' => [self::version('5.0.0', ['filament/filament' => '^4.0|^5.0']), self::version('4.0.1', ['filament/filament' => '^4.0|^5.0'])],
+            'acme/translations' => [self::version('5.0.2', ['filament/filament' => '^4.0']), self::version('4.0.13', ['filament/filament' => '^3.0'])],
+            'acme/export' => [self::version('5.0.3', ['filament/forms' => '^5.0']), self::version('4.0.3', ['filament/forms' => '^4.0']), self::version('3.0.15', ['filament/forms' => '^3.0'])],
+            'livewire/livewire' => [self::version('4.2.0', []), self::version('3.8.12', [])],
+        ];
+        $http = new MockHttpClient(static function (string $method, string $url) use (&$packages) {
+            preg_match('#p2/(.+)\.json#', $url, $m);
+
+            return new \Symfony\Component\HttpClient\Response\MockResponse(json_encode(['packages' => [$m[1] => $packages[$m[1]]]]));
+        });
+        $dependencies = [];
+        foreach (['filament/filament' => '3.3.62', 'filament/media' => '3.3.62', 'acme/calendar' => '3.2.4', 'acme/translations' => '4.0.13', 'acme/export' => '3.0.15', 'livewire/livewire' => '3.8.12'] as $name => $installed) {
+            $dependencies[$name] = new Dependency($name, '^' . implode('.', array_slice(explode('.', $installed), 0, 2)), $installed, false);
+        }
+        $constraints = ['acme/calendar' => '^4.0'] + array_map(static fn (Dependency $d) => $d->constraint, $dependencies);
+        $compatibility = new PackageCompatibility($http);
+
+        [$bumps, $settled] = $compatibility->withinReach(['acme/calendar' => '^5.0', 'filament/filament' => '^5.0'], $dependencies, $constraints, [], 13, '8.3');
+        self::assertSame(['filament/filament' => '^4.0'], $settled);
+        self::assertSame(['filament/filament' => '^4.0', 'filament/media' => '^4.17', 'acme/translations' => '^5.0', 'acme/export' => '^4.0'], $bumps, 'its plugins with it, the calendar where it is');
+
+        [$bumps, $again] = $compatibility->withinReach(['filament/filament' => '^5.0', 'livewire/livewire' => '^4.0', 'acme/export' => '^5.0', 'acme/calendar' => '^5.0'], $dependencies, $bumps + $constraints, $settled, 13, '8.3');
+        self::assertSame(['acme/calendar' => '^5.0'], $bumps, 'nothing goes past the major it was kept at');
+        self::assertSame($settled, $again);
+
+        $newest = ['filament/filament' => '^5.0', 'livewire/livewire' => '^4.0'];
+        self::assertSame([$newest, []], $compatibility->withinReach($newest, array_diff_key($dependencies, ['acme/translations' => true]), $constraints, [], 13, '8.3'), 'every plugin reaches the newest: as before');
+        $packages['acme/translations'] = [self::version('4.0.13', ['filament/filament' => '^3.0'])];
+        self::assertSame([$newest, []], (new PackageCompatibility($http))->withinReach($newest, $dependencies, $constraints, [], 13, '8.3'), 'left behind at both: the middle major would not help');
+    }
+
+    public function testABranchInstalledDoesNotGoBackToTheFirstReleases(): void
+    {
+        $versions = [
+            self::version('11.0.0', ['php' => '^8.2', 'illuminate/support' => '^11.0']),
+            self::version('1.0.0', ['patchwork/utf8' => '~1.1']),
+        ];
+
+        self::assertSame(PackageVerdict::BLOCKED, $this->compatibility->judge(new Dependency('acme/support', '^12.0', 'dev-develop', false), $versions, 13, '8.3')->status);
+        self::assertSame('1.0.0', $this->compatibility->judge(new Dependency('acme/support', '^1.0', 'dev-develop', false), $versions, 13, '8.3')->bestVersion);
+    }
+
     public function testNeedsMajorBump(): void
     {
         $verdict = $this->compatibility->judge(

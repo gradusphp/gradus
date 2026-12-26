@@ -134,6 +134,34 @@ final class LocalModules
         return $forks;
     }
 
+    /** @return list<string> the forks whose copy in vendor/ is not what packages/ holds now */
+    public static function changedForks(string $path): array
+    {
+        $changed = [];
+        foreach (self::forks($path) as $fork) {
+            $name = (string) (self::read("{$path}/{$fork}/composer.json")['name'] ?? '');
+            $copy = "{$path}/vendor/{$name}";
+            if ($name === '' || !is_dir($copy) || is_link($copy)) {
+                continue; // not installed, or the very same folder
+            }
+            // composer.json is read from the lock, not from here. A file only one of the two has can be one the package
+            // leaves out of its releases (tests): code is what counts.
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$path}/{$fork}", \FilesystemIterator::SKIP_DOTS)) as $file) {
+                $relative = substr($file->getPathname(), strlen("{$path}/{$fork}/"));
+                if (!$file->isFile() || $relative === 'composer.json' || preg_match('#(^|/)(tests?|vendor|node_modules|\.git[^/]*)(/|$)#i', $relative)) {
+                    continue;
+                }
+                $installed = "{$copy}/{$relative}";
+                if (is_file($installed) ? md5_file($installed) !== md5_file($file->getPathname()) : $file->getExtension() === 'php') {
+                    $changed[] = $name;
+                    break;
+                }
+            }
+        }
+
+        return $changed;
+    }
+
     /** @return list<string> the files the merge plugin adds to the app's composer.json, relative to the app */
     private static function merged(string $path): array
     {

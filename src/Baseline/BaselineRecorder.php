@@ -33,6 +33,8 @@ final class BaselineRecorder
         '#(^|/)email/verify(/|$)#i',
         // Sign-up and invitation pages consume invite tokens; some sign the current user out (seen: completeSignup).
         '#(^|/)(complete-?)?(register|sign-?up)(/|$)#i',
+        // Makes an invitation, and mails it, on every visit (seen: Akaunting's auth/users/{user}/invite).
+        '#\}/(re-?)?invite(/|$)#i',
         '#reset-?password|password-?reset|password/reset#i', // completeResetPassword, password-reset/{token}
         // Switches the session to another user (lab404/laravel-impersonate and similar).
         '#(^|/)impersonat#i',

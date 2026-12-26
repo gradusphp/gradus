@@ -47,6 +47,7 @@ final class InitCommand extends Command
             ->addOption('db-database', null, InputOption::VALUE_REQUIRED, 'Name of the copy\'s database (with --copy-database: the new one; without: an existing copy). Default: <project database>_upgrade')
             ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, if not /login')
             ->addOption('sign-in-as', null, InputOption::VALUE_REQUIRED, 'Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end')
+            ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a parameter in the addresses of the baseline\'s pages, instead of the one from the first row of its table: --param=company_id=3')
             ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
             ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
@@ -73,6 +74,14 @@ final class InitCommand extends Command
         $withGit = is_dir("{$source}/.git");
         if (!$withGit && !$this->agreeWithoutGit($input, $io, $source)) {
             return self::INVALID;
+        }
+
+        foreach ((array) $input->getOption('param') as $pair) {
+            if (!preg_match('/^\w+=./', (string) $pair)) {
+                $io->error("--param expects name=value, got '{$pair}'.");
+
+                return self::INVALID;
+            }
         }
 
         // What init needs, checked before anything is made (doctor checks the rest at the end).
@@ -371,9 +380,14 @@ final class InitCommand extends Command
                 $io->writeln('No login page found (pass --login-url): only the pages open without signing in are recorded.');
             }
         }
-        $params = RouteParameters::guess($routes, CopyEnvironment::read("{$target}/.env"));
+        $given = [];
+        foreach ((array) $input->getOption('param') as $pair) {
+            [$name, $value] = explode('=', (string) $pair, 2) + [1 => ''];
+            $given[$name] = $value;
+        }
+        $params = $given + RouteParameters::guess($routes, CopyEnvironment::read("{$target}/.env"));
         if ($params !== []) {
-            $io->writeln('Route parameters, from the first row of each table: ' . implode(', ', array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)) . '.');
+            $io->writeln('Route parameters, ' . ($given === [] ? '' : 'as given or ') . 'from the first row of each table: ' . implode(', ', array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)) . '.');
         }
         $server = new AppServer($target, $bin, $port);
         $server->start();

@@ -112,6 +112,24 @@ final class LocalModulesTest extends TestCase
     }
 
     /** @param array<string, mixed> $data */
+    public function testAForkChangedInPackagesIsCopiedIntoVendorAgain(): void
+    {
+        foreach (['packages', 'vendor'] as $folder) {
+            @mkdir("{$this->app}/{$folder}/acme/old/src", 0777, true);
+            file_put_contents("{$this->app}/{$folder}/acme/old/src/Old.php", '<?php class Old {}');
+        }
+        $this->json('vendor/acme/old/composer.json', ['name' => 'acme/old']);
+        mkdir("{$this->app}/packages/acme/old/tests");
+        file_put_contents("{$this->app}/packages/acme/old/tests/OldTest.php", '<?php // left out of the release');
+
+        self::assertSame([], LocalModules::changedForks($this->app));
+        file_put_contents("{$this->app}/packages/acme/old/src/Fixed.php", '<?php class Fixed {}');
+        self::assertSame(['acme/old'], LocalModules::changedForks($this->app));
+        copy("{$this->app}/packages/acme/old/src/Fixed.php", "{$this->app}/vendor/acme/old/src/Fixed.php");
+        file_put_contents("{$this->app}/packages/acme/old/src/Old.php", '<?php class Old extends Base {}');
+        self::assertSame(['acme/old'], LocalModules::changedForks($this->app));
+    }
+
     private function json(string $file, array $data): void
     {
         file_put_contents("{$this->app}/{$file}", json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));

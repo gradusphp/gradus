@@ -34,6 +34,7 @@ gradus init [project] [options]
 | `--db-database=…` | Nome del database della copia (con --copy-database: quello nuovo; senza: una copia esistente). Predefinito: &lt;database del progetto&gt;_upgrade |
 | `--login-url=…` | Pagina con il modulo di login, se non è /login |
 | `--sign-in-as=…` | Registra la baseline come un utente che esiste (id, email o username) invece di un nuovo utente di test: per le app dove ognuno vede solo i propri dati. Email e password cambiano solo nella copia, e alla fine gli vengono restituite |
+| `--param=…` | Valore per un parametro negli indirizzi delle pagine della baseline, al posto di quello preso dalla prima riga della sua tabella: --param=company_id=3 (ripetibile) |
 | `--no-login` | Registra la baseline senza fare login (solo pagine pubbliche)<br/>**Quando usarla:** Quando nella copia non può entrare nessuno (utenti che vivono in un altro servizio): nella baseline vanno solo le pagine pubbliche. |
 | `--no-baseline` | Non registra la baseline (a verificare l'upgrade saranno solo i test) |
 | `--migrate` | Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale) |

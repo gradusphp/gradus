@@ -9,6 +9,30 @@ use PHPUnit\Framework\TestCase;
 
 final class NewerMajorTest extends TestCase
 {
+    public function testAForkAcceptsThePartsReleasedWithThePackageThatMoves(): void
+    {
+        $with = new \ReflectionMethod(UpgradeRunner::class, 'releasedTogether');
+        $installed = ['filament/filament' => '4.17.7', 'filament/notifications' => '4.17.7', 'filament/upgrade' => '4.1.0', 'acme/log' => '4.17.7'];
+
+        self::assertSame(['filament/notifications' => '^5.0'], $with->invoke(null, ['filament/filament' => '^5.0'], array_keys($installed), $installed));
+        self::assertSame([], $with->invoke(null, [], array_keys($installed), $installed));
+    }
+
+    public function testWhoHoldsAnOldLogIsReadFromTheInstalledPackageWhenComposerDoesNotSay(): void
+    {
+        $dir = sys_get_temp_dir() . '/lu-log-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/vendor/acme/pay", 0777, true);
+        file_put_contents("{$dir}/vendor/acme/pay/composer.json", '{"require": {"psr/log": "^1.0.0"}}');
+        file_put_contents("{$dir}/composer.lock", '{"packages": [{"name": "acme/pay", "version": "1.14.0"}]}');
+        $flat = "Problem 1 - Root composer.json requires laravel/framework ^12.0 -> satisfiable by laravel/framework[v12.77.0, v12.78.0]. - Root composer.json requires acme/pay ^1.14 -> satisfiable by acme/pay[1.14.0]. - Conclusion: don't install psr/log 3.0.2 (conflict analysis result)";
+        $held = static fn (string $text) => array_map(static fn (array $f) => [$f[1], $f[2]], (new \ReflectionMethod(UpgradeRunner::class, 'silentlyOnOldLog'))->invoke(null, $dir, $text));
+
+        self::assertSame([['acme/pay', '^1.0.0']], $held($flat));
+        self::assertSame([], $held(str_replace('[1.14.0]', '[1.14.0, 2.0.0]', $flat)), 'a newer release may ask for a newer log');
+        self::assertSame([], $held(str_replace("don't install psr/log 3.0.2", 'something else', $flat)));
+        (new \Gradus\Upgrade\Shell())->run(['rm', '-rf', $dir], sys_get_temp_dir());
+    }
+
     public function testBelowOneTheMinorIsTheMajor(): void
     {
         $m = new \ReflectionMethod(UpgradeRunner::class, 'newerMajor');

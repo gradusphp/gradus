@@ -8,7 +8,8 @@ use Gradus\Baseline\Route;
 
 /**
  * Values for the required parameters of the app's GET routes, so the baseline records /contacts/{contact} too: the
- * first row of the table route model binding would look in ({contact} → contacts.id, {post:slug} → posts.slug). From
+ * first row of the table route model binding would look in ({contact} → contacts.id, {post:slug} → posts.slug,
+ * {company_id} → companies.id). From
  * the copy's database, read only. A parameter with no match is left out: those pages are skipped, as before.
  */
 final class RouteParameters
@@ -38,7 +39,9 @@ final class RouteParameters
         $values = [];
         foreach ($wanted as $name => $column) {
             $snake = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $name));
-            foreach (array_unique([self::plural($snake), $snake]) as $table) {
+            // {company_id}, {companyId}: the id of a company.
+            $names = $column === 'id' && preg_match('/^(\w+)_id$/', $snake, $m) ? [$snake, $m[1]] : [$snake];
+            foreach (array_unique(array_merge(...array_map(static fn (string $n) => [self::plural($n), $n], $names))) as $table) {
                 try {
                     $q = static fn (string $i) => $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql' ? '`' . str_replace('`', '', $i) . '`' : '"' . str_replace('"', '', $i) . '"';
                     $value = $pdo->query('SELECT ' . $q($column) . ' FROM ' . $q($prefix . $table) . ' ORDER BY 1 LIMIT 1')?->fetchColumn();

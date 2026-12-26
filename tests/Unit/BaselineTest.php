@@ -225,12 +225,13 @@ final class BaselineTest extends TestCase
             new Route(['GET', 'HEAD'], '/', 'home', 'Closure', ['web']),
             new Route(['GET', 'HEAD'], 'admin/logout', null, 'App\\Http\\Controllers\\Auth@logout', ['web']),
             new Route(['GET', 'HEAD'], 'users/{id}/{tab?}', null, 'App\\Http\\Controllers\\Users@show', ['web']),
+            new Route(['GET', 'HEAD'], 'users/{id}/invite', null, 'App\\Http\\Controllers\\Users@invite', ['web']),
             new Route(['GET', 'HEAD'], 'posts/{slug}', null, 'App\\Http\\Controllers\\Posts@show', ['web']),
             new Route(['POST'], 'orders', null, 'App\\Http\\Controllers\\Orders@store', ['web']),
         ], self::BASE, '10.48.0');
 
         self::assertSame([self::BASE . '/', self::BASE . '/users/7'], $requested);
-        self::assertCount(2, $baseline->skipped);
+        self::assertCount(3, $baseline->skipped, 'an invitation is made on every visit');
         self::assertStringContainsString('{slug}', implode("\n", $baseline->skipped));
     }
 
