@@ -1,0 +1,1 @@
+[{"at": 0, "label": "init"}, {"at": 44.5, "label": "audit"}, {"at": 75.3, "label": "upgrade"}, {"at": 99.6, "label": "PHP 8.1 → 8.2"}, {"at": 103.6, "label": "Laravel 8 → 12"}, {"at": 134.6, "label": "PHP 8.2 → 8.5"}, {"at": 141.1, "label": "Laravel 12 → 13"}, {"at": 148.6, "label": "result"}]

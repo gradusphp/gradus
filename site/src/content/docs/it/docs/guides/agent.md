@@ -32,7 +32,7 @@ Tutto ciò che cambia in `composer.json`, `composer.lock`, `.env`, `vendor/` o n
 - **Controlli rapidi.** Dopo un tentativo girano prima i test che fallivano; finché nessuno di loro passa, l'intera suite non viene rieseguita per niente.
 - **Limiti.** L'esecuzione si ferma dopo `--agent-patience` tentativi di fila senza progressi (predefinito 2), o `--agent-attempts` in tutto (predefinito 10). `--resume` riparte dall'ultimo progresso.
 
-Su Monica, un CRM open source, il primo passo di Laravel è sceso da 1.637 problemi a zero con una serie di commit di progresso, ognuno verificato.
+Su Monica, un CRM open source, il primo passo di Laravel è sceso da 466 problemi a zero con una serie di commit di progresso, ognuno verificato.
 
 ## Consumare poco del tuo piano
 

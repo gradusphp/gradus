@@ -32,7 +32,7 @@ Anything it changes in `composer.json`, `composer.lock`, `.env`, `vendor/` or Gr
 - **Quick checks.** After an attempt, the tests that failed run first; when none of them passes yet, the whole suite is not run again for nothing.
 - **Limits.** The run stops after `--agent-patience` attempts in a row without progress (default 2), or `--agent-attempts` in all (default 10). `--resume` picks up from the last progress.
 
-On Monica, an open-source CRM, the first Laravel step went from 1,637 problems to 0 in a series of progress commits, each one verified.
+On Monica, an open-source CRM, the first Laravel step went from 466 problems to 0 in a series of progress commits, each one verified.
 
 ## Keeping your plan's usage small
 

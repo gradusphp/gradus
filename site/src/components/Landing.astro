@@ -5,6 +5,8 @@ import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import { copy, apps, steps, demo, decisionExample, type Lang } from '../i18n/landing';
 import tested from '../data/tested-apps.json';
+import chapters from '../data/recording-chapters.json';
+import Recording from './Recording.astro';
 import LangMenu from './LangMenu.astro';
 import LangRedirect from './LangRedirect.astro';
 import ThemeToggle from './ThemeToggle.astro';
@@ -18,6 +20,13 @@ const f = t.enterprise.form;
 // The order of t.enterprise.items; functions/api/waitlist.ts accepts these values only.
 const featureIds = ['dashboard', 'branded-reports', 'maintenance-report', 'alerts', 'bulk-audits', 'agent-costs'];
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
+// The public apps tried with rules alone, by the Laravel version they started from.
+const done = tested.filter((a) => a.done).length;
+const pct = (n: number, all: number) => `${Math.round((n / all) * 100)}%`;
+const rates = ['8', '9', '10', '11', '12'].map((major) => {
+  const runs = tested.filter((a) => a.laravel.split('.')[0] === major);
+  return { major, all: runs.length, done: runs.filter((a) => a.done).length };
+});
 const github = 'https://github.com/gradusphp/gradus';
 // Long install commands wrap after a slash of the URL, never inside a word.
 const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
@@ -111,6 +120,46 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       </figure>
     </section>
 
+    <section class="proof wrap" aria-labelledby="proof-title">
+      <h2 id="proof-title">{t.proof.title(pct(done, tested.length), tested.length)}</h2>
+      <p class="section-lead">{t.proof.lead}</p>
+      <dl class="rates" aria-label={t.proof.from}>
+        {rates.map((r) => (
+          <div>
+            <dt>Laravel {r.major}</dt>
+            <dd><span class="rate" aria-hidden="true"><span style={`width:${pct(r.done, r.all)}`}></span></span><strong>{pct(r.done, r.all)}</strong> <small>{t.proof.ofRuns(r.done, r.all)}</small></dd>
+          </div>
+        ))}
+      </dl>
+      <p class="fine">{t.proof.caveat}</p>
+      <p class="results"><a href={t.proof.resultsHref}>{t.proof.resultsLink}</a></p>
+
+      <h3 class="full-title">{t.proof.full.title}</h3>
+      <p class="section-lead">{t.proof.full.lead}</p>
+      <div class="board" role="table" aria-label={t.proof.full.title}>
+        <div class="row head" role="row">
+          <span role="columnheader">{t.proof.cols.app}</span>
+          <span role="columnheader">{t.proof.cols.from}</span>
+          <span role="columnheader" class="num">{t.proof.cols.tests}</span>
+          <span role="columnheader" class="num">{t.proof.cols.commits}</span>
+        </div>
+        {apps.map((a) => (
+          <div class="row" role="row">
+            <span role="cell" class="app"><a href={a.url}>{a.name}</a></span>
+            <span role="cell" class="from"><code>{a.release}</code> Laravel {a.laravel}, PHP {a.php}<span class="arrow"> → {t.proof.to}</span></span>
+            <span role="cell" class="num tests">{fmt.format(a.tests)}</span>
+            <span role="cell" class="num">{a.commits} <small>({a.agent} {t.proof.cols.agent})</small></span>
+          </div>
+        ))}
+      </div>
+      <p class="fine">{t.proof.note}</p>
+      <figure class="recording">
+        <h3>{t.proof.recording.title}</h3>
+        <Recording src="/bookstack.cast" labels={t.proof.recording.labels} alt={t.proof.recording.alt} chapters={chapters} />
+        <figcaption>{t.proof.recording.caption} <span class="credit">{t.proof.recording.credit}</span></figcaption>
+      </figure>
+    </section>
+
     <section class="run wrap" aria-labelledby="run-title">
       <h2 id="run-title">{t.run.title}</h2>
       <ol class="run-steps">
@@ -163,34 +212,6 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
     <section class="trust wrap" aria-labelledby="trust-title">
       <h2 id="trust-title">{t.trust.title}</h2>
       <ul>{t.trust.items.map((i) => <li>{i}</li>)}</ul>
-    </section>
-
-    <section class="proof wrap" aria-labelledby="proof-title">
-      <h2 id="proof-title">{t.proof.title}</h2>
-      <p class="section-lead">{t.proof.lead}</p>
-      <div class="board" role="table" aria-label={t.proof.title}>
-        <div class="row head" role="row">
-          <span role="columnheader">{t.proof.cols.app}</span>
-          <span role="columnheader">{t.proof.cols.from}</span>
-          <span role="columnheader" class="num">{t.proof.cols.tests}</span>
-          <span role="columnheader" class="num">{t.proof.cols.commits}</span>
-        </div>
-        {apps.map((a) => (
-          <div class="row" role="row">
-            <span role="cell" class="app"><a href={a.url}>{a.name}</a></span>
-            <span role="cell" class="from"><code>{a.release}</code> Laravel {a.laravel}, PHP {a.php}<span class="arrow"> → {t.proof.to}</span></span>
-            <span role="cell" class="num tests">{fmt.format(a.tests)}</span>
-            <span role="cell" class="num">{a.commits} <small>({a.agent} {t.proof.cols.agent})</small></span>
-          </div>
-        ))}
-      </div>
-      <p class="results">{t.proof.results(tested.filter((a) => a.done).length, tested.length)} <a href={t.proof.resultsHref}>{t.proof.resultsLink}</a></p>
-      <p class="fine">{t.proof.note}</p>
-      <figure class="recording">
-        <h3>{t.proof.recording.title}</h3>
-        <img src="/demo.gif" width="921" height="693" loading="lazy" decoding="async" alt={t.proof.recording.alt} />
-        <figcaption>{t.proof.recording.caption} <span class="credit">{t.proof.recording.credit}</span></figcaption>
-      </figure>
     </section>
 
     <section class="shift wrap" aria-labelledby="shift-title">
@@ -440,7 +461,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   /* The track: two rails (Laravel above, PHP below) and a lock bar at the end of every verified step. */
   .track-figure { margin: clamp(3rem, 7vw, 5rem) 0 0; }
   .track-wrap { position: relative; }
-  .track { list-style: none; margin: 0; padding: 0 1rem 0 4.5rem; display: grid; grid-template-columns: 3rem repeat(4, 1fr); }
+  .track { list-style: none; margin: 0; padding: 0 1rem 0 4.5rem; display: grid; grid-template-columns: 3rem repeat(3, 1fr); }
   .track li { position: relative; height: 11rem; }
   .track li::before, .track li::after {
     content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px;
@@ -539,10 +560,20 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .tests { font-weight: 800; font-size: 1.35rem; }
   .num small { color: var(--muted); font-size: 0.85rem; }
   .fine { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 1.25rem; }
-  .results { max-width: 62ch; margin-top: 1.5rem; }
+  .proof h2 { max-width: 30ch; }
+  .rates { margin: 0; display: grid; gap: 0.7rem; max-width: 52rem; }
+  .rates > div { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; }
+  .rates dt { font-weight: 600; }
+  .rates dd { margin: 0; display: grid; grid-template-columns: 1fr 3.2rem 6.5rem; gap: 0.9rem; align-items: center; font-variant-numeric: tabular-nums; }
+  .rates strong { text-align: right; font-weight: 800; font-size: 1.15rem; }
+  .rates small { color: var(--muted); font-size: 0.9rem; }
+  .rate { height: 0.65rem; background: var(--line); }
+  .rate span { display: block; height: 100%; background: var(--ok); }
+  @media (max-width: 40rem) { .rates > div { grid-template-columns: 5.2rem 1fr; } .rates dd { grid-template-columns: 1fr 2.8rem 5.2rem; gap: 0.5rem; } }
+  .results { margin-top: 1rem; font-weight: 600; }
+  .full-title { font-size: clamp(1.35rem, 2.6vw, 1.75rem); margin: clamp(3rem, 6vw, 4rem) 0 0; max-width: 32ch; }
   .recording { margin: clamp(2rem, 5vw, 3rem) 0 0; }
   .recording h3 { font-size: 1.15rem; margin: 0 0 0.75rem; }
-  .recording img { display: block; width: 100%; max-width: 921px; height: auto; border-top: 3px solid var(--ink); background: #272822; }
   .recording figcaption { color: var(--muted); font-size: 0.95rem; max-width: 70ch; margin-top: 0.75rem; }
   .recording .credit { display: block; margin-top: 0.35rem; font-size: 0.85rem; }
   @media (max-width: 48rem) {

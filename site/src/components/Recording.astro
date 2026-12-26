@@ -1,0 +1,79 @@
+---
+// A terminal recording the visitor can follow: pause, seek, chapters and speed (asciinema-player, loaded when it comes near).
+// The cast's markers are the chapters. Nothing plays by itself.
+import 'asciinema-player/dist/bundle/asciinema-player.css';
+
+interface Props { src: string; labels: { speed: string; chapters: string; loading: string; noscript: string }; alt: string; chapters: { at: number; label: string }[] }
+const { src, labels, alt, chapters } = Astro.props;
+const speeds = [0.5, 1, 2, 4];
+---
+<div class="cast" data-src={src} data-chapters={JSON.stringify(chapters)}>
+  <div class="cast-screen" role="group" aria-label={alt}><p>{labels.loading}</p><noscript><p>{labels.noscript}</p></noscript></div>
+  <div class="cast-controls" hidden>
+    <div class="group chapters" role="group" aria-label={labels.chapters}>
+      {chapters.map((c) => <button type="button" data-at={c.at}>{c.label}</button>)}
+    </div>
+    <div class="group" role="group" aria-label={labels.speed}>
+      <span aria-hidden="true">{labels.speed}</span>
+      {speeds.map((s) => <button type="button" data-speed={s} aria-pressed={String(s === 1)}>{String(s)}×</button>)}
+    </div>
+  </div>
+</div>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('.cast')) {
+    const screen = box.querySelector<HTMLElement>('.cast-screen')!;
+    const controls = box.querySelector<HTMLElement>('.cast-controls')!;
+    const chapters = JSON.parse(box.dataset.chapters!) as { at: number; label: string }[];
+    const load = async () => {
+      const { create } = await import('asciinema-player');
+      let speed = 1;
+      let playing = false;
+      let player: ReturnType<typeof create>;
+      const mount = () => {
+        screen.textContent = '';
+        player = create(box.dataset.src!, screen, {
+          speed, preload: true, fit: 'width', controls: true, poster: 'npt:3', markers: chapters.map((c) => [c.at, c.label]),
+          terminalFontFamily: "'Overpass Mono', ui-monospace, monospace", theme: 'asciinema',
+        });
+        player.addEventListener('play', () => { playing = true; });
+        player.addEventListener('playing', () => { playing = true; });
+        player.addEventListener('pause', () => { playing = false; });
+        player.addEventListener('ended', () => { playing = false; });
+      };
+      mount();
+      controls.hidden = false;
+      const mark = (button: HTMLElement) => controls.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      controls.addEventListener('click', async (e) => {
+        const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+        if (!button) return;
+        if (button.dataset.at) { await player.seek(Number(button.dataset.at)); await player.play(); return; }
+        // The player takes its speed when it is created: another one goes on from the same second.
+        const at = await player.getCurrentTime();
+        const wasPlaying = playing;
+        speed = Number(button.dataset.speed);
+        mark(button);
+        player.dispose();
+        mount();
+        if (at > 0) await player.seek(at);
+        if (wasPlaying) await player.play();
+      });
+    };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { io.disconnect(); void load(); } }, { rootMargin: '400px' });
+      io.observe(box);
+    } else void load();
+  }
+</script>
+
+<style>
+  .cast { border-top: 3px solid var(--ink); max-width: 60rem; }
+  .cast-screen { background: #121314; color: #ccc; min-height: 12rem; }
+  .cast-screen > p, .cast-screen noscript p { margin: 0; padding: 1rem; }
+  .cast-controls:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.95rem; }
+  .group span { color: var(--muted); margin-right: 0.25rem; }
+  button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 3px; padding: 0.4rem 0.7rem; min-height: 2.4rem; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+</style>

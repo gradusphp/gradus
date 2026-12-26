@@ -4,9 +4,9 @@ Audit and upgrade legacy Laravel applications **and** their PHP version, one saf
 
 > Status: early development (0.1.0). Tested end to end on real Laravel 8, 9, 10 and 12 apps, including four open-source ones (BookStack, Koel, Monica, Akaunting) taken from Laravel 8 to 13 and PHP 8.5. Apps that use packages without a rule may stop and need your agent or a manual fix.
 
-![gradus init, audit and upgrade on BookStack v21.12: from Laravel 8 on PHP 8.1 to Laravel 13 on PHP 8.5 in one run](docs/demo.gif)
+![gradus upgrade on BookStack v21.12: from Laravel 8 on PHP 8.1 to Laravel 13 on PHP 8.5 in one run](docs/demo.gif)
 
-<sub>BookStack v21.12 upgraded in one run (31 minutes, 10 of them the AI agent's; sped up, real output). BookStack is an open-source project by Dan Brown (MIT). Not affiliated with Gradus.</sub>
+<sub>BookStack v21.12 upgraded in one run: 19 minutes from `init` to the last step, 5 of them the AI agent's. Real output, waits cut. The whole recording, with pause, chapters and speed, is on the site's home page. BookStack is an open-source project by Dan Brown (MIT). Not affiliated with Gradus.</sub>
 
 ## Why
 
