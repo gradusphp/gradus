@@ -52,6 +52,11 @@ final class CopyEnvironment
                 $out[] = "{$name}=" . self::quote($overrides[$name]);
                 continue;
             }
+            // Named after the app's own (${DB_DATABASE}_test): the copy's has another name, and nobody made a database for that.
+            if (preg_match(self::TEST_DATABASE, str_replace('DATABASE', 'PASSWORD', $name)) && str_contains($m[3], '${')) {
+                $out[] = "{$name}=" . self::quote(self::expand($vars[$name] ?? '', $vars));
+                continue;
+            }
             if (preg_match(self::OWN_SIGNING, $name) && trim($m[3], " \"'") !== '') {
                 $out[] = "{$name}=" . bin2hex(random_bytes(32));
                 continue;
@@ -139,10 +144,12 @@ final class CopyEnvironment
             return false;
         }
         // Every host or URL .env gives for a tests' database; without one, the app's. Any on another server: blanked.
-        $servers = array_filter($vars, static fn (string $value, string $key) => trim($value) !== '' && preg_match('/(DB|DATABASE).*(HOST|URL)|HOST.*DB/', $key) === 1, ARRAY_FILTER_USE_BOTH);
-        $tests = array_filter($servers, static fn (string $key) => str_contains($key, 'TEST'), ARRAY_FILTER_USE_KEY);
+        // Not Firebase's or MongoDB's, which have a DATABASE_URL or a DB_HOST in their names too.
+        $servers = array_filter($vars, static fn (string $value, string $key) => trim($value) !== '' && preg_match('/^(DB|DATABASE|TEST(ING)?)_(\w+_)?(HOST|URL)(_\w+)?$/', $key) === 1, ARRAY_FILTER_USE_BOTH);
+        $tests = array_filter($servers, static fn (string $key) => preg_match('/TEST.*(DB|DATABASE)|(DB|DATABASE).*TEST/', $key) === 1, ARRAY_FILTER_USE_KEY);
+        $servers = array_filter($servers, static fn (string $key) => !str_contains($key, 'TEST'), ARRAY_FILTER_USE_KEY);
         foreach ($tests !== [] ? $tests : $servers as $value) {
-            $value = (string) preg_replace_callback('/\$\{(\w+)\}/', static fn (array $m) => $vars[$m[1]] ?? '', $value);
+            $value = self::expand($value, $vars);
             $host = str_contains($value, '://') ? (string) parse_url($value, PHP_URL_HOST) : $value;
             if (!preg_match(Doctor::LOCAL_HOSTS, $host)) {
                 return false;
@@ -150,6 +157,12 @@ final class CopyEnvironment
         }
 
         return true;
+    }
+
+    /** @param array<string, string> $vars */
+    private static function expand(string $value, array $vars): string
+    {
+        return (string) preg_replace_callback('/\$\{(\w+)\}/', static fn (array $m) => $vars[$m[1]] ?? '', $value);
     }
 
     /** A plain number under a name that only looks like a secret's (API_TOKEN_EXPIRATION_YEARS=15). */
