@@ -157,7 +157,7 @@ final class DecisionCatalog
      * @param list<string> $usages
      * @param list<string> $advisories what is known against every release of the other package it accepts
      */
-    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null, array $advisories = []): Decision
+    public function holdsBack(string $package, string $other, string $oldConstraint, string $newConstraint, bool $installed, array $usages, ?string $through = null, array $advisories = [], bool $loadsItself = false): Decision
     {
         $via = $through !== null ? " (through {$through})" : '';
         $options = [];
@@ -167,11 +167,13 @@ final class DecisionCatalog
                 'The app maintains the fork from now on',
             ], [['fork', $package, $other, $newConstraint], ['agent', "packages/{$package} is now a local fork that must work with {$other} {$newConstraint}: adapt its code to that version's API, keeping its behavior."]]);
         }
-        $options[] = new DecisionOption('remove', 'Remove it', $usages === [] ? ['Nothing to adapt: the app does not use it'] : [
-            'Its features go: the code using it (' . implode(', ', array_slice($usages, 0, 4)) . ') is rewritten without it, or reported failing',
+        // Laravel loads it by itself (a provider it registers): not naming it does not mean not using it.
+        $unused = $usages === [] && !$loadsItself;
+        $options[] = new DecisionOption('remove', 'Remove it', $unused ? ['Nothing to adapt: the app does not use it'] : [
+            $usages === [] ? 'Its features go: the app never names it, but Laravel loads it by itself' : 'Its features go: the code using it (' . implode(', ', array_slice($usages, 0, 4)) . ') is rewritten without it, or reported failing',
             'What users see may change (the baseline shows it)',
         ], [['remove', $package]]);
-        [$recommended, $why] = $usages === [] || !$installed
+        [$recommended, $why] = $unused || !$installed
             ? ['remove', 'nothing in the app depends on it.']
             : ['fork', 'it keeps the feature users have; a fork ported and verified now can be replaced later.'];
 
@@ -190,7 +192,7 @@ final class DecisionCatalog
 
         return new Decision("package-{$package}", "{$package} needs {$other} {$oldConstraint}{$via}, the upgrade moves it to {$newConstraint}",
             "{$package}{$via} requires {$other} {$oldConstraint}, and no release of it supports {$other} {$newConstraint}. " . ($advisories !== [] ? "Every {$other} it accepts has known vulnerabilities (" . implode(', ', $advisories) . '; look them up on https://packagist.org/security-advisories/), so Composer refuses to install them. ' : '')
-            . ($usages === [] ? 'Nothing in the app\'s code refers to it.' : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
+            . ($usages === [] ? 'Nothing in the app\'s code refers to it' . ($loadsItself ? ', but Laravel loads it by itself.' : '.') : 'Used in: ' . implode(', ', array_slice($usages, 0, 6)) . '.'),
             $options, $recommended, $why);
     }
 

@@ -144,22 +144,32 @@ final class LocalModules
             if ($name === '' || !is_dir($copy) || is_link($copy)) {
                 continue; // not installed, or the very same folder
             }
-            // composer.json is read from the lock, not from here. A file only one of the two has can be one the package
-            // leaves out of its releases (tests): code is what counts.
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$path}/{$fork}", \FilesystemIterator::SKIP_DOTS)) as $file) {
-                $relative = substr($file->getPathname(), strlen("{$path}/{$fork}/"));
-                if (!$file->isFile() || $relative === 'composer.json' || preg_match('#(^|/)(tests?|vendor|node_modules|\.git[^/]*)(/|$)#i', $relative)) {
-                    continue;
-                }
-                $installed = "{$copy}/{$relative}";
-                if (is_file($installed) ? md5_file($installed) !== md5_file($file->getPathname()) : $file->getExtension() === 'php') {
-                    $changed[] = $name;
-                    break;
-                }
+            // composer.json is read from the lock, not from here. A file only packages/ has can be one the package leaves
+            // out of its releases (tests, its own settings): there, code and what it loads is what counts. One only
+            // vendor/ has comes from a change taken back.
+            $here = self::contents("{$path}/{$fork}");
+            $there = self::contents($copy);
+            $missing = preg_grep('#\.php$|^(?:src|resources|lang|config|database|stubs|routes)/#', array_keys(array_diff_key($here, $there))) ?: [];
+            if ($missing !== [] || array_diff_key($there, $here) !== [] || array_diff_assoc(array_intersect_key($here, $there), $there) !== []) {
+                $changed[] = $name;
             }
         }
 
         return $changed;
+    }
+
+    /** @return array<string, string> the files of a package, but its tests and tools => their hash */
+    private static function contents(string $folder): array
+    {
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $relative = substr($file->getPathname(), strlen($folder) + 1);
+            if ($file->isFile() && $relative !== 'composer.json' && !preg_match('#^(?:tests?|vendor|node_modules|\.[^/]*)(?:/|$)#i', $relative)) {
+                $files[$relative] = (string) md5_file($file->getPathname());
+            }
+        }
+
+        return $files;
     }
 
     /** @return list<string> the files the merge plugin adds to the app's composer.json, relative to the app */

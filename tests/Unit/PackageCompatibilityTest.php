@@ -226,6 +226,10 @@ final class PackageCompatibilityTest extends TestCase
 
         self::assertSame(PackageVerdict::BLOCKED, $this->compatibility->judge(new Dependency('acme/support', '^12.0', 'dev-develop', false), $versions, 13, '8.3')->status);
         self::assertSame('1.0.0', $this->compatibility->judge(new Dependency('acme/support', '^1.0', 'dev-develop', false), $versions, 13, '8.3')->bestVersion);
+        self::assertSame(PackageVerdict::BLOCKED, $this->compatibility->judge(new Dependency('acme/support', 'dev-develop as 12.0', 'dev-develop', false), $versions, 13, '8.3')->status);
+        foreach (['dev-laravel-9', 'dev-php8', 'dev-master#9f2a9c1'] as $branch) {
+            self::assertSame(PackageVerdict::BUMP, $this->compatibility->judge(new Dependency('acme/support', $branch, strtok($branch, '#'), false), $versions, 13, '8.3')->status, 'a number in its name is no version');
+        }
     }
 
     public function testNeedsMajorBump(): void

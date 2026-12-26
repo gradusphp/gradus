@@ -1932,6 +1932,13 @@ final class UpgradeRunner
         if ($bumps === []) {
             return [];
         }
+        // The major a package was kept at has only vulnerable releases: it goes on to the next ones after all.
+        $flat = (string) preg_replace('/\s+/', ' ', $output);
+        foreach (array_keys($this->settledHosts) as $host) {
+            if (preg_match('#found ' . preg_quote($host, '#') . '\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $flat)) {
+                unset($this->settledHosts[$host]);
+            }
+        }
         // Nor may it leave behind a plugin that stops one major before (Filament 4 when a plugin has nothing for Filament 5).
         [$bumps, $settled] = $this->compatibility->withinReach($bumps, $project->upgradablePackages(), $chosen + $constraints, $this->settledHosts, $laravel, $php);
         foreach (array_diff_key($settled, $this->settledHosts) as $host => $constraint) {
@@ -2888,7 +2895,7 @@ final class UpgradeRunner
     {
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
             if ($file->isFile() && $file->getExtension() === 'php'
-                && preg_match('/\\b(?:LoggerInterface\\s*(?:,[^{]*)?\\{|extends\\s+\\\\?(?:[\\w\\\\]*\\\\)?AbstractLogger\\b|use\\s+\\\\?(?:[\\w\\\\]*\\\\)?LoggerTrait\\s*;)/', (string) file_get_contents($file->getPathname()))) {
+                && preg_match('/\\b(?:(?:implements|extends)\\b[^{;()]*\\bLoggerInterface\\b|extends\\s+\\\\?(?:[\\w\\\\]*\\\\)?AbstractLogger\\b|use\\s+\\\\?(?:[\\w\\\\]*\\\\)?LoggerTrait\\s*;)/', (string) file_get_contents($file->getPathname()))) {
                 return true;
             }
         }
@@ -3458,7 +3465,7 @@ final class UpgradeRunner
             }
             // A logger of its own has to follow psr/log 3's types: its fork needs work, not only a wider constraint.
             $decision = self::implementsLogger("{$this->path}/vendor/{$package}")
-                ? $this->decisions->holdsBack($package, 'psr/log', $wants, '^3.0', true, $this->usagesOf($package))
+                ? $this->decisions->holdsBack($package, 'psr/log', $wants, '^3.0', true, $this->usagesOf($package), loadsItself: PackageUsages::loadsItself($this->path, $package))
                 : $this->decisions->blockedPackage($package, "It asks for psr/log {$wants}, and Laravel {$next} needs a newer one.", $next, true, $this->usagesOf($package), null, null, PackageUsages::loadsItself($this->path, $package));
             if (($found = $once($decision)) !== null) {
                 return $found;

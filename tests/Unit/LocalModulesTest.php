@@ -128,6 +128,15 @@ final class LocalModulesTest extends TestCase
         copy("{$this->app}/packages/acme/old/src/Fixed.php", "{$this->app}/vendor/acme/old/src/Fixed.php");
         file_put_contents("{$this->app}/packages/acme/old/src/Old.php", '<?php class Old extends Base {}');
         self::assertSame(['acme/old'], LocalModules::changedForks($this->app));
+
+        copy("{$this->app}/packages/acme/old/src/Old.php", "{$this->app}/vendor/acme/old/src/Old.php");
+        self::assertSame([], LocalModules::changedForks($this->app));
+        unlink("{$this->app}/packages/acme/old/src/Fixed.php");
+        self::assertSame(['acme/old'], LocalModules::changedForks($this->app), 'taken back: it must leave vendor/ too');
+        unlink("{$this->app}/vendor/acme/old/src/Fixed.php");
+        mkdir("{$this->app}/packages/acme/old/src/Vendor");
+        file_put_contents("{$this->app}/packages/acme/old/src/Vendor/list.json", '{}');
+        self::assertSame(['acme/old'], LocalModules::changedForks($this->app), 'a folder of the code that is only named so');
     }
 
     private function json(string $file, array $data): void

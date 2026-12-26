@@ -367,6 +367,7 @@ final class NewerMajorTest extends TestCase
 
         self::assertFalse($says('class A { public function __construct(private LoggerInterface $log) {} }'));
         self::assertFalse($says('use Psr\Log\LogLevel; class A { const X = LogLevel::ERROR; }'));
+        self::assertFalse($says('class A { public function logger(): LoggerInterface { return $this->log; } }'));
         self::assertTrue($says("class A implements LoggerInterface\n{\n}"));
         self::assertTrue($says('class A extends \Psr\Log\AbstractLogger {}'));
         self::assertTrue($says('class A { use LoggerTrait; }'));
