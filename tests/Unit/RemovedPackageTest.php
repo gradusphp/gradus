@@ -53,6 +53,26 @@ final class RemovedPackageTest extends TestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    public function testTheRemovedFacadeItselfIsFoundHoweverItIsImported(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app", 0777, true);
+        file_put_contents("{$dir}/composer.json", '{}');
+        foreach ([
+            [['psr-4' => ['Collective\\Html\\' => 'src/']], 'Collective\\Html\\FormFacade', 'use Collective\Html\{FormFacade as Form, HtmlFacade as Html};'],
+            [['psr-4' => ['Collective\\Html\\' => 'src/']], 'Collective\\Html\\FormFacade', 'use Collective\Html\FormFacade as Form, Foo\Bar;'],
+            [['classmap' => ['src/']], 'Vend\\Facades\\Form', 'use Vend\Facades\Form;'],
+            [['psr-4' => ['PDF\\' => 'src/']], 'PDF\\Facades\\Form', 'use PDF\Facades\Form;'],
+        ] as [$autoload, $facade, $import]) {
+            file_put_contents("{$dir}/composer.lock", json_encode(['packages' => [['name' => 'v/x', 'version' => '1.0.0', 'autoload' => $autoload, 'extra' => ['laravel' => ['aliases' => ['Form' => $facade]]]]]]));
+            PackageUsages::rememberRemoved($dir, 'v/x');
+            file_put_contents("{$dir}/composer.lock", '{"packages": []}');
+            file_put_contents("{$dir}/app/A.php", "<?php\nnamespace App;\n{$import}\nclass A { function x() { Form::open(); } }\n");
+            self::assertSame(['v/x' => ['app/A.php']], PackageUsages::stillUsingRemoved($dir), $import);
+        }
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testAShortNameGivenInTheAppsConfigCountsToo(): void
     {
         $dir = sys_get_temp_dir() . '/gradus-removed-' . bin2hex(random_bytes(4));

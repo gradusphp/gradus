@@ -119,16 +119,37 @@ final class CopyEnvironment
         return $vars;
     }
 
+    /**
+     * The database the tests keep using with the password left in the copy: the one of the project's tests.
+     *
+     * @param array<string, string> $vars the copy's .env
+     * @return array<string, string> variable => database name ('' when .env does not say)
+     */
+    public static function testDatabases(array $vars): array
+    {
+        $kept = array_filter($vars, static fn (string $value, string $name) => $value !== '' && preg_match(self::TEST_DATABASE, $name) === 1, ARRAY_FILTER_USE_BOTH);
+
+        return array_combine(array_keys($kept), array_map(static fn (string $name) => $vars[str_replace('PASSWORD', 'DATABASE', $name)] ?? '', array_keys($kept)));
+    }
+
     /** @param array<string, string> $vars the project's .env */
     private static function isLocalTestDatabase(string $name, array $vars): bool
     {
         if (!preg_match(self::TEST_DATABASE, $name)) {
             return false;
         }
-        $host = $vars[str_replace('PASSWORD', 'HOST', $name)] ?? '';
-        $host = $host !== '' ? $host : ($vars['DB_HOST'] ?? '');
+        // Every host or URL .env gives for a tests' database; without one, the app's. Any on another server: blanked.
+        $servers = array_filter($vars, static fn (string $value, string $key) => trim($value) !== '' && preg_match('/(DB|DATABASE).*(HOST|URL)|HOST.*DB/', $key) === 1, ARRAY_FILTER_USE_BOTH);
+        $tests = array_filter($servers, static fn (string $key) => str_contains($key, 'TEST'), ARRAY_FILTER_USE_KEY);
+        foreach ($tests !== [] ? $tests : $servers as $value) {
+            $value = (string) preg_replace_callback('/\$\{(\w+)\}/', static fn (array $m) => $vars[$m[1]] ?? '', $value);
+            $host = str_contains($value, '://') ? (string) parse_url($value, PHP_URL_HOST) : $value;
+            if (!preg_match(Doctor::LOCAL_HOSTS, $host)) {
+                return false;
+            }
+        }
 
-        return $host === '' || preg_match(Doctor::LOCAL_HOSTS, $host) === 1;
+        return true;
     }
 
     /** A plain number under a name that only looks like a secret's (API_TOKEN_EXPIRATION_YEARS=15). */

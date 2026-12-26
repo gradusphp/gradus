@@ -77,6 +77,11 @@ final class InitTest extends TestCase
         self::assertSame([], $write('DB_HOST=localhost', 'TEST_DB_PASSWORD=pw'), 'no host of its own: the one of the app');
         self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=127.0.0.1', 'DB_TEST_HOST=db.example.com', 'DB_TEST_PASSWORD=pw'), 'on another server');
         self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=db.example.com', 'DB_TEST_PASSWORD=pw'));
+        self::assertSame(['DB_TEST_PASSWORD'], $write('DATABASE_URL=mysql://u:p@db.example.com/x', 'DB_TEST_PASSWORD=pw'));
+        self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=127.0.0.1', 'DB_TEST_URL=mysql://db.example.com/x', 'DB_TEST_PASSWORD=pw'));
+        self::assertSame(['DB_TEST_PASSWORD'], $write('DB_HOST=127.0.0.1', 'DB_HOST_TEST=db.example.com', 'DB_TEST_PASSWORD=pw'));
+        self::assertSame([], $write('DB_HOST=127.0.0.1', 'DB_TEST_HOST=${DB_HOST}', 'DB_TEST_DATABASE=shop_test', 'DB_TEST_PASSWORD=pw'));
+        self::assertSame(['DB_TEST_PASSWORD' => 'shop_test'], CopyEnvironment::testDatabases(CopyEnvironment::read("{$this->dir}/.env")));
     }
 
     public function testAPrivateKeyOverSeveralLinesIsBlankedWhole(): void

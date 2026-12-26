@@ -159,6 +159,10 @@ final class InitCommand extends Command
                 $io->writeln('Blanked (external services the copy must not reach): ' . implode(', ', $blanked) . '.');
             }
 
+            foreach (CopyEnvironment::testDatabases(CopyEnvironment::read("{$target}/.env")) as $name => $tests) {
+                $io->writeln("Kept: {$name}. The copy's tests use the same database as your project's" . ($tests !== '' ? " ({$tests})" : '') . ', and empty it as they do: do not run both at once.');
+            }
+
             // 4. vendor/.
             $io->section('Dependencies');
             $composer = new Composer($target, $shell, $input->getOption('composer'));

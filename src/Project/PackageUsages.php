@@ -153,7 +153,7 @@ final class PackageUsages
             foreach (($data['aliases'] ?? []) === [] || self::isInstalled($path, (string) $package) ? [] : AppFolders::with($path, ['app', 'routes', 'database', 'resources/views', 'src']) as $dir) {
                 foreach (is_dir("{$path}/{$dir}") ? AppFolders::files("{$path}/{$dir}") : [] as $file) {
                     if ($file->isFile() && str_ends_with($file->getFilename(), '.php')
-                        && self::codeUses((string) file_get_contents($file->getPathname()), ['aliases' => $data['aliases']])) {
+                        && self::codeUses((string) file_get_contents($file->getPathname()), ['aliases' => $data['aliases'], 'classes' => $data['classes'] ?? [], 'own' => $data['namespaces'] ?? []])) {
                         $using[$package][] = substr($file->getPathname(), strlen($path) + 1);
                     }
                 }
@@ -172,7 +172,7 @@ final class PackageUsages
         return isset($removed[$package]) && self::codeUses($code, $removed[$package]);
     }
 
-    /** @param array{namespaces?: list<string>, aliases?: list<string>} $removed */
+    /** @param array{namespaces?: list<string>, aliases?: list<string>, classes?: array<string, string>, own?: list<string>} $removed own: its namespaces, only to tell its classes from others' */
     private static function codeUses(string $code, array $removed): bool
     {
         $code = self::withoutComments($code);
@@ -193,7 +193,7 @@ final class PackageUsages
         foreach ($removed['aliases'] ?? [] as $alias) {
             // A file that imports a class of that name from somewhere else means that one (PragmaRX\Countries\Package\Countries
             // where the removed package had a Countries facade): only \Countries:: is still the alias.
-            $slash = self::importsAnother($code, $alias) ? '\\\\' : '\\\\?';
+            $slash = self::importsAnother($code, $alias, (string) ($removed['classes'][$alias] ?? ''), $removed['own'] ?? $removed['namespaces'] ?? []) ? '\\\\' : '\\\\?';
             if (preg_match('/(?<![\w\\\\$>])' . $slash . preg_quote($alias, '/') . '::/', $code)) {
                 return true;
             }
@@ -202,8 +202,13 @@ final class PackageUsages
         return false;
     }
 
-    /** Whether the file's imports give the short name to a class in a namespace (use A\B\Name; use A\B as Name; use A\{Name}). */
-    private static function importsAnother(string $code, string $short): bool
+    /**
+     * Whether the file's imports give the short name to somebody else's class (use A\B\Name; use A\B as Name; use A\{Name}).
+     *
+     * @param string $facade the class the removed package gave that name to
+     * @param list<string> $own the removed package's namespaces
+     */
+    private static function importsAnother(string $code, string $short, string $facade, array $own): bool
     {
         preg_match_all('/^\s*use\s+(?!function\b|const\b)([^;(]+);/m', $code, $imports);
         foreach ($imports[1] as $import) {
@@ -211,7 +216,8 @@ final class PackageUsages
             foreach (explode(',', $names) as $name) {
                 [$class, $as] = [...preg_split('/\s+as\s+/i', trim($name)) ?: [], null];
                 $class = ltrim(trim($prefix) . $class, '\\');
-                if (str_contains($class, '\\') && ($as ?? substr((string) strrchr($class, '\\'), 1)) === $short) {
+                $removed = $class === $facade || array_filter($own, static fn (string $ns) => str_starts_with($class, $ns)) !== [];
+                if (!$removed && str_contains($class, '\\') && ($as ?? substr((string) strrchr($class, '\\'), 1)) === $short) {
                     return true;
                 }
             }

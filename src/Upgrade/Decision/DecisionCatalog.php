@@ -11,6 +11,9 @@ namespace Gradus\Upgrade\Decision;
  */
 final class DecisionCatalog
 {
+    /** Ends what the agent is told of a choice that names packages, once they are there. */
+    public const INSTALLED = ' (Gradus has installed the package(s) it names).';
+
     /** @var array<string, array<string, mixed>> */
     private array $known;
 
@@ -327,7 +330,7 @@ final class DecisionCatalog
                     $actions[] = ['require', strtolower($package), '{latest}'];
                 }
             }
-            $actions[] = ['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice" . ($actions !== [] && count($actions) > 0 ? ' (Gradus has installed the package(s) it names).' : '.')];
+            $actions[] = ['agent', "The owner decided \"{$found['title']}\": {$text}. Implement this choice" . ($actions !== [] && count($actions) > 0 ? self::INSTALLED : '.')];
             $options[] = new DecisionOption((string) $n, $label, $effect !== '' ? [$effect] : [], $actions);
         }
 

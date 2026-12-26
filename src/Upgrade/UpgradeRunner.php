@@ -768,7 +768,7 @@ final class UpgradeRunner
         if ($this->upgradeNotes !== '') {
             $files['upgrade-notes.md'] = $this->upgradeNotes;
         }
-        $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", $this->agentHints)], $files);
+        $result = $this->fixer->fix($step->label(), $goal, $problem, [...$context, ...array_map(static fn (string $h) => "The owner decided: {$h}", self::currentHints($this->agentHints, self::locked($this->path)))], $files);
         $usage = $result['usage'] ?? null;
         $this->agentUsage['attempts'] = ($this->agentUsage['attempts'] ?? 0) + 1;
         $this->agentUsage['seconds'] = ($this->agentUsage['seconds'] ?? 0) + (int) ($result['seconds'] ?? 0);
@@ -798,8 +798,8 @@ final class UpgradeRunner
             $this->agentDecisions[$decision->id] = $decision->toArray();
             $this->saveState();
             $option = $this->decide($decision);
-            unset($this->agentDecisions[$decision->id]);
             $this->applyAgentDecision($step, $option);
+            unset($this->agentDecisions[$decision->id]);
             $this->saveState();
         }
         // A file that is no longer PHP may be one no recorded page loads: told to the agent now, once.
@@ -870,18 +870,19 @@ final class UpgradeRunner
     {
         $php = $this->raisedPhp ?? $this->state->phpAfterDone();
         $bin = $this->binaries->for($php);
-        $installed = [];
+        [$installed, $refused] = [[], []];
         foreach ($option->actions as $action) {
-            if ($action[0] === 'agent' && !in_array($action[1], $this->agentHints, true)) {
-                $this->agentHints[] = $action[1];
-            }
             if ($action[0] !== 'require' || isset(self::locked($this->path)[$action[1]])) {
                 continue;
             }
-            $found = $this->compatibility->check([$action[1] => new Dependency($action[1], '*', null, false)], (int) $step->to, $php)[$action[1]] ?? null;
+            try {
+                $found = $this->compatibility->check([$action[1] => new Dependency($action[1], '*', null, false)], (int) $step->to, $php)[$action[1]] ?? null;
+            } catch (TransportExceptionInterface $e) {
+                throw $this->packagistSilent($e);
+            }
             if ($found?->bestVersion === null) {
                 $this->notes[] = "{$action[1]}: no release for Laravel {$step->to} on PHP {$php}; the agent was told, install a replacement by hand.";
-                $this->agentHints[] = self::notInstalled($action[1], "it has no release for Laravel {$step->to} on PHP {$php}");
+                $refused[$action[1]] = "it has no release for Laravel {$step->to} on PHP {$php}";
                 continue;
             }
             $constraint = PackageCompatibility::caret($found->bestVersion);
@@ -889,12 +890,20 @@ final class UpgradeRunner
             $result = $this->composer->update($bin, false, [$action[1]]);
             if (!$result->ok()) {
                 $this->restoreComposerFiles();
+                if (self::isNetworkFailure($result->output . "\n" . $result->errorOutput)) {
+                    throw new UpgradeFailed("Composer could not download {$action[1]}, which you chose to install (composer.json restored): nothing is wrong with the app.\n" . $result->tail(6) . "\n\nCheck the connection, then run upgrade --resume.");
+                }
                 $this->notes[] = "{$action[1]} {$constraint} could not be installed with the step's dependencies; install it by hand.";
                 $this->io->writeln("  {$action[1]} {$constraint} does not install with the step's dependencies: the agent is told to do without it.");
-                $this->agentHints[] = self::notInstalled($action[1], self::composerReason($action[1], $result->output . "\n" . $result->errorOutput));
+                $refused[$action[1]] = self::composerReason($action[1], $result->output . "\n" . $result->errorOutput);
                 continue;
             }
             $installed[] = "{$action[1]} {$constraint}";
+        }
+        foreach ($option->actions as $action) {
+            if ($action[0] === 'agent' && !in_array($hint = self::decisionHint($action[1], $refused, $step->label()), $this->agentHints, true)) {
+                $this->agentHints[] = $hint;
+            }
         }
         if ($installed !== []) {
             $this->io->writeln('  Installed by your decision: ' . implode(', ', $installed) . '.');
@@ -902,10 +911,41 @@ final class UpgradeRunner
         }
     }
 
-    /** What the agent reads after an answer Gradus could not carry out: without it, it asks for the same package again. */
-    public static function notInstalled(string $package, string $why): string
+    /**
+     * What the agent reads of an answer: when Gradus could not install a package it names, that, instead of "installed".
+     * Without it, it asks for the same package again.
+     *
+     * @param array<string, string> $refused package => why
+     */
+    public static function decisionHint(string $hint, array $refused, string $step): string
     {
-        return "to install {$package}, but it cannot be installed here ({$why}). Do not ask for it again: solve the problem without it.";
+        if ($refused === []) {
+            return $hint;
+        }
+        $hint = str_replace(DecisionCatalog::INSTALLED, '', $hint);
+        foreach ($refused as $package => $why) {
+            $hint .= " [But {$package} could not be installed in the step {$step}: {$why}. In that step do not ask for it again: reach the same result without it.]";
+        }
+
+        return $hint;
+    }
+
+    /**
+     * The hints as they stand now: a package that could not be installed may have been, by hand or by a later step.
+     *
+     * @param list<string> $hints
+     * @param array<string, string> $locked
+     * @return list<string>
+     */
+    public static function currentHints(array $hints, array $locked): array
+    {
+        return array_map(static fn (string $hint) => (string) preg_replace_callback('/ \[But (\S+) could not be installed in the step .*? without it\.\]/s',
+            static fn (array $m) => isset($locked[$m[1]]) ? " ({$m[1]} is installed now.)" : $m[0], $hint), $hints);
+    }
+
+    private static function isNetworkFailure(string $output): bool
+    {
+        return preg_match('/Could not authenticate against \S+|API rate limit|curl error (?:6|7|28|35|56)\b|Could not resolve host/i', $output) === 1;
     }
 
     /** The line of Composer's refusal that says what the package needs. */
