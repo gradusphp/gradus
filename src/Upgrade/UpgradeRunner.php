@@ -1932,13 +1932,9 @@ final class UpgradeRunner
         if ($bumps === []) {
             return [];
         }
-        // The major a package was kept at has only vulnerable releases: it goes on to the next ones after all.
+        // The major a package was kept at has only vulnerable releases, or needs some: it goes on to the next ones after all.
         $flat = (string) preg_replace('/\s+/', ' ', $output);
-        foreach (array_keys($this->settledHosts) as $host) {
-            if (preg_match('#found ' . preg_quote($host, '#') . '\[[^\]]*\] but these were not loaded, because they are affected by security advisories#', $flat)) {
-                unset($this->settledHosts[$host]);
-            }
-        }
+        $this->settledHosts = array_diff_key($this->settledHosts, array_flip(self::settledButVulnerable($flat, $this->settledHosts)));
         // Nor may it leave behind a plugin that stops one major before (Filament 4 when a plugin has nothing for Filament 5).
         [$bumps, $settled] = $this->compatibility->withinReach($bumps, $project->upgradablePackages(), $chosen + $constraints, $this->settledHosts, $laravel, $php);
         foreach (array_diff_key($settled, $this->settledHosts) as $host => $constraint) {
@@ -1947,6 +1943,30 @@ final class UpgradeRunner
         $this->settledHosts = $settled;
 
         return $bumps;
+    }
+
+    /**
+     * The packages kept at a major that Composer refuses for vulnerabilities: their own at that major, or those of what they
+     * require there. An advisory on another major of theirs, asked for by someone else, is no reason to move them.
+     *
+     * @param array<string, string> $settled package => constraint
+     * @return list<string>
+     */
+    private static function settledButVulnerable(string $flat, array $settled): array
+    {
+        $refused = 'found [^ \[]+\[[^\]]*\] but these were not loaded, because they are affected by security advisories';
+        $found = [];
+        foreach (preg_split('/Problem \d+/', $flat) ?: [] as $problem) {
+            foreach ($settled as $host => $constraint) {
+                $asked = 'Root composer\.json requires ' . preg_quote("{$host} {$constraint}", '#');
+                if (preg_match("#{$asked}, {$refused}#", $problem)
+                    || (preg_match("#{$asked}[ ,]#", $problem) && preg_match('#- ' . preg_quote($host, '#') . "(?:\\[[^\\]]*\\]| v?[0-9][^ ]*) requires? (?:(?! -> ).)+ -> {$refused}#", $problem))) {
+                    $found[] = $host;
+                }
+            }
+        }
+
+        return array_values(array_unique($found));
     }
 
     /** @return array{array<string, string>, array<string, string>} constraints for require and require-dev */

@@ -671,7 +671,7 @@ final class PackageCompatibility
             // pins a minor ("3.5.*" while 3.16 supports the target).
             // A branch is installed ("dev-develop" as ^12.0): the constraint says which major it stands for (not a number in the
             // branch's own name, "dev-laravel-9").
-            $branch = $floor === null && $installed !== null && preg_match('/(?:^|\sas\s)[\s^~>=v]*(\d+)(?:\.|$)/', $dependency->constraint, $c) ? (int) $c[1] : null;
+            $branch = $floor === null && $installed !== null && preg_match('/(?:^|\sas\s)[\s^~>=v]*(\d+)(?!\d)/', $dependency->constraint, $c) ? (int) $c[1] : null;
             $forward = $floor === null ? array_values(array_filter($compatible, static fn (string $v) => $branch === null || self::major($v) >= $branch)) : array_values(array_filter($compatible, static fn (string $v) => self::major($v) > $floor
                 || (self::major($v) === $floor && version_compare(ltrim($v, 'v'), ltrim((string) $installed, 'v'), '>'))));
             if ($forward === []) {

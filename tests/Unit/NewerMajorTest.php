@@ -18,6 +18,17 @@ final class NewerMajorTest extends TestCase
         self::assertSame([], $with->invoke(null, [], array_keys($installed), $installed));
     }
 
+    public function testAMajorKeptForThePluginsIsLeftOnlyWhenThatOneIsVulnerable(): void
+    {
+        $left = static fn (string $problem) => (new \ReflectionMethod(UpgradeRunner::class, 'settledButVulnerable'))->invoke(null, "Problem 1 {$problem}", ['a/host' => '^6.0']);
+        $refused = 'but these were not loaded, because they are affected by security advisories ("PKSA-1").';
+
+        self::assertSame(['a/host'], $left("- Root composer.json requires a/host ^6.0, found a/host[6.0.0, ..., 6.1.0] {$refused}"));
+        self::assertSame(['a/host'], $left("- Root composer.json requires a/host ^6.0 -> satisfiable by a/host[6.1.0]. - a/host 6.1.0 requires x/lib ^2.0 -> found x/lib[2.0.0, 2.1.0] {$refused}"), 'what it needs there');
+        self::assertSame([], $left("- Root composer.json requires a/host ^6.0 -> satisfiable by a/host[6.1.0]. - c/old 1.0.0 requires a/host ^5.0 -> found a/host[5.0.0, 5.5.0] {$refused}"), 'another major, asked for by another package');
+        self::assertSame([], $left('- Root composer.json requires a/host ^6.0 -> satisfiable by a/host[6.1.0]. - a/host 6.1.0 requires x/lib ^2.0 -> satisfiable by x/lib[2.1.0].'));
+    }
+
     public function testWhoHoldsAnOldLogIsReadFromTheInstalledPackageWhenComposerDoesNotSay(): void
     {
         $dir = sys_get_temp_dir() . '/lu-log-' . bin2hex(random_bytes(4));
