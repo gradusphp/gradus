@@ -33,7 +33,7 @@ What changes on its own is left out: CSRF tokens, nonces, asset hashes, clocks, 
 
 ## Results
 
-After each step, removed routes, new server errors and status changes are errors; changed content is a difference to review, with a line diff in `.gradus/review/`. `gradus page /the/page` shows any page as the test user, with the errors it logged.
+After each step, removed routes, new server errors and status changes are errors, and so is a page a package added by itself and its new version does not (an admin panel's plugin that must now be registered); changed content is a difference to review, with a line diff in `.gradus/review/`. `gradus page /the/page` shows any page as the test user, with the errors it logged.
 
 ## When the baseline proves little
 

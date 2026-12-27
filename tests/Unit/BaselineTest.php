@@ -371,6 +371,23 @@ final class BaselineTest extends TestCase
         self::assertSame([['info', 'route_removed']], array_map(static fn (Difference $d) => [$d->severity, $d->kind], $differences));
     }
 
+    public function testAPackagesPageThatPeopleOpenedIsLostWhenItsRouteGoes(): void
+    {
+        $route = new Route(['GET', 'HEAD'], 'translation-manager', null, 'Kenepa\\TranslationManager\\Pages\\ListLanguageLines', []);
+        $snapshot = static fn (int $status, string $type = 'text/html; charset=UTF-8') => new Snapshot('/translation-manager', $status, null, $type, sha1((string) $status));
+        $page = static fn (Snapshot $before, Snapshot $after, array $removed = []) => array_values(array_map(static fn (Difference $d) => $d->severity, array_filter(
+            (new BaselineComparer(removed: $removed))->compare(new Baseline('2026-11-21', 'http://x', '10.0', [$route], ['/translation-manager' => $before], ['/translation-manager' => 'x'], []), [], ['/translation-manager' => $after], ['/translation-manager' => 'y']),
+            static fn (Difference $d) => $d->kind === 'status_changed',
+        )));
+
+        self::assertSame(['error'], $page($snapshot(200), $snapshot(404)));
+        self::assertSame(['warning'], $page($snapshot(200), $snapshot(404), ['Kenepa\\TranslationManager\\']));
+        self::assertSame(['error'], $page($snapshot(200), $snapshot(404), ['Kenepa\\Translation\\']));
+        self::assertSame([], $page($snapshot(200, 'application/json'), $snapshot(404)));
+        self::assertSame([], $page($snapshot(403), $snapshot(404)));
+        self::assertSame([], $page($snapshot(200), $snapshot(200)), 'another route answers there');
+    }
+
     public function testTodaysDateAndDayCountersDoNotAgeTheBaseline(): void
     {
         $then = new \DateTimeImmutable('2026-11-21T12:42:57Z');

@@ -123,6 +123,14 @@ final class PackageUsages
         file_put_contents($file, json_encode($removed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
 
+    /** @return list<string> the namespaces of the packages removed that way */
+    public static function removedNamespaces(string $path): array
+    {
+        $removed = json_decode((string) @file_get_contents("{$path}/" . self::REMOVED), true) ?: [];
+
+        return array_merge([], ...array_values(array_map(static fn (array $package): array => $package['namespaces'] ?? [], $removed)));
+    }
+
     /**
      * The packages removed that way whose classes the app's code still uses. Its published config file does not count
      * (nobody reads it any more), nor does an import nothing in the file refers to.

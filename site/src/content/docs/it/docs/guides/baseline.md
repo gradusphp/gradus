@@ -33,7 +33,7 @@ Ciò che cambia da solo viene ignorato: token CSRF, nonce, hash degli asset, oro
 
 ## Risultati
 
-Dopo ogni passo, rotte rimosse, nuovi errori del server e cambi di stato sono errori; il contenuto cambiato è una differenza da rivedere, con un diff per righe in `.gradus/review/`. `gradus page /la/pagina` mostra qualsiasi pagina come la vede l'utente di test, con gli errori che ha registrato.
+Dopo ogni passo, rotte rimosse, nuovi errori del server e cambi di stato sono errori, e lo è anche una pagina che un pacchetto aggiungeva da solo e la sua nuova versione non aggiunge più (il plugin di un pannello, che ora va registrato); il contenuto cambiato è una differenza da rivedere, con un diff per righe in `.gradus/review/`. `gradus page /la/pagina` mostra qualsiasi pagina come la vede l'utente di test, con gli errori che ha registrato.
 
 ## Quando la baseline prova poco
 

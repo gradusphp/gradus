@@ -8,8 +8,11 @@ final class BaselineComparer
 {
     private ?\DateTimeImmutable $recordedAt = null;
 
-    /** @param \DateTimeImmutable|null $now today, for pages that print the date (see DateShift) */
-    public function __construct(private readonly ?\DateTimeImmutable $now = null)
+    /**
+     * @param \DateTimeImmutable|null $now today, for pages that print the date (see DateShift)
+     * @param list<string> $removed namespaces of the packages taken out of the app on purpose (see PackageUsages::removedNamespaces())
+     */
+    public function __construct(private readonly ?\DateTimeImmutable $now = null, private readonly array $removed = [])
     {
     }
 
@@ -35,7 +38,7 @@ final class BaselineComparer
         foreach ($baseline->routes as $route) {
             $uri = '/' . ltrim($route->uri, '/');
             if (!$route->isApplicationRoute() && $route->requiredParameters() === [] && !in_array($uri, $current, true)) {
-                $gone[$uri] = true;
+                $gone[$uri] = $route->action;
             }
         }
 
@@ -48,7 +51,16 @@ final class BaselineComparer
         }
 
         foreach ($baseline->snapshots as $path => $before) {
-            if (isset($gone[(string) strtok($path, '?')])) {
+            $action = $gone[(string) strtok($path, '?')] ?? null;
+            if ($action !== null) {
+                // A page people opened (an admin panel's plugin that must now be registered) is lost all the same.
+                $after = $currentSnapshots[$path] ?? null;
+                if ($before->status === 200 && str_starts_with((string) $before->contentType, 'text/html') && $after !== null && $after->status >= 400) {
+                    $meant = array_filter($this->removed, static fn (string $namespace) => str_starts_with($action, rtrim($namespace, '\\') . '\\')) !== [];
+                    $differences[] = new Difference($meant ? Difference::WARNING : Difference::ERROR, 'status_changed', $path, "HTTP {$before->status} → {$after->status}: " . ($meant
+                        ? 'the page was of a package this upgrade removed.'
+                        : "the page is a package's ({$action}), whose new version no longer adds it by itself. See its upgrade guide: it may have to be registered now."));
+                }
                 continue;
             }
             if (isset($packagePaths[(string) strtok($path, '?')]) && ($after = $currentSnapshots[$path] ?? null) !== null
