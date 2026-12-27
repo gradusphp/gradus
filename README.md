@@ -363,34 +363,27 @@ Gradus 0.1 is a public preview. In short:
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
 - on Windows, Gradus runs in WSL 2 only;
 - code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
-- unused packages, broken routes and database settings come in 0.2.0, dead code in 0.3.0 (see the roadmap).
+- it does not look for unused packages, broken routes, risky database settings or dead code yet (see the [roadmap](#roadmap)).
 
 The full list: [Known limits](https://getgradus.dev/docs/start/known-limits/). Every public app we tried, also where Gradus stopped: [Tested apps](https://getgradus.dev/docs/reference/tested-apps/).
 
 ## Roadmap
 
-1. ~~Audit, upgrade plan, package compatibility, vulnerabilities~~
-2. ~~Client PDF report with effort estimate~~
-3. ~~Behavioral baseline: record HTTP responses before upgrading, compare after each step~~
-4. ~~Upgrade steps: Composer resolution, own AST rules, verification after every step~~ (more rules: ongoing)
-5. ~~Agent loop for what rules cannot fix, bounded retries, stop and report when stuck; resume after a stop~~
-6. ~~Single-file release (`.phar`) and install guide; `doctor` command that checks a copy is ready~~
-7. ~~Projects without git (`init --without-git`, `export`)~~
-8. ~~Rules from the community: the agent writes rule proposals, `propose-rule` sends them after you read them; rules documented from `data/code-rules.json`~~
-   ~~Every item of the Laravel 9–13 upgrade guides mapped to who covers it (`data/upgrade-guides.json`), 10 new rules from them, review checks; a weekly job reports new guide items~~
-9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps upgraded in CI every week (BookStack, Koel; Monica and Akaunting in the local suite)
-10. **0.1.0, public preview**: macOS and Linux; Windows with WSL 2 (Windows itself later)
-11. **0.2.0, a smaller and safer app**:
-    - **Broken routes**: routes pointing to controllers or methods that no longer exist, listed (never removed: they may be a feature to fix).
-    - **Unused packages**, found conservatively. A package that works through its auto-discovered provider, or is chosen by a config string (`predis`, the S3 adapter, mail drivers), is never called unused. `upgrade --remove-unused-packages` removes them before the first step, one verified commit each, so fewer packages need moving, forking or a decision.
-    - **Database settings**, report only:
-      - in the app's config, which sets the session's `sql_mode` itself: `strict` off, modes that turn protections off, `utf8` instead of `utf8mb4`, MyISAM, SSL without certificate checks;
-      - in the server's variables, from a read-only query you run on production yourself (Gradus never connects to it): removed flags that block a MySQL upgrade (`NO_AUTO_CREATE_USER`, query cache), `mysql_native_password`, `local_infile`, a server version out of support or below what the target Laravel needs.
-12. **0.3.0**:
-    - **Probably dead code**, by static analysis plus coverage from the tests and the baseline, with how sure Gradus is; removed item by item only where you choose.
-    - **Strict mode tried on the copy**, verified with tests and baseline: it can be switched on safely, or these pages break and why.
-13. MCP server so any agent can drive Gradus (read and verify tools; changes still go through the upgrade runner)
-14. Audit: `env()` outside config, database dumps and debug routes in the code (pending migrations, lock not committed and a copy behind its remote are checked by `doctor`)
+**Next**
+
+- **Broken routes**: routes pointing to controllers or methods that no longer exist, listed and never removed (they may be a feature to fix).
+- **Unused packages**: found conservatively, and removed before the upgrade only if you ask, each one verified.
+- **Database settings** that are risky or block a server upgrade: reported only. Gradus never connects to production.
+
+**Later**
+
+- **Probably dead code**, with how sure Gradus is; removed only where you choose.
+- **Strict mode tried on the copy**: safe to switch on, or which pages break and why.
+- **MCP server**, so any agent can drive Gradus.
+- **More audit checks**: `env()` outside config, database dumps and debug routes in the code.
+- **Windows without WSL 2**, if people ask for it.
+
+The order may change with your feedback: [open an issue](https://github.com/gradusphp/gradus/issues) to tell us what you need. What is already done is in the [changelog](CHANGELOG.md).
 
 ## Contributing and security
 

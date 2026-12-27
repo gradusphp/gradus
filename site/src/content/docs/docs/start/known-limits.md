@@ -38,9 +38,14 @@ Some things are **listed for review, never changed**:
 
 ## Not yet: cleanup and database settings
 
-Gradus replaces abandoned packages and removes those Laravel absorbed, but it does not yet look for what an old app no longer uses:
-- **0.2.0** lists routes pointing to code that no longer exists and finds unused packages, conservatively. A new option removes them before the upgrade, each one verified. It also reports database settings that weaken safety or block a server upgrade: strict mode off, `utf8` instead of `utf8mb4`, removed MySQL flags.
-- **0.3.0** reports probably dead code, removed only where you choose, and tries strict mode on the copy.
+Gradus replaces abandoned packages and removes those Laravel absorbed, but it does not yet look for what an old app no longer uses.
+
+These are the next things planned:
+- **Broken routes and unused packages.** Routes pointing to code that no longer exists are listed, and unused packages are found conservatively. The packages are removed before the upgrade only if you ask, each one verified.
+- **Database settings** that weaken safety or block a server upgrade are reported: strict mode off, `utf8` instead of `utf8mb4`, removed MySQL flags.
+- **Later**, probably dead code is reported and removed only where you choose, and strict mode is tried on the copy.
+
+The order may change with your feedback: [open an issue](https://github.com/gradusphp/gradus/issues) to tell us what you need.
 
 ## Databases
 

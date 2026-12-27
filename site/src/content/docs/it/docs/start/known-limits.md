@@ -38,9 +38,14 @@ Alcune cose vengono **elencate da rivedere, mai modificate**:
 
 ## Non ancora: pulizia e impostazioni del database
 
-Gradus sostituisce i pacchetti abbandonati e rimuove quelli assorbiti da Laravel, ma non cerca ancora ciò che un'app vecchia non usa più:
-- **0.2.0** elenca le route che puntano a codice che non esiste più e trova i pacchetti inutilizzati, con prudenza. Un'opzione nuova li rimuove prima dell'upgrade, ciascuno verificato. Segnala anche le impostazioni del database che riducono la sicurezza o bloccano l'aggiornamento del server: modalità strict spenta, `utf8` invece di `utf8mb4`, flag di MySQL rimossi.
-- **0.3.0** segnala il codice probabilmente morto, rimosso solo dove scegli tu, e prova la modalità strict sulla copia.
+Gradus sostituisce i pacchetti abbandonati e rimuove quelli assorbiti da Laravel, ma non cerca ancora ciò che un'app vecchia non usa più.
+
+Queste sono le prossime cose previste:
+- **Route rotte e pacchetti inutilizzati.** Le route che puntano a codice che non esiste più vengono elencate, e i pacchetti inutilizzati vengono cercati con prudenza. Questi ultimi vengono rimossi prima dell'upgrade solo se lo chiedi, ciascuno verificato.
+- **Le impostazioni del database** che riducono la sicurezza o bloccano l'aggiornamento del server vengono segnalate: modalità strict spenta, `utf8` invece di `utf8mb4`, flag di MySQL rimossi.
+- **Più avanti**, il codice probabilmente morto viene segnalato e rimosso solo dove scegli tu, e la modalità strict viene provata sulla copia.
+
+L'ordine può cambiare in base ai riscontri: [apri una issue](https://github.com/gradusphp/gradus/issues) per dirci cosa ti serve.
 
 ## Database
 
