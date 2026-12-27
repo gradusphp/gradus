@@ -70,6 +70,8 @@ final class FilamentAppCodeRule implements CodeRule
     {
         $changed = $this->dropShadowing($projectPath);
         $id = self::panelId($projectPath);
+        $index = new ClassIndex($projectPath);
+        $left = [];
         foreach (PhpFiles::in($projectPath, ['app', 'src', 'routes', 'config', 'resources/views']) as $relative => $absolute) {
             if (str_starts_with($relative, self::VIEWS . '/')) {
                 continue;
@@ -80,19 +82,39 @@ final class FilamentAppCodeRule implements CodeRule
             }
             $new = $id === null ? $new : self::routeNames($new, $id);
             $new = self::texts($new, $projectPath);
-            $new = str_ends_with($relative, '.blade.php') ? self::widgets($new) : self::classes($new);
+            $new = str_ends_with($relative, '.blade.php') ? self::widgets($new) : self::classes($new, $index, $relative, $left);
+            $left = [...$left, ...self::oldRouteNames($new, $relative, $projectPath)];
             if ($new !== $code) {
                 file_put_contents($absolute, $new);
                 $changed[] = $relative;
             }
         }
 
-        return new RuleOutcome($changed, self::lostViews($projectPath));
+        $notes = $left === [] ? [] : ['Filament 2\'s names Gradus left as they are, not sure what they are: with Filament 3 a route is called filament.<panel id>.resources.…, and notify() is Notification::make()->title(…)->send(). Look at ' . implode('; ', array_slice($left, 0, 10)) . (count($left) > 10 ? '; and ' . (count($left) - 10) . ' more' : '') . '.'];
+
+        return new RuleOutcome($changed, [...self::lostViews($projectPath), ...$notes]);
     }
 
+    /** In every name the call is given, alone or in a list: routeIs('filament.pages.a', 'filament.resources.b.*'). */
     public static function routeNames(string $code, string $id): string
     {
-        return (string) preg_replace('/\b((?:route|to_route|routeIs|signedRoute|temporarySignedRoute|redirectToRoute|currentRouteNamed|Route::has|Route::is)\(\s*[\'"]filament\.)(?=(?:resources|pages|auth)\.)/', '${1}' . $id . '.', $code);
+        return (string) preg_replace_callback('/\b(?:route|to_route|routeIs|signedRoute|temporarySignedRoute|redirectToRoute|currentRouteNamed|Route::has|Route::is)\(\s*(?:\[?\s*(?:\'[^\'\n]*+\'|"[^"\n]*+")\s*,?\s*\]?\s*)++/', static fn (array $m): string => (string) preg_replace('/([\'"]filament\.)(?=(?:resources|pages|auth)\.)/', '${1}' . $id . '.', $m[0]), $code);
+    }
+
+    /** @return list<string> the names that look like Filament 2's routes and are no view of the app */
+    private static function oldRouteNames(string $code, string $file, string $projectPath): array
+    {
+        $left = [];
+        preg_match_all('/[\'"](filament\.(?:resources|pages|auth)\.[\w.*-]+)[\'"]/', $code, $names, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($names as $m) {
+            $view = "{$projectPath}/resources/views/" . str_replace('.', '/', $m[1][0]);
+            $before = substr($code, max(0, $m[0][1] - 30), min(30, $m[0][1]));
+            if (!is_file("{$view}.blade.php") && !is_dir($view) && !preg_match('/view|include|extends|component/i', $before)) {
+                $left[] = "{$file}:" . (substr_count($code, "\n", 0, $m[0][1]) + 1) . ": {$m[1][0]}";
+            }
+        }
+
+        return $left;
     }
 
     private static function texts(string $code, string $projectPath): string
@@ -112,22 +134,39 @@ final class FilamentAppCodeRule implements CodeRule
         return str_replace('</x-filament::widgets>', '</x-filament-widgets::widgets>', $code);
     }
 
-    private static function classes(string $code): string
+    /** @param list<string> $left calls Gradus is not sure about */
+    private static function classes(string $code, ClassIndex $index, string $file, array &$left): string
     {
         if (!preg_match('/notify\(|getRoutes\(|CanNotify/', $code) || ($stmts = SourceEdits::parse($code)) === null) {
             return $code;
         }
         $edits = new SourceEdits();
+        $isStatus = static fn (Node $n): bool => ($n instanceof Node\Expr\MethodCall || $n instanceof Node\Expr\StaticCall) && $n->name instanceof Node\Identifier && $n->name->toString() === 'notify' && in_array(count($n->args), [2, 3], true)
+            && $n->args[0] instanceof Node\Arg && $n->args[1] instanceof Node\Arg && $n->args[0]->name === null && $n->args[1]->name === null && !$n->args[0]->unpack && !$n->args[1]->unpack;
+        $send = static function (Node\Expr\MethodCall|Node\Expr\StaticCall $call) use ($edits, $code): void {
+            $status = $call->args[0]->value;
+            $edits->replace($call->getStartFilePos(), $call->getEndFilePos() + 1, '\\Filament\\Notifications\\Notification::make()->title(' . SourceEdits::text($code, $call->args[1]->value) . ')->'
+                . ($status instanceof Node\Scalar\String_ && in_array($status->value, ['success', 'warning', 'danger', 'info'], true) ? "{$status->value}()" : 'status(' . SourceEdits::text($code, $status) . ')') . '->send()');
+        };
         foreach (SourceEdits::walk($stmts) as $node) {
-            $call = ($node instanceof Node\Expr\MethodCall && $node->var instanceof Node\Expr\Variable && $node->var->name === 'this')
-                || ($node instanceof Node\Expr\StaticCall && $node->class instanceof Node\Name && ClassIndex::resolved($node->class) === 'Filament\\Facades\\Filament');
-            // Two arguments, the first a status: a model's notify() (Laravel's own) has one, the notification.
-            if ($call && $node->name instanceof Node\Identifier && $node->name->toString() === 'notify' && in_array(count($node->args), [2, 3], true)
-                && $node->args[0] instanceof Node\Arg && $node->args[1] instanceof Node\Arg && $node->args[0]->name === null && $node->args[1]->name === null && !$node->args[1]->unpack && $node->args[0]->value instanceof Node\Scalar\String_) {
-                $status = $node->args[0]->value->value;
-                $title = SourceEdits::text($code, $node->args[1]->value);
-                $edits->replace($node->getStartFilePos(), $node->getEndFilePos() + 1, "\\Filament\\Notifications\\Notification::make()->title({$title})->"
-                    . (in_array($status, ['success', 'warning', 'danger', 'info'], true) ? "{$status}()" : 'status(' . SourceEdits::text($code, $node->args[0]->value) . ')') . '->send()');
+            if ($node instanceof Node\Expr\StaticCall && $node->class instanceof Node\Name && ClassIndex::resolved($node->class) === 'Filament\\Facades\\Filament' && $isStatus($node)) {
+                $send($node);
+            }
+            if (!$node instanceof Stmt\Class_ && !$node instanceof Stmt\Trait_) {
+                continue;
+            }
+            // Only Filament's own notify(): a component of the app may have one of its own, with the same arguments.
+            $traits = array_merge([], ...array_map(static fn (Stmt\TraitUse $use) => array_map(ClassIndex::resolved(...), $use->traits), $node->getTraitUses()));
+            $filament = $node instanceof Stmt\Class_ && $node->getMethod('notify') === null
+                && (in_array('Filament\\Http\\Livewire\\Concerns\\CanNotify', $traits, true) || ($index->libraryParent($node, 'Filament\\') !== null && !$index->appGives($node, ['notify'], 'Filament\\')));
+            foreach (SourceEdits::walk($node->stmts) as $call) {
+                if ($call instanceof Node\Expr\MethodCall && $call->var instanceof Node\Expr\Variable && $call->var->name === 'this' && $isStatus($call)) {
+                    if ($filament) {
+                        $send($call);
+                    } elseif ($node instanceof Stmt\Trait_ && $node->getMethod('notify') === null) {
+                        $left[] = "{$file}:{$call->getStartLine()}: \$this->notify() in a trait";
+                    }
+                }
             }
             if (!$node instanceof Stmt\Class_) {
                 continue;

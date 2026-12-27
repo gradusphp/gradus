@@ -871,6 +871,69 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testButtonsTheAppHidOrThatCannotBeReadAreTold(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', '<?php return ["App\\\\" => [dirname(__DIR__, 2) . "/app"]];');
+        $class = fn (string $name, string $extends, string $body) => $this->file("app/F/{$name}.php", "<?php\nnamespace App\\F;\nclass {$name} extends {$extends}\n{\n{$body}\n}\n");
+        $table = 'public static function table($table) { return $table->columns([]); }';
+        $pages = static fn (string $list, string $more = '') => "public static function getPages(): array { return ['index' => {$list}::route('/'){$more}]; }";
+        $page = static fn (string $resource) => "protected static string \$resource = {$resource}::class;";
+        // A simple resource, whose parent is the app's own.
+        $class('Base', '\\Filament\\Resources\\Resource', '');
+        $class('Tags', 'Base', $table . $pages('ManageTags'));
+        $class('ManageTags', '\\Filament\\Resources\\Pages\\ManageRecords', $page('Tags') . "\nuse Other;");
+        $this->file('app/F/Other.php', "<?php\nnamespace App\\F;\ntrait Other { function x() {} }\n");
+        // Hidden by the app.
+        $class('Logs', '\\Filament\\Resources\\Resource', $table . $pages('ListLogs', ", 'edit' => X::route('/e'), 'create' => X::route('/c')"));
+        $class('ListLogs', '\\Filament\\Resources\\Pages\\ListRecords', $page('Logs') . 'protected function hasCreateAction(): bool { return false; } protected function hasEditAction(): bool { return false; }');
+        // Written elsewhere.
+        $class('Notes', '\\Filament\\Resources\\Resource', 'public static function table($table) { return NoteTable::make($table); }' . $pages('ListNotes'));
+        $class('ListNotes', '\\Filament\\Resources\\Pages\\ListRecords', $page('Notes'));
+
+        $outcome = (new \Gradus\Upgrade\Rule\FilamentDefaultActionsRule())->apply($this->dir, self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']));
+
+        self::assertSame(['app/F/Logs.php', 'app/F/ManageTags.php', 'app/F/Tags.php'], $outcome->changedFiles);
+        self::assertStringContainsString('->actions([\Filament\Tables\Actions\EditAction::make(), \Filament\Tables\Actions\DeleteAction::make()])->bulkActions([\Filament\Tables\Actions\DeleteBulkAction::make()]);', $this->read('app/F/Tags.php'));
+        self::assertStringContainsString('CreateAction', $this->read('app/F/ManageTags.php'));
+        self::assertStringContainsString('return $table->columns([])->bulkActions([', $this->read('app/F/Logs.php'));
+        self::assertStringContainsString('ListLogs (it has its own has', $outcome->notes[0]);
+        self::assertStringContainsString('Notes (its table is not written in one place', $outcome->notes[0]);
+    }
+
+    public function testANotifyOfTheAppsOwnIsLeftAlone(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', '<?php return ["App\\\\" => [dirname(__DIR__, 2) . "/app"]];');
+        $this->file('app/Notifies.php', "<?php\nnamespace App;\ntrait Notifies { function notify(\$a, \$b) {} }\n");
+        $this->file('app/Cart.php', $cart = "<?php\nnamespace App;\nclass Cart extends \\Livewire\\Component { use Notifies; function a() { \$this->notify('success', 'Added'); } }\n");
+        $this->file('app/OwnPage.php', $own = "<?php\nnamespace App;\nclass OwnPage extends \\Filament\\Pages\\Page { use Notifies; function a() { \$this->notify('success', 'Added'); } }\n");
+        $this->file('app/Shared.php', "<?php\nnamespace App;\ntrait Shared { function a() { \$this->notify('success', 'x'); } }\n");
+        $this->file('app/Uses.php', "<?php\nnamespace App;\nclass Uses extends \\Livewire\\Component {\n    use \\Filament\\Http\\Livewire\\Concerns\\CanNotify;\n    function a(\$ok) { \$this->notify(\$ok ? 'success' : 'danger', 'Done'); }\n}\n");
+        $this->file('app/Providers/Panel.php', "<?php\nclass Panel extends PanelProvider { function panel(\$p) { return \$p->id('admin'); } }\n");
+        $this->file('config/menu.php', "<?php return ['route' => 'filament.resources.posts.index', 'v' => view('filament.pages.x')];\n");
+        $this->file('app/Menu.php', "<?php\nrequest()->routeIs('home', 'filament.resources.a.*', 'filament.pages.b'); Route::is(['filament.auth.login', \"filament.pages.c\"]);\n");
+
+        $outcome = (new \Gradus\Upgrade\Rule\FilamentAppCodeRule())->apply($this->dir, self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']));
+
+        self::assertSame(['app/Menu.php', 'app/Uses.php'], $outcome->changedFiles);
+        self::assertSame([$cart, $own], [$this->read('app/Cart.php'), $this->read('app/OwnPage.php')]);
+        self::assertStringContainsString("Notification::make()->title('Done')->status(\$ok ? 'success' : 'danger')->send();", $this->read('app/Uses.php'));
+        self::assertStringNotContainsString('CanNotify', $this->read('app/Uses.php'));
+        self::assertSame("<?php\nrequest()->routeIs('home', 'filament.admin.resources.a.*', 'filament.admin.pages.b'); Route::is(['filament.admin.auth.login', \"filament.admin.pages.c\"]);\n", $this->read('app/Menu.php'));
+        self::assertStringContainsString('app/Shared.php:3: $this->notify() in a trait; config/menu.php:1: filament.resources.posts.index.', $outcome->notes[0]);
+    }
+
+    public function testEveryRuleOfTheRunnerCanBeMade(): void
+    {
+        $rules = (new \ReflectionMethod(\Gradus\Upgrade\UpgradeRunner::class, 'laravelRules'))->invoke(null);
+        self::assertGreaterThan(50, count($rules));
+        // The classes the runner names without importing them would fail only during an upgrade.
+        $code = (string) file_get_contents(dirname(__DIR__, 2) . '/src/Upgrade/UpgradeRunner.php');
+        preg_match_all('/\b([A-Z]\w+Rule)::setAside/', $code, $m);
+        foreach ($m[1] as $name) {
+            self::assertStringContainsString("use Gradus\\Upgrade\\Rule\\{$name};", $code);
+        }
+    }
+
     public function testFilamentTwosNamesInTheAppsOwnCode(): void
     {
         $this->file('vendor/composer/installed.json', '{"packages": [{"name": "filament/filament", "version": "v2.17.0"}]}');

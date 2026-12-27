@@ -130,8 +130,9 @@ final class BaselineRecorder
         }
         // Signed in, the login page only sends to the home: what a guest sees there would never be looked at.
         if (isset($this->headers['Cookie'])) {
-            foreach (array_keys($paths + ($login !== null ? [$login->loginPath => true] : [])) as $path) {
-                if ($path === $login?->loginPath || preg_match('#/(log|sign)-?in$#i', $path)) {
+            $form = $login === null ? null : (str_starts_with($login->loginPath, '//') ? $login->loginPath : '/' . ltrim($login->loginPath, '/'));
+            foreach (array_keys($paths + ($form !== null ? [$form => true] : [])) as $path) {
+                if ($path === $form || preg_match('#/(log|sign)-?in$#i', $path)) {
                     $paths["{$path}?" . self::GUEST] = true;
                 }
             }

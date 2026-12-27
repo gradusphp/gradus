@@ -88,6 +88,49 @@ final class ClassIndex
         return $parent === null || ($parent['node'] instanceof Stmt\Class_ && $this->classHasMethod($parent['node'], $method, $depth + 1));
     }
 
+    /**
+     * True when the app itself gives the class one of the methods: in it, in a trait, or in a parent of the app's, up to
+     * the library's class. What cannot be read counts as having it.
+     *
+     * @param list<string> $methods
+     */
+    public function appGives(Stmt\Class_ $class, array $methods, string $library, int $depth = 0): bool
+    {
+        foreach ($methods as $method) {
+            if ($class->getMethod($method) !== null) {
+                return true;
+            }
+            foreach ($class->getTraitUses() as $use) {
+                foreach ($use->traits as $trait) {
+                    if (stripos(self::resolved($trait), $library) !== 0 && $this->traitHasMethod(self::resolved($trait), $method, 0)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if ($class->extends === null || stripos(self::resolved($class->extends), $library) === 0) {
+            return false;
+        }
+        $parent = $this->declaration(self::resolved($class->extends))['node'] ?? null;
+
+        return $depth > 15 || !$parent instanceof Stmt\Class_ || $this->appGives($parent, $methods, $library, $depth + 1);
+    }
+
+    /** The library's class the class comes from, through the app's own parents; null when it does not, or cannot be read. */
+    public function libraryParent(Stmt\Class_ $class, string $library, int $depth = 0): ?string
+    {
+        if ($class->extends === null || $depth > 15) {
+            return null;
+        }
+        $name = self::resolved($class->extends);
+        if (stripos($name, $library) === 0) {
+            return $name;
+        }
+        $parent = $this->declaration($name)['node'] ?? null;
+
+        return $parent instanceof Stmt\Class_ ? $this->libraryParent($parent, $library, $depth + 1) : null;
+    }
+
     private function traitHasMethod(string $trait, string $method, int $depth): bool
     {
         $declaration = $this->declaration($trait);
