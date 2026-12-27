@@ -89,7 +89,7 @@ export const copy = {
       resultsHref: '/docs/reference/tested-apps/',
       agent: {
         title: (n: number, of: number) => `With an agent: ${n} of ${of} of the apps that had stopped`,
-        lead: (chosen: number, drawn: number) => `We gave some of the stopped apps to an AI agent, Claude Code: ${chosen} chosen by us and ${drawn} drawn at random. Gradus told it what was broken and verified every fix.`,
+        lead: (chosen: number, drawn: number) => `We gave some of the stopped apps to an AI agent, Claude Code: ${chosen} chosen by us and ${drawn} drawn at random. Gradus told it what was broken and verified every fix. Five apps were run again, most of them after a correction to Gradus.`,
         effort: 'How much the agent had to do',
         levels: { rules: ['Not needed', 'the rules were enough on a second try'], little: ['Little work', 'up to 3 rounds and 10 files'], medium: ['Medium', 'up to 8 rounds and 40 files'], much: ['Much', 'more than that'], none: ['Not completed', 'still needs a person'] } as Record<string, string[]>,
         caveat: (weak: number) => `Checked by comparing pages: the apps' own tests were not run here. ${weak} of the completed ones had few pages to check, so their proof is weaker. Three completed at a second run: two after a fix to Gradus, one with better sample data.`,
@@ -277,7 +277,7 @@ export const copy = {
       resultsHref: '/it/docs/reference/tested-apps/',
       agent: {
         title: (n: number, of: number) => `Con un agente: ${n} su ${of} delle app che si erano fermate`,
-        lead: (chosen: number, drawn: number) => `Abbiamo affidato una parte delle app ferme a un agente AI, Claude Code: ${chosen} scelte da noi e ${drawn} sorteggiate. Gradus gli ha detto cosa era rotto e ha verificato ogni correzione.`,
+        lead: (chosen: number, drawn: number) => `Abbiamo affidato una parte delle app ferme a un agente AI, Claude Code: ${chosen} scelte da noi e ${drawn} sorteggiate. Gradus gli ha detto cosa era rotto e ha verificato ogni correzione. Cinque app sono state rifatte, quasi tutte dopo una correzione a Gradus.`,
         effort: 'Quanto ha dovuto lavorare l\'agente',
         levels: { rules: ['Non è servito', 'alla seconda prova sono bastate le regole'], little: ['Poco lavoro', 'fino a 3 giri e 10 file'], medium: ['Medio', 'fino a 8 giri e 40 file'], much: ['Tanto', 'oltre'], none: ['Non completate', 'serve ancora una persona'] } as Record<string, string[]>,
         caveat: (weak: number) => `Verificate confrontando le pagine: qui i test delle app non sono stati eseguiti. ${weak} di quelle completate avevano poche pagine da controllare, quindi la prova è più debole. Tre sono state completate alla seconda prova: due dopo una correzione a Gradus, una con dati di esempio migliori.`,
