@@ -21,7 +21,7 @@ Before release 0.1.0 we ran Gradus on public Laravel apps from GitHub, each on i
 - **Some have few pages to check**, because they are mostly an API, need data we did not have, or show little to the test user. They are marked in the table, and their result is weaker.
 - **Some went on by accepting a recent security advisory**, almost always one on `openspout/openspout` published during the tests. There Gradus recommends waiting for the fixed release; we answered "accept" to go on. They are marked too.
 - **119 more apps are left out**: they could not be started on our machine in their original version, or their code or packages are no longer online.
-- **More than one build was used.** The runs were made between 23 and 26 December 2026 with successive builds of 0.1.0, and not every app was repeated on the last one.
+- **More than one build was used.** The runs were made between 23 and 27 December 2026 with successive builds of 0.1.0, and not every app was repeated on the last one.
 
 ## Why it stopped
 
@@ -35,10 +35,11 @@ We then gave 20 of the stopped apps to an agent (Claude Code): 12 chosen by us a
 
 <TestedApps lang="en" part="agent" />
 
-- **The proof is the same as above**: pages compared before and after, without the apps' own tests. Where less than half of the pages showed their content, the table says so.
+- **The proof is the same as above**: pages compared before and after, without the apps' own tests. Where less than half of the pages showed their content, the table says so. We opened only some of these apps in a browser: the notes below say what we found.
 - **Akaunting completed at the second run.** In the first one its database was empty and the test user had few permissions, so Gradus could compare only 5 pages with content. It reported the upgrade as completed and barely verified, and in the browser almost every page after sign-in was broken. We repeated it with sample data and an administrator: 88 pages with content, the agent fixed the cause, and the 30 pages we opened in the browser matched the original. The figures are those of the second run. This is why your copy should hold [realistic data](/docs/guides/baseline/).
-- **Juzaweb and Ctrlpanel completed at the second run, after a fix to Gradus.** The first time they stopped on limits of Gradus in choosing and forking their packages. We corrected those and ran the two apps again from the start with the new build; the other apps were not repeated. Ctrlpanel then got to Laravel 13 with the rules alone, so its agent had nothing to do. In the browser, signed in, about 30 pages of each matched the original.
-- **Payvel did not complete.** It also stopped on a limit of Gradus the first time. In the second run Gradus reported it as completed and barely verified: its admin panel answers only on another domain and after choosing a company, so Gradus never saw it. In the browser, the dashboard failed and the company could not be chosen. We count it as not completed. When Gradus says "barely verified", try the app by hand before you merge.
+- **Juzaweb and Ctrlpanel completed at the second run, after a fix to Gradus.** The first time they stopped on limits of Gradus in choosing and forking their packages. We corrected those and ran the two apps again from the start with the new build. Ctrlpanel then got to Laravel 13 with the rules alone, so its agent had nothing to do. In the browser, signed in, about 30 pages of each matched the original.
+- **Roadmap was wrong the first time we counted it.** Gradus had reported it as completed and barely verified, but in the browser every page had JavaScript errors the original did not have: Filament's new scripts were missing and its front-end no longer built. We added that check to Gradus and ran the app again from the start. This time the front-end builds, and in the browser its pages, its admin panel and its forms work like the original, without errors. The figures are those of the last run.
+- **Payvel did not complete.** After its third run it is on Laravel 13 and works in the browser, but its translations page is gone, and so are its logo and its language menu. Gradus did not report the page, so we count the app as not completed. We have since corrected Gradus: a page lost with a package's new version now stops the step.
 
 ## All the runs
 

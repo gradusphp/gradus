@@ -21,7 +21,7 @@ Prima della release 0.1.0 abbiamo provato Gradus su app Laravel pubbliche prese 
 - **Alcune hanno poche pagine da verificare**, perché sono soprattutto API, richiedono dati che non avevamo o mostrano poco all'utente di test. Nella tabella sono segnate, e il loro risultato è meno solido.
 - **Alcune sono andate avanti accettando un avviso di sicurezza recente**, quasi sempre quello su `openspout/openspout` uscito durante le prove. In quel caso Gradus consiglia di aspettare la release corretta; noi abbiamo risposto "accetta" per proseguire. Anche queste sono segnate.
 - **Altre 119 app sono escluse**: non si avviavano sulla nostra macchina nella loro versione originale, oppure il codice o i pacchetti non sono più online.
-- **Le versioni di Gradus usate sono più di una.** Le prove sono state fatte tra il 23 e il 26 dicembre 2026 con build successive della 0.1.0, e non tutte le app sono state ripetute con l'ultima.
+- **Le versioni di Gradus usate sono più di una.** Le prove sono state fatte tra il 23 e il 27 dicembre 2026 con build successive della 0.1.0, e non tutte le app sono state ripetute con l'ultima.
 
 ## Perché si è fermato
 
@@ -35,10 +35,11 @@ Abbiamo poi affidato 20 delle app ferme a un agente (Claude Code): 12 scelte da 
 
 <TestedApps lang="it" part="agent" />
 
-- **La verifica è la stessa di prima**: pagine confrontate prima e dopo, senza i test delle app. Dove meno di metà delle pagine mostrava il suo contenuto, la tabella lo dice.
+- **La verifica è la stessa di prima**: pagine confrontate prima e dopo, senza i test delle app. Dove meno di metà delle pagine mostrava il suo contenuto, la tabella lo dice. Solo alcune di queste app le abbiamo aperte anche nel browser: le note qui sotto dicono che cosa abbiamo trovato.
 - **Akaunting è stata completata alla seconda prova.** Nella prima il database era vuoto e l'utente di test aveva pochi permessi, quindi Gradus poteva confrontare solo 5 pagine con contenuto. L'aggiornamento risultava completato ma poco verificato, e nel browser quasi tutte le pagine dopo l'accesso erano rotte. L'abbiamo ripetuta con dati di esempio e un amministratore: 88 pagine con contenuto, l'agente ha corretto la causa e le 30 pagine aperte nel browser corrispondevano all'originale. I numeri sono quelli della seconda prova. Ecco perché la tua copia dovrebbe avere [dati realistici](/it/docs/guides/baseline/).
-- **Juzaweb e Ctrlpanel sono state completate alla seconda prova, dopo una correzione a Gradus.** La prima volta si erano fermate per limiti di Gradus nella scelta e nel fork dei loro pacchetti. Li abbiamo corretti e abbiamo rifatto le due app da capo con la nuova build; le altre app non sono state ripetute. Ctrlpanel è poi arrivata a Laravel 13 con le sole regole, quindi l'agente non ha avuto niente da fare. Nel browser, dopo l'accesso, una trentina di pagine di ognuna corrispondeva all'originale.
-- **Payvel non è stata completata.** Anche lei la prima volta si era fermata per un limite di Gradus. Nella seconda prova Gradus l'ha data per completata ma poco verificata: il suo pannello risponde solo su un altro dominio e dopo aver scelto un'azienda, quindi Gradus non l'ha mai visto. Nel browser la dashboard andava in errore e non si poteva scegliere l'azienda. La contiamo come non completata. Quando Gradus dice "barely verified", prova l'app a mano prima di fare il merge.
+- **Juzaweb e Ctrlpanel sono state completate alla seconda prova, dopo una correzione a Gradus.** La prima volta si erano fermate per limiti di Gradus nella scelta e nel fork dei loro pacchetti. Li abbiamo corretti e abbiamo rifatto le due app da capo con la nuova build. Ctrlpanel è poi arrivata a Laravel 13 con le sole regole, quindi l'agente non ha avuto niente da fare. Nel browser, dopo l'accesso, una trentina di pagine di ognuna corrispondeva all'originale.
+- **Roadmap era sbagliata la prima volta che l'abbiamo contata.** Gradus l'aveva data per completata ma poco verificata, e nel browser ogni pagina aveva errori JavaScript che l'originale non aveva: mancavano i nuovi script di Filament e il front-end non si compilava più. Abbiamo aggiunto quel controllo a Gradus e rifatto l'app da capo. Ora il front-end si compila, e nel browser pagine, pannello di amministrazione e form funzionano come nell'originale, senza errori. I numeri sono quelli dell'ultima prova.
+- **Payvel non è stata completata.** Dopo la terza prova è su Laravel 13 e nel browser funziona, ma ha perso la pagina delle traduzioni, il logo e il menu della lingua. Gradus non aveva segnalato la pagina, quindi contiamo l'app come non completata. Nel frattempo abbiamo corretto Gradus: una pagina persa con la nuova versione di un pacchetto ora ferma il passo.
 
 ## Tutte le prove
 

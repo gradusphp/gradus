@@ -222,7 +222,7 @@ Upgrade guide: [https://filamentphp.com/docs/3.x/panels/upgrade-guide](https://f
 
 **Checks**
 
-- ^\s*(?:@?import\|@use\|require)\b.*vendor/filament/(?:[\w-]+/dist/module\.esm\|filament/resources/css/app(?:\.css)?["'])
+- ^(?!\s*//).*\b(?:import\|use\|require\|from)\b.*vendor/filament/(?:[\w-]+/dist/module\.esm\|filament/resources/css/app(?:\.css)?["'])
 
 ### Laravel 11: Doctrine DBAL removed
 
