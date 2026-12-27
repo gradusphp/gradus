@@ -848,6 +848,83 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testTheButtonsFilamentTwoAddedByItselfAreDeclared(): void
+    {
+        $this->file('vendor/composer/autoload_psr4.php', '<?php return ["App\\\\" => [dirname(__DIR__, 2) . "/app"]];');
+        $resource = static fn (string $name, string $table, string $pages) => "<?php\nnamespace App\\Filament;\nuse Filament\\Resources\\Resource;\nclass {$name}Resource extends Resource\n{\n    public static function table(\$table)\n    {\n        return \$table\n            ->columns([\$table->a()\n                ->b()]){$table};\n    }\n    public static function getPages(): array\n    {\n        return [{$pages}];\n    }\n}\n";
+        $page = static fn (string $kind, string $name, string $body = '') => "<?php\nnamespace App\\Filament;\nuse Filament\\Resources\\Pages\\{$kind}Record" . ($kind === 'List' ? 's' : '') . ";\nclass {$kind}{$name} extends {$kind}Record" . ($kind === 'List' ? 's' : '') . "\n{\n    protected static string \$resource = {$name}Resource::class;\n{$body}}\n";
+        $this->file('app/Filament/PostResource.php', $resource('Post', '', "'index' => ListPost::route('/'), 'create' => X::route('/c'), 'edit' => EditPost::route('/e')"));
+        $this->file('app/Filament/TagResource.php', $tag = $resource('Tag', '->actions([])->bulkActions([])', "'index' => ListTag::route('/')"));
+        $this->file('app/Filament/ListPost.php', $page('List', 'Post'));
+        $this->file('app/Filament/EditPost.php', $page('Edit', 'Post', "    protected function getActions(): array\n    {\n        return [1, ...parent::getActions()];\n    }\n"));
+        $this->file('app/Filament/ListTag.php', $list = $page('List', 'Tag'));
+        $rule = new \Gradus\Upgrade\Rule\FilamentDefaultActionsRule();
+        $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
+        self::assertTrue($rule->appliesTo($step));
+
+        self::assertSame(['app/Filament/EditPost.php', 'app/Filament/ListPost.php', 'app/Filament/PostResource.php'], $rule->apply($this->dir, $step)->changedFiles);
+
+        self::assertStringContainsString("\n            ->actions([\\Filament\\Tables\\Actions\\EditAction::make()])\n            ->bulkActions([\\Filament\\Tables\\Actions\\DeleteBulkAction::make()]);", $this->read('app/Filament/PostResource.php'));
+        self::assertStringContainsString("protected function getHeaderActions(): array\n    {\n        return [\n            \\Filament\\Actions\\CreateAction::make(),\n        ];\n    }\n}\n", $this->read('app/Filament/ListPost.php'));
+        self::assertStringContainsString('return [1, \Filament\Actions\DeleteAction::make()];', $this->read('app/Filament/EditPost.php'));
+        self::assertSame([$tag, $list], [$this->read('app/Filament/TagResource.php'), $this->read('app/Filament/ListTag.php')], 'it named its own, and has no page to create one');
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
+    public function testFilamentTwosNamesInTheAppsOwnCode(): void
+    {
+        $this->file('vendor/composer/installed.json', '{"packages": [{"name": "filament/filament", "version": "v2.17.0"}]}');
+        $this->file('vendor/filament/filament/resources/views/components/modal/index.blade.php', "<div>\n  old</div>");
+        $this->file('vendor/filament/filament/resources/views/components/brand.blade.php', 'Name');
+        $this->file('resources/views/vendor/filament/components/modal/index.blade.php', '<div>old</div>');
+        $this->file('resources/views/vendor/filament/components/brand.blade.php', '<img src="logo.svg">');
+        \Gradus\Upgrade\Rule\FilamentAppCodeRule::setAside($this->dir);
+        $this->file('vendor/filament/support/resources/views/components/modal/index.blade.php', 'new');
+        $this->file('vendor/filament/filament/resources/lang/en/pages/dashboard.php', "<?php return ['title' => 'Dashboard'];");
+        $this->file('app/Providers/Panel.php', "<?php\nclass Panel extends PanelProvider { function panel(\$p) { return \$p->id('staff'); } }\n");
+        $this->file('routes/web.php', "<?php\nreturn [route('filament.pages.dashboard'), redirect()->route(\"filament.resources.posts.edit\", 1), view('filament.pages.dashboard'), route('filament.staff.pages.x'), __('filament::pages/dashboard.title'), __('filament::login.gone')];\n");
+        $this->file('resources/views/home.blade.php', "<x-filament::widgets\n  :widgets=\"\$this->getWidgets()\" :columns=\"2\" />\n<x-filament::widgets-old />\n");
+        $this->file('app/Page.php', "<?php\nuse Filament\\Facades\\Filament;\nuse Illuminate\\Support\\Facades\\Route;\nclass Page extends \\Filament\\Pages\\Page\n{\n    public static function getRoutes(): \\Closure\n    {\n        return function () {\n            Route::get('/', static::class)->name(static::getSlug());\n        };\n    }\n    function a(\$user)\n    {\n        \$this->notify('success', 'Saved', true);\n        Filament::notify('primary', 'Hi');\n        \$user->notify(new X());\n        \$this->notify(new X());\n    }\n}\n");
+        $this->file('app/Own.php', $own = "<?php\nclass Own extends \\Filament\\Pages\\Page\n{\n    public static function getRoutes(): \\Closure\n    {\n        return function () {\n            Route::get('/', static::class)->middleware('x')->name('y');\n        };\n    }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\FilamentAppCodeRule();
+        $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertEqualsCanonicalizing(['resources/views/vendor/filament/components/modal/index.blade.php', 'routes/web.php', 'resources/views/home.blade.php', 'app/Page.php'], $outcome->changedFiles);
+        self::assertFileDoesNotExist("{$this->dir}/resources/views/vendor/filament/components/modal/index.blade.php");
+        self::assertFileExists("{$this->dir}/resources/views/vendor/filament/components/brand.blade.php");
+        self::assertStringContainsString('its own version of 1 view(s) of Filament 2 (filament/components/brand.blade.php)', implode('', $outcome->notes));
+        self::assertSame("<?php\nreturn [route('filament.staff.pages.dashboard'), redirect()->route(\"filament.staff.resources.posts.edit\", 1), view('filament.pages.dashboard'), route('filament.staff.pages.x'), __('filament-panels::pages/dashboard.title'), __('filament::login.gone')];\n", $this->read('routes/web.php'));
+        self::assertSame("<x-filament-widgets::widgets\n  :widgets=\"array_filter(\$this->getWidgets(), fn (\$widget) => (\$widget instanceof \\Filament\\Widgets\\WidgetConfiguration ? \$widget->widget : \$widget)::canView())\" :columns=\"2\" />\n<x-filament::widgets-old />\n", $this->read('resources/views/home.blade.php'));
+        $page = $this->read('app/Page.php');
+        self::assertStringContainsString("public static function getRoutePath(): string\n    {\n        return '/';\n    }", $page);
+        self::assertStringContainsString("\\Filament\\Notifications\\Notification::make()->title('Saved')->success()->send();", $page);
+        self::assertStringContainsString("Notification::make()->title('Hi')->status('primary')->send();", $page);
+        self::assertStringContainsString("\$user->notify(new X());\n        \$this->notify(new X());", $page);
+        self::assertSame($own, $this->read('app/Own.php'));
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
+    public function testThePluginsFilamentTwoUsedByItselfAreRegistered(): void
+    {
+        $this->file('config/filament.php', "<?php return ['path' => null];");
+        $this->file('composer.json', '{"require": {"acme/calendar": "^3.0", "acme/new": "^1.0"}}');
+        $this->file('vendor/composer/installed.json', json_encode(['packages' => array_map(static fn (string $n) => ['name' => "acme/{$n}", 'install-path' => "../acme/{$n}", 'autoload' => ['psr-4' => ['Acme\\' . ucfirst($n) . '\\' => 'src/']]], ['calendar', 'new', 'indirect'])]));
+        foreach (['Calendar', 'New', 'Indirect'] as $name) {
+            $this->file('vendor/acme/' . strtolower($name) . "/src/{$name}Plugin.php", "<?php\nnamespace Acme\\{$name};\nuse Filament\\Contracts\\Plugin;\nclass {$name}Plugin implements Plugin { public static function make(): static { return new static(); } }\n");
+        }
+        $locked = ['filament/filament' => 'v2.17.0', 'acme/calendar' => 'v2.0.0', 'acme/indirect' => 'v2.0.0'];
+        $step = self::laravelStep(10, 12, $locked, ['filament/filament' => 'v3.3.0'] + $locked);
+
+        $outcome = (new \Gradus\Upgrade\Rule\FilamentPanelRule())->apply($this->dir, $step);
+
+        $provider = $this->read('app/Providers/Filament/AdminPanelProvider.php');
+        self::assertStringContainsString("->plugins([\\Acme\\Calendar\\CalendarPlugin::make()])\n            ->authMiddleware(", $provider);
+        self::assertStringContainsString("array_key_exists('path', \$config) ? (string) \$config['path'] : 'admin'", $provider);
+        self::assertStringContainsString('(CalendarPlugin)', implode('', $outcome->notes));
+    }
+
     public function testFilamentThreesScriptsReachTheAppsOwnPages(): void
     {
         $layout = "<html>\n<head>\n    @livewireStyles\n    {{-- @livewireScripts --}}\n    @livewireScripts\n</head>\n<body>{{ \$slot }}\n@livewire('notifications')\n</body></html>\n";

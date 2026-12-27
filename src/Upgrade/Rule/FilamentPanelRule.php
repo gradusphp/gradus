@@ -40,7 +40,7 @@ final class FilamentPanelRule implements CodeRule
     {
         $changed = [];
         $notes = [];
-        if ($this->writeProvider($projectPath, $notes)) {
+        if ($this->writeProvider($projectPath, self::plugins($projectPath, $step), $notes)) {
             $changed[] = self::PROVIDER;
             $registered = $this->register($projectPath);
             if ($registered !== null) {
@@ -127,15 +127,57 @@ final class FilamentPanelRule implements CodeRule
         return $node->extends !== null && self::parentUses($index, ClassIndex::resolved($node->extends), $trait, $depth + 1);
     }
 
-    /** @param list<string> $notes */
-    private function writeProvider(string $projectPath, array &$notes): bool
+    /**
+     * Filament 2's plugins were active as soon as they were installed; Filament 3's are registered on the panel. Those
+     * of the packages the app itself requires, and had before the step, when make() asks for nothing.
+     *
+     * @return list<string> class names
+     */
+    private static function plugins(string $projectPath, StepContext $step): array
+    {
+        $composer = json_decode((string) @file_get_contents("{$projectPath}/composer.json"), true);
+        $installed = json_decode((string) @file_get_contents("{$projectPath}/vendor/composer/installed.json"), true);
+        $plugins = [];
+        foreach ($installed['packages'] ?? [] as $package) {
+            $name = (string) ($package['name'] ?? '');
+            if (!isset($composer['require'][$name], $step->lockedBefore[$name]) || str_starts_with($name, 'filament/') || !isset($package['install-path'])) {
+                continue;
+            }
+            foreach ($package['autoload']['psr-4'] ?? [] as $directories) {
+                foreach ((array) $directories as $directory) {
+                    foreach (glob("{$projectPath}/vendor/composer/{$package['install-path']}/" . rtrim((string) $directory, '/') . '/*.php') ?: [] as $file) {
+                        $code = (string) file_get_contents($file);
+                        if (!str_contains($code, 'Filament\\Contracts\\Plugin') || ($stmts = SourceEdits::parse($code)) === null) {
+                            continue;
+                        }
+                        foreach (SourceEdits::walk($stmts) as $class) {
+                            $make = $class instanceof Stmt\Class_ && !$class->isAbstract() ? $class->getMethod('make') : null;
+                            if ($make !== null && $make->isStatic() && array_filter($make->params, static fn (Node\Param $p) => $p->default === null && !$p->variadic) === []
+                                && in_array('Filament\\Contracts\\Plugin', array_map(ClassIndex::resolved(...), $class->implements), true)) {
+                                $plugins[] = $class->namespacedName->toString();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        sort($plugins);
+
+        return $plugins;
+    }
+
+    /**
+     * @param list<string> $plugins
+     * @param list<string> $notes
+     */
+    private function writeProvider(string $projectPath, array $plugins, array &$notes): bool
     {
         $config = (string) @file_get_contents("{$projectPath}/config/filament.php");
         if (!preg_match("/'path'\s*=>/", $config) || is_file("{$projectPath}/" . self::PROVIDER) || self::hasPanel($projectPath)) {
             return false;
         }
         @mkdir(dirname("{$projectPath}/" . self::PROVIDER), 0755, true);
-        file_put_contents("{$projectPath}/" . self::PROVIDER, <<<'PHP'
+        file_put_contents("{$projectPath}/" . self::PROVIDER, str_replace("            ->authMiddleware(", ($plugins === [] ? '' : "            // Filament 2 used these by itself, as soon as they were installed.\n            ->plugins([" . implode(', ', array_map(static fn (string $p) => "\\{$p}::make()", $plugins)) . "])\n") . "            ->authMiddleware(", <<<'PHP'
             <?php
 
             namespace App\Providers\Filament;
@@ -159,7 +201,7 @@ final class FilamentPanelRule implements CodeRule
                     $panel = $panel
                         ->default()
                         ->id('admin')
-                        ->path((string) ($config['path'] ?? 'admin'))
+                        ->path(array_key_exists('path', $config) ? (string) $config['path'] : 'admin')
                         ->domain($config['domain'] ?? null)
                         ->homeUrl($config['home_url'] ?? null)
                         ->brandName($config['brand'] ?? config('app.name'))
@@ -183,8 +225,8 @@ final class FilamentPanelRule implements CodeRule
                 }
             }
 
-            PHP);
-        $notes[] = 'Filament 3: ' . self::PROVIDER . ' is the admin panel now, with the settings of config/filament.php. A theme, colors, plugins and render hooks of Filament 2 are not in it: see https://filamentphp.com/docs/3.x/panels/upgrade-guide.';
+            PHP));
+        $notes[] = 'Filament 3: ' . self::PROVIDER . ' is the admin panel now, with the settings of config/filament.php' . ($plugins === [] ? '' : ' and the plugins the app already had (' . implode(', ', array_map(static fn (string $p) => substr((string) strrchr("\\{$p}", '\\'), 1), $plugins)) . ')') . '. A theme, colors, ' . ($plugins === [] ? 'plugins' : 'options of the plugins') . ' and render hooks of Filament 2 are not in it: see https://filamentphp.com/docs/3.x/panels/upgrade-guide.';
 
         return true;
     }

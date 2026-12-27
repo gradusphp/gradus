@@ -1053,6 +1053,7 @@ final class UpgradeRunner
         $this->applyRules([new DuplicateRouteNamesRule($this->shell)], $context);
 
         JetstreamComponentsRule::setAside($path);
+        FilamentAppCodeRule::setAside($path);
         ConfigConstantsRule::setAside($path);
         PackageNamespaceRule::setAside($path);
         PackageMigrationsRule::setAside($path);
@@ -1561,7 +1562,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new InterventionImageBindingRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new FilamentAssetsRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new FilamentDefaultActionsRule(), new FilamentAppCodeRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new FilamentAssetsRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new LocalDiskRootRule(), new ServedDisksRule()];
     }
@@ -2680,6 +2681,11 @@ final class UpgradeRunner
         }
         if ($this->toReview !== []) {
             $this->io->warning("Review before merging:\n- " . implode("\n- ", array_unique($this->toReview)));
+        }
+        if ($this->verifier->lostElements !== []) {
+            $lost = $this->verifier->lostElements;
+            $this->notes[] = 'Most pages had these before the upgrade, and none has them now: ' . implode(', ', array_slice($lost, 0, 8)) . (count($lost) > 8 ? ' and ' . (count($lost) - 8) . ' more' : '')
+                . '. A new version of a package may just show them another way, or a view of it the app had customized may no longer be used: look at the app in a browser.';
         }
         if ($this->notes !== []) {
             // Information, not problems: what Gradus did on its own, and what to keep in mind later.

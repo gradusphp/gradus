@@ -44,6 +44,7 @@ final class BaselineRecorder
         '#(^|/)(company|companies|teams?|tenants?|organi[sz]ations?|workspaces?|branch(es)?|stores?)/(\{\w+\??\}/)?(change|switch)(/|$)#i',
         // Switches the session to another user (lab404/laravel-impersonate and similar).
         '#(^|/)impersonat#i',
+        '#(^|/)(log-?in-?as|sign-?in-?as|act-?as|masquerade|(switch|change)-?user)(/|$|-)#i',
 
         '#^_ignition/#',
         '#^(telescope|horizon|_debugbar|pulse)(/|$)#',
@@ -51,11 +52,15 @@ final class BaselineRecorder
 
     /**
      * @param list<string> $excludes Regexes matched against the route URI.
-     * @param array<string, string> $parameters Values for required route parameters, by name (e.g. id=1).
+     * @param array<string, string> $parameters Values for required route parameters, by name (e.g. id=1), or by the address
+     *                                          up to them when each address has its own (admin/posts/{record}=12).
      * @param array<string, string> $headers Extra headers, e.g. a session Cookie to reach pages behind login.
      */
     /** @var callable(int): void */
     private $sleep;
+
+    /** Added to the address of a page opened without the session, as someone not signed in sees it. */
+    public const GUEST = 'gradus-guest';
 
     /** How the reason of a page left out for its domain starts. */
     public const OTHER_DOMAIN = 'answers only on ';
@@ -98,17 +103,18 @@ final class BaselineRecorder
         $domains = AppDomains::reachableOn($baseUrl);
         $paths = [];
         $skipped = [];
+        $own = [];
 
         foreach ($routes as $route) {
             if (!in_array('GET', $route->methods, true)) {
                 continue;
             }
-            $path = $this->pathFor($route, $reason);
+            $path = $this->pathFor($route, $reason, $itsOwn);
             if ($path !== null && $domains && AppDomains::unknown($route)) {
                 [$reason, $path] = [self::OTHER_DOMAIN . $route->domain, null];
-            } elseif ($path !== null && $domains && ($own = AppDomains::fixed($route)) !== null && AppDomains::domainFor($path, $routes) !== $own) {
+            } elseif ($path !== null && $domains && ($domain = AppDomains::fixed($route)) !== null && AppDomains::domainFor($path, $routes) !== $domain) {
                 // The same address is another page without the domain, or on another one ("/" of the site and of its panel).
-                $path = "//{$own}{$path}";
+                $path = "//{$domain}{$path}";
             }
             if ($path !== null && isset($this->leftOut[$path])) {
                 [$reason, $path] = [$this->leftOut[$path], null];
@@ -118,6 +124,17 @@ final class BaselineRecorder
                 continue;
             }
             $paths[$path] = true;
+            if ($itsOwn) {
+                $own[$path] = $route->uri;
+            }
+        }
+        // Signed in, the login page only sends to the home: what a guest sees there would never be looked at.
+        if (isset($this->headers['Cookie'])) {
+            foreach (array_keys($paths + ($login !== null ? [$login->loginPath => true] : [])) as $path) {
+                if ($path === $login?->loginPath || preg_match('#/(log|sign)-?in$#i', $path)) {
+                    $paths["{$path}?" . self::GUEST] = true;
+                }
+            }
         }
 
         $snapshots = [];
@@ -127,6 +144,12 @@ final class BaselineRecorder
             [$snapshots[$path], $bodies[$path]] = $this->capture($baseUrl, $path);
             if ($this->restartServer !== null && self::serverLost($snapshots[$path])) {
                 ($this->restartServer)();
+            }
+            // The record Gradus picked is one this user may not see (another company's): the page says nothing.
+            if (isset($own[$path]) && in_array($snapshots[$path]->status, [403, 404], true)) {
+                unset($snapshots[$path], $bodies[$path], $paths[$path]);
+                $skipped[] = "/{$own[$path]}: the test user cannot open the record tried (pass another with --param)";
+                continue;
             }
             // A GET that redirects somewhere new on every visit creates something each time (seen: create-page making
             // a draft and redirecting to /draft/{id}). Visiting it again during each step would change the data the
@@ -172,13 +195,14 @@ final class BaselineRecorder
     /** @return array{Snapshot, string} */
     public function capture(string $baseUrl, string $path): array
     {
+        $headers = self::isGuest($path) ? array_diff_key($this->headers, ['Cookie' => 1, 'X-CSRF-TOKEN' => 1, 'X-XSRF-TOKEN' => 1]) : $this->headers;
         try {
             // Rate-limited routes (an API's throttle:60) answer 429 once the walk through every page goes faster than
             // the limit: wait as told and ask again, so the page is recorded rather than "Too Many Requests".
             for ($attempt = 0; ; $attempt++) {
                 $response = $this->http->request('GET', $baseUrl . $path, [
                     'max_redirects' => 0,
-                    'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $this->headers,
+                    'headers' => ['Accept' => 'text/html,application/json;q=0.9,*/*;q=0.8'] + $headers,
                 ]);
                 $status = $response->getStatusCode();
                 $responseHeaders = $response->getHeaders(false);
@@ -220,8 +244,15 @@ final class BaselineRecorder
         ];
     }
 
-    private function pathFor(Route $route, ?string &$reason): ?string
+    /** An address opened as someone not signed in. */
+    public static function isGuest(string $path): bool
     {
+        return str_ends_with($path, '?' . self::GUEST);
+    }
+
+    private function pathFor(Route $route, ?string &$reason, ?bool &$itsOwn = null): ?string
+    {
+        $itsOwn = false;
         if (isset($this->databaseResets[$route->uri])) {
             $reason = "empties or refills the database ({$this->databaseResets[$route->uri]})";
 
@@ -237,12 +268,15 @@ final class BaselineRecorder
 
         $path = '/' . ltrim($route->uri, '/');
         foreach ($route->requiredParameters() as $name) {
-            if (!isset($this->parameters[$name])) {
+            $address = substr($route->uri, 0, (int) strpos($route->uri, '{' . $name . '}')) . '{' . $name . '}';
+            $itsOwn = $itsOwn || isset($this->parameters[$address]);
+            $value = $this->parameters[$address] ?? $this->parameters[$name] ?? null;
+            if ($value === null) {
                 $reason = "needs a value for {{$name}} (pass --param={$name}=…)";
 
                 return null;
             }
-            $path = str_replace('{' . $name . '}', rawurlencode($this->parameters[$name]), $path);
+            $path = str_replace('{' . $name . '}', rawurlencode($value), $path);
         }
 
         // Optional parameters are left out: the route's default case.

@@ -71,7 +71,8 @@ final class BaselineComparer
                 continue;
             }
             foreach ($this->compareSnapshot($before, $after, $baseline->bodies[$path] ?? '', $currentBodies[$path] ?? '') as $difference) {
-                $differences[] = $difference;
+                $differences[] = !BaselineRecorder::isGuest($path) ? $difference
+                    : new Difference($difference->severity, $difference->kind, $difference->subject, 'Opened without signing in: ' . $difference->message, $difference->diff, $difference->newBodyHash);
             }
         }
 

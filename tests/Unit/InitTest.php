@@ -140,6 +140,27 @@ final class InitTest extends TestCase
         self::assertSame(['7', '3', null], [$values['contact_id'] ?? null, $values['categoryId'] ?? null, $values['year_id'] ?? null], '{company_id} is the id of a company');
     }
 
+    public function testEachFilamentResourceHasItsOwnRecord(): void
+    {
+        $db = "{$this->dir}/app.sqlite";
+        $pdo = new \PDO("sqlite:{$db}");
+        $pdo->exec('CREATE TABLE posts (id INTEGER PRIMARY KEY, deleted_at TEXT); INSERT INTO posts VALUES (4, "2024-01-01"), (5, NULL);');
+        $pdo->exec('CREATE TABLE shop_brands (id INTEGER PRIMARY KEY, slug TEXT); INSERT INTO shop_brands VALUES (2, "acme");');
+        mkdir("{$this->dir}/vendor/composer", 0777, true);
+        file_put_contents("{$this->dir}/vendor/composer/autoload_psr4.php", '<?php return ["App\\\\" => [dirname(__DIR__, 2) . "/app"]];');
+        foreach (['Post' => ['', ''], 'Brand' => ["protected static ?string \$model = \\App\\Models\\Shop\\Brand::class;", '\Shop']] as $name => [$model, $space]) {
+            @mkdir("{$this->dir}/app/Filament/Resources/{$name}Resource/Pages", 0777, true);
+            @mkdir("{$this->dir}/app/Models/Shop", 0777, true);
+            file_put_contents("{$this->dir}/app/Filament/Resources/{$name}Resource.php", "<?php\nnamespace App\\Filament\\Resources;\nclass {$name}Resource {\n{$model}\n}\n");
+            file_put_contents("{$this->dir}/app/Filament/Resources/{$name}Resource/Pages/Edit{$name}.php", "<?php\nnamespace App\\Filament\\Resources\\{$name}Resource\\Pages;\nuse App\\Filament\\Resources\\{$name}Resource;\nclass Edit{$name} { protected static string \$resource = {$name}Resource::class; }\n");
+            file_put_contents("{$this->dir}/app/Models" . str_replace('\\', '/', $space) . "/{$name}.php", "<?php\nnamespace App\\Models{$space};\nclass {$name} {" . ($name === 'Brand' ? " protected \$table = 'shop_brands'; public function getRouteKeyName() { return 'slug'; }" : '') . "}\n");
+        }
+        $route = static fn (string $uri, string $name) => new Route(['GET', 'HEAD'], $uri, null, "App\\Filament\\Resources\\{$name}Resource\\Pages\\Edit{$name}", ['web']);
+
+        self::assertSame(['admin/posts/{record}' => '5', 'admin/shop/brands/{record}' => 'acme'],
+            RouteParameters::guess([$route('admin/posts/{record}/edit', 'Post'), $route('admin/shop/brands/{record}/edit', 'Brand')], ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $db], $this->dir));
+    }
+
     public function testTheCopySignsItsTokensWithAKeyOfItsOwn(): void
     {
         $from = (string) tempnam(sys_get_temp_dir(), 'lu-env-');

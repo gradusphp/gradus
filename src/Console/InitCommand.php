@@ -386,7 +386,9 @@ final class InitCommand extends Command
             [$name, $value] = explode('=', (string) $pair, 2) + [1 => ''];
             $given[$name] = $value;
         }
-        $params = $given + RouteParameters::guess($routes, CopyEnvironment::read("{$target}/.env"));
+        $params = $given + RouteParameters::guess($routes, CopyEnvironment::read("{$target}/.env"), $target);
+        // A value given by name is for every address with that parameter.
+        $params = array_filter($params, static fn (string $k) => isset($given[$k]) || !preg_match('/\{(\w+)\}$/', $k, $m) || !isset($given[$m[1]]), ARRAY_FILTER_USE_KEY);
         if ($params !== []) {
             $io->writeln('Route parameters, ' . ($given === [] ? '' : 'as given or ') . 'from the first row of each table: ' . implode(', ', array_map(static fn ($k, $v) => "{$k}={$v}", array_keys($params), $params)) . '.');
         }

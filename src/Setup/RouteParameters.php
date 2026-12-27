@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Gradus\Setup;
 
 use Gradus\Baseline\Route;
+use Gradus\Upgrade\Rule\ClassIndex;
+use PhpParser\Node;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt;
 
 /**
  * Values for the required parameters of the app's GET routes, so the baseline records /contacts/{contact} too: the
@@ -17,11 +21,13 @@ final class RouteParameters
     /**
      * @param list<Route> $routes
      * @param array<string, string> $env the copy's .env
-     * @return array<string, string> parameter => value
+     * @param string|null $projectPath the copy: Filament's pages say in the code which model their {record} is
+     * @return array<string, string> parameter => value; admin/posts/{record} => value when each address has its own
      */
-    public static function guess(array $routes, array $env): array
+    public static function guess(array $routes, array $env, ?string $projectPath = null): array
     {
         $wanted = [];
+        $records = $projectPath === null ? [] : self::filamentRecords($routes, $projectPath);
         foreach ($routes as $route) {
             if (!in_array('GET', $route->methods, true)) {
                 continue;
@@ -32,18 +38,32 @@ final class RouteParameters
                 }
             }
         }
-        if ($wanted === [] || ($pdo = self::connect($env)) === null) {
+        if (($wanted === [] && $records === []) || ($pdo = self::connect($env)) === null) {
             return [];
         }
         $prefix = $env['DB_PREFIX'] ?? '';
         $values = [];
+        $q = static fn (string $i) => $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql' ? '`' . str_replace('`', '', $i) . '`' : '"' . str_replace('"', '', $i) . '"';
+        foreach ($records as $address => [$table, $column]) {
+            // A record in the trash is on no page: the first that is not, where the table has a trash.
+            foreach ([' WHERE ' . $q('deleted_at') . ' IS NULL', ''] as $where) {
+                try {
+                    $value = $pdo->query('SELECT ' . $q($column) . ' FROM ' . $q($prefix . $table) . $where . ' ORDER BY 1 LIMIT 1')?->fetchColumn();
+                } catch (\PDOException) {
+                    continue;
+                }
+                if ($value !== false && $value !== null && $value !== '') {
+                    $values[$address] = (string) $value;
+                    break;
+                }
+            }
+        }
         foreach ($wanted as $name => $column) {
             $snake = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $name));
             // {company_id}, {companyId}: the id of a company.
             $names = $column === 'id' && preg_match('/^(\w+)_id$/', $snake, $m) ? [$snake, $m[1]] : [$snake];
             foreach (array_unique(array_merge(...array_map(static fn (string $n) => [self::plural($n), $n], $names))) as $table) {
                 try {
-                    $q = static fn (string $i) => $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql' ? '`' . str_replace('`', '', $i) . '`' : '"' . str_replace('"', '', $i) . '"';
                     $value = $pdo->query('SELECT ' . $q($column) . ' FROM ' . $q($prefix . $table) . ' ORDER BY 1 LIMIT 1')?->fetchColumn();
                 } catch (\PDOException) {
                     continue;
@@ -56,6 +76,67 @@ final class RouteParameters
         }
 
         return $values;
+    }
+
+    /**
+     * Every Filament resource calls its parameter {record}: which table it is in, the page's class says ($resource, and
+     * its $model), and by which column the model (getRouteKeyName()).
+     *
+     * @param list<Route> $routes
+     * @return array<string, array{string, string}> address up to {record} => table and column
+     */
+    private static function filamentRecords(array $routes, string $projectPath): array
+    {
+        $index = null;
+        $found = [];
+        foreach ($routes as $route) {
+            $end = strpos($route->uri, '{record}');
+            if ($end === false || !in_array('GET', $route->methods, true) || !str_contains($route->action, '\\Pages\\')) {
+                continue;
+            }
+            $address = substr($route->uri, 0, $end) . '{record}';
+            $index ??= new ClassIndex($projectPath);
+            $page = $index->declaration((string) strtok($route->action, '@'))['node'] ?? null;
+            $resource = self::classIn($page, 'resource');
+            $model = $resource === null ? null : self::classIn($index->declaration($resource)['node'] ?? null, 'model')
+                ?? 'App\\Models\\' . preg_replace('/Resource$/', '', substr((string) strrchr("\\{$resource}", '\\'), 1));
+            $class = $model === null ? null : $index->declaration($model)['node'] ?? null;
+            if (isset($found[$address]) || !$class instanceof Stmt\Class_) {
+                continue;
+            }
+            $table = self::propertyOf($class, 'table');
+            $key = $class->getMethod('getRouteKeyName')?->stmts[0] ?? null;
+            $primary = self::propertyOf($class, 'primaryKey');
+            $snake = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', (string) $class->name));
+            $found[$address] = [$table instanceof String_ ? $table->value : self::plural($snake),
+                $key instanceof Stmt\Return_ && $key->expr instanceof String_ ? $key->expr->value : ($primary instanceof String_ ? $primary->value : 'id')];
+        }
+
+        return $found;
+    }
+
+    private static function classIn(?Node $class, string $property): ?string
+    {
+        $value = $class instanceof Stmt\Class_ ? self::propertyOf($class, $property) : null;
+
+        return match (true) {
+            $value instanceof Node\Expr\ClassConstFetch && $value->class instanceof Node\Name => ClassIndex::resolved($value->class),
+            $value instanceof String_ => ltrim($value->value, '\\'),
+            default => null,
+        };
+    }
+
+    private static function propertyOf(Stmt\Class_ $class, string $name): ?Node\Expr
+    {
+        foreach ($class->getProperties() as $property) {
+            foreach ($property->props as $prop) {
+                if ($prop->name->toString() === $name) {
+                    return $prop->default;
+                }
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, string> $env */

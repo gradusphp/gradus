@@ -12,6 +12,7 @@ use Gradus\Baseline\BaselineRecorder;
 use Gradus\Baseline\Difference;
 use Gradus\Baseline\DirectLogin;
 use Gradus\Baseline\FormLogin;
+use Gradus\Baseline\LostElements;
 use Gradus\Baseline\LoginFailed;
 use Gradus\Baseline\ResponseNormalizer;
 use Gradus\Baseline\RouteDiscovery;
@@ -25,6 +26,9 @@ use Symfony\Component\HttpClient\HttpClient;
  */
 final class BaselineVerifier
 {
+    /** @var list<string> what most pages showed in the baseline and none did at the last check (LostElements) */
+    public array $lostElements = [];
+
     public function __construct(
         private readonly string $path,
         private readonly string $baselineDir,
@@ -97,7 +101,7 @@ final class BaselineVerifier
             $http = AppDomains::over(HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'gradus']]), $baseline->routes);
             $url = $server->start($http);
             $session = [];
-            if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
+            if (!BaselineRecorder::isGuest($requestPath) && $baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
                 $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
             }
             $log->mark();
@@ -226,6 +230,7 @@ final class BaselineVerifier
             }
 
             [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline, $php);
+            $this->lostElements = LostElements::between($baseline->snapshots, $baseline->bodies, $snapshots, $bodies);
             // An app that no longer boots for route:list (a class the new major moved) is breakage to fix, not a stop.
             try {
                 $routes = (new RouteDiscovery($php))->discover($this->path);

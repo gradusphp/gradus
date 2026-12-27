@@ -10,6 +10,7 @@ use Gradus\Baseline\BaselineRecorder;
 use Gradus\Baseline\Difference;
 use Gradus\Baseline\LineDiff;
 use Gradus\Baseline\ResponseNormalizer;
+use Gradus\Baseline\LostElements;
 use Gradus\Baseline\Route;
 use Gradus\Baseline\Snapshot;
 use PHPUnit\Framework\TestCase;
@@ -451,6 +452,49 @@ final class BaselineTest extends TestCase
 
         self::assertSame(['/', '/admin', '/old', '/about', '/ar', '/ar/admin'], array_keys($baseline->snapshots), '/en/new is another page, not this one in its language');
         self::assertSame("<p>/ar/admin</p>\n", $baseline->bodies['/ar/admin']);
+    }
+
+    public function testTheLoginPageIsRecordedAsAGuestTooAndEachAddressHasItsRecord(): void
+    {
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) {
+            $in = str_contains(implode("\n", $options['headers']), 'Cookie');
+            $path = substr($url, 15);
+
+            return match (true) {
+                str_starts_with($path, '/login') && $in => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://app.test/']]),
+                $path === '/admin/tags/9' => new MockResponse('', ['http_code' => 404]),
+                default => new MockResponse($in ? 'in' : 'guest', ['response_headers' => ['Content-Type' => 'text/html']]),
+            };
+        });
+        $route = static fn (string $uri) => new Route(['GET', 'HEAD'], $uri, null, 'X@y', ['web']);
+        $recorder = new BaselineRecorder($http, new ResponseNormalizer(), BaselineRecorder::DEFAULT_EXCLUDES, ['admin/posts/{record}' => '5', 'admin/tags/{record}' => '9'], ['Cookie' => 'a=b']);
+
+        $baseline = $recorder->record([$route('login'), $route('admin/posts/{record}/edit'), $route('admin/tags/{record}'), $route('users/{id}/login-as'), $route('admin/users/loginas/{id}')], 'http://app.test', '10.0');
+
+        self::assertSame(['/login', '/admin/posts/5/edit', '/login?gradus-guest'], array_keys($baseline->snapshots));
+        self::assertSame([302, 200], [$baseline->snapshots['/login']->status, $baseline->snapshots['/login?gradus-guest']->status]);
+        self::assertStringStartsWith('guest', $baseline->bodies['/login?gradus-guest']);
+        self::assertStringContainsString('/admin/tags/{record}: the test user cannot open the record', implode("\n", $baseline->skipped));
+        self::assertStringContainsString('/users/{id}/login-as: excluded', implode("\n", $baseline->skipped));
+
+        $broken = [...$baseline->snapshots, '/login?gradus-guest' => new Snapshot('/login?gradus-guest', 500, null, 'text/html', 'x')];
+        $differences = (new BaselineComparer())->compare($baseline, $baseline->routes, $broken, $baseline->bodies);
+        self::assertSame(['Opened without signing in: HTTP 200 → 500: server error after the upgrade.'], array_map(static fn (Difference $d) => $d->message, $differences));
+    }
+
+    public function testWhatMostPagesHadAndNoneHasNowIsTold(): void
+    {
+        $page = static fn (string $menu, string $body) => "<html><head><title>Old title</title></head><body><a href=\"/\"><img class=\"x\" src=\"/build/logo-BvX3a9Qz.svg\"></a><a href=\"https://example.org/me\">Made with love</a>{$menu}<p>{$body}</p></body></html>";
+        $before = $snapshots = $after = [];
+        foreach (['/admin/a', '/admin/b', '/admin/c', '/x', '/y', '/z', '/w'] as $path) {
+            $snapshots[$path] = new Snapshot($path, 200, null, 'text/html', '');
+            $before[$path] = $page(str_starts_with($path, '/admin') ? '<span>Lock  Screen</span> <span>Log out</span>' : '', "Only here {$path}");
+            $after[$path] = '<body><img src="/build/logo-ZZZZ1111.svg"><button aria-label="Log out"></button></body>';
+        }
+
+        self::assertSame(['the link to https://example.org/me', 'the text "Made with love"', 'the text "Lock Screen"'], LostElements::between($snapshots, $before, $snapshots, $after));
+        self::assertSame([], LostElements::between($snapshots, $before, $snapshots, $before));
+        self::assertSame([], LostElements::between(array_slice($snapshots, 0, 2), $before, $snapshots, $after), 'two pages say nothing');
     }
 
     public function testAGetThatCreatesARecordOnEveryVisitIsLeftOut(): void
