@@ -99,13 +99,18 @@ final class Migration
         return array_values($found);
     }
 
-    /** The lines of a file, with PHP comments blanked: code someone commented out no longer uses anything. @return list<string> */
+    /** The lines of a file, with PHP comments and the block comments of scripts and styles blanked: code someone commented out no longer uses anything. @return list<string> */
     private static function codeLines(string $file): array
     {
         $code = (string) file_get_contents($file);
         if (str_ends_with($file, '.php') && !str_ends_with($file, '.blade.php')) {
             $code = implode('', array_map(static fn (array|string $t) => is_array($t)
                 ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? (string) preg_replace('/[^\r\n]/', ' ', $t[1]) : $t[1]) : $t, @token_get_all($code)));
+        }
+
+        if (preg_match('/\.(?:css|scss|js|mjs|ts)$/', $file)) {
+            // Only a comment that starts its line: "/*" also opens globs in strings ('views/**/*.vue').
+            $code = (string) preg_replace_callback('#^[ \t]*/\*.*?\*/#ms', static fn (array $m) => (string) preg_replace('/[^\r\n]/', ' ', $m[0]), $code);
         }
 
         return preg_split('/(?>\r\n|\n|\r)/', $code) ?: [];

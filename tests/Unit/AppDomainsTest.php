@@ -112,7 +112,7 @@ final class AppDomainsTest extends TestCase
 
     public function testLinksThatForgetTheChosenCompanyAreNotOpened(): void
     {
-        $uris = ['change-company', 'team/{team}/switch', 'companies/{team}/change', 'screen/lock', 'companies', 'switches', 'company/leave', 'company/changes', 'company-select'];
+        $uris = ['change-company', 'team/{team}/switch', 'teams/{team}/leave', 'companies/{team}/change', 'screen/lock', 'companies', 'switches', 'company/leave', 'company/changes', 'company-select'];
         $http = new MockHttpClient(static fn () => new MockResponse('ok'));
         $baseline = (new BaselineRecorder($http, new ResponseNormalizer(), BaselineRecorder::DEFAULT_EXCLUDES, ['team' => '1']))->record(array_map(static fn (string $u) => self::route($u), $uris), self::COPY, null);
 

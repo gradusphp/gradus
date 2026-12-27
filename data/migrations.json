@@ -102,7 +102,7 @@
                 {
                     "paths": ["resources/js", "resources/css", "resources/sass", "resources/scss"],
                     "extensions": ["js", "ts", "mjs", "css", "scss"],
-                    "pattern": "^\\s*(?:@?import|@use|require)\\b.*vendor/filament/(?:[\\w-]+/dist/module\\.esm|filament/resources/css/app(?:\\.css)?[\"'])",
+                    "pattern": "^(?!\\s*//).*\\b(?:import|use|require|from)\\b.*vendor/filament/(?:[\\w-]+/dist/module\\.esm|filament/resources/css/app(?:\\.css)?[\"'])",
                     "message": "Filament 3 does not have this file: npm run build stops on it"
                 }
             ]

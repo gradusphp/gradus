@@ -18,8 +18,8 @@ final class FilamentAssetsRule implements CodeRule
 {
     private const PUBLISH = '@php artisan filament:upgrade';
     /** With the line before it, and its arguments whole: @livewireScripts(['nonce' => csp_nonce()]). */
-    private const STYLES = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireStyles\b[ \t]*(\((?:[^()]++|(?2))*+\))?|<livewire:styles\s*\/?>)/';
-    private const SCRIPTS = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireScript(?:s|Config)\b[ \t]*(\((?:[^()]++|(?2))*+\))?|<livewire:scripts\s*\/?>)/';
+    private const STYLES = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireStyles\b[ \t]*(\((?:[^()\'"]++|\'[^\']*+\'|"[^"]*+"|(?2))*+\))?|<livewire:styles\s*\/?>)/';
+    private const SCRIPTS = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireScript(?:s|Config)\b[ \t]*(\((?:[^()\'"]++|\'[^\']*+\'|"[^"]*+"|(?2))*+\))?|<livewire:scripts\s*\/?>)/';
     private const OLD = '(?:[^\'"\n]*\/)?vendor\/filament\/[\w-]+\/dist\/module\.esm';
 
     public function id(): string

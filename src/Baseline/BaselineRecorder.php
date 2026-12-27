@@ -36,6 +36,7 @@ final class BaselineRecorder
         // Makes an invitation, and mails it, on every visit (seen: Akaunting's auth/users/{user}/invite).
         '#\}/(re-?)?invite(/|$)#i',
         '#reset-?password|password-?reset|password/reset#i', // completeResetPassword, password-reset/{token}
+        '#(^|/)(teams?|workspaces?)/\{\w+\??\}/leave(/|$)#i',
         // Locks the session until the password is typed (Filament's lock screen plugins).
         '#(^|/)(lock-?screen|screen/lock)(/|$)#i',
         // Makes the session forget the company or team chosen: every page after it would ask for one (seen: Payvel's change-company).

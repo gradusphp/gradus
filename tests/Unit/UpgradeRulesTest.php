@@ -888,15 +888,18 @@ final class UpgradeRulesTest extends TestCase
         $rule = \Gradus\Upgrade\Rule\FilamentAssetsRule::class;
         self::assertSame("@livewireScripts(['nonce' => csp_nonce()])\n@filamentScripts\n", $rule::inView("@livewireScripts(['nonce' => csp_nonce()])\n"));
         self::assertSame("<title>x</title> @livewireStyles @filamentStyles\n\t@stack('modals') @livewireScripts @filamentScripts</body> {{ \$slot }}", $rule::inView("<title>x</title> @livewireStyles\n\t@stack('modals') @livewireScripts</body> {{ \$slot }}"));
+        self::assertSame("@livewireScripts(['a' => ':)'])\n@filamentScripts\n", $rule::inView("@livewireScripts(['a' => ':)'])\n"));
         self::assertSame("  @livewireScriptConfig\n  @filamentScripts\n", $rule::inView("  @livewireScriptConfig\n"));
         self::assertSame("a@livewireStyles.test\n", $rule::inView("a@livewireStyles.test\n"));
 
         $this->file('resources/js/odd.js', "import Forms from '../../vendor/filament/forms/dist/module.esm'\n");
+        $this->file('resources/js/mix.js', "// require('../../vendor/filament/forms/dist/module.esm')\nconst F = require('../../vendor/filament/forms/dist/module.esm')\nimport {\n  a\n} from '../../vendor/filament/tables/dist/module.esm'\n");
+        $this->file('resources/css/old.css', "/*\n@import '../../vendor/filament/filament/resources/css/app.css';\n*/\n");
         $this->file('resources/css/app.css', "@import '../../vendor/filament/filament/resources/css/app.css';\n@import '../../vendor/filament/filament/resources/css/theme.css';\n");
         $filament = array_values(array_filter(\Gradus\Upgrade\Migration::all(), static fn ($m) => $m->package === 'filament/filament'))[0];
         $at = array_map(static fn (string $f) => implode(':', array_slice(explode(':', $f), 0, 2)), $filament->residueIn($this->dir));
         sort($at);
-        self::assertSame(['resources/css/app.css:1', 'resources/js/odd.js:1'], $at);
+        self::assertSame(['resources/css/app.css:1', 'resources/js/mix.js:2', 'resources/js/mix.js:5', 'resources/js/odd.js:1'], $at);
     }
 
     public function testAnAppWithFilamentOnlyInItsPanelKeepsItsLayouts(): void

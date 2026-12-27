@@ -47,9 +47,9 @@ foreach ($guards as $name => $g) {
         $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
         // By email, or by username: a user given with --login-user may be known by either.
         $by = in_array('email', $columns, true) ? [['email', $input['email']]] : [];
-        $name = array_values(array_intersect(['username', 'user_name', 'login', 'nickname', 'name'], $columns))[0] ?? null;
-        if ($name !== null && ($by === [] || strpos((string) $input['email'], '@') === false)) {
-            $by[] = [$name, $input['username'] ?? $input['email']];
+        $nameColumn = array_values(array_intersect(['username', 'user_name', 'login', 'nickname', 'name'], $columns))[0] ?? null;
+        if ($nameColumn !== null && ($by === [] || strpos((string) $input['email'], '@') === false)) {
+            $by[] = [$nameColumn, $input['username'] ?? $input['email']];
         }
         foreach ($by as $where) {
             $user = $user ?? $modelClass::query()->withoutGlobalScopes()->where($where[0], $where[1])->first();

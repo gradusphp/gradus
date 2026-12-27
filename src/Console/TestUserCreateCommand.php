@@ -45,6 +45,11 @@ final class TestUserCreateCommand extends Command
             return self::FAILURE;
         }
         try {
+            // The one the baseline signs in with.
+            $login = is_file("{$path}/.gradus/baseline/baseline.json") ? \Gradus\Baseline\Baseline::load("{$path}/.gradus/baseline")->login : null;
+            if ($login !== null && TestUser::isOurs($login->username)) {
+                TestUser::rememberEmail($path, $login->username);
+            }
             $php = \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'));
             $http = \Gradus\Baseline\AppDomains::over(HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]), (new \Gradus\Baseline\RouteDiscovery($php))->discover($path));
             $user = (new TestUserManager($path, $php))->create(
