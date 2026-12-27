@@ -15,6 +15,8 @@ final class TestUser
 {
     public const EMAIL = 'gradus@sandbox.invalid';
     public const USERNAME = 'gradus';
+    /** Its name at the domain an app lets into its panel. */
+    private const AT_THE_APPS_DOMAIN = 'gradus-test-user@';
 
     public function __construct(
         public readonly string $email,
@@ -58,6 +60,7 @@ final class TestUser
                 'note' => 'Created by Gradus on this working copy. Removed when the upgrade completes, or with: gradus test-user:remove',
             ], JSON_PRETTY_PRINT) . "\n");
             chmod($file, 0600);
+            self::rememberEmail($projectPath, $this->email);
             // The id the baseline was recorded with, kept after the user is removed so that a new test user can
             // take the same id (see test-user-helper.php). Only baseline:record replaces it (rememberIdForBaseline).
             if (self::lastId($projectPath) === null) {
@@ -137,6 +140,42 @@ final class TestUser
             @mkdir(rtrim($projectPath, '/') . '/.gradus', 0700, true);
             file_put_contents(rtrim($projectPath, '/') . '/.gradus/login-path', $loginPath . "\n");
         }
+    }
+
+    /**
+     * The test user's email in this app. Filament's own guide lets into the panel who has an email of the company
+     * (str_ends_with($this->email, '@example.com')), and many apps kept it: any other gets a 403 on every page. There
+     * the test user has one too. It exists in the copy's database only, and the copy sends no mail.
+     */
+    public static function emailFor(string $projectPath): string
+    {
+        $path = rtrim($projectPath, '/');
+        $known = self::load($path)->email ?? trim((string) @file_get_contents("{$path}/.gradus/test-user-email"));
+        if ($known !== '') {
+            return $known;
+        }
+        foreach (is_dir("{$path}/app") ? \Gradus\Project\AppFolders::files("{$path}/app") : [] as $file) {
+            if ($file->getExtension() !== 'php' || !str_contains($code = (string) file_get_contents($file->getPathname()), 'function canAccess')) {
+                continue;
+            }
+            if (preg_match('/function\s+canAccess(?:Filament|Panel)\s*\([^{]*\{(?:(?!\bfunction\b).)*?(?:str_ends_with|Str::endsWith)\(\s*\$this->email\s*,\s*[\'"]@([a-z0-9][a-z0-9.-]*)[\'"]\s*\)/is', $code, $m)) {
+                return self::AT_THE_APPS_DOMAIN . strtolower($m[1]);
+            }
+        }
+
+        return self::EMAIL;
+    }
+
+    /** Kept once a user has it: the app's code changes with the upgrade, the user to find again does not. */
+    public static function rememberEmail(string $projectPath, string $email): void
+    {
+        file_put_contents(rtrim($projectPath, '/') . '/.gradus/test-user-email', $email . "\n");
+    }
+
+    /** True for the email of a test user of Gradus's, in any app. */
+    public static function isOurs(?string $email): bool
+    {
+        return $email !== null && ($email === self::EMAIL || str_starts_with($email, self::AT_THE_APPS_DOMAIN));
     }
 
     public static function forget(string $projectPath): void

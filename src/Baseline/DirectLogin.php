@@ -20,7 +20,7 @@ final class DirectLogin
     public function cookies(string $baseUrl, LoginConfig $config): array
     {
         $input = (string) tempnam(sys_get_temp_dir(), 'lu-login-');
-        file_put_contents($input, json_encode(['url' => $baseUrl, 'email' => $config->username, 'username' => $config->alternateUsername]));
+        file_put_contents($input, json_encode(['url' => $baseUrl, 'email' => $config->username, 'username' => $config->alternateUsername, 'session' => $config->session]));
         // The app's own PHP runs the helper: inside the .phar it is not a file that PHP can run, so copy it out first.
         $helper = (string) tempnam(sys_get_temp_dir(), 'lu-login-');
         copy(__DIR__ . '/direct-login-helper.php', $helper);

@@ -56,6 +56,7 @@ final class RouteDiscovery
             middleware: array_values((array) ($r['middleware'] ?? [])),
             problem: $r['problem'] ?? null,
             application: self::startsWithAny((string) $r['action'], $namespaces) && ((string) $r['action'] !== 'Closure' || self::inRouteFiles(Route::plainUri((string) $r['uri']), $routeFiles)),
+            domain: ($r['domain'] ?? '') !== '' ? (string) $r['domain'] : null,
         ), $routes);
     }
 

@@ -52,6 +52,12 @@ final class Baseline
         return new self($this->createdAt, $this->baseUrl, $this->laravelVersion, $this->routes, $snapshots, $bodies, $this->skipped, $this->login);
     }
 
+    /** Pages not recorded because Gradus could not ask for them on their domain. @return list<string> */
+    public function onOtherDomains(): array
+    {
+        return array_values(array_filter($this->skipped, static fn (string $s) => str_contains($s, ': ' . BaselineRecorder::OTHER_DOMAIN)));
+    }
+
     public function save(string $dir): void
     {
         if (!is_dir("{$dir}/bodies") && !mkdir("{$dir}/bodies", 0777, true) && !is_dir("{$dir}/bodies")) {

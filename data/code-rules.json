@@ -95,6 +95,11 @@
         "change": "navigation-dropdown.blade.php becomes navigation-menu.blade.php, and @livewire('navigation-dropdown') follows (Jetstream 2's guide); the auth pages its service provider names and the app lacks are copied from its stubs, for the app's stack.",
         "same": "Jetstream 2 renders navigation-menu; the pages it names would be missing views."
     },
+    "filament3-assets": {
+        "when": "Filament 3",
+        "change": "In an app that uses Filament's forms, tables or notifications on its own pages, the layouts get @filamentStyles and @filamentScripts beside @livewireStyles and @livewireScripts; the imports of Filament 2's dist/module.esm files, and their Alpine.plugin() calls, leave resources/js and resources/css; php artisan filament:upgrade goes in composer.json's post-autoload-dump when it is missing.",
+        "same": "Filament 3 loads its own scripts and styles, and only its panel asks for them by itself: without these, forms and notifications on the app's pages do nothing in the browser while the server answers 200. The old files are gone, and the build stops on them."
+    },
     "filament3-panel": {
         "when": "Filament 3",
         "change": "App\\Providers\\Filament\\AdminPanelProvider is written and registered, reading the same settings from config/filament.php (path, domain, guard, login page, dark mode, resources, pages, widgets, middleware); canAccessFilament() becomes canAccessPanel(Panel $panel); a Livewire component outside the panel with a Filament table gets HasForms; a page that repeats a trait its Filament parent now uses drops the copy; a table column's enum($labels) becomes formatStateUsing(fn ($state) => $labels[$state] ?? $state).",

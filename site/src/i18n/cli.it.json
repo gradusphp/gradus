@@ -74,6 +74,8 @@
  "Where the baseline is stored. Default: <path>/.gradus/baseline": "Dove viene salvata la baseline. Predefinita: <path>/.gradus/baseline",
  "PHP binary used to run artisan (default: the PHP the working copy runs on now)": "Binario PHP con cui eseguire artisan (predefinito: il PHP su cui gira ora la copia di lavoro)",
  "Value for a parameter in the addresses of the baseline's pages, instead of the one from the first row of its table: --param=company_id=3": "Valore per un parametro negli indirizzi delle pagine della baseline, al posto di quello preso dalla prima riga della sua tabella: --param=company_id=3",
+ "What the app keeps in the session once the user has chosen it, when it shows nothing before (the company to work in): --session=company_id=1": "Ciò che l'app tiene nella sessione dopo la scelta dell'utente, quando prima non mostra niente (l'azienda su cui lavorare): --session=company_id=1",
+ "What the app keeps in the session once the user has chosen it, when it shows nothing before (the company to work in): --session=company_id=1. Needs a user to sign in as": "Ciò che l'app tiene nella sessione dopo la scelta dell'utente, quando prima non mostra niente (l'azienda su cui lavorare): --session=company_id=1. Richiede un utente con cui entrare",
  "Value for a required route parameter: --param=id=1": "Valore per un parametro obbligatorio di una rotta: --param=id=1",
  "Extra request header: --header=\"Name: value\"": "Header aggiuntivo per le richieste: --header=\"Nome: valore\"",
  "Extra regex of route URIs to skip": "Regex aggiuntiva degli URI di rotte da saltare",

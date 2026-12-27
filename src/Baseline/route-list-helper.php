@@ -35,6 +35,7 @@ foreach ($router->getRoutes() as $route) {
         'action' => ltrim($route->getActionName(), '\\'),
         'middleware' => array_values(array_map(static function ($m) { return is_string($m) ? $m : 'Closure'; }, $middleware)),
         'problem' => $problem,
+        'domain' => $route->getDomain(),
     ];
 }
 usort($routes, static function ($a, $b) { return strcmp($a['uri'], $b['uri']); });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gradus\Upgrade;
 
+use Gradus\Baseline\AppDomains;
 use Gradus\Baseline\Baseline;
 use Gradus\Baseline\Coverage;
 use Gradus\Baseline\BaselineComparer;
@@ -42,6 +43,12 @@ final class BaselineVerifier
         return $this->available() ? Coverage::of(Baseline::load($this->baselineDir)) : null;
     }
 
+    /** Pages the baseline leaves out for the domain they answer on. @return list<string> */
+    public function onOtherDomains(): array
+    {
+        return $this->available() ? Baseline::load($this->baselineDir)->onOtherDomains() : [];
+    }
+
     /**
      * The baseline signs in as Gradus's test user, removed after the last upgrade: create it again (it takes the id
      * the baseline was recorded with), so that the upgrade can sign in. Returns the new user's email, or null.
@@ -52,12 +59,12 @@ final class BaselineVerifier
             return null;
         }
         $baseline = Baseline::load($this->baselineDir);
-        if ($baseline->login === null || $baseline->login->username !== TestUser::EMAIL) {
+        if ($baseline->login === null || !TestUser::isOurs($baseline->login->username)) {
             return null;
         }
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
+            $http = AppDomains::over(HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]), $baseline->routes);
             $url = $server->start($http);
             try {
                 $user = (new TestUserManager($this->path, $php, $baseline->login->loginPath))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath, $baseline->login->direct ? new DirectLogin($this->path, $php) : null));
@@ -81,11 +88,11 @@ final class BaselineVerifier
     public function page(string $php, string $requestPath): array
     {
         $baseline = Baseline::load($this->baselineDir);
-        $requestPath = '/' . ltrim($requestPath, '/');
+        $requestPath = str_starts_with($requestPath, '//') ? $requestPath : '/' . ltrim($requestPath, '/'); // "//domain/page": AppDomains
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         $log = new AppLog($this->path);
         try {
-            $http = HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'gradus']]);
+            $http = AppDomains::over(HttpClient::create(['timeout' => 60, 'headers' => ['User-Agent' => 'gradus']]), $baseline->routes);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null && $this->loginPassword !== null && $this->loginPassword !== '') {
@@ -130,9 +137,11 @@ final class BaselineVerifier
                 }
             }
         }
+        // The routes first: they say which pages answer on a domain of their own, which an older baseline does not.
+        $routes = (new RouteDiscovery($php))->discover($this->path);
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
+            $http = AppDomains::over(HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]), $routes);
             $url = $server->start($http);
             $session = [];
             if ($baseline->login !== null) {
@@ -142,7 +151,6 @@ final class BaselineVerifier
                 $session = (new FormLogin($http, new DirectLogin($this->path, $php)))->session($url, $baseline->login, $this->loginPassword);
             }
             [$snapshots, $bodies] = $this->capturePages($server, $http, $url, $session, $baseline, $php);
-            $routes = (new RouteDiscovery($php))->discover($this->path);
         } finally {
             $server->stop();
         }
@@ -193,7 +201,7 @@ final class BaselineVerifier
         $baseline = Baseline::load($this->baselineDir);
         $server = new AppServer($this->path, $php, AppServer::portFor($baseline->baseUrl));
         try {
-            $http = HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]);
+            $http = AppDomains::over(HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]), $baseline->routes);
             $url = $server->start($http);
 
             $session = [];

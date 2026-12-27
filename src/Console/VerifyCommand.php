@@ -135,7 +135,7 @@ final class VerifyCommand extends Command
         if ($testUser !== null && $testUser->email === $login->username) {
             return $testUser->password;
         }
-        if ($login->username === TestUser::EMAIL) {
+        if (TestUser::isOurs($login->username)) {
             return null; // created again during the run
         }
         if (!$input->isInteractive()) {

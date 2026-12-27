@@ -36,6 +36,7 @@ use Gradus\Upgrade\Rule\BladeVueEventsRule;
 use Gradus\Upgrade\Rule\CurrentPasswordValidationRule;
 use Gradus\Upgrade\Rule\JetstreamComponentsRule;
 use Gradus\Upgrade\Rule\JetstreamViewsRule;
+use Gradus\Upgrade\Rule\FilamentAssetsRule;
 use Gradus\Upgrade\Rule\FilamentPanelRule;
 use Gradus\Upgrade\Rule\LivewireAlpineRule;
 use Gradus\Upgrade\Rule\LivewireConfigRule;
@@ -190,8 +191,8 @@ final class UpgradeRunner
                     $this->notes[] = 'Fix what is reported (by hand, committed or not), then continue with: gradus upgrade --resume';
                 }
             }
-            if (TestUser::load($path) !== null) {
-                $this->notes[] = 'The test user ' . TestUser::EMAIL . ' is kept so the upgrade can be verified again; remove it with: gradus test-user:remove';
+            if (($testUser = TestUser::load($path)) !== null) {
+                $this->notes[] = "The test user {$testUser->email}" . ' is kept so the upgrade can be verified again; remove it with: gradus test-user:remove';
             }
             if (($this->agentUsage['attempts'] ?? 0) > 0) {
                 $this->notes[] = $this->agentUsageNote();
@@ -483,9 +484,9 @@ final class UpgradeRunner
         UpgradeState::forget($this->path);
         $this->state = null;
 
-        if ($this->options->removeTestUser && TestUser::load($this->path) !== null) {
+        if ($this->options->removeTestUser && ($testUser = TestUser::load($this->path)) !== null) {
             $deleted = (new TestUserManager($this->path, $this->binaries->for($php)))->remove();
-            $this->io->writeln('Test user ' . TestUser::EMAIL . ' removed (' . implode(', ', array_map(static fn ($t, $n) => "{$t}: {$n}", array_keys($deleted), $deleted)) . ').');
+            $this->io->writeln("Test user {$testUser->email}" . ' removed (' . implode(', ', array_map(static fn ($t, $n) => "{$t}: {$n}", array_keys($deleted), $deleted)) . ').');
         }
 
         return 0;
@@ -1560,7 +1561,7 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new InterventionImageBindingRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new FilamentAssetsRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
             new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new LocalDiskRootRule(), new ServedDisksRule()];
     }
@@ -2649,6 +2650,9 @@ final class UpgradeRunner
         if ($new !== []) {
             $this->toReview[] = count($new) . ' new file(s) in the copy are in no commit (published by a package, or made while fixing): ' . implode(', ', array_slice($new, 0, 8)) . (count($new) > 8 ? ', …' : '')
                 . '. Add those the app needs with git add, or they will not reach your project.';
+        }
+        if (($elsewhere = $this->verifier->onOtherDomains()) !== []) {
+            $this->toReview[] = count($elsewhere) . ' page(s) were never opened, because of the domain they answer on. Try them by hand: ' . implode('; ', array_slice($elsewhere, 0, 5)) . (count($elsewhere) > 5 ? '; …' : '') . '.';
         }
         \Gradus\Console\Activity::context('');
         $this->io->section('Done');

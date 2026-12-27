@@ -295,7 +295,7 @@ final class UpgradeCommand extends Command
         if ($testUser !== null && $testUser->email === $login->username) {
             return $testUser->password;
         }
-        if ($login->username === TestUser::EMAIL) {
+        if (TestUser::isOurs($login->username)) {
             return null; // removed after the last upgrade: the runner creates it again
         }
         if (!$input->isInteractive()) {

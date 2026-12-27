@@ -19,19 +19,27 @@ final class LoginConfig
         public readonly ?string $alternateUsername = null,
         /** The login form cannot be passed by a program (captcha, second factor): the app signs the test user in itself (DirectLogin). */
         public readonly bool $direct = false,
+        /** @var array<string, string> what the session holds from the start: a choice the app asks for before showing anything (the company to work in) */
+        public readonly array $session = [],
     ) {
     }
 
-    /** @return array<string, string|bool|null> */
-    public function toArray(): array
+    /** Only the app itself can write in its session: it signs the user in too. @param array<string, string> $session */
+    public function withSession(array $session): self
     {
-        return ['path' => $this->loginPath, 'username' => $this->username, 'user_field' => $this->userField, 'password_field' => $this->passwordField, 'alternate_username' => $this->alternateUsername] + ($this->direct ? ['direct' => true] : []);
+        return $session === [] ? $this : new self($this->loginPath, $this->username, $this->userField, $this->passwordField, $this->alternateUsername, true, $session);
     }
 
-    /** @param array<string, string|bool|null> $data */
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return ['path' => $this->loginPath, 'username' => $this->username, 'user_field' => $this->userField, 'password_field' => $this->passwordField, 'alternate_username' => $this->alternateUsername] + ($this->direct ? ['direct' => true] : []) + ($this->session !== [] ? ['session' => $this->session] : []);
+    }
+
+    /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        return new self((string) $data['path'], (string) $data['username'], $data['user_field'] ?? null, $data['password_field'] ?? null, $data['alternate_username'] ?? null, (bool) ($data['direct'] ?? false));
+        return new self((string) $data['path'], (string) $data['username'], $data['user_field'] ?? null, $data['password_field'] ?? null, $data['alternate_username'] ?? null, (bool) ($data['direct'] ?? false), array_map('strval', (array) ($data['session'] ?? [])));
     }
 
     /**

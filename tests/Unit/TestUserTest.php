@@ -73,4 +73,26 @@ final class TestUserTest extends TestCase
         self::assertSame(TestUser::EMAIL, $config->username);
         self::assertSame(TestUser::USERNAME, $config->alternateUsername);
     }
+
+    public function testTheEmailIsOneThePanelLetsIn(): void
+    {
+        $dir = sys_get_temp_dir() . '/gr-email-' . bin2hex(random_bytes(4));
+        mkdir("{$dir}/app/Models", 0777, true);
+        mkdir("{$dir}/.gradus");
+        $model = static fn (string $body) => file_put_contents("{$dir}/app/Models/User.php", "<?php\nclass User {\n    public function staff(): bool { return str_ends_with(\$this->email, '@other.test'); }\n    public function canAccessFilament(): bool\n    {\n        {$body}\n    }\n    public function x(): bool { return str_ends_with(\$this->email, '@later.test'); }\n}\n");
+
+        $model('return $this->is_admin;');
+        self::assertSame(TestUser::EMAIL, TestUser::emailFor($dir));
+        $model("return str_ends_with(\$this->email, '@Example.com') && \$this->hasVerifiedEmail();");
+        self::assertSame('gradus-test-user@example.com', $email = TestUser::emailFor($dir));
+        self::assertTrue(TestUser::isOurs($email));
+        self::assertTrue(TestUser::isOurs(TestUser::EMAIL));
+        self::assertFalse(TestUser::isOurs('anna@example.com'));
+
+        (new TestUser($email, 'gradus', 'pw', '7', '1', 'now'))->save($dir);
+        TestUser::forget($dir);
+        $model('return true;');
+        self::assertSame($email, TestUser::emailFor($dir), 'the same user after the upgrade changed the code');
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }

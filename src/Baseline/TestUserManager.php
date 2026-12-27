@@ -52,7 +52,7 @@ final class TestUserManager
             $password = bin2hex(random_bytes(16));
             $preferId = TestUser::lastId($this->projectPath);
             $result = $this->call(['action' => 'create', 'template' => $candidate, 'password' => $password, 'prefer_id' => $preferId]);
-            $user = new TestUser(TestUser::EMAIL, TestUser::USERNAME, $password, (string) $result['id'], (string) $candidate, date(DATE_ATOM));
+            $user = new TestUser(TestUser::emailFor($this->projectPath), TestUser::USERNAME, $password, (string) $result['id'], (string) $candidate, date(DATE_ATOM));
             $user->save($this->projectPath);
             if ($progress !== null && $preferId !== null && $preferId !== $user->id) {
                 $progress("User #{$preferId}, the id the baseline was recorded with, is taken: the test user is #{$user->id}, so pages listing users will differ from the baseline");
@@ -102,7 +102,7 @@ final class TestUserManager
             throw new LoginFailed("Could not write {$this->borrowedFile()}: user #{$id} was not touched.");
         }
         $this->call(['action' => 'borrow', 'as' => $id, 'password' => $password]);
-        $user = new TestUser(TestUser::EMAIL, (string) ($found['username'] ?? '') ?: TestUser::USERNAME, $password, $id, $id, date(DATE_ATOM));
+        $user = new TestUser(TestUser::emailFor($this->projectPath), (string) ($found['username'] ?? '') ?: TestUser::USERNAME, $password, $id, $id, date(DATE_ATOM));
         $user->save($this->projectPath);
         TestUser::signInAs($this->projectPath, $id);
         if ($progress !== null) {
@@ -172,7 +172,7 @@ final class TestUserManager
     /** @return array<string, mixed> */
     private function call(array $input): array
     {
-        $input += ['email' => TestUser::EMAIL, 'username' => TestUser::USERNAME, 'login' => $this->loginPath ?? TestUser::loginPath($this->projectPath)];
+        $input += ['email' => TestUser::emailFor($this->projectPath), 'username' => TestUser::USERNAME, 'login' => $this->loginPath ?? TestUser::loginPath($this->projectPath)];
         $old = umask(0077);
         $file = tempnam(sys_get_temp_dir(), 'lu-user-');
         umask($old);
@@ -211,14 +211,14 @@ final class TestUserManager
     public static function signInCheck(HttpClientInterface $http, string $url, string $loginPath, ?DirectLogin $direct = null): callable
     {
         return static function (TestUser $user) use ($http, $url, $loginPath, $direct): bool {
-            (new FormLogin($http, $direct))->login($url, self::loginConfig($loginPath, $user->username, $direct !== null), $user->password);
+            (new FormLogin($http, $direct))->login($url, self::loginConfig($loginPath, $user->username, $direct !== null, $user->email), $user->password);
 
             return true;
         };
     }
 
-    public static function loginConfig(string $loginPath, string $username = TestUser::USERNAME, bool $direct = false): LoginConfig
+    public static function loginConfig(string $loginPath, string $username = TestUser::USERNAME, bool $direct = false, string $email = TestUser::EMAIL): LoginConfig
     {
-        return new LoginConfig($loginPath, TestUser::EMAIL, null, null, $username, $direct);
+        return new LoginConfig($loginPath, $email, null, null, $username, $direct);
     }
 }

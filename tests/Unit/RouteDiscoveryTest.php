@@ -73,7 +73,7 @@ final class RouteDiscoveryTest extends TestCase
         file_put_contents("{$this->dir}/bootstrap/app.php", <<<'APP'
             <?php
             class FakeRoute { public $u; public $a; function __construct($u, $a) { $this->u = $u; $this->a = $a; }
-                function methods() { return ['GET', 'HEAD']; } function uri() { return $this->u; } function getName() { return null; }
+                function methods() { return ['GET', 'HEAD']; } function uri() { return $this->u; } function getName() { return null; } function getDomain() { return $this->u === 'bills' ? 'admin.shop.test' : null; }
                 function getActionName() { return $this->a; } function getAction($k) { return ['web']; } }
             class FakeApp { function make($x) { return $this; } function bootstrap() {}
                 function getRoutes() { return [new FakeRoute('gone', 'FireflyIII\Gone@x'), new FakeRoute('bills', 'FireflyIII\Bill@x')]; }
@@ -85,6 +85,7 @@ final class RouteDiscoveryTest extends TestCase
 
         self::assertSame(['bills', 'gone'], array_map(static fn (Route $r) => $r->uri, $routes));
         self::assertSame(['web', 'Closure'], $routes[0]->middleware);
+        self::assertSame(['admin.shop.test', null], array_map(static fn (Route $r) => $r->domain, $routes));
         self::assertSame(['/gone: Target class [Gone] does not exist.'], RouteDiscovery::problems($routes));
     }
 

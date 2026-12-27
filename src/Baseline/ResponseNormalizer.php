@@ -167,7 +167,7 @@ final class ResponseNormalizer
         if (!is_array($data)) {
             return $data;
         }
-        if (($data['email'] ?? null) === TestUser::EMAIL || ($data['username'] ?? null) === TestUser::USERNAME) {
+        if (TestUser::isOurs(is_string($data['email'] ?? null) ? $data['email'] : null) || ($data['username'] ?? null) === TestUser::USERNAME) {
             foreach ($data as $key => $value) {
                 if ($value !== null && preg_match('/^last_?(login|seen|active|activity)|_at$|At$/', (string) $key)) {
                     $data[$key] = '{date}';

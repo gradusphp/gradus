@@ -48,6 +48,7 @@ final class InitCommand extends Command
             ->addOption('login-url', null, InputOption::VALUE_REQUIRED, 'Page with the login form, if not /login')
             ->addOption('sign-in-as', null, InputOption::VALUE_REQUIRED, 'Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end')
             ->addOption('param', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Value for a parameter in the addresses of the baseline\'s pages, instead of the one from the first row of its table: --param=company_id=3')
+            ->addOption('session', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'What the app keeps in the session once the user has chosen it, when it shows nothing before (the company to work in): --session=company_id=1')
             ->addOption('no-login', null, InputOption::VALUE_NONE, 'Record the baseline without signing in (only public pages)')
             ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Do not record the baseline (tests only will verify the upgrade)')
             ->addOption('migrate', null, InputOption::VALUE_NONE, 'Run the copy\'s pending migrations before recording, without asking (otherwise init asks, in a terminal)')
@@ -398,6 +399,9 @@ final class InitCommand extends Command
                 if ($input->getOption('sign-in-as') !== null) {
                     $args['--sign-in-as'] = $input->getOption('sign-in-as');
                 }
+                if ($input->getOption('session') !== []) {
+                    $args['--session'] = $input->getOption('session');
+                }
             }
             $record = new ArrayInput($args);
             $record->setInteractive(false);
@@ -411,7 +415,7 @@ final class InitCommand extends Command
             $code = $command?->run($record, $output);
             if ($code !== 0 && $guessed) {
                 $io->warning("{$login} looked like the login page, but nobody could sign in there (see above): only the pages open without signing in are recorded. If the app has another login page, run init again on a new folder with --login-url.");
-                unset($args['--login-url'], $args['--create-test-user']);
+                unset($args['--login-url'], $args['--create-test-user'], $args['--session']);
                 $record = new ArrayInput($args);
                 $record->setInteractive(false);
                 $code = $command?->run($record, $output);

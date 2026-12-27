@@ -35,6 +35,7 @@ gradus init [project] [options]
 | `--login-url=…` | Page with the login form, if not /login |
 | `--sign-in-as=…` | Record the baseline as a user who exists (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end |
 | `--param=…` | Value for a parameter in the addresses of the baseline's pages, instead of the one from the first row of its table: --param=company_id=3 (can be repeated) |
+| `--session=…` | What the app keeps in the session once the user has chosen it, when it shows nothing before (the company to work in): --session=company_id=1 (can be repeated) |
 | `--no-login` | Record the baseline without signing in (only public pages)<br/>**When to use it:** When nobody can sign in on the copy (users who live in another service): only the public pages go in the baseline. |
 | `--no-baseline` | Do not record the baseline (tests only will verify the upgrade) |
 | `--migrate` | Run the copy's pending migrations before recording, without asking (otherwise init asks, in a terminal) |
@@ -299,6 +300,7 @@ gradus baseline:record [path] [options]
 | `--login-password-field=…` | Name of the password field, if it cannot be guessed |
 | `--create-test-user` | Create Gradus's test user (gradus@sandbox.invalid, random password) as a copy of a privileged user, and sign in with it. Needs --login-url. Removed when the upgrade completes |
 | `--sign-in-as=…` | Sign in as a user who exists on the copy (id, email or username) instead of a new test user: for apps where each person sees only their own data. Its email and password change on the copy only, and are given back at the end |
+| `--session=…` | What the app keeps in the session once the user has chosen it, when it shows nothing before (the company to work in): --session=company_id=1. Needs a user to sign in as (can be repeated) |
 | `--test-user-like=…` | Id of the user the test user copies (default: the most privileged active users, tried in order) |
 
 The [global options](#global-options) work here too: `-v` lists the programs it runs, `-vv` their output, `-n` never asks.

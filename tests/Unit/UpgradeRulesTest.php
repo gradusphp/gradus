@@ -848,6 +848,58 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testFilamentThreesScriptsReachTheAppsOwnPages(): void
+    {
+        $layout = "<html>\n<head>\n    @livewireStyles\n    {{-- @livewireScripts --}}\n    @livewireScripts\n</head>\n<body>{{ \$slot }}\n@livewire('notifications')\n</body></html>\n";
+        $this->file('resources/views/layouts/app.blade.php', $layout);
+        $this->file('resources/views/partials/end.blade.php', "<livewire:scripts />\n");
+        $this->file('resources/views/welcome.blade.php', $welcome = "<html><head>\n@livewireStyles\n</head><body>Hello\n@livewireScripts\n</body></html>\n");
+        $this->file('resources/views/vendor/filament/base.blade.php', $layout);
+        $this->file('resources/js/app.js', "import Alpine from 'alpinejs'\nimport FormsAlpinePlugin from '../../vendor/filament/forms/dist/module.esm'\nimport Notifications from \"../../vendor/filament/notifications/dist/module.esm.js\";\nimport '../../vendor/acme/export/gone.js'\nimport '../../vendor/acme/export/here.js'\n\nAlpine.plugin(FormsAlpinePlugin)\nAlpine.plugin(Notifications);\nAlpine.start()\n");
+        $this->file('resources/js/odd.js', $odd = "import Forms from '../../vendor/filament/forms/dist/module.esm'\nwindow.x = Forms\n");
+        $this->file('resources/css/app.css', "@import '../../vendor/filament/forms/dist/module.esm.css';\n@tailwind base;\n");
+        $this->file('vendor/filament/forms/composer.json', '{}');
+        $this->file('vendor/acme/export/here.js', '');
+        $this->file('composer.json', "{\n    \"scripts\": {\n        \"post-autoload-dump\": [\n            \"Illuminate\\\\Foundation\\\\ComposerScripts::postAutoloadDump\",\n            \"@php artisan package:discover --ansi\"\n        ],\n        \"post-update-cmd\": [\n            \"@php artisan filament:upgrade\"\n        ]\n    }\n}\n");
+        $rule = new \Gradus\Upgrade\Rule\FilamentAssetsRule();
+        $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
+        self::assertTrue($rule->appliesTo($step));
+        self::assertFalse($rule->appliesTo(self::laravelStep(12, 13, ['filament/filament' => 'v3.3.0'], ['filament/filament' => 'v4.0.0'])));
+
+        $outcome = $rule->apply($this->dir, $step);
+
+        self::assertSame(['composer.json', 'resources/css/app.css', 'resources/js/app.js', 'resources/views/layouts/app.blade.php', 'resources/views/partials/end.blade.php'], $outcome->changedFiles);
+        self::assertStringContainsString("    @livewireStyles\n    @filamentStyles\n    {{-- @livewireScripts --}}\n    @livewireScripts\n    @filamentScripts\n</head>", $this->read('resources/views/layouts/app.blade.php'));
+        self::assertSame("<livewire:scripts />\n@filamentScripts\n", $this->read('resources/views/partials/end.blade.php'));
+        self::assertSame($welcome, $this->read('resources/views/welcome.blade.php'), 'nothing of Livewire on it');
+        self::assertSame("import Alpine from 'alpinejs'\nimport '../../vendor/acme/export/gone.js'\nimport '../../vendor/acme/export/here.js'\n\nAlpine.start()\n", $this->read('resources/js/app.js'));
+        self::assertSame($odd, $this->read('resources/js/odd.js'), 'used in its own way');
+        self::assertSame("@tailwind base;\n", $this->read('resources/css/app.css'));
+        self::assertStringContainsString("            \"@php artisan package:discover --ansi\",\n            \"@php artisan filament:upgrade\"\n        ],\n        \"post-update-cmd\"", $this->read('composer.json'));
+        $notes = implode("\n", $outcome->notes);
+        self::assertStringContainsString('resources/js/app.js imports ../../vendor/acme/export/gone.js', $notes);
+        self::assertStringContainsString('resources/js/odd.js imports ../../vendor/filament/forms/dist/module.esm', $notes);
+        self::assertStringNotContainsString('here.js', $notes);
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
+    }
+
+    public function testAnAppWithFilamentOnlyInItsPanelKeepsItsLayouts(): void
+    {
+        $this->file('resources/views/layouts/app.blade.php', $layout = "<html><head>\n@livewireStyles\n</head><body>@yield('content')\n@livewireScripts\n</body></html>\n");
+        $this->file('app/Filament/EditUser.php', "<?php\nnamespace App\\Filament;\nclass EditUser extends Base\n{\n    use \\Filament\\Forms\\Concerns\\InteractsWithForms;\n}\n");
+        $this->file('app/Filament/Base.php', "<?php\nnamespace App\\Filament;\nclass Base extends \\Filament\\Pages\\Page {}\n");
+        $this->file('vendor/composer/autoload_psr4.php', "<?php\nreturn ['App\\\\' => ['{$this->dir}/app']];\n");
+        $this->file('composer.json', '{"scripts": {"post-autoload-dump": ["@php artisan filament:upgrade"]}}');
+        $rule = new \Gradus\Upgrade\Rule\FilamentAssetsRule();
+        $step = self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']);
+
+        self::assertSame([], $rule->apply($this->dir, $step)->changedFiles);
+
+        $this->file('app/Http/Livewire/Pick.php', "<?php\nnamespace App\\Http\\Livewire;\nclass Pick extends \\Livewire\\Component\n{\n    use \\Filament\\Forms\\Concerns\\InteractsWithForms;\n}\n");
+        self::assertSame(['resources/views/layouts/app.blade.php'], $rule->apply($this->dir, $step)->changedFiles);
+        self::assertNotSame($layout, $this->read('resources/views/layouts/app.blade.php'));
+    }
+
     public function testTheAuthenticationRedirectGetsTheRequest(): void
     {
         $this->file('app/Exceptions/Handler.php', "<?php\nuse Illuminate\\Auth\\AuthenticationException;\nclass Handler {\n    protected function unauthenticated(\$request, AuthenticationException \$exception)\n    {\n        return redirect()->guest(\$exception->redirectTo() ?? route('login'));\n    }\n    function other(\$e) { return \$e->redirectTo(); }\n}\n");

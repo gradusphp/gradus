@@ -31,6 +31,7 @@ final class TestUserRemoveCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $path = rtrim((string) (realpath((string) $input->getArgument('path')) ?: $input->getArgument('path')), '/');
 
+        $email = TestUser::emailFor($path);
         try {
             $deleted = (new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->remove();
         } catch (LoginFailed $e) {
@@ -39,11 +40,11 @@ final class TestUserRemoveCommand extends Command
             return self::FAILURE;
         }
         if ($deleted === []) {
-            $io->success('No test user ' . TestUser::EMAIL . ' in this app\'s database.');
+            $io->success("No test user {$email}" . ' in this app\'s database.');
 
             return self::SUCCESS;
         }
-        $io->success('Removed ' . TestUser::EMAIL . ': ' . implode(', ', array_map(static fn ($t, $n) => "{$t} {$n}", array_keys($deleted), $deleted)) . '.');
+        $io->success("Removed {$email}: " . implode(', ', array_map(static fn ($t, $n) => "{$t} {$n}", array_keys($deleted), $deleted)) . '.');
 
         return self::SUCCESS;
     }

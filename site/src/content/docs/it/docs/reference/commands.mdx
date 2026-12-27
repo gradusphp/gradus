@@ -35,6 +35,7 @@ gradus init [project] [options]
 | `--login-url=…` | Pagina con il modulo di login, se non è /login |
 | `--sign-in-as=…` | Registra la baseline come un utente che esiste (id, email o username) invece di un nuovo utente di test: per le app dove ognuno vede solo i propri dati. Email e password cambiano solo nella copia, e alla fine gli vengono restituite |
 | `--param=…` | Valore per un parametro negli indirizzi delle pagine della baseline, al posto di quello preso dalla prima riga della sua tabella: --param=company_id=3 (ripetibile) |
+| `--session=…` | Ciò che l'app tiene nella sessione dopo la scelta dell'utente, quando prima non mostra niente (l'azienda su cui lavorare): --session=company_id=1 (ripetibile) |
 | `--no-login` | Registra la baseline senza fare login (solo pagine pubbliche)<br/>**Quando usarla:** Quando nella copia non può entrare nessuno (utenti che vivono in un altro servizio): nella baseline vanno solo le pagine pubbliche. |
 | `--no-baseline` | Non registra la baseline (a verificare l'upgrade saranno solo i test) |
 | `--migrate` | Esegue le migration in sospeso della copia prima di registrare, senza chiedere (altrimenti init lo chiede, nel terminale) |
@@ -299,6 +300,7 @@ gradus baseline:record [path] [options]
 | `--login-password-field=…` | Nome del campo password, se non si riesce a indovinarlo |
 | `--create-test-user` | Crea l'utente di test di Gradus (gradus@sandbox.invalid, password casuale) come copia di un utente con privilegi, e fa login con quello. Richiede --login-url. Viene rimosso quando l'upgrade finisce |
 | `--sign-in-as=…` | Entra come un utente che esiste nella copia (id, email o username) invece di un nuovo utente di test: per le app dove ognuno vede solo i propri dati. Email e password cambiano solo nella copia, e alla fine gli vengono restituite |
+| `--session=…` | Ciò che l'app tiene nella sessione dopo la scelta dell'utente, quando prima non mostra niente (l'azienda su cui lavorare): --session=company_id=1. Richiede un utente con cui entrare (ripetibile) |
 | `--test-user-like=…` | Id dell'utente che l'utente di test copia (predefinito: gli utenti attivi con più privilegi, provati in ordine) |
 
 Valgono anche le [opzioni globali](#opzioni-globali): `-v` elenca i programmi che lancia, `-vv` il loro output, `-n` non chiede mai.

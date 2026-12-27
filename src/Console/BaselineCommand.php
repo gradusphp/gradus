@@ -56,9 +56,12 @@ abstract class BaselineCommand extends Command
         return (string) ($input->getOption('dir') ?? "{$path}/.gradus/baseline");
     }
 
+    /** @var list<\Gradus\Baseline\Route> the app's routes: which pages answer on a domain of their own */
+    protected array $routes = [];
+
     protected function http(): HttpClientInterface
     {
-        return HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus/' . Application::VERSION]]);
+        return \Gradus\Baseline\AppDomains::over(HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus/' . Application::VERSION]]), $this->routes);
     }
 
     /** Login settings from the command line, else the ones saved with the baseline. */

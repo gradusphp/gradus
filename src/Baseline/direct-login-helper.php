@@ -6,7 +6,7 @@
  * through a route that exists only in this process, so the session and its cookies are the app's own, whatever its
  * driver, names and encryption. Plain PHP 7.3 syntax: it runs on the app's PHP.
  *
- *   php direct-login-helper.php <app path> <input.json>      input: {"url", "email", "username"}
+ *   php direct-login-helper.php <app path> <input.json>      input: {"url", "email", "username", "session"}
  *
  * Prints "@@LU@@" followed by {"cookies": {name: value}, "guarded": [path]} or {"error"}.
  */
@@ -61,8 +61,12 @@ if ($user === null) {
 
 $signedIn = false;
 $router = $app->make('router');
-$own = $router->get($path, static function () use ($guard, $user, &$signedIn) {
+$own = $router->get($path, static function () use ($guard, $user, $input, &$signedIn) {
     Illuminate\Support\Facades\Auth::guard($guard)->login($user);
+    // What the app asks to choose before it shows a page (--session=company_id=1).
+    foreach ((array) ($input['session'] ?? []) as $key => $value) {
+        Illuminate\Support\Facades\Session::put((string) $key, $value);
+    }
     $signedIn = true;
 
     return response('ok');

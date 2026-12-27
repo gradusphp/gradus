@@ -36,6 +36,11 @@ final class BaselineRecorder
         // Makes an invitation, and mails it, on every visit (seen: Akaunting's auth/users/{user}/invite).
         '#\}/(re-?)?invite(/|$)#i',
         '#reset-?password|password-?reset|password/reset#i', // completeResetPassword, password-reset/{token}
+        // Locks the session until the password is typed (Filament's lock screen plugins).
+        '#(^|/)(lock-?screen|screen/lock)(/|$)#i',
+        // Makes the session forget the company or team chosen: every page after it would ask for one (seen: Payvel's change-company).
+        '#(^|/)(change|switch|leave)[-_/]?(company|companies|team|tenant|organi[sz]ation|workspace|branch|store)(/|$)#i',
+        '#(^|/)(company|companies|teams?|tenants?|organi[sz]ations?|workspaces?|branch(es)?|stores?)/(\{\w+\??\}/)?(change|switch|leave)(/|$)#i',
         // Switches the session to another user (lab404/laravel-impersonate and similar).
         '#(^|/)impersonat#i',
 
@@ -50,6 +55,9 @@ final class BaselineRecorder
      */
     /** @var callable(int): void */
     private $sleep;
+
+    /** How the reason of a page left out for its domain starts. */
+    public const OTHER_DOMAIN = 'answers only on ';
 
     /** Seconds a whole recording may spend waiting for rate limits: an API that allows 2 requests a minute took hours. */
     private const MAX_WAIT = 300;
@@ -86,6 +94,7 @@ final class BaselineRecorder
     public function record(array $routes, string $baseUrl, ?string $laravelVersion, ?callable $progress = null, ?LoginConfig $login = null): Baseline
     {
         $baseUrl = rtrim($baseUrl, '/');
+        $domains = AppDomains::reachableOn($baseUrl);
         $paths = [];
         $skipped = [];
 
@@ -94,6 +103,12 @@ final class BaselineRecorder
                 continue;
             }
             $path = $this->pathFor($route, $reason);
+            if ($path !== null && $domains && AppDomains::unknown($route)) {
+                [$reason, $path] = [self::OTHER_DOMAIN . $route->domain, null];
+            } elseif ($path !== null && $domains && ($own = AppDomains::fixed($route)) !== null && AppDomains::domainFor($path, $routes) !== $own) {
+                // The same address is another page without the domain, or on another one ("/" of the site and of its panel).
+                $path = "//{$own}{$path}";
+            }
             if ($path !== null && isset($this->leftOut[$path])) {
                 [$reason, $path] = [$this->leftOut[$path], null];
             }

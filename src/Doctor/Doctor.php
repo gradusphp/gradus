@@ -426,7 +426,7 @@ final class Doctor
         if ($baseline->login !== null) {
             if (TestUser::load($path) !== null) {
                 $checks[] = Check::ok(self::BASELINE, 'Signs in as Gradus\'s test user, which exists');
-            } elseif ($baseline->login->username === TestUser::EMAIL) {
+            } elseif (TestUser::isOurs($baseline->login->username)) {
                 $checks[] = Check::ok(self::BASELINE, 'Signs in as Gradus\'s test user: upgrade creates it again (it was removed after the last run)');
             } elseif ((string) getenv(BaselineCommand::PASSWORD_ENV) === '') {
                 $checks[] = Check::warn(self::BASELINE, "Signs in as {$baseline->login->username}", 'Set $' . BaselineCommand::PASSWORD_ENV . ' before upgrading.');
