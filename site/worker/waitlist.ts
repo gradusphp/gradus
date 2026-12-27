@@ -1,9 +1,9 @@
 /**
- * POST /api/waitlist: the Gradus Enterprise waitlist form (landing page). A Cloudflare Pages Function: the site stays
+ * POST /api/waitlist: the Gradus Enterprise waitlist form (landing page). Part of the site's Cloudflare Worker (index.ts): the site stays
  * static and loads no third-party script; this function hands the address to Brevo (EU), which sends a double
  * opt-in email and adds the contact to the list only once it is confirmed.
  *
- * Setup, once (Brevo, then Cloudflare Pages → Settings → Variables and secrets):
+ * Setup, once (Brevo, then Cloudflare → Workers → gradus → Settings → Variables and secrets):
  *   1. Brevo: a list "Gradus Enterprise waitlist"; contact attributes APPS, TEAM, FEATURES, MISSING (text) and LANG
  *      (text); a double opt-in template (Templates → "Double opt-in", with its confirmation link).
  *   2. Cloudflare: BREVO_API_KEY (secret), BREVO_LIST_ID, BREVO_DOI_TEMPLATE_ID.
@@ -13,7 +13,7 @@
  * posts normally and is redirected to the "check your inbox" page.
  */
 
-interface Env {
+export interface Env {
   BREVO_API_KEY?: string;
   BREVO_LIST_ID?: string;
   BREVO_DOI_TEMPLATE_ID?: string;

@@ -17,7 +17,7 @@ const { lang } = Astro.props;
 const t = copy[lang];
 const base = lang === 'en' ? '' : `/${lang}`;
 const f = t.enterprise.form;
-// The order of t.enterprise.items; functions/api/waitlist.ts accepts these values only.
+// The order of t.enterprise.items; worker/waitlist.ts accepts these values only.
 const featureIds = ['dashboard', 'branded-reports', 'maintenance-report', 'alerts', 'bulk-audits', 'agent-costs'];
 const fmt = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'it-IT');
 // The public apps tried with rules alone, by the Laravel version they started from.

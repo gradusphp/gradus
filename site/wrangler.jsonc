@@ -1,0 +1,13 @@
+// How Cloudflare publishes the site: build with `npx astro build`, deploy with `npx wrangler deploy`, both in site/.
+{
+  "name": "gradus",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  },
+  // Variables set in the dashboard (Brevo's list and template) survive a deploy.
+  "keep_vars": true
+}
