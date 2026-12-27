@@ -883,6 +883,22 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $rule->apply($this->dir, $step)->changedFiles, 'idempotent');
     }
 
+    public function testFilamentsDirectivesGoBesideLivewiresWhereverTheyAre(): void
+    {
+        $rule = \Gradus\Upgrade\Rule\FilamentAssetsRule::class;
+        self::assertSame("@livewireScripts(['nonce' => csp_nonce()])\n@filamentScripts\n", $rule::inView("@livewireScripts(['nonce' => csp_nonce()])\n"));
+        self::assertSame("<title>x</title> @livewireStyles @filamentStyles\n\t@stack('modals') @livewireScripts @filamentScripts</body> {{ \$slot }}", $rule::inView("<title>x</title> @livewireStyles\n\t@stack('modals') @livewireScripts</body> {{ \$slot }}"));
+        self::assertSame("  @livewireScriptConfig\n  @filamentScripts\n", $rule::inView("  @livewireScriptConfig\n"));
+        self::assertSame("a@livewireStyles.test\n", $rule::inView("a@livewireStyles.test\n"));
+
+        $this->file('resources/js/odd.js', "import Forms from '../../vendor/filament/forms/dist/module.esm'\n");
+        $this->file('resources/css/app.css', "@import '../../vendor/filament/filament/resources/css/app.css';\n@import '../../vendor/filament/filament/resources/css/theme.css';\n");
+        $filament = array_values(array_filter(\Gradus\Upgrade\Migration::all(), static fn ($m) => $m->package === 'filament/filament'))[0];
+        $at = array_map(static fn (string $f) => implode(':', array_slice(explode(':', $f), 0, 2)), $filament->residueIn($this->dir));
+        sort($at);
+        self::assertSame(['resources/css/app.css:1', 'resources/js/odd.js:1'], $at);
+    }
+
     public function testAnAppWithFilamentOnlyInItsPanelKeepsItsLayouts(): void
     {
         $this->file('resources/views/layouts/app.blade.php', $layout = "<html><head>\n@livewireStyles\n</head><body>@yield('content')\n@livewireScripts\n</body></html>\n");

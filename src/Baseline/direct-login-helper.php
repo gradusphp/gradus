@@ -45,8 +45,15 @@ foreach ($guards as $name => $g) {
     try {
         $model = new $modelClass();
         $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
-        $by = in_array('email', $columns, true) ? 'email' : (array_values(array_intersect(['username', 'user_name', 'login', 'nickname', 'name'], $columns))[0] ?? null);
-        $user = $by === null ? null : $modelClass::query()->withoutGlobalScopes()->where($by, $by === 'email' ? $input['email'] : $input['username'])->first();
+        // By email, or by username: a user given with --login-user may be known by either.
+        $by = in_array('email', $columns, true) ? [['email', $input['email']]] : [];
+        $name = array_values(array_intersect(['username', 'user_name', 'login', 'nickname', 'name'], $columns))[0] ?? null;
+        if ($name !== null && ($by === [] || strpos((string) $input['email'], '@') === false)) {
+            $by[] = [$name, $input['username'] ?? $input['email']];
+        }
+        foreach ($by as $where) {
+            $user = $user ?? $modelClass::query()->withoutGlobalScopes()->where($where[0], $where[1])->first();
+        }
     } catch (Throwable $ignored) {
         // a guard whose table was never created
     }
@@ -56,7 +63,7 @@ foreach ($guards as $name => $g) {
     }
 }
 if ($user === null) {
-    $out(['error' => 'Gradus\'s test user is not in the database.']);
+    $out(['error' => ($input['email'] ?? 'The user') . ' is not in the database.']);
 }
 
 $signedIn = false;

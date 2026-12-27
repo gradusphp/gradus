@@ -66,6 +66,8 @@ final class BaselineVerifier
         try {
             $http = AppDomains::over(HttpClient::create(['timeout' => 30, 'headers' => ['User-Agent' => 'gradus']]), $baseline->routes);
             $url = $server->start($http);
+            // The one the baseline signs in with, whatever this Gradus would choose for the app today.
+            TestUser::rememberEmail($this->path, $baseline->login->username);
             try {
                 $user = (new TestUserManager($this->path, $php, $baseline->login->loginPath))->create(null, TestUserManager::signInCheck($http, $url, $baseline->login->loginPath, $baseline->login->direct ? new DirectLogin($this->path, $php) : null));
             } catch (LoginFailed $e) {

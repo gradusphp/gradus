@@ -39,8 +39,8 @@ final class BaselineRecorder
         // Locks the session until the password is typed (Filament's lock screen plugins).
         '#(^|/)(lock-?screen|screen/lock)(/|$)#i',
         // Makes the session forget the company or team chosen: every page after it would ask for one (seen: Payvel's change-company).
-        '#(^|/)(change|switch|leave)[-_/]?(company|companies|team|tenant|organi[sz]ation|workspace|branch|store)(/|$)#i',
-        '#(^|/)(company|companies|teams?|tenants?|organi[sz]ations?|workspaces?|branch(es)?|stores?)/(\{\w+\??\}/)?(change|switch|leave)(/|$)#i',
+        '#(^|/)(change|switch)[-_/]?(company|companies|team|tenant|organi[sz]ation|workspace|branch|store)(/|$)#i',
+        '#(^|/)(company|companies|teams?|tenants?|organi[sz]ations?|workspaces?|branch(es)?|stores?)/(\{\w+\??\}/)?(change|switch)(/|$)#i',
         // Switches the session to another user (lab404/laravel-impersonate and similar).
         '#(^|/)impersonat#i',
 

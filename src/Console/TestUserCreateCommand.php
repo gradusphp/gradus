@@ -45,13 +45,14 @@ final class TestUserCreateCommand extends Command
             return self::FAILURE;
         }
         try {
-            $http = HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]);
-            $user = (new TestUserManager($path, \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'))))->create(
+            $php = \Gradus\Setup\WorkingCopies::phpBinary($path, $input->getOption('php-binary'));
+            $http = \Gradus\Baseline\AppDomains::over(HttpClient::create(['headers' => ['User-Agent' => 'gradus/' . Application::VERSION], 'timeout' => 30]), (new \Gradus\Baseline\RouteDiscovery($php))->discover($path));
+            $user = (new TestUserManager($path, $php))->create(
                 $input->getOption('test-user-like'),
                 TestUserManager::signInCheck($http, rtrim((string) $input->getOption('url'), '/'), (string) $input->getOption('login-url')),
                 static fn (string $m) => $io->writeln("<comment>›</comment> {$m}"),
             );
-        } catch (LoginFailed $e) {
+        } catch (\RuntimeException $e) {
             $io->error($e->getMessage());
 
             return self::FAILURE;

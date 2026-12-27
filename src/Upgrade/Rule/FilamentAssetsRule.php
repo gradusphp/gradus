@@ -17,8 +17,9 @@ use Gradus\Upgrade\StepContext;
 final class FilamentAssetsRule implements CodeRule
 {
     private const PUBLISH = '@php artisan filament:upgrade';
-    private const STYLES = '/^([ \t]*)(?:@livewireStyles\b(?:\([^)\n]*\))?|<livewire:styles\s*\/?>)/m';
-    private const SCRIPTS = '/^([ \t]*)(?:@livewireScripts\b(?:\([^)\n]*\))?|<livewire:scripts\s*\/?>)/m';
+    /** With the line before it, and its arguments whole: @livewireScripts(['nonce' => csp_nonce()]). */
+    private const STYLES = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireStyles\b[ \t]*(\((?:[^()]++|(?2))*+\))?|<livewire:styles\s*\/?>)/';
+    private const SCRIPTS = '/(?<![^\n])([^\n]*?)(?<![\w@])(?:@livewireScript(?:s|Config)\b[ \t]*(\((?:[^()]++|(?2))*+\))?|<livewire:scripts\s*\/?>)/';
     private const OLD = '(?:[^\'"\n]*\/)?vendor\/filament\/[\w-]+\/dist\/module\.esm';
 
     public function id(): string
@@ -56,7 +57,14 @@ final class FilamentAssetsRule implements CodeRule
         foreach ($outside ? BladeFiles::in($projectPath) : [] as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
             // Filament's own views, copied into the app: the panel's layouts, which Filament 3 draws anew.
-            if (str_contains($relative, 'views/vendor/') || ($new = self::inView($code)) === $code) {
+            if (str_contains($relative, 'views/vendor/')) {
+                continue;
+            }
+            $new = self::inView($code);
+            if (stripos($new, '</body>') !== false && str_contains($new, '@filamentStyles') !== str_contains($new, '@filamentScripts')) {
+                $notes[] = "{$relative} has only one of @filamentStyles and @filamentScripts: unless a partial it includes has the other, add it, or Filament's forms and notifications do nothing there.";
+            }
+            if ($new === $code) {
                 continue;
             }
             file_put_contents($absolute, $new);
@@ -93,13 +101,20 @@ final class FilamentAssetsRule implements CodeRule
             return $blade;
         }
         if (!str_contains($code, '@filamentStyles')) {
-            $code = (string) preg_replace(self::STYLES, "$0\n$1@filamentStyles", $code, 1);
+            $code = self::beside(self::STYLES, '@filamentStyles', $code);
         }
         if (!str_contains($code, '@filamentScripts')) {
-            $code = (string) preg_replace(self::SCRIPTS, "$0\n$1@filamentScripts", $code, 1);
+            $code = self::beside(self::SCRIPTS, '@filamentScripts', $code);
         }
 
         return (string) preg_replace_callback('/\x01(\d+)\x01/', static fn (array $m): string => $comments[(int) $m[1]], $code);
+    }
+
+    private static function beside(string $pattern, string $directive, string $code): string
+    {
+        // On a line of its own where Livewire's is, otherwise right after it.
+        return preg_replace_callback($pattern, static fn (array $m): string => rtrim($m[0], " \t") . (trim($m[1]) === '' ? "\n{$m[1]}" : ' ') . $directive
+            . substr($m[0], strlen(rtrim($m[0], " \t"))), $code, 1) ?? $code;
     }
 
     /** Filament 2's Alpine plugins: @filamentScripts registers Filament 3's. */

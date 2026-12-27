@@ -93,7 +93,9 @@ final class BaselineRecordCommand extends BaselineCommand
         $to = [];
         foreach ($baseline->snapshots as $snapshot) {
             $page = rtrim((string) parse_url((string) $snapshot->location, PHP_URL_PATH), '/');
-            if ($snapshot->status >= 300 && $snapshot->status < 400 && !in_array($page, ['', '/login', '/' . trim($login->loginPath, '/')], true)) {
+            if ($snapshot->status >= 300 && $snapshot->status < 400 && !in_array($page, ['', '/' . trim($login->loginPath, '/')], true)
+                // Another kind of user's login (/customer/login): nothing to choose there.
+                && !preg_match('#/(?:log-?in|sign-?in)$#i', $page)) {
                 $to[$page] = ($to[$page] ?? 0) + 1;
             }
         }

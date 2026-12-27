@@ -101,6 +101,7 @@ final class AppDomainsTest extends TestCase
 
         self::assertSame(['/company-select', 6], $of([...$pages('/company-select?x=1', 6), $snapshot('/a', null)]));
         self::assertNull($of([...$pages('/login', 6), $snapshot('/a', null)]));
+        self::assertNull($of($pages('/customer/login', 6)));
         self::assertNull($of($pages('/company-select', 4)));
 
         $with = LoginConfig::fromArray($login->withSession(['company_id' => '1'])->toArray());
@@ -111,10 +112,10 @@ final class AppDomainsTest extends TestCase
 
     public function testLinksThatForgetTheChosenCompanyAreNotOpened(): void
     {
-        $uris = ['change-company', 'team/{team}/switch', 'companies/{team}/change', 'screen/lock', 'companies', 'switches', 'company/changes', 'company-select'];
+        $uris = ['change-company', 'team/{team}/switch', 'companies/{team}/change', 'screen/lock', 'companies', 'switches', 'company/leave', 'company/changes', 'company-select'];
         $http = new MockHttpClient(static fn () => new MockResponse('ok'));
         $baseline = (new BaselineRecorder($http, new ResponseNormalizer(), BaselineRecorder::DEFAULT_EXCLUDES, ['team' => '1']))->record(array_map(static fn (string $u) => self::route($u), $uris), self::COPY, null);
 
-        self::assertSame(['/companies', '/switches', '/company/changes', '/company-select'], array_keys($baseline->snapshots));
+        self::assertSame(['/companies', '/switches', '/company/leave', '/company/changes', '/company-select'], array_keys($baseline->snapshots));
     }
 }

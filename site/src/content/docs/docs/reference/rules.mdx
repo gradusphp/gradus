@@ -209,6 +209,21 @@ Upgrade guide: [https://livewire.laravel.com/docs/upgrading](https://livewire.la
 - wire:click\.prefetch\b
 - Livewire::(styles\|scripts)\s*\(
 
+### Filament 2 → 3
+
+Upgrade guide: [https://filamentphp.com/docs/3.x/panels/upgrade-guide](https://filamentphp.com/docs/3.x/panels/upgrade-guide)
+
+**Instructions**
+
+- Most changes are already made by rules and by Filament's own upgrade script: the panel provider, renamed classes and components, @filamentStyles and @filamentScripts in the app's layouts, the Alpine plugins of Filament 2 out of resources/js. Do not make them again.
+- resources/css and resources/js must import only files that exist in vendor/: npm run build stops on a missing one, and no page answers with an error for it. Filament 2's vendor/filament/filament/resources/css/app.css and the dist/module.esm files are gone. A stylesheet for the app's own pages drops the import (@filamentStyles loads what the forms, tables and notifications need) and keeps the @tailwind lines it relied on that file for: base, components, utilities. A panel's theme imports vendor/filament/filament/resources/css/theme.css instead, with Filament's Tailwind preset (vendor/filament/filament/tailwind.config.preset) in its Tailwind config, and the panel names it with viteTheme().
+- Check the imports of plugins too (vendor/&lt;package&gt;/resources/js, resources/css): when the plugin's new version registers its own assets, the import goes.
+- Custom pages and components rendered outside the panel keep working only with Filament 3's Blade components: one that no longer exists (x-filament::grid…) gives a 500 where it is used.
+
+**Checks**
+
+- ^\s*(?:@?import\|@use\|require)\b.*vendor/filament/(?:[\w-]+/dist/module\.esm\|filament/resources/css/app(?:\.css)?["'])
+
 ### Laravel 11: Doctrine DBAL removed
 
 Upgrade guide: [https://laravel.com/docs/11.x/upgrade#doctrine-dbal-removal](https://laravel.com/docs/11.x/upgrade#doctrine-dbal-removal)
