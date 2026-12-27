@@ -10,9 +10,9 @@ final class BaselineComparer
 
     /**
      * @param \DateTimeImmutable|null $now today, for pages that print the date (see DateShift)
-     * @param list<string> $removed namespaces of the packages taken out of the app on purpose (see PackageUsages::removedNamespaces())
+     * @param list<string>|null $installed namespaces of the packages the app has now (see PackageUsages::installedNamespaces()); null: not known
      */
-    public function __construct(private readonly ?\DateTimeImmutable $now = null, private readonly array $removed = [])
+    public function __construct(private readonly ?\DateTimeImmutable $now = null, private readonly ?array $installed = null)
     {
     }
 
@@ -38,7 +38,7 @@ final class BaselineComparer
         foreach ($baseline->routes as $route) {
             $uri = '/' . ltrim($route->uri, '/');
             if (!$route->isApplicationRoute() && $route->requiredParameters() === [] && !in_array($uri, $current, true)) {
-                $gone[$uri] = $route->action;
+                $gone[$uri] = true;
             }
         }
 
@@ -51,16 +51,14 @@ final class BaselineComparer
         }
 
         foreach ($baseline->snapshots as $path => $before) {
-            $action = $gone[(string) strtok($path, '?')] ?? null;
-            if ($action !== null) {
+            $route = Route::of($path, $baseline->routes);
+            if ($route !== null && !$route->isApplicationRoute() && isset($currentSnapshots[$path])
+                && $before->status === 200 && str_starts_with((string) $before->contentType, 'text/html') && self::isGone($path, $baseline->routes, $currentRoutes)) {
                 // A page people opened (an admin panel's plugin that must now be registered) is lost all the same.
-                $after = $currentSnapshots[$path] ?? null;
-                if ($before->status === 200 && str_starts_with((string) $before->contentType, 'text/html') && $after !== null && $after->status >= 400) {
-                    $meant = array_filter($this->removed, static fn (string $namespace) => str_starts_with($action, rtrim($namespace, '\\') . '\\')) !== [];
-                    $differences[] = new Difference($meant ? Difference::WARNING : Difference::ERROR, 'status_changed', $path, "HTTP {$before->status} → {$after->status}: " . ($meant
-                        ? 'the page was of a package this upgrade removed.'
-                        : "the page is a package's ({$action}), whose new version no longer adds it by itself. See its upgrade guide: it may have to be registered now."));
-                }
+                $differences[] = $this->lostPage($route, $before, $currentSnapshots[$path], $currentRoutes);
+                continue;
+            }
+            if (isset($gone[(string) strtok($path, '?')])) {
                 continue;
             }
             if (isset($packagePaths[(string) strtok($path, '?')]) && ($after = $currentSnapshots[$path] ?? null) !== null
@@ -81,6 +79,45 @@ final class BaselineComparer
         usort($differences, static fn (Difference $a, Difference $b) => [$rank[$a->severity], $a->subject] <=> [$rank[$b->severity], $b->subject]);
 
         return $differences;
+    }
+
+    /**
+     * Whether no package answers there any more, nor a route the app got since: one that takes every address was
+     * there before and shows something else.
+     *
+     * @param list<Route> $before
+     * @param list<Route> $after
+     */
+    private static function isGone(string $path, array $before, array $after): bool
+    {
+        $now = Route::of($path, $after);
+
+        return $now === null || ($now->isApplicationRoute() && array_filter($before, static fn (Route $r) => $r->uri === $now->uri && $r->isApplicationRoute()) !== []);
+    }
+
+    /**
+     * The package is still installed and its page is not there: something to fix. When the package itself went, or
+     * the page only moved, it is for the owner to know.
+     *
+     * @param list<Route> $routes
+     */
+    private function lostPage(Route $route, Snapshot $before, Snapshot $after, array $routes): Difference
+    {
+        $what = $after->failed() ? "HTTP {$before->status} → no answer" : "HTTP {$before->status} → {$after->status}" . ($after->status < 400 ? ', from something else' : '');
+        $named = $route->action !== 'Closure' && !str_starts_with($route->action, 'Illuminate\\');
+        foreach ($routes as $now) {
+            if (in_array('GET', $now->methods, true) && $now->uri !== $route->uri && (($named && $now->action === $route->action) || ((string) $route->name !== '' && $now->name === $route->name))) {
+                return new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: this page of a package is now at /" . ltrim($now->uri, '/') . '.');
+            }
+        }
+        if (!$named) {
+            return new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: a package added this page, and none does now.");
+        }
+        $owned = $this->installed === null || array_filter($this->installed, static fn (string $namespace) => str_starts_with($route->action, rtrim($namespace, '\\') . '\\')) !== [];
+
+        return $owned
+            ? new Difference(Difference::ERROR, 'page_lost', $before->path, "{$what}: the page is a package's ({$route->action}), whose new version no longer adds it by itself. See its upgrade guide: it may have to be registered now.")
+            : new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: the page was of a package the app no longer has ({$route->action}).");
     }
 
     /**

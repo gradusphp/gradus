@@ -231,10 +231,10 @@ final class BaselineVerifier
                 $routes = (new RouteDiscovery($php))->discover($this->path);
             } catch (\RuntimeException $e) {
                 return [new Difference(Difference::ERROR, 'routes_failed', 'php artisan route:list', 'The app no longer lists its routes: ' . $e->getMessage()),
-                    ...(new BaselineComparer(removed: \Gradus\Project\PackageUsages::removedNamespaces($this->path)))->compare($baseline->renormalized(new ResponseNormalizer()), $baseline->routes, $snapshots, $bodies)];
+                    ...(new BaselineComparer(installed: \Gradus\Project\PackageUsages::installedNamespaces($this->path)))->compare($baseline->renormalized(new ResponseNormalizer()), $baseline->routes, $snapshots, $bodies)];
             }
 
-            return (new BaselineComparer(removed: \Gradus\Project\PackageUsages::removedNamespaces($this->path)))->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
+            return (new BaselineComparer(installed: \Gradus\Project\PackageUsages::installedNamespaces($this->path)))->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         } finally {
             $server->stop();
         }

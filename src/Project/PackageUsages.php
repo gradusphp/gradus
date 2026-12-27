@@ -123,12 +123,15 @@ final class PackageUsages
         file_put_contents($file, json_encode($removed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
 
-    /** @return list<string> the namespaces of the packages removed that way */
-    public static function removedNamespaces(string $path): array
+    /** @return list<string>|null the namespaces of every installed package; null without a readable composer.lock */
+    public static function installedNamespaces(string $path): ?array
     {
-        $removed = json_decode((string) @file_get_contents("{$path}/" . self::REMOVED), true) ?: [];
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true);
 
-        return array_merge([], ...array_values(array_map(static fn (array $package): array => $package['namespaces'] ?? [], $removed)));
+        return !is_array($lock) ? null : array_merge([], ...array_map(
+            static fn (array $package): array => array_values(array_filter(self::namespaces($package['autoload'] ?? []), static fn (string $namespace) => $namespace !== '')),
+            [...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []],
+        ));
     }
 
     /**

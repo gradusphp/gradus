@@ -29,7 +29,7 @@ final class AffectedRoutes
     public function __construct(private readonly string $path, private readonly array $routes, array $snapshots = [])
     {
         foreach ($snapshots as $snapshot) {
-            if (!$snapshot->failed() && $snapshot->status < 300 && ($route = $this->routeOf($snapshot->path)) !== null) {
+            if (!$snapshot->failed() && $snapshot->status < 300 && ($route = Route::of($snapshot->path, $this->routes)) !== null) {
                 $this->opened[$route->key()] = true;
             }
         }
@@ -196,33 +196,6 @@ final class AffectedRoutes
         }
 
         return (preg_match('/^\s*(?:<\?php\s+)?(?:declare\([^)]*\);\s*)?namespace\s+([\w\\\\]+)\s*[;{]/mi', $code, $m) ? "{$m[1]}\\" : '') . $class[1];
-    }
-
-    /** The GET route a recorded address belongs to: the one written that way before one with parameters. */
-    private function routeOf(string $address): ?Route
-    {
-        $address = trim((string) strtok($address, '?'), '/');
-        $match = null;
-        foreach ($this->routes as $route) {
-            if (!in_array('GET', $route->methods, true)) {
-                continue;
-            }
-            $uri = trim($route->uri, '/');
-            if ($uri === $address) {
-                return $route;
-            }
-            $pattern = '';
-            foreach ($uri === '' ? [] : explode('/', $uri) as $i => $segment) {
-                $slash = $i > 0 ? '/' : '';
-                $part = implode('[^/]+', array_map(static fn (string $s) => preg_quote($s, '#'), preg_split('/\{\w+\??\}/', $segment) ?: []));
-                $pattern .= str_contains($segment, '?}') ? "(?:{$slash}{$part})?" : $slash . $part;
-            }
-            if ($match === null && preg_match("#^{$pattern}$#", $address)) {
-                $match = $route;
-            }
-        }
-
-        return $match;
     }
 
     /** @param array<string, string> $names */

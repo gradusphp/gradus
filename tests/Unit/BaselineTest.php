@@ -373,19 +373,34 @@ final class BaselineTest extends TestCase
 
     public function testAPackagesPageThatPeopleOpenedIsLostWhenItsRouteGoes(): void
     {
-        $route = new Route(['GET', 'HEAD'], 'translation-manager', null, 'Kenepa\\TranslationManager\\Pages\\ListLanguageLines', []);
-        $snapshot = static fn (int $status, string $type = 'text/html; charset=UTF-8') => new Snapshot('/translation-manager', $status, null, $type, sha1((string) $status));
-        $page = static fn (Snapshot $before, Snapshot $after, array $removed = []) => array_values(array_map(static fn (Difference $d) => $d->severity, array_filter(
-            (new BaselineComparer(removed: $removed))->compare(new Baseline('2026-11-21', 'http://x', '10.0', [$route], ['/translation-manager' => $before], ['/translation-manager' => 'x'], []), [], ['/translation-manager' => $after], ['/translation-manager' => 'y']),
-            static fn (Difference $d) => $d->kind === 'status_changed',
-        )));
+        $class = 'Kenepa\\TranslationManager\\Pages\\ListLines';
+        $route = static fn (string $uri, string $action, ?string $name = null, ?bool $app = false, ?string $domain = null) => new Route(['GET', 'HEAD'], $uri, $name, $action, [], null, $app, $domain);
+        $severity = static function (Route $was, array $now, int $status = 404, string $path = '/lines', string $type = 'text/html; charset=UTF-8', int $before = 200, ?array $installed = ['Kenepa\\TranslationManager\\'], array $also = []): array {
+            $baseline = new Baseline('2026-11-21', 'http://x', '10.0', [$was, ...$also], [$path => new Snapshot($path, $before, null, $type, sha1('x'))], [$path => 'x'], []);
+            $differences = (new BaselineComparer(installed: $installed))->compare($baseline, [...$now, ...$also], [$path => new Snapshot($path, $status, null, $type, sha1('y'))], [$path => 'y']);
 
-        self::assertSame(['error'], $page($snapshot(200), $snapshot(404)));
-        self::assertSame(['warning'], $page($snapshot(200), $snapshot(404), ['Kenepa\\TranslationManager\\']));
-        self::assertSame(['error'], $page($snapshot(200), $snapshot(404), ['Kenepa\\Translation\\']));
-        self::assertSame([], $page($snapshot(200, 'application/json'), $snapshot(404)));
-        self::assertSame([], $page($snapshot(403), $snapshot(404)));
-        self::assertSame([], $page($snapshot(200), $snapshot(200)), 'another route answers there');
+            return array_values(array_map(static fn (Difference $d) => $d->severity, array_filter($differences, static fn (Difference $d) => $d->kind === 'page_lost')));
+        };
+        $lines = $route('lines', $class);
+        $all = $route('{any}', 'App\\Http\\Controllers\\Spa', app: true);
+
+        self::assertSame(['error'], $severity($lines, []));
+        self::assertSame(['error'], $severity($lines, [], installed: null));
+        self::assertSame(['error'], $severity($route('lines', $class, domain: 'admin.x'), [], path: '//admin.x/lines'));
+        self::assertSame(['error'], $severity($route('lines/{id}', $class), [], path: '/lines/1'));
+        self::assertSame(['error'], $severity($route('lines/{view?}', $class), []));
+        self::assertSame(['error'], $severity($lines, [], 200, also: [$all]), 'the app\'s catch-all answers for it');
+        self::assertSame(['error'], $severity($lines, [], 302));
+
+        self::assertSame(['warning'], $severity($lines, [], installed: ['Kenepa\\Translation\\']), 'the package went');
+        self::assertSame(['warning'], $severity($route('lines', 'Closure'), []), 'nobody can tell whose it was');
+        self::assertSame(['warning'], $severity($lines, [$route('translations', $class)]), 'moved');
+        self::assertSame(['warning'], $severity($route('lines', $class, 'lines.index'), [$route('translations', 'Kenepa\\Other', 'lines.index')]), 'moved');
+
+        self::assertSame([], $severity($lines, [], type: 'application/json'));
+        self::assertSame([], $severity($lines, [], before: 403));
+        self::assertSame([], $severity($route('lines/{view?}', $class), [$route('lines/{any?}', $class)], 200), 'the same page, written differently');
+        self::assertSame([], $severity($lines, [$route('lines', 'App\\Lines', app: true)], 200), 'the app has its own now');
     }
 
     public function testTodaysDateAndDayCountersDoNotAgeTheBaseline(): void

@@ -42,6 +42,44 @@ final class Route
         return $this->application ?? $this->action === 'Closure' || str_starts_with($this->action, 'App\\');
     }
 
+    /**
+     * The GET route a recorded address belongs to ("//domain/path" for a domain of its own): the one written that way
+     * before one with parameters.
+     *
+     * @param list<self> $routes
+     */
+    public static function of(string $address, array $routes): ?self
+    {
+        $address = (string) strtok($address, '?');
+        if (preg_match('#^//([^/]+)(/.*)?$#', $address, $m)) {
+            $address = $m[2] ?? '';
+            $routes = array_values(array_filter($routes, static fn (self $r) => $r->domain === null || $r->domain === $m[1]));
+            usort($routes, static fn (self $a, self $b) => ($a->domain === null) <=> ($b->domain === null));
+        }
+        $address = trim($address, '/');
+        $match = null;
+        foreach ($routes as $route) {
+            if (!in_array('GET', $route->methods, true)) {
+                continue;
+            }
+            $uri = trim($route->uri, '/');
+            if ($uri === $address) {
+                return $route;
+            }
+            $pattern = '';
+            foreach ($uri === '' ? [] : explode('/', $uri) as $i => $segment) {
+                $slash = $i > 0 ? '/' : '';
+                $part = implode('[^/]+', array_map(static fn (string $s) => preg_quote($s, '#'), preg_split('/\{\w+(?::\w+)?\??\}/', $segment) ?: []));
+                $pattern .= str_contains($segment, '?}') ? "(?:{$slash}{$part})?" : $slash . $part;
+            }
+            if ($match === null && preg_match("#^{$pattern}$#", $address)) {
+                $match = $route;
+            }
+        }
+
+        return $match;
+    }
+
     /** @return list<string> Names of required parameters, e.g. ["id"] for "users/{id}/{tab?}". */
     public function requiredParameters(): array
     {

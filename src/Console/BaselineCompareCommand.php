@@ -55,7 +55,7 @@ final class BaselineCompareCommand extends BaselineCommand
         }
         Activity::done();
 
-        $differences = (new BaselineComparer(removed: \Gradus\Project\PackageUsages::removedNamespaces($path)))->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
+        $differences = (new BaselineComparer(installed: \Gradus\Project\PackageUsages::installedNamespaces($path)))->compare($baseline->renormalized(new ResponseNormalizer()), $routes, $snapshots, $bodies);
         $counts = array_count_values(array_map(static fn (Difference $d) => $d->severity, $differences)) + [Difference::ERROR => 0, Difference::WARNING => 0, Difference::INFO => 0];
 
         if ($input->getOption('json')) {
