@@ -15,7 +15,8 @@ use PhpParser\Node\Stmt;
  * - <x-filament::widgets> → <x-filament-widgets::widgets>, still without the widgets canView() hides;
  * - $this->notify() and Filament::notify() → Notification::make()…->send();
  * - a page with an address of its own, getRoutes() with one Route::get(), says it in getRoutePath();
- * - copies of Filament 2's views in resources/views/vendor/filament that would replace a component of Filament 3 go.
+ * - copies of Filament 2's views in resources/views/vendor that nothing uses any more, or that would replace a component
+ *   of Filament 3, go; those the app had changed stay, and are listed.
  */
 final class FilamentAppCodeRule implements CodeRule
 {
@@ -47,19 +48,21 @@ final class FilamentAppCodeRule implements CodeRule
                 return; // what an earlier step kept stays
             }
         }
-        $changed = [];
+        $changed = $same = [];
         foreach (['filament' => 'filament', 'filament-support' => 'support', 'forms' => 'forms', 'tables' => 'tables', 'notifications' => 'notifications'] as $namespace => $package) {
             $own = "{$projectPath}/vendor/filament/{$package}/resources/views";
             foreach (is_dir($own) ? self::views("{$projectPath}/" . self::VIEWS . "/{$namespace}") : [] as $relative => $absolute) {
-                $same = static fn (string $f): string => (string) preg_replace('/\s+/', '', (string) @file_get_contents($f));
-                if ($same($absolute) !== $same("{$own}/{$relative}")) {
+                $flat = static fn (string $f): string => (string) preg_replace('/\s+/', '', (string) @file_get_contents($f));
+                if ($flat($absolute) !== $flat("{$own}/{$relative}")) {
                     $changed[] = self::VIEWS . "/{$namespace}/{$relative}";
+                } else {
+                    $same[] = self::VIEWS . "/{$namespace}/{$relative}";
                 }
             }
         }
-        if ($changed !== []) {
+        if ($changed !== [] || $same !== []) {
             @mkdir(dirname($file), 0700, true);
-            file_put_contents($file, json_encode($changed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            file_put_contents($file, json_encode(['changed' => $changed, 'same' => $same], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         }
     }
 
@@ -201,13 +204,34 @@ final class FilamentAppCodeRule implements CodeRule
             }
         }
 
+        // Copies never touched: Filament 3 has its views under other names, so only the app's own pages could still ask for one.
+        $same = array_filter(self::kept($projectPath)['same'] ?? [], static fn (string $f) => is_file("{$projectPath}/{$f}"));
+        $code = '';
+        foreach ($same === [] ? [] : PhpFiles::in($projectPath, ['app', 'src', 'resources/views']) as $relative => $absolute) {
+            $code .= in_array($relative, $same, true) ? '' : file_get_contents($absolute);
+        }
+        foreach ($same as $view) {
+            [$namespace, $name] = explode('/', substr($view, strlen(self::VIEWS) + 1, -strlen('.blade.php')), 2);
+            $name = str_replace('/', '.', (string) preg_replace('#/index$#', '', $name));
+            if (!preg_match('/' . preg_quote($namespace, '/') . '::(?:' . preg_quote($name, '/') . '|' . preg_quote((string) preg_replace('/^components\./', '', $name), '/') . ')(?![\w.-])/', $code)) {
+                unlink("{$projectPath}/{$view}");
+                $gone[] = $view;
+            }
+        }
+
         return $gone;
+    }
+
+    /** @return array{changed?: list<string>, same?: list<string>} */
+    private static function kept(string $projectPath): array
+    {
+        return json_decode((string) @file_get_contents("{$projectPath}/" . self::CHANGED_VIEWS), true) ?: [];
     }
 
     /** @return list<string> */
     private static function lostViews(string $projectPath): array
     {
-        $changed = json_decode((string) @file_get_contents("{$projectPath}/" . self::CHANGED_VIEWS), true) ?: [];
+        $changed = self::kept($projectPath)['changed'] ?? [];
         if ($changed === []) {
             return [];
         }

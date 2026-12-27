@@ -878,6 +878,11 @@ final class UpgradeRulesTest extends TestCase
         $this->file('vendor/filament/filament/resources/views/components/brand.blade.php', 'Name');
         $this->file('resources/views/vendor/filament/components/modal/index.blade.php', '<div>old</div>');
         $this->file('resources/views/vendor/filament/components/brand.blade.php', '<img src="logo.svg">');
+        foreach (['hr', 'user-avatar'] as $view) {
+            $this->file("vendor/filament/filament/resources/views/components/{$view}.blade.php", 'x');
+            $this->file("resources/views/vendor/filament/components/{$view}.blade.php", 'x');
+        }
+        $this->file('resources/views/line.blade.php', '<x-filament::hr />');
         \Gradus\Upgrade\Rule\FilamentAppCodeRule::setAside($this->dir);
         $this->file('vendor/filament/support/resources/views/components/modal/index.blade.php', 'new');
         $this->file('vendor/filament/filament/resources/lang/en/pages/dashboard.php', "<?php return ['title' => 'Dashboard'];");
@@ -891,7 +896,7 @@ final class UpgradeRulesTest extends TestCase
 
         $outcome = $rule->apply($this->dir, $step);
 
-        self::assertEqualsCanonicalizing(['resources/views/vendor/filament/components/modal/index.blade.php', 'routes/web.php', 'resources/views/home.blade.php', 'app/Page.php'], $outcome->changedFiles);
+        self::assertEqualsCanonicalizing(['resources/views/vendor/filament/components/modal/index.blade.php', 'resources/views/vendor/filament/components/user-avatar.blade.php', 'routes/web.php', 'resources/views/home.blade.php', 'app/Page.php'], $outcome->changedFiles);
         self::assertFileDoesNotExist("{$this->dir}/resources/views/vendor/filament/components/modal/index.blade.php");
         self::assertFileExists("{$this->dir}/resources/views/vendor/filament/components/brand.blade.php");
         self::assertStringContainsString('its own version of 1 view(s) of Filament 2 (filament/components/brand.blade.php)', implode('', $outcome->notes));
