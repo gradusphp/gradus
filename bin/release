@@ -5,7 +5,7 @@
 #
 # Before: Application::VERSION is '0.1.0-dev', the tag v0.1.0 is on the current commit and pushed (git push origin
 # v0.1.0), and the GitHub CLI is signed in. Then it runs the tests, builds the phar for that version, writes its
-# SHA-256, signs it (asks for the key's passphrase), and creates the GitHub release with the three files and the two installers (the install command downloads them
+# SHA-256, signs it (asks for the key's passphrase), and creates the GitHub release with the three files and the installer (the install command downloads it
 # from releases/latest/download, so installing never depends on the website). The release
 # workflow then downloads the release and checks its signature and that it runs.
 set -eu
@@ -30,6 +30,6 @@ build/gradus.phar --version
 # shellcheck disable=SC2086
 bin/release-key sign build/gradus.phar $KEY_ARG
 
-gh release create "$TAG" build/gradus.phar build/gradus.phar.sha256 build/gradus.phar.sig install/install.sh install/install.ps1 \
+gh release create "$TAG" build/gradus.phar build/gradus.phar.sha256 build/gradus.phar.sig install/install.sh \
   --verify-tag --title "Gradus ${TAG}" --generate-notes
 printf 'Released %s. The release workflow now checks the signature and that the phar runs.\n' "$TAG"

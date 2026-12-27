@@ -20,4 +20,4 @@ First public preview.
 - Signed releases: the installers and `self-update` accept only a release signed with an offline release key.
 
 ### Known limits
-See [Known limits](https://getgradus.dev/docs/start/known-limits/): Laravel 8 and later, Windows native in preview.
+See [Known limits](https://getgradus.dev/docs/start/known-limits/): Laravel 8 and later; on Windows, in WSL 2.

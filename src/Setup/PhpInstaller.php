@@ -49,7 +49,7 @@ final class PhpInstaller
         $plan = new InstallPlan();
         if ($this->platform === null) {
             foreach ($versions as $v) {
-                $plan->manual[] = "PHP {$v}: no supported package manager found (Homebrew, apt, dnf, winget). Install it by hand and pass --php-binary={$v}=/path/to/php.";
+                $plan->manual[] = "PHP {$v}: no supported package manager found (Homebrew, apt, dnf). Install it by hand and pass --php-binary={$v}=/path/to/php.";
             }
 
             return $plan;

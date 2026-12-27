@@ -18,16 +18,17 @@ Old Laravel apps are a security problem: Laravel 10 lost security fixes in Febru
 
 ## Install
 
-Requires PHP 8.3+ and git. Composer is not needed: Gradus runs its own, at the version it was tested with (`data/composer.json`, downloaded once and checked against its SHA-256), so every machine resolves dependencies the same way; `--composer=/path` uses another one. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf, winget), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
+Requires PHP 8.3+ and git. Composer is not needed: Gradus runs its own, at the version it was tested with (`data/composer.json`, downloaded once and checked against its SHA-256), so every machine resolves dependencies the same way; `--composer=/path` uses another one. The app being upgraded can run on an older PHP: `gradus php:install` installs the versions and extensions its plan needs with your package manager (Homebrew, apt, dnf), after showing the commands and asking, and Gradus finds the PHP binaries it needs (Homebrew and Valet, Herd, Debian/Ubuntu `php8.x` packages, or `--php-binary=8.1=/path/to/php`).
 
 **One command (recommended).** It checks PHP 8.3+ and git (offering to install what is missing), downloads `gradus.phar` from the latest release, verifies its SHA-256 and its signature (releases are signed offline by a maintainer, with a key that never reaches GitHub) and puts `gradus` on your PATH, without sudo:
 
 ```bash
-curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh   # macOS, Linux
-irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex        # Windows PowerShell (new; WSL 2 is the tested way)
+curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh   # macOS, Linux, Windows with WSL 2
 ```
 
-The scripts are in [`install/`](install/), and each release carries them next to `gradus.phar`, so the script and the phar come from the same signed release and installing never depends on the website. By hand: download `gradus.phar`, `gradus.phar.sha256` and `gradus.phar.sig` from the [latest release](../../releases/latest), check the checksum (and the signature with `bin/release-key verify gradus.phar`), and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
+On Windows, Gradus runs in [WSL 2](https://learn.microsoft.com/windows/wsl/install) (Linux inside Windows), not in PowerShell.
+
+The script is in [`install/`](install/), and each release carries it next to `gradus.phar`, so the script and the phar come from the same signed release and installing never depends on the website. By hand: download `gradus.phar`, `gradus.phar.sha256` and `gradus.phar.sig` from the [latest release](../../releases/latest), check the checksum (and the signature with `bin/release-key verify gradus.phar`), and put the file on your PATH as `gradus`. On first run it unpacks itself once into `~/.cache/gradus/`.
 
 **What it downloads and connects to.** Everything runs on your machine: no telemetry, your code and database are never uploaded. Gradus talks to Packagist (versions, compatibility, advisories), getcomposer.org (its own Composer, once), GitHub (only `self-update`, and `propose-rule` when you send a proposal) and your package manager (only `php:install`, after asking); Composer and Rector are kept in `~/.cache/gradus/`; your AI agent talks to its own provider under your account. The full list, for proxies and firewalls: [Requirements](https://getgradus.dev/docs/start/requirements/#what-gradus-downloads-and-what-it-connects-to).
 
@@ -360,7 +361,7 @@ Gradus 0.1 is a public preview. In short:
 - it upgrades the PHP side only, not npm, Mix or Vite;
 - the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
-- Windows native is in preview (WSL 2 recommended);
+- on Windows, Gradus runs in WSL 2 only;
 - code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
 - unused packages, broken routes and database settings come in 0.2.0, dead code in 0.3.0 (see the roadmap).
 
@@ -378,7 +379,7 @@ The full list: [Known limits](https://getgradus.dev/docs/start/known-limits/). E
 8. ~~Rules from the community: the agent writes rule proposals, `propose-rule` sends them after you read them; rules documented from `data/code-rules.json`~~
    ~~Every item of the Laravel 9–13 upgrade guides mapped to who covers it (`data/upgrade-guides.json`), 10 new rules from them, review checks; a weekly job reports new guide items~~
 9. ~~Unit tests in CI; local regression suite on real sandbox apps; Rector at locked versions, tested in CI; Dependabot; weekly release-data sync~~; public apps upgraded in CI every week (BookStack, Koel; Monica and Akaunting in the local suite)
-10. **0.1.0, public preview**: Windows native in preview (WSL 2 recommended), tested in CI on `windows-latest`
+10. **0.1.0, public preview**: macOS and Linux; Windows with WSL 2 (Windows itself later)
 11. **0.2.0, a smaller and safer app**:
     - **Broken routes**: routes pointing to controllers or methods that no longer exist, listed (never removed: they may be a feature to fix).
     - **Unused packages**, found conservatively. A package that works through its auto-discovered provider, or is chosen by a config string (`predis`, the S3 adapter, mail drivers), is never called unused. `upgrade --remove-unused-packages` removes them before the first step, one verified commit each, so fewer packages need moving, forking or a decision.

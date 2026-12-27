@@ -9,6 +9,12 @@ if (PHP_VERSION_ID < 80300) {
     exit(1);
 }
 
+// The rules read paths with /, and Windows writes \: there they would miss code without a word. GRADUS_WINDOWS=1 is for working on it.
+if (PHP_OS_FAMILY === 'Windows' && getenv('GRADUS_WINDOWS') !== '1') {
+    fwrite(STDERR, 'Gradus does not run on Windows itself yet. Use it in WSL 2 (Linux inside Windows): https://getgradus.dev/docs/start/requirements/#windows' . PHP_EOL);
+    exit(1);
+}
+
 // A large app's recorded pages are compared in memory: PHP's usual limit is for web requests.
 $limit = ini_parse_quantity((string) ini_get('memory_limit'));
 if ($limit > 0 && $limit < 2 ** 30) {

@@ -99,7 +99,7 @@
  "Path to the Laravel project (a working copy, never production)": "Percorso del progetto Laravel (una copia di lavoro, mai la produzione)",
  "Remove Gradus's test user (gradus@sandbox.invalid) and the rows that point to it": "Rimuove l'utente di test di Gradus (gradus@sandbox.invalid) e le righe che puntano a lui",
  "Install missing PHP versions and extensions without asking (otherwise doctor asks, in a terminal)": "Installa le versioni di PHP e le estensioni mancanti senza chiedere (altrimenti doctor chiede, in un terminale)",
- "Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first": "Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo gestore di pacchetti (Homebrew, apt, dnf, winget). Mostra i comandi e chiede prima",
+ "Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf). Shows the commands and asks first": "Installa le versioni di PHP e le estensioni che servono a un upgrade, con il tuo gestore di pacchetti (Homebrew, apt, dnf). Mostra i comandi e chiede prima",
  "Extensions to install on those versions: --ext=redis --ext=imagick": "Estensioni da installare su quelle versioni: --ext=redis --ext=imagick",
  "A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)": "Una copia di lavoro: installa ciò che serve al suo piano di upgrade (le versioni di PHP mancanti e le estensioni che usa l'app)",
  "With --for: the final PHP, if not the newest the target supports": "Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo",

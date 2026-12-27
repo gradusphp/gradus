@@ -49,7 +49,7 @@ Gradus replaces abandoned packages and removes those Laravel absorbed, but it do
 ## Platforms
 
 - **macOS and Linux** are the tested platforms. The nine test apps are upgraded on macOS, and BookStack and Koel on Linux every week, in CI.
-- **Windows is a preview.** The native PowerShell install runs in CI on Windows, but it has not been tried on real Windows machines yet. [WSL 2](https://learn.microsoft.com/windows/wsl/install) with the Linux install is the recommended way: it runs the tested Linux version. PHP 7.4 has no Windows package to install, so an app still on 7.4 needs it installed by hand.
+- **On Windows, Gradus runs in [WSL 2](https://learn.microsoft.com/windows/wsl/install)**, which is Linux inside Windows, with the same install command. We test it on Ubuntu, not inside WSL itself. Running directly on Windows (PowerShell) is not supported yet: most rules read paths the Unix way and would miss code.
 
 ## What it has been tested on
 

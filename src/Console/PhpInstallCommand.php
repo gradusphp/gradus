@@ -21,7 +21,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * --ext=redis) or worked out for a working copy (--for: the PHP versions of its plan and the extensions the app needs
  * on each, as doctor finds them). Shows every command first and runs nothing without a yes (or --yes).
  */
-#[AsCommand(name: 'php:install', description: 'Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf, winget). Shows the commands and asks first')]
+#[AsCommand(name: 'php:install', description: 'Install the PHP versions and extensions an upgrade needs, with your package manager (Homebrew, apt, dnf). Shows the commands and asks first')]
 final class PhpInstallCommand extends Command
 {
     protected function configure(): void

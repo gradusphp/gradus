@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Read-only token; checkout leaves no credentials behind (these jobs run other projects' code and packages).
 permissions:
@@ -45,11 +46,13 @@ jobs:
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit --testsuite Tools
 
-  # Windows native is in preview (WSL 2 is the recommended way): the unit tests, then install.ps1 from a local
-  # build, served over HTTP as the release would be, and a first command. Not blocking until it has passed once.
+  # Windows itself is not supported in 0.1.0 (WSL 2 is): most rules read paths with /. For whoever works on it: the
+  # unit tests, then install.ps1 from a local build and a first command. Started by hand only.
   windows:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    continue-on-error: true
+    env:
+      GRADUS_WINDOWS: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

@@ -82,13 +82,9 @@ const wholeOptions = (cmd: string) => cmd.replace(/&/g, '&amp;').replace(/</g, '
 
       <div class="install" aria-labelledby="install-title">
         <h2 id="install-title" class="sr">{t.install.title}</h2>
-        <div class="install-tabs" role="tablist">
-          <button type="button" role="tab" id="tab-unix" aria-controls="cmd-unix" aria-selected="true">{t.install.tabs.unix}</button>
-          <button type="button" role="tab" id="tab-windows" aria-controls="cmd-windows" aria-selected="false" tabindex="-1">{t.install.tabs.windows}</button>
-        </div>
-        <div class="cmd" role="tabpanel" id="cmd-unix" aria-labelledby="tab-unix"><code><span class="prompt">$</span> <Fragment set:html={breakable(t.install.unix)} /></code><button type="button" class="copy" data-copy={t.install.unix} data-done={t.copied}>{t.copyLabel}</button></div>
-        <div class="cmd" role="tabpanel" id="cmd-windows" aria-labelledby="tab-windows" hidden><code><span class="prompt">&gt;</span> <Fragment set:html={breakable(t.install.windows)} /></code><button type="button" class="copy" data-copy={t.install.windows} data-done={t.copied}>{t.copyLabel}</button></div>
-        <p class="install-note">{t.install.note} <a href="https://github.com/gradusphp/gradus/blob/main/install/install.sh" class="read-unix">{t.install.read}</a></p>
+        <p class="install-system">{t.install.system}</p>
+        <div class="cmd"><code><span class="prompt">$</span> <Fragment set:html={breakable(t.install.unix)} /></code><button type="button" class="copy" data-copy={t.install.unix} data-done={t.copied}>{t.copyLabel}</button></div>
+        <p class="install-note">{t.install.note} <a href="https://github.com/gradusphp/gradus/blob/main/install/install.sh">{t.install.read}</a></p>
         <p class="versions"><strong>{t.install.versions}</strong></p>
       </div>
 
@@ -368,29 +364,6 @@ const wholeOptions = (cmd: string) => cmd.replace(/&/g, '&amp;').replace(/</g, '
     } else {
       play();
     }
-
-    // Install tabs: macOS/Linux or Windows, Windows preselected on Windows. The "read the script" link follows.
-    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.install-tabs [role=tab]')];
-    const readLink = document.querySelector<HTMLAnchorElement>('.install-note a');
-    const select = (tab: HTMLButtonElement) => {
-      for (const other of tabs) {
-        const on = other === tab;
-        other.setAttribute('aria-selected', String(on));
-        other.tabIndex = on ? 0 : -1;
-        const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
-        if (panel) panel.hidden = !on;
-      }
-      if (readLink) readLink.href = tab.id === 'tab-windows' ? 'https://github.com/gradusphp/gradus/blob/main/install/install.ps1' : 'https://github.com/gradusphp/gradus/blob/main/install/install.sh';
-    };
-    tabs.forEach((tab, i) => {
-      tab.addEventListener('click', () => select(tab));
-      tab.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-        select(next); next.focus();
-      });
-    });
-    if (/Win/.test(navigator.platform) && tabs[1]) select(tabs[1]);
 
     // The waitlist: posted in place; if the function cannot be reached (not set up yet, offline), the address to
     // write to instead. Without JavaScript the form posts normally.
@@ -681,13 +654,8 @@ const wholeOptions = (cmd: string) => cmd.replace(/&/g, '&amp;').replace(/</g, '
 
   /* Install, in the hero */
   .install { margin-top: 2.25rem; max-width: 40rem; }
-  .install-tabs { display: flex; gap: 0.25rem; margin-bottom: -1px; }
-  .install-tabs button { font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--muted); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; padding: 0.45rem 0.8rem 0.35rem; cursor: pointer; }
-  .install-tabs button[aria-selected='true'] { color: var(--code-ink); background: var(--code-bg); border-color: var(--line); }
-  .install-tabs button:hover { color: var(--ink); }
-  .install-tabs button[aria-selected='true']:hover { color: var(--code-ink); }
-  .install .cmd[hidden] { display: none; }
-  .install .cmd { border: 1px solid var(--line); border-top-left-radius: 0; padding-block: 0.85rem 0.75rem; }
+  .install-system { margin: 0 0 0.4rem; font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+  .install .cmd { border: 1px solid var(--line); padding-block: 0.85rem 0.75rem; }
   .install .cmd code { font-size: 0.95rem; }
   .prompt { color: #7d8894; user-select: none; margin-right: 0.4rem; }
   .install-note { color: var(--muted); font-size: 0.95rem; margin: 0.9rem 0 0; max-width: 62ch; }

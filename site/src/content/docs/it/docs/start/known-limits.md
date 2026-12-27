@@ -49,7 +49,7 @@ Gradus sostituisce i pacchetti abbandonati e rimuove quelli assorbiti da Laravel
 ## Piattaforme
 
 - **macOS e Linux** sono le piattaforme provate. Le nove app di prova vengono aggiornate su macOS, e BookStack e Koel ogni settimana su Linux, nella CI.
-- **Windows è in anteprima.** L'installazione nativa con PowerShell gira nella CI su Windows, ma non è ancora stata provata su macchine Windows reali. [WSL 2](https://learn.microsoft.com/windows/wsl/install) con l'installazione per Linux è il modo consigliato, perché usa la versione Linux già provata. PHP 7.4 non ha un pacchetto da installare su Windows, quindi per un'app ancora sul 7.4 va installato a mano.
+- **Su Windows, Gradus gira in [WSL 2](https://learn.microsoft.com/it-it/windows/wsl/install)**, cioè Linux dentro Windows, con lo stesso comando di installazione. Lo proviamo su Ubuntu, non dentro WSL. L'esecuzione diretta su Windows (PowerShell) non è ancora supportata: molte regole leggono i percorsi alla maniera di Unix e salterebbero del codice.
 
 ## Su cosa è stato provato
 

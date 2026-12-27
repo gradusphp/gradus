@@ -7,7 +7,7 @@ sidebar:
 
 | | Why | |
 |---|---|---|
-| **PHP 8.3+**, with its `sodium` extension (built in on macOS and Linux; on Windows, enable it in `php.ini`) | runs Gradus; `sodium` checks the signature of each release | required |
+| **PHP 8.3+**, with its `sodium` extension (built in on macOS and Linux) | runs Gradus; `sodium` checks the signature of each release | required |
 | **Each PHP version the upgrade goes through** (e.g. 8.1 → 8.3 → 8.5) | every step runs, and is verified, on its own PHP | required: `audit` shows the plan |
 | **The PHP extensions the app needs, on each of them** (redis, gd, intl, imagick…) | without one, the app does not boot on that PHP | required |
 | **git** | one commit per change (the project itself need not be in git: [see here](/docs/start/first-upgrade/#a-project-without-git)). Composer is not needed: Gradus runs its own, at the version it was tested with | required |
@@ -45,7 +45,7 @@ Everything runs on your machine. Gradus sends no telemetry and never uploads you
 | Packagist (`repo.packagist.org`, `packagist.org`) | package versions, PHP and Laravel compatibility, known vulnerabilities (`audit`, `doctor`, `upgrade`) |
 | GitHub | `self-update` only, when you run it; `propose-rule`, when you send a proposal |
 | getcomposer.org | Gradus's own Composer, downloaded once (`--composer=/path` uses yours instead, for a network without access to it) |
-| Your package manager (Homebrew, apt, dnf, winget) | `php:install`, after showing you the commands |
+| Your package manager (Homebrew, apt, dnf) | `php:install`, after showing you the commands |
 | Your AI agent's own service | what the agent reads in the copy goes to its provider, under your account and its terms. Gradus never sees your credentials |
 
 Behind a proxy or a firewall, these are the hosts to allow. Composer's own settings (`COMPOSER_AUTH`, private repositories, mirrors) are used as they are. The baseline and the tests only talk to `127.0.0.1`.
@@ -54,21 +54,21 @@ Behind a proxy or a firewall, these are the hosts to allow. Composer's own setti
 
 One command. It checks that PHP 8.3+ and git are there (and offers to install what is missing, after showing you the command), downloads `gradus.phar` from the latest release, verifies its SHA-256 and [its signature](/docs/guides/security/#releases-are-signed), and puts a `gradus` command on your PATH. No administrator rights. For PHP it uses the system packages where they are recent enough (Ubuntu 24.04+, Debian 13+, Homebrew on macOS) and adds Ondřej Surý's PPA on older Ubuntu releases. Composer is not needed: Gradus downloads its own on first use.
 
-**macOS and Linux**
-
 ```bash
 curl -fsSL https://github.com/gradusphp/gradus/releases/latest/download/install.sh | sh
 ```
 
-**Windows** (PowerShell)
+### Windows
+
+Gradus runs on Windows inside [WSL 2](https://learn.microsoft.com/windows/wsl/install), which is Linux in a window of your PC. In PowerShell, as administrator:
 
 ```powershell
-irm https://github.com/gradusphp/gradus/releases/latest/download/install.ps1 | iex
+wsl --install
 ```
 
-Windows support is new: for now [WSL 2](https://learn.microsoft.com/windows/wsl/install) with the Linux command is the tested way.
+Restart if asked, open Ubuntu, and run the install command above there. Keep your project in the Linux folders (`~/code/myapp`), not under `/mnt/c`: it is much faster. Running Gradus directly in PowerShell is not supported yet.
 
-You can read both scripts before running them: [install.sh](https://github.com/gradusphp/gradus/blob/main/install/install.sh), [install.ps1](https://github.com/gradusphp/gradus/blob/main/install/install.ps1). Both come with each release, next to `gradus.phar`, so installing never depends on this website. To install by hand instead, download `gradus.phar`, its `.sha256` and its `.sig` from the latest release, check the checksum, and put the file on your PATH as `gradus`; the signature is checked by the installers and by `self-update`, and by hand with `bin/release-key verify gradus.phar` from the repository. On first run it unpacks itself once into `~/.cache/gradus/`.
+You can read the script before running it: [install.sh](https://github.com/gradusphp/gradus/blob/main/install/install.sh). It comes with each release, next to `gradus.phar`, so installing never depends on this website. To install by hand instead, download `gradus.phar`, its `.sha256` and its `.sig` from the latest release, check the checksum, and put the file on your PATH as `gradus`; the signature is checked by the installer and by `self-update`, and by hand with `bin/release-key verify gradus.phar` from the repository. On first run it unpacks itself once into `~/.cache/gradus/`.
 
 ## Updating Gradus
 
@@ -91,9 +91,9 @@ gradus php:install --for=~/code/myapp-upgrade      # what the copy's plan needs:
 gradus php:install 8.1 8.5 --ext=redis              # or name them
 ```
 
-Gradus works out the commands for your system's package manager (Homebrew on macOS, apt with Ondřej Surý's packages on Ubuntu and Debian, dnf with Remi's on Fedora and RHEL, winget on Windows), **shows them, and runs them only if you say yes**. A PHP version installed this way comes with the extensions the app needs. Versions and extensions already there are left alone; on a PHP from Homebrew's own formulae, extensions are built with its `pecl`, so no second PHP of that version is installed beside it. On Linux they use `sudo`, which asks for your password itself: Gradus never sees it. Add `--dry-run` to only see them, `--yes` for scripts.
+Gradus works out the commands for your system's package manager (Homebrew on macOS, apt with Ondřej Surý's packages on Ubuntu and Debian, dnf with Remi's on Fedora and RHEL), **shows them, and runs them only if you say yes**. A PHP version installed this way comes with the extensions the app needs. Versions and extensions already there are left alone; on a PHP from Homebrew's own formulae, extensions are built with its `pecl`, so no second PHP of that version is installed beside it. On Linux they use `sudo`, which asks for your password itself: Gradus never sees it. Add `--dry-run` to only see them, `--yes` for scripts.
 
-You rarely need to call it: when `init`, `doctor` or `upgrade` find a PHP version or an extension missing, they offer the same thing right there, and `upgrade` goes on from where it stopped once it is installed. What has no package (PHP 7.4 on Windows, an extension no repository ships) is listed to do by hand.
+You rarely need to call it: when `init`, `doctor` or `upgrade` find a PHP version or an extension missing, they offer the same thing right there, and `upgrade` goes on from where it stopped once it is installed. What has no package (such as an extension no repository ships) is listed to do by hand.
 
 Gradus finds the installed versions on its own (Homebrew, Herd, Valet, `php8.x` on Debian/Ubuntu, Remi's `/opt/remi`); anywhere else, point it to a binary with `--php-binary=8.1=/path/to/php`.
 
@@ -118,12 +118,6 @@ sudo apt install php8.1-cli php8.1-mysql php8.1-mbstring php8.1-xml php8.1-curl 
 
 ```bash
 sudo dnf install php81-php-cli php81-php-mysqlnd php81-php-mbstring php81-php-xml php81-php-gd php81-php-intl
-```
-
-**Windows** (winget; PHP 8.x only):
-
-```powershell
-winget install PHP.PHP.8.1
 ```
 
 Repeat for every version in the plan, and add the extensions the app uses (redis, imagick…): on macOS with that PHP's `pecl install redis`, on Linux with the `php8.1-redis` package or its equivalent. Valet and Herd users already have their PHP versions: Gradus finds them.
