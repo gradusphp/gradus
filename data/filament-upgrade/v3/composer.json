@@ -1,7 +1,7 @@
 {
     "description": "Filament's own upgrade rules for its major 3, installed on first use into the user's cache (see src/Upgrade/FilamentUpgrade.php).",
     "require": {
-        "filament/upgrade": "^3.2"
+        "filament/upgrade": "^5.12"
     },
     "config": {
         "platform": {
