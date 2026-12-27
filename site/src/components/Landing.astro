@@ -34,6 +34,8 @@ const efforts = (['rules', 'little', 'medium', 'much', 'none'] as const).map((le
 const github = 'https://github.com/gradusphp/gradus';
 // Long install commands wrap after a slash of the URL, never inside a word.
 const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
+// A command wraps between its options, never inside one ("-" and "-php" on two lines).
+const wholeOptions = (cmd: string) => cmd.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(?<=^|\s)--?[a-z][^\s]*/gi, '<span style="white-space:nowrap">$&</span>');
 ---
 <!doctype html>
 <html lang={t.htmlLang} data-theme="dark">
@@ -184,7 +186,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
           <li>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
-            <div class="cmd"><code>{s.cmd}</code><button type="button" class="copy" data-copy={s.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+            <div class="cmd"><code set:html={wholeOptions(s.cmd)} /><button type="button" class="copy" data-copy={s.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
           </li>
         ))}
       </ol>
@@ -209,7 +211,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       </div>
       <div class="console decision" aria-label={t.decisions.title}>
         <div class="console-bar"><span></span><span></span><span></span></div>
-        <pre class="console-body still"><code>{decisionExample.map((l) => <><span class={`ln ${l.c ?? ''}`}>{l.t}</span>{'\n'}</>)}</code></pre>
+        <pre class="console-body still"><code>{decisionExample.map((l) => <><span class={`ln ${l.c ?? ''}`} set:html={wholeOptions(l.t)} />{'\n'}</>)}</code></pre>
       </div>
     </section>
 
@@ -220,7 +222,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
           <div>
             <h3>{a.title}</h3>
             <p>{a.text}</p>
-            <div class="cmd"><code>{a.cmd}</code><button type="button" class="copy" data-copy={a.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+            <div class="cmd"><code set:html={wholeOptions(a.cmd)} /><button type="button" class="copy" data-copy={a.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
           </div>
         ))}
       </div>
@@ -234,12 +236,12 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
     <section class="shift wrap" aria-labelledby="shift-title">
       <h2 id="shift-title">{t.shift.title}</h2>
       <p>{t.shift.text}</p>
-      <div class="cmd"><code>{t.shift.cmd}</code><button type="button" class="copy" data-copy={t.shift.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+      <div class="cmd"><code set:html={wholeOptions(t.shift.cmd)} /><button type="button" class="copy" data-copy={t.shift.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
     </section>
     <section class="community wrap" aria-labelledby="community-title">
       <h2 id="community-title">{t.community.title}</h2>
       <p>{t.community.text}</p>
-      <div class="cmd"><code>{t.community.cmd}</code><button type="button" class="copy" data-copy={t.community.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
+      <div class="cmd"><code set:html={wholeOptions(t.community.cmd)} /><button type="button" class="copy" data-copy={t.community.cmd} data-done={t.copied}>{t.copyLabel}</button></div>
       <p class="more"><a href={t.community.href}>{t.community.link}</a></p>
     </section>
     <section class="enterprise wrap" aria-labelledby="enterprise-title">
@@ -249,6 +251,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
       <dl>
         {t.enterprise.items.map(([term, text]) => (<div><dt>{term}</dt><dd>{text}</dd></div>))}
       </dl>
+      <p class="other companies">{t.enterprise.companies} <a href={`mailto:${t.enterprise.email}?subject=Gradus%20Enterprise`}>{t.enterprise.email}</a></p>
       <form class="waitlist" method="post" action="/api/waitlist" aria-labelledby="waitlist-title" data-sending={f.sending} data-sent={f.sent} data-invalid={f.invalid} data-unavailable={f.unavailable}>
         <h3 id="waitlist-title">{f.title}</h3>
         <input type="hidden" name="lang" value={lang} />
@@ -277,7 +280,6 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
           <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${t.enterprise.email}&su=${encodeURIComponent(f.mailSubject)}&body=${encodeURIComponent(f.mailBody)}`} target="_blank" rel="noopener">{f.gmail}</a>
         </div>
       </form>
-      <p class="other">{t.enterprise.companies}</p>
       <p class="other">{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
       <p class="note">{t.enterprise.privacy}</p>
     </section>
@@ -671,6 +673,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
   .waitlist .fallback { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
   .waitlist .fallback[hidden] { display: none; }
   .enterprise .other { margin: 1.5rem 0 0; max-width: 70ch; }
+  .enterprise .companies { margin-top: 2.5rem; font-weight: 600; }
   .enterprise .note { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 0; max-width: 70ch; }
   @media (max-width: 36rem) { .waitlist .pair, .waitlist fieldset { grid-template-columns: 1fr; } }
   @media (max-width: 60rem) { .enterprise dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
