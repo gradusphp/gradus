@@ -169,6 +169,9 @@ final class FilamentAppCodeRule implements CodeRule
                     } elseif ($node instanceof Stmt\Trait_ && $node->getMethod('notify') === null) {
                         $left[] = "{$file}:{$call->getStartLine()}: \$this->notify() in a trait";
                     }
+                } elseif ($filament && $call instanceof Node\Expr\MethodCall && $call->var instanceof Node\Expr\Variable && $call->name instanceof Node\Identifier && $call->name->toString() === 'notify'
+                    && count($call->args) > 1) {
+                    $left[] = "{$file}:{$call->getStartLine()}: notify()";
                 }
             }
             if (!$node instanceof Stmt\Class_) {

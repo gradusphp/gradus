@@ -76,7 +76,16 @@ final class FilamentDefaultActionsRule implements CodeRule
         $name = (string) $class->name;
         $resource = self::property($class, 'resource');
         if ($resource === null) {
-            return; // a parent of the app's pages: they say it
+            // A parent of the app's pages: they say it, except for the buttons it asks Filament for on behalf of them all.
+            foreach (['getActions', 'getHeaderActions'] as $method) {
+                foreach (SourceEdits::walk($class->getMethod($method)?->stmts ?? []) as $call) {
+                    if ($call instanceof Node\Expr\StaticCall && $call->class instanceof Node\Name && $call->class->toLowerString() === 'parent') {
+                        $this->check[$name] = 'the pages that extend it had them from parent::getActions(), empty in Filament 3';
+                    }
+                }
+            }
+
+            return;
         }
         $node = $resource instanceof Node\Expr\ClassConstFetch && $resource->class instanceof Node\Name ? $index->declaration(ClassIndex::resolved($resource->class))['node'] ?? null : null;
         $pages = self::pagesOf($node, $index);

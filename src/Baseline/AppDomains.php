@@ -41,7 +41,7 @@ final class AppDomains implements HttpClientInterface
     /** The domain a route answers on, when it is a name and not a pattern; null for a route that answers anywhere. */
     public static function fixed(Route $route): ?string
     {
-        return $route->domain !== null && preg_match('/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$/i', $route->domain) && $route->domain !== '127.0.0.1' ? strtolower($route->domain) : null;
+        return $route->domain !== null && !self::unknown($route) && preg_match('/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$/i', $route->domain) && $route->domain !== '127.0.0.1' ? strtolower($route->domain) : null;
     }
 
     /** The part of an address that changes ("{tenant}.example.com") makes the domain unknown. */
