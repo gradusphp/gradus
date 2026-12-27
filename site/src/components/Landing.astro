@@ -30,7 +30,7 @@ const rates = ['8', '9', '10', '11', '12'].map((major) => {
 // The stopped apps given to an agent, by how much work it took.
 const agentRuns = tested.flatMap((a) => ('agent' in a && a.agent ? [a.agent] : []));
 const agentDone = agentRuns.filter((r) => r.level !== 'none').length;
-const efforts = (['little', 'medium', 'much', 'none'] as const).map((level) => ({ level, n: agentRuns.filter((r) => r.level === level).length })).filter((e) => e.n);
+const efforts = (['rules', 'little', 'medium', 'much', 'none'] as const).map((level) => ({ level, n: agentRuns.filter((r) => r.level === level).length })).filter((e) => e.n);
 const github = 'https://github.com/gradusphp/gradus';
 // Long install commands wrap after a slash of the URL, never inside a word.
 const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');

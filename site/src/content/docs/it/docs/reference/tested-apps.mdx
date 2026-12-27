@@ -31,13 +31,14 @@ Uno stop può avere più cause: qui c'è la prima segnalata da Gradus.
 
 ## Con un agente AI
 
-Abbiamo poi affidato 20 delle app ferme a un agente (Claude Code), tutte con la stessa build: 12 scelte da noi e 8 sorteggiate tra le altre. "Poco" vuol dire fino a 3 giri e 10 file modificati, "medio" fino a 8 giri e 40 file, "tanto" tutto ciò che va oltre. I minuti sono quelli di lavoro dell'agente, non dell'intera prova.
+Abbiamo poi affidato 20 delle app ferme a un agente (Claude Code): 12 scelte da noi e 8 sorteggiate tra le altre. "Poco" vuol dire fino a 3 giri e 10 file modificati, "medio" fino a 8 giri e 40 file, "tanto" tutto ciò che va oltre. I minuti sono quelli di lavoro dell'agente, non dell'intera prova.
 
 <TestedApps lang="it" part="agent" />
 
 - **La verifica è la stessa di prima**: pagine confrontate prima e dopo, senza i test delle app. Dove meno di metà delle pagine mostrava il suo contenuto, la tabella lo dice.
 - **Akaunting è stata completata alla seconda prova.** Nella prima il database era vuoto e l'utente di test aveva pochi permessi, quindi Gradus poteva confrontare solo 5 pagine con contenuto. L'aggiornamento risultava completato ma poco verificato, e nel browser quasi tutte le pagine dopo l'accesso erano rotte. L'abbiamo ripetuta con dati di esempio e un amministratore: 88 pagine con contenuto, l'agente ha corretto la causa e le 30 pagine aperte nel browser corrispondevano all'originale. I numeri sono quelli della seconda prova. Ecco perché la tua copia dovrebbe avere [dati realistici](/it/docs/guides/baseline/).
-- **Payvel, Juzaweb e Ctrlpanel** non sono state completate. Le prime due hanno incontrato un limite di Gradus nella scelta o nel fork dei loro pacchetti. Per Ctrlpanel serve una persona che sostituisca una libreria di pagamento abbandonata, quindi l'agente non è mai partito.
+- **Juzaweb e Ctrlpanel sono state completate alla seconda prova, dopo una correzione a Gradus.** La prima volta si erano fermate per limiti di Gradus nella scelta e nel fork dei loro pacchetti. Li abbiamo corretti e abbiamo rifatto le due app da capo con la nuova build; le altre app non sono state ripetute. Ctrlpanel è poi arrivata a Laravel 13 con le sole regole, quindi l'agente non ha avuto niente da fare. Nel browser, dopo l'accesso, una trentina di pagine di ognuna corrispondeva all'originale.
+- **Payvel non è stata completata.** Anche lei la prima volta si era fermata per un limite di Gradus. Nella seconda prova Gradus l'ha data per completata ma poco verificata: il suo pannello risponde solo su un altro dominio e dopo aver scelto un'azienda, quindi Gradus non l'ha mai visto. Nel browser la dashboard andava in errore e non si poteva scegliere l'azienda. La contiamo come non completata. Quando Gradus dice "barely verified", prova l'app a mano prima di fare il merge.
 
 ## Tutte le prove
 

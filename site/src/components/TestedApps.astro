@@ -20,7 +20,7 @@ const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const causes = ['pages', 'classes', 'removed', 'dependencies', 'mirror'].map((id) => ({ id, n: stopped.filter((a) => a.cause === id).length }));
 const most = Math.max(...causes.map((c) => c.n));
 const majors = [...new Set(apps.map((a) => a.laravel.split('.')[0]))].sort((a, b) => Number(a) - Number(b));
-const levels = ['little', 'medium', 'much', 'none'];
+const levels = ['rules', 'little', 'medium', 'much', 'none'];
 const tried = apps.filter((a) => a.agent).sort((a, b) => levels.indexOf(a.agent!.level) - levels.indexOf(b.agent!.level) || a.repo.localeCompare(b.repo));
 const source = (a: App) => `https://github.com/${a.repo}/tree/${a.commit}`;
 ---

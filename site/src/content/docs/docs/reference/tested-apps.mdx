@@ -31,13 +31,14 @@ A stop can have more than one cause: here is the first one Gradus reported.
 
 ## With an AI agent
 
-We then gave 20 of the stopped apps to an agent (Claude Code), all with the same build: 12 chosen by us and 8 drawn at random from the others. "Little" is up to 3 rounds and 10 files changed, "medium" up to 8 rounds and 40 files, "much" anything beyond. Minutes are the agent's own, not the whole run.
+We then gave 20 of the stopped apps to an agent (Claude Code): 12 chosen by us and 8 drawn at random from the others. "Little" is up to 3 rounds and 10 files changed, "medium" up to 8 rounds and 40 files, "much" anything beyond. Minutes are the agent's own, not the whole run.
 
 <TestedApps lang="en" part="agent" />
 
 - **The proof is the same as above**: pages compared before and after, without the apps' own tests. Where less than half of the pages showed their content, the table says so.
 - **Akaunting completed at the second run.** In the first one its database was empty and the test user had few permissions, so Gradus could compare only 5 pages with content. It reported the upgrade as completed and barely verified, and in the browser almost every page after sign-in was broken. We repeated it with sample data and an administrator: 88 pages with content, the agent fixed the cause, and the 30 pages we opened in the browser matched the original. The figures are those of the second run. This is why your copy should hold [realistic data](/docs/guides/baseline/).
-- **Payvel, Juzaweb and Ctrlpanel** did not complete. The first two ran into a limit of Gradus in choosing or forking their packages. Ctrlpanel needs a person to replace an abandoned payment library, so its agent never started.
+- **Juzaweb and Ctrlpanel completed at the second run, after a fix to Gradus.** The first time they stopped on limits of Gradus in choosing and forking their packages. We corrected those and ran the two apps again from the start with the new build; the other apps were not repeated. Ctrlpanel then got to Laravel 13 with the rules alone, so its agent had nothing to do. In the browser, signed in, about 30 pages of each matched the original.
+- **Payvel did not complete.** It also stopped on a limit of Gradus the first time. In the second run Gradus reported it as completed and barely verified: its admin panel answers only on another domain and after choosing a company, so Gradus never saw it. In the browser, the dashboard failed and the company could not be chosen. We count it as not completed. When Gradus says "barely verified", try the app by hand before you merge.
 
 ## All the runs
 
