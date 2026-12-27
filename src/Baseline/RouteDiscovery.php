@@ -42,6 +42,7 @@ final class RouteDiscovery
         }
 
         $namespaces = self::applicationNamespaces($projectPath);
+        $packages = \Gradus\Project\PackageUsages::installedNamespaces($projectPath) ?? [];
         $routeFiles = '';
         // The prefix may be given where the files are loaded.
         foreach ([...glob("{$projectPath}/routes/*.php") ?: [], "{$projectPath}/app/Providers/RouteServiceProvider.php", "{$projectPath}/bootstrap/app.php"] as $file) {
@@ -55,8 +56,11 @@ final class RouteDiscovery
             action: (string) $r['action'],
             middleware: array_values((array) ($r['middleware'] ?? [])),
             problem: $r['problem'] ?? null,
-            application: self::startsWithAny((string) $r['action'], $namespaces) && ((string) $r['action'] !== 'Closure' || self::inRouteFiles(Route::plainUri((string) $r['uri']), $routeFiles)),
+            application: self::isAnonymous((string) $r['action'])
+                ? self::inRouteFiles(Route::plainUri((string) $r['uri']), $routeFiles)
+                : self::startsWithAny((string) $r['action'], $namespaces),
             domain: ($r['domain'] ?? '') !== '' ? (string) $r['domain'] : null,
+            package: self::isAnonymous((string) $r['action']) ? null : self::packageOf((string) $r['action'], $packages),
         ), $routes);
     }
 
@@ -77,6 +81,11 @@ final class RouteDiscovery
     {
         $composer = json_decode((string) @file_get_contents("{$projectPath}/composer.json"), true);
         $namespaces = array_map('strval', array_keys((array) ($composer['autoload']['psr-4'] ?? [])));
+        // Its modules too, when Composer's merge plugin loads them.
+        foreach (\Gradus\Project\LocalModules::files($projectPath) as $file) {
+            $module = json_decode((string) @file_get_contents("{$projectPath}/{$file}"), true);
+            $namespaces = [...$namespaces, ...array_map('strval', array_keys((array) ($module['autoload']['psr-4'] ?? [])))];
+        }
 
         $installed = json_decode((string) @file_get_contents("{$projectPath}/vendor/composer/installed.json"), true) ?: [];
         $packages = [];
@@ -107,12 +116,31 @@ final class RouteDiscovery
         return $of[md5($code)] ??= implode("\n", array_map(static fn (array $t) => $t[1], array_filter(token_get_all($code), static fn ($t) => is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true))));
     }
 
+    /** Route::get() with a closure, Route::view(): the action does not say whose it is. */
+    private static function isAnonymous(string $action): bool
+    {
+        return $action === 'Closure' || ltrim(explode('@', $action)[0], '\\') === 'Illuminate\\Routing\\ViewController';
+    }
+
+    /** @param array<string, list<string>> $packages name => namespaces */
+    private static function packageOf(string $action, array $packages): ?string
+    {
+        $of = null;
+        $length = 0;
+        foreach ($packages as $package => $namespaces) {
+            foreach ($namespaces as $namespace) {
+                if (strlen($namespace) > $length && str_starts_with(ltrim($action, '\\'), rtrim($namespace, '\\') . '\\')) {
+                    [$of, $length] = [$package, strlen($namespace)];
+                }
+            }
+        }
+
+        return $of;
+    }
+
     /** @param list<string> $namespaces */
     private static function startsWithAny(string $action, array $namespaces): bool
     {
-        if ($action === 'Closure') {
-            return true;
-        }
         foreach ($namespaces as $namespace) {
             if (str_starts_with($action, $namespace)) {
                 return true;

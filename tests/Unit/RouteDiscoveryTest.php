@@ -54,6 +54,25 @@ final class RouteDiscoveryTest extends TestCase
         self::assertSame([false, true], array_map(static fn (Route $r) => $r->isApplicationRoute(), (new RouteDiscovery(PHP_BINARY))->discover($this->dir)));
     }
 
+    public function testARouteSaysWhichPackageItIsOfAndAModulesIsTheApps(): void
+    {
+        file_put_contents("{$this->dir}/composer.json", '{"extra": {"merge-plugin": {"include": ["Modules/*/composer.json"]}}}');
+        mkdir("{$this->dir}/Modules/Blog", 0777, true);
+        file_put_contents("{$this->dir}/Modules/Blog/composer.json", '{"name": "x/blog", "autoload": {"psr-4": {"Modules\\\\Blog\\\\": ""}}}');
+        file_put_contents("{$this->dir}/composer.lock", '{"packages": [{"name": "filament/filament", "autoload": {"psr-4": {"Filament\\\\": "src"}}}, {"name": "filament/forms", "autoload": {"psr-4": {"Filament\\\\Forms\\\\": "src"}}}]}');
+        mkdir("{$this->dir}/routes");
+        file_put_contents("{$this->dir}/routes/web.php", "<?php Route::view('about', 'about');");
+        $view = '\Illuminate\Routing\ViewController';
+        $row = static fn (string $uri, string $action) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => $action, 'middleware' => ['web']];
+        file_put_contents("{$this->dir}/artisan", '<?php echo ' . var_export(json_encode([$row('posts', 'Modules\Blog\PostController@index'), $row('about', $view), $row('logs', $view),
+            $row('admin', 'Filament\Pages\Dashboard'), $row('f', 'Filament\Forms\Upload')]), true) . ';');
+
+        $routes = (new RouteDiscovery(PHP_BINARY))->discover($this->dir);
+
+        self::assertSame([[true, null], [true, null], [false, null], [false, 'filament/filament'], [false, 'filament/forms']], array_map(static fn (Route $r) => [$r->isApplicationRoute(), $r->package], $routes));
+        self::assertEquals($routes, array_map(static fn (Route $r) => Route::fromArray($r->toArray()), $routes));
+    }
+
     public function testAPackagesClosureIsNotTheAppsWhenItsPrefixIsOnlyAWordInTheRouteFiles(): void
     {
         $row = static fn (string $uri) => ['method' => 'GET|HEAD', 'uri' => $uri, 'name' => null, 'action' => 'Closure', 'middleware' => ['web']];

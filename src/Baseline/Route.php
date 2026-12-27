@@ -11,6 +11,7 @@ final class Route
      * @param list<string> $middleware
      * @param string|null $problem why Laravel cannot use the route (its controller does not exist), when it cannot
      * @param string|null $domain the only domain it answers on (Route::domain()), null for any
+     * @param string|null $package the installed package its class is in; null for the app's own, a closure or an older baseline
      * @param bool|null $application whether the app defines it; null when unknown (a baseline recorded before this was kept)
      */
     public function __construct(
@@ -22,6 +23,7 @@ final class Route
         public readonly ?string $problem = null,
         public readonly ?bool $application = null,
         public readonly ?string $domain = null,
+        public readonly ?string $package = null,
     ) {
     }
 
@@ -94,12 +96,13 @@ final class Route
         return ['methods' => $this->methods, 'uri' => $this->uri, 'name' => $this->name, 'action' => $this->action, 'middleware' => $this->middleware]
             + ($this->problem !== null ? ['problem' => $this->problem] : [])
             + ($this->application !== null ? ['application' => $this->application] : [])
-            + ($this->domain !== null ? ['domain' => $this->domain] : []);
+            + ($this->domain !== null ? ['domain' => $this->domain] : [])
+            + ($this->package !== null ? ['package' => $this->package] : []);
     }
 
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        return new self($data['methods'], self::plainUri((string) $data['uri']), $data['name'] ?? null, $data['action'], $data['middleware'], $data['problem'] ?? null, $data['application'] ?? null, $data['domain'] ?? null);
+        return new self($data['methods'], self::plainUri((string) $data['uri']), $data['name'] ?? null, $data['action'], $data['middleware'], $data['problem'] ?? null, $data['application'] ?? null, $data['domain'] ?? null, $data['package'] ?? null);
     }
 }

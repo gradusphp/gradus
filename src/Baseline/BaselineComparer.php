@@ -10,7 +10,7 @@ final class BaselineComparer
 
     /**
      * @param \DateTimeImmutable|null $now today, for pages that print the date (see DateShift)
-     * @param list<string>|null $installed namespaces of the packages the app has now (see PackageUsages::installedNamespaces()); null: not known
+     * @param array<string, list<string>>|null $installed the packages the app has now, with their namespaces (see PackageUsages::installedNamespaces()); null: not known
      */
     public function __construct(private readonly ?\DateTimeImmutable $now = null, private readonly ?array $installed = null)
     {
@@ -52,13 +52,13 @@ final class BaselineComparer
 
         foreach ($baseline->snapshots as $path => $before) {
             $route = Route::of($path, $baseline->routes);
-            if ($route !== null && !$route->isApplicationRoute() && isset($currentSnapshots[$path])
-                && $before->status === 200 && str_starts_with((string) $before->contentType, 'text/html') && self::isGone($path, $baseline->routes, $currentRoutes)) {
+            $opened = $before->status === 200 && str_starts_with((string) $before->contentType, 'text/html');
+            if ($opened && $route !== null && !$route->isApplicationRoute() && isset($currentSnapshots[$path]) && self::isGone($route, $path, $baseline->routes, $currentRoutes)) {
                 // A page people opened (an admin panel's plugin that must now be registered) is lost all the same.
-                $differences[] = $this->lostPage($route, $before, $currentSnapshots[$path], $currentRoutes);
+                $differences[] = $this->lostPage($route, $before, $currentSnapshots[$path], $baseline->routes, $currentRoutes);
                 continue;
             }
-            if (isset($gone[(string) strtok($path, '?')])) {
+            if (!$opened && isset($gone[(string) strtok($path, '?')])) {
                 continue;
             }
             if (isset($packagePaths[(string) strtok($path, '?')]) && ($after = $currentSnapshots[$path] ?? null) !== null
@@ -82,42 +82,59 @@ final class BaselineComparer
     }
 
     /**
-     * Whether no package answers there any more, nor a route the app got since: one that takes every address was
-     * there before and shows something else.
+     * Whether nothing took the place of the page's route: another route that matches the address and was already there
+     * takes every address (a single-page app, a CMS), and shows something else.
      *
      * @param list<Route> $before
      * @param list<Route> $after
      */
-    private static function isGone(string $path, array $before, array $after): bool
+    private static function isGone(Route $route, string $path, array $before, array $after): bool
     {
         $now = Route::of($path, $after);
 
-        return $now === null || ($now->isApplicationRoute() && array_filter($before, static fn (Route $r) => $r->uri === $now->uri && $r->isApplicationRoute()) !== []);
+        return $now === null || ($now->uri !== $route->uri && self::has($before, $now->uri));
+    }
+
+    /** @param list<Route> $routes */
+    private static function has(array $routes, string $uri): bool
+    {
+        return array_filter($routes, static fn (Route $r) => $r->uri === $uri) !== [];
     }
 
     /**
      * The package is still installed and its page is not there: something to fix. When the package itself went, or
      * the page only moved, it is for the owner to know.
      *
-     * @param list<Route> $routes
+     * @param list<Route> $before
+     * @param list<Route> $after
      */
-    private function lostPage(Route $route, Snapshot $before, Snapshot $after, array $routes): Difference
+    private function lostPage(Route $route, Snapshot $was, Snapshot $is, array $before, array $after): Difference
     {
-        $what = $after->failed() ? "HTTP {$before->status} → no answer" : "HTTP {$before->status} → {$after->status}" . ($after->status < 400 ? ', from something else' : '');
+        $what = $is->failed() ? "HTTP {$was->status} → no answer" : "HTTP {$was->status} → {$is->status}" . ($is->status < 400 ? ', from something else' : '');
         $named = $route->action !== 'Closure' && !str_starts_with($route->action, 'Illuminate\\');
-        foreach ($routes as $now) {
-            if (in_array('GET', $now->methods, true) && $now->uri !== $route->uri && (($named && $now->action === $route->action) || ((string) $route->name !== '' && $now->name === $route->name))) {
-                return new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: this page of a package is now at /" . ltrim($now->uri, '/') . '.');
+        foreach ($after as $now) {
+            if (in_array('GET', $now->methods, true) && !self::has($before, $now->uri) && (($named && $now->action === $route->action) || ((string) $route->name !== '' && $now->name === $route->name))) {
+                return new Difference(Difference::WARNING, 'page_lost', $was->path, "{$what}: this page of a package is now at /" . ltrim($now->uri, '/') . '.');
             }
         }
         if (!$named) {
-            return new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: a package added this page, and none does now.");
+            return new Difference(Difference::WARNING, 'page_lost', $was->path, "{$what}: a package added this page, and none does now.");
         }
-        $owned = $this->installed === null || array_filter($this->installed, static fn (string $namespace) => str_starts_with($route->action, rtrim($namespace, '\\') . '\\')) !== [];
 
-        return $owned
-            ? new Difference(Difference::ERROR, 'page_lost', $before->path, "{$what}: the page is a package's ({$route->action}), whose new version no longer adds it by itself. See its upgrade guide: it may have to be registered now.")
-            : new Difference(Difference::WARNING, 'page_lost', $before->path, "{$what}: the page was of a package the app no longer has ({$route->action}).");
+        return $this->isInstalled($route)
+            ? new Difference(Difference::ERROR, 'page_lost', $was->path, "{$what}: the page is a package's ({$route->action}), whose new version no longer adds it by itself. See its upgrade guide: it may have to be registered now.")
+            : new Difference(Difference::WARNING, 'page_lost', $was->path, "{$what}: the page was of a package the app no longer has ({$route->action}).");
+    }
+
+    /** By the package's name, which stays when a new version changes its namespace; an older baseline has only the namespace. */
+    private function isInstalled(Route $route): bool
+    {
+        if ($this->installed === null) {
+            return true;
+        }
+
+        return $route->package !== null ? isset($this->installed[$route->package])
+            : array_filter(array_merge([], ...array_values($this->installed)), static fn (string $namespace) => stripos($route->action, rtrim($namespace, '\\') . '\\') === 0) !== [];
     }
 
     /**

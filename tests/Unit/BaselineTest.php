@@ -375,7 +375,7 @@ final class BaselineTest extends TestCase
     {
         $class = 'Kenepa\\TranslationManager\\Pages\\ListLines';
         $route = static fn (string $uri, string $action, ?string $name = null, ?bool $app = false, ?string $domain = null) => new Route(['GET', 'HEAD'], $uri, $name, $action, [], null, $app, $domain);
-        $severity = static function (Route $was, array $now, int $status = 404, string $path = '/lines', string $type = 'text/html; charset=UTF-8', int $before = 200, ?array $installed = ['Kenepa\\TranslationManager\\'], array $also = []): array {
+        $severity = static function (Route $was, array $now, int $status = 404, string $path = '/lines', string $type = 'text/html; charset=UTF-8', int $before = 200, ?array $installed = ['kenepa/lines' => ['Kenepa\\TranslationManager\\']], array $also = []): array {
             $baseline = new Baseline('2026-11-21', 'http://x', '10.0', [$was, ...$also], [$path => new Snapshot($path, $before, null, $type, sha1('x'))], [$path => 'x'], []);
             $differences = (new BaselineComparer(installed: $installed))->compare($baseline, [...$now, ...$also], [$path => new Snapshot($path, $status, null, $type, sha1('y'))], [$path => 'y']);
 
@@ -392,7 +392,12 @@ final class BaselineTest extends TestCase
         self::assertSame(['error'], $severity($lines, [], 200, also: [$all]), 'the app\'s catch-all answers for it');
         self::assertSame(['error'], $severity($lines, [], 302));
 
-        self::assertSame(['warning'], $severity($lines, [], installed: ['Kenepa\\Translation\\']), 'the package went');
+        self::assertSame(['warning'], $severity($lines, [], installed: ['kenepa/other' => ['Kenepa\\Translation\\']]), 'the package went');
+        $breezy = new Route(['GET', 'HEAD'], 'lines', null, 'JeffGreco13\\FilamentBreezy\\Pages\\MyProfile', [], null, false, null, 'jeffgreco13/filament-breezy');
+        self::assertSame(['error'], $severity($breezy, [], installed: ['jeffgreco13/filament-breezy' => ['New\\Breezy\\']]), 'its namespace changed, the package stayed');
+        self::assertSame(['warning'], $severity($breezy, [], installed: ['other/breezy' => ['JeffGreco13\\FilamentBreezy\\']]));
+        self::assertSame(['error'], $severity($lines, [], also: [$route('{segments?}', 'Statamic\\Http\\Controllers\\FrontendController@index')]), 'a CMS\'s catch-all');
+        self::assertSame(['error'], $severity($lines, [], also: [$route('lines/all', $class)]), 'that one was there before');
         self::assertSame(['warning'], $severity($route('lines', 'Closure'), []), 'nobody can tell whose it was');
         self::assertSame(['warning'], $severity($lines, [$route('translations', $class)]), 'moved');
         self::assertSame(['warning'], $severity($route('lines', $class, 'lines.index'), [$route('translations', 'Kenepa\\Other', 'lines.index')]), 'moved');
