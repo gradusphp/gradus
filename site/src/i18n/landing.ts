@@ -69,7 +69,7 @@ export const copy = {
     faq: {
       title: 'Questions',
       items: [
-        ['Is it paid?', 'No. The current version is source-available under the Functional Source License: free for any use, including paid upgrade work for your clients, and each release under it becomes Apache 2.0 two years later.'],
+        ['Is it paid?', 'No. This version is source-available under the Functional Source License: free for any use, also in a company and for paid upgrade work for your clients, and each release under it becomes Apache 2.0 two years later. We plan a paid Enterprise edition, and later versions may need a paid licence for companies. Versions already released stay free.'],
         ['Does my code leave my machine?', 'Gradus sends nothing on its own: no account, no upload, no telemetry. Package data comes from Packagist. A rule proposal leaves only if you read it and send it yourself. Your AI agent works as it always does with its own provider, on your plan; without --agent, nothing goes to a model at all.'],
         ['Which AI agent do I need?', 'Claude Code, Codex, Gemini CLI or OpenCode, signed in with your plan or API key. The agent is optional but recommended: rules do the mechanical work, your agent fixes what is specific to your app. Without it, Gradus stops where code needs changing and tells you exactly what failed.'],
         ['Does it touch my project or my database?', 'No. Your project is only read: Gradus works on a copy with its own database copy, a .env with mail, queues and external keys turned off, and a test user it creates. It never pushes and never deploys.'],
@@ -147,7 +147,8 @@ export const copy = {
     enterprise: {
       title: 'Gradus Enterprise, for agencies and teams',
       status: 'Coming soon',
-      principle: 'The free version stays complete: everything that makes an upgrade safe is free. Enterprise adds what you need when you look after many apps and many clients, and it stays local like the rest.',
+      principle: 'Gradus today is complete and free: nothing that makes an upgrade safe is held back. Enterprise will add what you need when you look after many apps and many clients, and it will stay local like the rest.',
+      companies: 'Does your company use Gradus on several apps? Write to us: how many apps you have, what is missing and what it would be worth to you. The first 10 companies that help us with their feedback get a free Enterprise licence when it is ready, with 12 months of updates.',
       items: [
         ['Portfolio dashboard', 'Every client app on one page: versions, end-of-support dates, vulnerabilities, where each upgrade stands. Shared with your team, read-only for project managers.'],
         ['Reports with your brand', 'Client reports and estimates with your logo, your rates and your client\'s language.'],
@@ -257,7 +258,7 @@ export const copy = {
     faq: {
       title: 'Domande',
       items: [
-        ['È a pagamento?', 'No. La versione attuale è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, compresi gli upgrade a pagamento per i tuoi clienti, e ogni release con questa licenza diventa Apache 2.0 dopo due anni.'],
+        ['È a pagamento?', 'No. Questa versione è a sorgente disponibile con la Functional Source License: gratis per qualsiasi uso, anche in azienda e per gli upgrade a pagamento dei tuoi clienti, e ogni release con questa licenza diventa Apache 2.0 dopo due anni. Abbiamo in programma un\'edizione Enterprise a pagamento, e le versioni future potrebbero richiedere una licenza a pagamento per le aziende. Le versioni già uscite restano gratis.'],
         ['Il mio codice esce dal computer?', 'Gradus non invia niente da solo: niente account, niente upload, niente telemetria. I dati dei pacchetti vengono da Packagist. Una proposta di regola parte solo se la leggi e la invii tu. Il tuo agente AI lavora come sempre con il suo fornitore, sul tuo piano; senza --agent non arriva niente a nessun modello.'],
         ['Quale agente AI mi serve?', 'Claude Code, Codex, Gemini CLI o OpenCode, con il tuo piano o la tua chiave API. L\'agente è facoltativo ma consigliato: le regole fanno il lavoro meccanico, il tuo agente sistema ciò che è specifico della tua app. Senza, dove il codice va cambiato Gradus si ferma e ti dice esattamente cosa non va.'],
         ['Tocca il mio progetto o il mio database?', 'No. Il tuo progetto viene solo letto: Gradus lavora su una copia con la sua copia del database, un .env con mail, code e chiavi esterne spente, e un utente di test creato da lui. Non fa mai push e non fa mai deploy.'],
@@ -335,7 +336,8 @@ export const copy = {
     enterprise: {
       title: 'Gradus Enterprise, per agenzie e team',
       status: 'In arrivo',
-      principle: 'La versione free resta completa: tutto ciò che rende un upgrade sicuro è free. Enterprise aggiunge ciò che serve quando segui tante app e tanti clienti, e resta locale come il resto.',
+      principle: 'Gradus oggi è completo e free: non manca nulla di ciò che rende un upgrade sicuro. Enterprise aggiungerà ciò che serve quando segui tante app e tanti clienti, e resterà locale come il resto.',
+      companies: 'La tua azienda usa Gradus su più app? Scrivici quante ne avete, cosa manca e quanto varrebbe per voi. Le prime 10 aziende che ci aiutano con il loro parere ricevono gratis una licenza Enterprise quando sarà pronta, con 12 mesi di aggiornamenti.',
       items: [
         ['Dashboard del portfolio', 'Tutte le app dei clienti in una pagina: versioni, date di fine supporto, vulnerabilità, a che punto è ogni upgrade. Condivisa con la squadra, in sola lettura per i project manager.'],
         ['Report con il tuo marchio', 'Report e stime per i clienti con il tuo logo, le tue tariffe e la lingua del cliente.'],

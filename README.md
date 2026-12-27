@@ -397,4 +397,4 @@ Rule proposals, bug reports, documentation and code are welcome: see [CONTRIBUTI
 
 ## License
 
-[Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md) (FSL-1.1-ALv2). Free for any use, including commercial use and paid upgrade work for your clients, except offering a competing product or service. Each version becomes Apache 2.0 two years after release.
+[Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md) (FSL-1.1-ALv2). Free for any use, including commercial use and paid upgrade work for your clients, except offering a competing product or service. Each version becomes Apache 2.0 two years after release. A paid Enterprise edition is planned, and later versions may need a paid licence for companies; versions already released stay free.

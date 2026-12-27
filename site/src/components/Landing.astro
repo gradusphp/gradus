@@ -277,6 +277,7 @@ const breakable = (cmd: string) => cmd.replace(/(?<!\/)\/(?!\/)/g, '/<wbr>');
           <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${t.enterprise.email}&su=${encodeURIComponent(f.mailSubject)}&body=${encodeURIComponent(f.mailBody)}`} target="_blank" rel="noopener">{f.gmail}</a>
         </div>
       </form>
+      <p class="other">{t.enterprise.companies}</p>
       <p class="other">{t.enterprise.other} <a href={`mailto:${t.enterprise.email}?subject=Gradus`}>{t.enterprise.email}</a> {t.enterprise.otherAfter}</p>
       <p class="note">{t.enterprise.privacy}</p>
     </section>
