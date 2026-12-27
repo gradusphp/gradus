@@ -77,6 +77,12 @@ final class AppDomainsTest extends TestCase
         self::assertSame(['admin.shop.test:5001'], $asked['/admin'], 'one Host only');
     }
 
+    public function testASubdomainOfAnAddressIsNoDomain(): void
+    {
+        $route = static fn (string $domain) => new Route(['GET'], 'x', null, 'A@b', [], null, true, $domain);
+        self::assertSame([true, true, false, false, false], array_map(static fn (string $d) => AppDomains::unknown($route($d)), ['admin.127.0.0.1', '{t}.example.com', 'admin.localhost', '10.0.0.5', 'v2.example.com']));
+    }
+
     public function testAnotherServerIsLeftAsItIs(): void
     {
         $routes = [self::route('admin', 'admin.shop.test')];

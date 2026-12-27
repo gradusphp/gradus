@@ -488,7 +488,7 @@ final class BaselineTest extends TestCase
         $before = $snapshots = $after = [];
         foreach (['/admin/a', '/admin/b', '/admin/c', '/x', '/y', '/z', '/w'] as $path) {
             $snapshots[$path] = new Snapshot($path, 200, null, 'text/html', '');
-            $before[$path] = $page(str_starts_with($path, '/admin') ? '<span>Lock  Screen</span> <span>Log out</span>' : '', "Only here {$path}");
+            $before[$path] = $page(str_starts_with($path, '/admin') ? '<span>Lock  Screen</span> <i>Toggle dark mode</i> <span>Log out</span>' : '', "Only here {$path}");
             $after[$path] = '<body><img src="/build/logo-ZZZZ1111.svg"><button aria-label="Log out"></button></body>';
         }
 

@@ -15,6 +15,9 @@ final class LostElements
     private const SHARE = 0.6;
     private const FEWEST = 3;
 
+    /** Filament 2's own labels, which Filament 3 words another way: the buttons are still there. */
+    private const REWORDED = ['toggle light mode', 'toggle dark mode', 'open actions', 'reset filters', 'no notifications here', 'please check again later'];
+
     /**
      * @param array<string, Snapshot> $before
      * @param array<string, string> $bodiesBefore
@@ -86,7 +89,7 @@ final class LostElements
         }
         foreach (preg_split('/<[^>]*>/', $body) ?: [] as $text) {
             $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5)));
-            if (mb_strlen($text) <= 40 && preg_match('/\p{L}{3}/u', $text) && !preg_match('/\d|[{}<>]/', $text)) {
+            if (mb_strlen($text) <= 40 && preg_match('/\p{L}{3}/u', $text) && !preg_match('/\d|[{}<>]/', $text) && !in_array(mb_strtolower($text), self::REWORDED, true)) {
                 $found["the text \"{$text}\""] = self::flat($text);
             }
         }

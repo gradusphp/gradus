@@ -109,7 +109,7 @@ final class FilamentAppCodeRule implements CodeRule
         foreach ($names as $m) {
             $view = "{$projectPath}/resources/views/" . str_replace('.', '/', $m[1][0]);
             $before = substr($code, max(0, $m[0][1] - 30), min(30, $m[0][1]));
-            if (!is_file("{$view}.blade.php") && !is_dir($view) && !preg_match('/view|include|extends|component/i', $before)) {
+            if (!is_file("{$view}.blade.php") && !is_dir($view) && !preg_match('/view|include|extends|component|config/i', $before)) {
                 $left[] = "{$file}:" . (substr_count($code, "\n", 0, $m[0][1]) + 1) . ": {$m[1][0]}";
             }
         }
@@ -130,6 +130,9 @@ final class FilamentAppCodeRule implements CodeRule
     {
         $code = (string) preg_replace_callback('/<x-filament::widgets(?![\w.-])((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>/', static fn (array $m): string => '<x-filament-widgets::widgets'
             . preg_replace('/(?<=\s):widgets="([^"]+)"/', ':widgets="array_filter($1, fn ($widget) => ($widget instanceof \Filament\Widgets\WidgetConfiguration ? $widget->widget : $widget)::canView())"', $m[1]) . '>', $code);
+
+        // Deprecated and empty in Filament 2 already.
+        $code = (string) preg_replace('#[ \t]*<x-filament::notification-manager\s*/>[ \t]*\n?#', '', $code);
 
         return str_replace('</x-filament::widgets>', '</x-filament-widgets::widgets>', $code);
     }

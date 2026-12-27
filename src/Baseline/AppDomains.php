@@ -47,8 +47,10 @@ final class AppDomains implements HttpClientInterface
     /** The part of an address that changes ("{tenant}.example.com") makes the domain unknown. */
     public static function unknown(Route $route): bool
     {
-        // "{domain}" alone can be any host, 127.0.0.1 included: opened as before.
-        return $route->domain !== null && str_contains($route->domain, '{') && !preg_match('/^\{\w+\??\}$/', $route->domain);
+        // "{domain}" alone can be any host, 127.0.0.1 included: opened as before. "admin.127.0.0.1" (a subdomain of an
+        // APP_URL that is an address) is no name at all: Symfony now refuses it.
+        return $route->domain !== null && ((str_contains($route->domain, '{') && !preg_match('/^\{\w+\??\}$/', $route->domain))
+            || preg_match('/[^.]\.\d+\.\d+\.\d+\.\d+$/', $route->domain) === 1);
     }
 
     /** @param list<Route> $routes the domain a path is asked for on: a route that answers anywhere comes first, as it does on 127.0.0.1 */

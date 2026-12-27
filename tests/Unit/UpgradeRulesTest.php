@@ -909,7 +909,7 @@ final class UpgradeRulesTest extends TestCase
         $this->file('app/Shared.php', "<?php\nnamespace App;\ntrait Shared { function a() { \$this->notify('success', 'x'); } }\n");
         $this->file('app/Uses.php', "<?php\nnamespace App;\nclass Uses extends \\Livewire\\Component {\n    use \\Filament\\Http\\Livewire\\Concerns\\CanNotify;\n    function a(\$ok) { \$this->notify(\$ok ? 'success' : 'danger', 'Done'); }\n}\n");
         $this->file('app/Providers/Panel.php', "<?php\nclass Panel extends PanelProvider { function panel(\$p) { return \$p->id('admin'); } }\n");
-        $this->file('config/menu.php', "<?php return ['route' => 'filament.resources.posts.index', 'v' => view('filament.pages.x')];\n");
+        $this->file('config/menu.php', "<?php return ['route' => 'filament.resources.posts.index', 'v' => view('filament.pages.x'), 'g' => config('filament.auth.guard')];\n");
         $this->file('app/Menu.php', "<?php\nrequest()->routeIs('home', 'filament.resources.a.*', 'filament.pages.b'); Route::is(['filament.auth.login', \"filament.pages.c\"]);\n");
 
         $outcome = (new \Gradus\Upgrade\Rule\FilamentAppCodeRule())->apply($this->dir, self::laravelStep(10, 12, ['filament/filament' => 'v2.17.0'], ['filament/filament' => 'v3.3.0']));
@@ -951,7 +951,7 @@ final class UpgradeRulesTest extends TestCase
         $this->file('vendor/filament/filament/resources/lang/en/pages/dashboard.php', "<?php return ['title' => 'Dashboard'];");
         $this->file('app/Providers/Panel.php', "<?php\nclass Panel extends PanelProvider { function panel(\$p) { return \$p->id('staff'); } }\n");
         $this->file('routes/web.php', "<?php\nreturn [route('filament.pages.dashboard'), redirect()->route(\"filament.resources.posts.edit\", 1), view('filament.pages.dashboard'), route('filament.staff.pages.x'), __('filament::pages/dashboard.title'), __('filament::login.gone')];\n");
-        $this->file('resources/views/home.blade.php', "<x-filament::widgets\n  :widgets=\"\$this->getWidgets()\" :columns=\"2\" />\n<x-filament::widgets-old />\n");
+        $this->file('resources/views/home.blade.php', "<x-filament::widgets\n  :widgets=\"\$this->getWidgets()\" :columns=\"2\" />\n<x-filament::widgets-old />\n    <x-filament::notification-manager/>\n");
         $this->file('app/Page.php', "<?php\nuse Filament\\Facades\\Filament;\nuse Illuminate\\Support\\Facades\\Route;\nclass Page extends \\Filament\\Pages\\Page\n{\n    public static function getRoutes(): \\Closure\n    {\n        return function () {\n            Route::get('/', static::class)->name(static::getSlug());\n        };\n    }\n    function a(\$user)\n    {\n        \$this->notify('success', 'Saved', true);\n        Filament::notify('primary', 'Hi');\n        \$user->notify(new X());\n        \$this->notify(new X());\n    }\n}\n");
         $this->file('app/Own.php', $own = "<?php\nclass Own extends \\Filament\\Pages\\Page\n{\n    public static function getRoutes(): \\Closure\n    {\n        return function () {\n            Route::get('/', static::class)->middleware('x')->name('y');\n        };\n    }\n}\n");
         $rule = new \Gradus\Upgrade\Rule\FilamentAppCodeRule();
