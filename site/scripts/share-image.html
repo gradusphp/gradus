@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The image shown when a link to the site is shared (public/share.png, 1200×630): open it in Chrome at that size
+     and take a screenshot. The background is the landing's (BackgroundField.astro), with fixed points. -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Overpass; font-weight: 800; src: url(../node_modules/@fontsource/overpass/files/overpass-latin-800-normal.woff2); }
+  body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #111820; position: relative; }
+  canvas { position: absolute; inset: 0; }
+  .brand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 40px; color: #e6eaee; font: 800 124px/1 Overpass; letter-spacing: -2px; }
+  .brand span { padding-top: 14px; }
+  svg { overflow: visible; width: 210px; height: 210px; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<canvas width="1200" height="630"></canvas>
+<div class="brand">
+  <svg viewBox="2 4 28 24"><path d="M3 19h7v-6h7V7h8" stroke="#f0584c"/><path d="M7 25h7v-6h7v-6h8" stroke="#8f98ea"/></svg>
+  <span>Gradus PHP</span>
+</div>
+<script>
+  let s = 20261228;
+  const random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const ctx = document.querySelector('canvas').getContext('2d');
+  // Quieter behind the name, so it stays easy to read.
+  const calm = (x, y) => Math.min(1, Math.max(0.12, Math.hypot((x - 600) / 560, (y - 315) / 190) - 0.25));
+  for (const [count, reach, radius, strength] of [[60, 130, 1.8, 0.7], [55, 175, 3, 1]]) {
+    const pts = Array.from({ length: count }, () => ({ x: random() * 1240 - 20, y: random() * 670 - 20, tone: random() }));
+    pts.forEach((a, i) => pts.slice(i + 1).forEach((b) => {
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d >= reach) return;
+      ctx.strokeStyle = `rgba(230,234,238,${(1 - d / reach) * 0.55 * strength * calm((a.x + b.x) / 2, (a.y + b.y) / 2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }));
+    for (const p of pts) {
+      const color = p.tone > 0.88 ? '240,88,76' : p.tone > 0.74 ? '143,152,234' : '230,234,238';
+      ctx.fillStyle = `rgba(${color},${(p.tone > 0.74 ? 1 : 0.7) * strength * calm(p.x, p.y)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, radius * (p.tone > 0.74 ? 1.4 : 1), 0, 7); ctx.fill();
+    }
+  }
+</script>

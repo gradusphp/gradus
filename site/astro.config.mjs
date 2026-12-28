@@ -17,6 +17,13 @@ export default defineConfig({
       },
       logo: { light: './src/assets/mark-light.svg', dark: './src/assets/mark-dark.svg', alt: 'Gradus' },
       favicon: '/favicon.svg',
+      // The image shown when a page is shared (scripts/share-image.html).
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://getgradus.dev/share.png' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Gradus PHP' } },
+      ],
       components: {
         ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/DocsThemeSelect.astro',
