@@ -3,7 +3,7 @@
 All notable changes to Gradus are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything may change between minor versions).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-28
 
 First public preview.
 
