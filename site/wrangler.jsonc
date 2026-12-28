@@ -3,6 +3,9 @@
   "name": "gradus",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // The domain is declared here, so every deploy keeps it connected.
+  "routes": [{ "pattern": "getgradus.dev", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
