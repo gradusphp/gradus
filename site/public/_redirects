@@ -1,0 +1,3 @@
+# English has no prefix: /en leads to the same page without it, and counts as choosing English.
+/en /?lang=en 302
+/en/* /:splat?lang=en 302
