@@ -361,6 +361,7 @@ Gradus 0.1 is a public preview. In short:
 - it upgrades the PHP side only, not npm, Mix or Vite;
 - the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
+- it goes up to PHP 8.5: PHP 8.6 is not tested yet (after `data:sync`, pass `--target-php=8.5`);
 - on Windows, Gradus runs in WSL 2 only;
 - code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
 - it does not look for unused packages, broken routes, risky database settings or dead code yet (see the [roadmap](#roadmap)).
@@ -371,6 +372,7 @@ The full list: [Known limits](https://getgradus.dev/docs/start/known-limits/). E
 
 **Next**
 
+- **PHP 8.6**: rules for what it changes, tested on the same real apps.
 - **Broken routes**: routes pointing to controllers or methods that no longer exist, listed and never removed (they may be a feature to fix).
 - **Unused packages**: found conservatively, and removed before the upgrade only if you ask, each one verified.
 - **Database settings** that are risky or block a server upgrade: reported only. Gradus never connects to production.

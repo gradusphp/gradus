@@ -47,6 +47,10 @@ Queste sono le prossime cose previste:
 
 L'ordine può cambiare in base ai riscontri: [apri una issue](https://github.com/gradusphp/gradus/issues) per dirci cosa ti serve.
 
+## PHP 8.6
+
+Gradus 0.1.0 porta le app fino a PHP 8.5, la versione più recente con cui è stato provato. Laravel 13 supporta anche PHP 8.6, ma Gradus non ha ancora regole per quella versione. Se lanci `gradus data:sync`, con i dati nuovi il piano può arrivare alla 8.6: passa `--target-php=8.5` per restare sulla versione provata.
+
 ## Database
 
 `init --copy-database` copia i database MySQL, MariaDB e SQLite. Per PostgreSQL e SQL Server copia il database tu e indicalo con `--db-database`. Le app di prova usano MySQL e SQLite: PostgreSQL è supportato, ma non è ancora stato provato su un'app reale.
