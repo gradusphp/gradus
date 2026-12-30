@@ -43,6 +43,28 @@ final class PhpInstallerTest extends TestCase
         self::assertStringContainsString('intl', $plan->manual[0]);
     }
 
+    public function testTheNewestPhpTakesTheMainOnesPlaceInHomebrewSoThatOneIsKept(): void
+    {
+        $dir = sys_get_temp_dir() . '/gradus-php-' . bin2hex(random_bytes(4));
+        $newest = \Gradus\Data\VersionCatalog::default()->latestPhp();
+        mkdir("{$dir}/Cellar/php/8.4.12/bin", 0777, true);
+        mkdir("{$dir}/opt");
+        touch("{$dir}/Cellar/php/8.4.12/bin/php");
+        symlink("{$dir}/Cellar/php/8.4.12", "{$dir}/opt/php");
+        file_put_contents("{$dir}/Cellar/php/8.4.12/INSTALL_RECEIPT.json", '{"source": {"tap": "homebrew/core"}}');
+
+        $plan = (new PhpInstaller('brew', [], brewPrefix: $dir))->plan([$newest, '8.1']);
+        self::assertSame(['brew install php@8.4', "brew install php@{$newest}", 'brew install shivammathur/php/php@8.1'], $plan->commands());
+        self::assertStringContainsString("move from 8.4 to {$newest}", $plan->warnings[0]);
+
+        // Without a main PHP nothing is replaced.
+        unlink("{$dir}/opt/php");
+        $plan = (new PhpInstaller('brew', [], brewPrefix: $dir))->plan([$newest]);
+        self::assertSame(["brew install shivammathur/php/php@{$newest}"], $plan->commands());
+        self::assertSame([], $plan->warnings);
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testUbuntuAddsTheRepositoryOnceWhenThePackageIsUnknown(): void
     {
         $probe = static fn (array $command): string => "php8.1-cli:\n  Installed: (none)\n  Candidate: (none)\n";

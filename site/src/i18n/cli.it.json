@@ -37,7 +37,7 @@
  "The project to upgrade (only read, never changed). Default: the current folder": "Il progetto da aggiornare (solo letto, mai modificato). Predefinito: la cartella corrente",
  "Show one page of the copy as the baseline's test user: status now and before the upgrade, its text, the errors it logged (read-only)": "Mostra una pagina della copia come la vede l'utente di test della baseline: lo stato ora e prima dell'upgrade, il testo, gli errori registrati (sola lettura)",
  "The working copy": "La copia di lavoro",
- "PHP binary to serve it with": "Binario PHP con cui servirla",
+ "PHP binary to serve it with (default: the PHP that runs Gradus)": "Binario PHP con cui servirla (predefinito: il PHP che esegue Gradus)",
  "The page, as in the baseline: /sales/invoices/31": "La pagina, come nella baseline: /sales/invoices/31",
  "Apply the upgrade plan on a new git branch, one commit per change, verifying tests and baseline after every step": "Applica il piano di upgrade su un nuovo branch git, un commit per modifica, verificando test e baseline dopo ogni passo",
  "Final PHP version, if not the newest the target supports. Must still receive security fixes": "Versione PHP finale, se non la più recente supportata dal Laravel di arrivo. Deve ricevere ancora patch di sicurezza",

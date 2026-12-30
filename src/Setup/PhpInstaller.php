@@ -22,7 +22,7 @@ final class PhpInstaller
      * @param string|null $platform a key of data/php-install.json; detected when null
      * @param array{id?: string, like?: string, version?: string}|null $os /etc/os-release fields; read when null
      */
-    public function __construct(private ?string $platform = null, private ?array $os = null, ?string $dataFile = null, private readonly ?\Closure $probe = null)
+    public function __construct(private ?string $platform = null, private ?array $os = null, ?string $dataFile = null, private readonly ?\Closure $probe = null, private readonly ?string $brewPrefix = null)
     {
         $this->recipes = json_decode((string) file_get_contents($dataFile ?? dirname(__DIR__, 2) . '/data/php-install.json'), true);
         $this->os ??= self::osRelease();
@@ -69,6 +69,9 @@ final class PhpInstaller
                 $plan->manual[] = "PHP {$v} has no {$recipe['label']} package: install it by hand and pass --php-binary={$v}=/path/to/php.";
                 continue;
             }
+            if ($this->platform === 'brew' && $this->replacesMainPhp($v, $plan)) {
+                continue;
+            }
             foreach ($recipe['php'] as $command) {
                 $plan->add("PHP {$v}", $this->fill($command, ['v' => $v]));
             }
@@ -104,6 +107,29 @@ final class PhpInstaller
         $plan->dedupe();
 
         return $plan;
+    }
+
+    /**
+     * Homebrew has no package of its own for the newest PHP: php@8.6 is another name of `php`, its main one, and
+     * installing it replaces the version `php` holds. That version is installed first under its own name, and what
+     * changes is said.
+     */
+    private function replacesMainPhp(string $v, InstallPlan $plan): bool
+    {
+        $prefix = $this->brewPrefix ?? (is_dir('/opt/homebrew/opt') ? '/opt/homebrew' : '/usr/local');
+        $main = realpath("{$prefix}/opt/php/bin/php");
+        if ($main === false || !preg_match('~/php/(\d+\.\d+)\.~', $main, $m) || version_compare($m[1], $v, '>=')
+            || version_compare($v, \Gradus\Data\VersionCatalog::default()->latestPhp(), '<')) {
+            return false;
+        }
+        $tap = self::fromHomebrewCore($main) ? '' : 'shivammathur/php/';
+        if (!is_file("{$prefix}/opt/php@{$m[1]}/bin/php")) {
+            $plan->add("PHP {$m[1]} under its own name, to keep it", ['brew', 'install', "{$tap}php@{$m[1]}"]);
+        }
+        $plan->add("PHP {$v}, in place of {$m[1]} as Homebrew's main PHP", ['brew', 'install', "{$tap}php@{$v}"]);
+        $plan->warnings[] = "Homebrew has PHP {$v} only as its main PHP, so `php` in the terminal, and the sites Valet runs on it, move from {$m[1]} to {$v}. To go back: brew unlink php && brew link --force --overwrite php@{$m[1]} (Valet: valet use php@{$m[1]}).";
+
+        return true;
     }
 
     /** True for a PHP installed from Homebrew's own formulae (its install receipt names the tap). */

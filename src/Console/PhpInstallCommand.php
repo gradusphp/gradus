@@ -120,6 +120,9 @@ final class PhpInstallCommand extends Command
                 $io->writeln("  <info>" . PhpInstaller::display($command) . "</info>   <fg=gray># {$why}</>");
             }
         }
+        foreach ($plan->warnings as $line) {
+            $io->writeln("  <comment>Before you go on:</comment> {$line}");
+        }
         foreach ($plan->manual as $line) {
             $io->writeln("  <comment>By hand:</comment> {$line}");
         }

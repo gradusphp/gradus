@@ -3,6 +3,16 @@
 All notable changes to Gradus are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything may change between minor versions).
 
+## [Unreleased]
+
+### Added
+- PHP 8.6: `is_integer()`, `is_long()`, `is_double()` and `doubleval()` become the functions they are aliases of. An app
+  function named like PHP's new `clamp()`, session handlers PHP 8.6 warns about and its other deprecations are listed.
+
+### Fixed
+- On macOS, `php:install` for the newest PHP replaced Homebrew's main `php` without saying so. It now keeps the version you
+  had under its own name, and tells you what changes before it asks.
+
 ## [0.1.1] - 2026-12-30
 
 ### Added

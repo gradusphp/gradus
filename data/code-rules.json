@@ -265,6 +265,11 @@
         "change": "PDO::MYSQL_ATTR_* becomes Pdo\\Mysql::ATTR_* behind a PHP version check.",
         "same": "The same option values, on the PHP the servers run today and on 8.5."
     },
+    "php86-deprecations": {
+        "when": "PHP 8.6",
+        "change": "is_integer(), is_long(), is_double() and doubleval() become is_int(), is_float() and floatval(), in PHP and Blade, also as callbacks. Listed, not changed: an app function named like PHP's new clamp(), session handlers without create_sid() and validateId(), values returned by constructors or inside finally, PHP's own sessions, and the other functions PHP 8.6 deprecates.",
+        "same": "The old names are aliases of the same functions."
+    },
     "laravel9-blade-vue-events": {
         "when": "Laravel 9",
         "change": "Vue events written like the new Blade directives (@checked=\"…\", @disabled=\"…\", @selected=\"…\") in Blade templates become @@checked and the like.",

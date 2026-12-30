@@ -32,6 +32,9 @@ final class PhpBinaries
             (getenv('HOME') ?: '') . '/Library/Application Support/Herd/bin/php' . str_replace('.', '', $minor),
             "/opt/homebrew/opt/php@{$minor}/bin/php",
             "/usr/local/opt/php@{$minor}/bin/php",
+            // Homebrew's main php (the newest version), also when another one is linked in its place
+            '/opt/homebrew/opt/php/bin/php',
+            '/usr/local/opt/php/bin/php',
             "/usr/bin/php{$minor}",
             // Fedora/RHEL with the Remi repository: php81, php83… installed side by side
             '/opt/remi/php' . str_replace('.', '', $minor) . '/root/usr/bin/php',

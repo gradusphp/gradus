@@ -105,6 +105,8 @@ Gradus finds the installed versions on its own (Homebrew, Herd, Valet, `php8.x` 
 brew install shivammathur/php/php@8.1 shivammathur/php/php@8.3 shivammathur/php/php@8.5
 ```
 
+The newest PHP is different: for Homebrew `php@8.6` is its main `php`, so installing it **replaces** the version you have there, for your terminal and for Valet too. Install that one under its own name first (`brew install php@8.5`). `gradus php:install` does this for you, and says so before it asks.
+
 **Ubuntu** ([Ondřej Surý's PPA](https://launchpad.net/~ondrej/+archive/ubuntu/php), every version side by side):
 
 ```bash

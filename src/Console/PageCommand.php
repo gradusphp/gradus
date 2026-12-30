@@ -27,7 +27,7 @@ final class PageCommand extends Command
         $this
             ->addArgument('page', InputArgument::REQUIRED, 'The page, as in the baseline: /sales/invoices/31')
             ->addOption('path', null, InputOption::VALUE_REQUIRED, 'The working copy', '.')
-            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP binary to serve it with', PHP_BINARY);
+            ->addOption('php', null, InputOption::VALUE_REQUIRED, 'PHP binary to serve it with (default: the PHP that runs Gradus)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -48,7 +48,7 @@ final class PageCommand extends Command
             $password = is_string($env) && $env !== '' ? $env : ($user !== null && $user->email === $login->username ? $user->password : null);
         }
         try {
-            $page = (new BaselineVerifier($path, $dir, $password))->page((string) $input->getOption('php'), (string) $input->getArgument('page'));
+            $page = (new BaselineVerifier($path, $dir, $password))->page((string) ($input->getOption('php') ?? PHP_BINARY), (string) $input->getArgument('page'));
         } catch (\Throwable $e) {
             $output->writeln('The page could not be loaded: ' . $e->getMessage());
 

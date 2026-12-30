@@ -13,6 +13,9 @@ final class InstallPlan
     /** @var list<string> */
     public array $manual = [];
 
+    /** @var list<string> what the commands change besides installing */
+    public array $warnings = [];
+
     /** @var array<string, list<string>> PHP binary already installed => extensions it must load once the plan ran */
     public array $expect = [];
 

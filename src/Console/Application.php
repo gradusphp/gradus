@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class Application extends SymfonyApplication
 {
     // The next release, with -dev. The phar build replaces it (bin/build-phar); bump it right after each release.
-    public const VERSION = '0.1.1-dev';
+    public const VERSION = '0.1.2-dev';
 
     public function __construct()
     {
