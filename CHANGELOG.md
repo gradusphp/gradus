@@ -17,6 +17,10 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
   and a local fork was recommended. It now stays, and is listed for review.
 - The files that use a package no longer include those that only use another package with the same namespace.
 
+### Security
+- The libraries bundled in `gradus.phar` (Symfony 7.4.27, `masterminds/html5` 2.13.1) are updated to releases without known
+  vulnerabilities, and a release with a vulnerable one is refused.
+
 ## [0.1.0] - 2026-12-28
 
 First public preview.

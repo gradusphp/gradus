@@ -23,6 +23,9 @@ gh auth status >/dev/null 2>&1 || fail "the GitHub CLI is not signed in: gh auth
 php -r 'require "vendor/autoload.php"; exit(Gradus\Setup\ReleaseSignature::trustedKeys() === [] ? 1 : 0);' \
   || fail "data/release-keys.json has no keys: bin/release-key generate main (and backup) first."
 
+# The phar carries these libraries: none goes out with a known vulnerability.
+composer audit --no-dev --locked --abandoned=ignore || fail "a bundled library has known vulnerabilities: composer update, then the regression, then a new tag."
+
 vendor/bin/phpunit
 php -d phar.readonly=0 bin/build-phar "$TAG"
 build/gradus.phar --version
