@@ -1740,6 +1740,17 @@ final class UpgradeRulesTest extends TestCase
             self::assertSame(["<?php\n\n{$unsure};", [3]], \Gradus\Upgrade\Rule\RouteFragmentRule::convert("<?php\n\n{$unsure};", false));
         }
 
+        $convert = static fn (string $code, array $routes = []) => \Gradus\Upgrade\Rule\RouteFragmentRule::convert("<?php {$code};", false, $routes);
+        self::assertSame(["<?php route('a.b', [route('c.d', [\$y]).'#u']).'#t';", []], $convert("route('a.b', [route('c.d', [\$y, '#u']), '#t'])"), 'one inside the other');
+        self::assertSame(["<?php route('s', 'q=' . urlencode(\$q));", [1]], $convert("route('s', 'q=' . urlencode(\$q))"), 'encoded already');
+
+        // What the app's routes need is not an anchor.
+        $this->file('routes/web.php', "<?php\nRoute::get('tag/{tag}', 'x')->name('tag');\nRoute::middleware('a')->get('t/{team}/{channel}', 'x')->where('a', 'b')->name('channels.view');\nRoute::get('blog/{page?}', ['as' => 'blog', 'uses' => 'x']);\nRoute::get('u/{user:slug}', 'x')->name('admin.user');\n");
+        $this->file('app/A.php', "<?php\nroute('tag', '#php');\nroute('channels.view', [\$t, '#general']);\nroute('channels.view', [\$t, \$c, '#x']);\nroute('blog', '#x');\nroute('admin.user', ['user' => \$u, '#x']);\n");
+        $outcome = (new \Gradus\Upgrade\Rule\RouteFragmentRule())->apply($this->dir, self::laravelStep(11, 12));
+        self::assertSame("<?php\nroute('tag', '#php');\nroute('channels.view', [\$t, '#general']);\nroute('channels.view', [\$t, \$c]).'#x';\nroute('blog').'#x';\nroute('admin.user', ['user' => \$u]).'#x';\n", $this->read('app/A.php'));
+        self::assertCount(2, $outcome->notes);
+
         $blade = <<<'BLADE'
             <a href="{{ route('a.b', [$x, '#t']) }}">
             <x-link :href="route('a.b', [$x, '#t'])" title="a > b"/>
@@ -1791,6 +1802,7 @@ final class UpgradeRulesTest extends TestCase
         self::assertSame([], $names($output, $locked, ['laravelcollective/html'], 12), 'required by the app: replaced before');
         self::assertSame(['konekt/html'], array_map(static fn (PackageReplacement $r) => $r->replacement, PackageReplacement::forStep(['laravelcollective/html'], 11)));
         self::assertSame([], PackageReplacement::forStep(['laravelcollective/html'], 10));
+        self::assertSame([], PackageReplacement::forStep(['laravelcollective/html'], 12, own: ['laravelcollective/html']), 'the owner\'s own version of it stays');
     }
 
     public function testLoopsWithALineBreakAroundAs(): void

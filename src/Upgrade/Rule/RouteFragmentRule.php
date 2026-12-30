@@ -43,9 +43,10 @@ final class RouteFragmentRule implements CodeRule
     public function apply(string $projectPath, StepContext $step): RuleOutcome
     {
         $changed = $notes = [];
+        $routes = self::routes($projectPath);
         foreach ([...iterator_to_array(PhpFiles::in($projectPath, ['app', 'routes', 'src', 'tests'])), ...iterator_to_array(BladeFiles::in($projectPath))] as $relative => $absolute) {
             $code = (string) file_get_contents($absolute);
-            [$new, $unsure] = self::convert($code, str_ends_with($relative, '.blade.php'));
+            [$new, $unsure] = self::convert($code, str_ends_with($relative, '.blade.php'), $routes);
             foreach ($unsure as $line) {
                 $notes[] = "{$relative}:{$line}: a # or a query string is passed to a route as a parameter without a key: Laravel now encodes it. Put it after the address, or give it a key.";
             }
@@ -58,8 +59,100 @@ final class RouteFragmentRule implements CodeRule
         return new RuleOutcome($changed, $notes);
     }
 
-    /** @return array{string, list<int>} the code, and the lines left to a person */
-    public static function convert(string $code, bool $blade): array
+    /**
+     * @param array<string, list<list<string>>> $routes as routes() gives them
+     * @return array{string, list<int>} the code, and the lines left to a person
+     */
+    public static function convert(string $code, bool $blade, array $routes = []): array
+    {
+        // A call inside another one's arguments is changed first, the outer one at the next round.
+        for ($round = 0; $round < 4; $round++) {
+            [$new, $lines] = self::convertOnce($code, $blade, $routes);
+            if ($new === $code) {
+                break;
+            }
+            $code = $new;
+        }
+
+        return [$code, $lines];
+    }
+
+    /**
+     * The parameters the app's own routes need, by route name: a value that fills one of them is not an anchor.
+     *
+     * @return array<string, list<list<string>>> name (without the prefix of its groups) => the parameters of each route
+     */
+    private static function routes(string $projectPath): array
+    {
+        $routes = [];
+        foreach (PhpFiles::in($projectPath, ['routes', 'app', 'src']) as $absolute) {
+            $code = (string) file_get_contents($absolute);
+            if (!str_contains($code, 'Route::') && !str_contains($code, '$router')) {
+                continue;
+            }
+            foreach (SourceEdits::walk(SourceEdits::parse($code) ?? []) as $node) {
+                $name = null;
+                $verb = $node;
+                if ($node instanceof Expr\MethodCall && $node->name instanceof Node\Identifier && $node->name->toString() === 'name' && ($node->args[0] ?? null)?->value instanceof Scalar\String_) {
+                    $name = $node->args[0]->value->value;
+                    while ($verb instanceof Expr\MethodCall && !self::isVerb($verb)) {
+                        $verb = $verb->var;
+                    }
+                }
+                if (!($verb instanceof Expr\MethodCall || $verb instanceof Expr\StaticCall) || !self::isVerb($verb) || $verb->isFirstClassCallable()) {
+                    continue;
+                }
+                $args = array_map(static fn (Node\Arg $a) => $a->value, $verb->getArgs());
+                $uri = $verb->name->toString() === 'match' ? ($args[1] ?? null) : ($args[0] ?? null);
+                foreach ($args as $arg) {
+                    foreach ($arg instanceof Expr\Array_ ? array_filter($arg->items) : [] as $item) {
+                        if ($name === null && $item->key instanceof Scalar\String_ && $item->key->value === 'as' && $item->value instanceof Scalar\String_) {
+                            $name = $item->value->value;
+                        }
+                    }
+                }
+                if ($name !== null && $uri instanceof Scalar\String_) {
+                    preg_match_all('/\{(\w+)(?::\w+)?\}/', $uri->value, $m);
+                    $routes[$name][] = $m[1];
+                }
+            }
+        }
+
+        return $routes;
+    }
+
+    private static function isVerb(Expr\MethodCall|Expr\StaticCall $call): bool
+    {
+        return $call->name instanceof Node\Identifier && in_array($call->name->toString(), ['get', 'post', 'put', 'patch', 'delete', 'any', 'match', 'view', 'redirect', 'livewire'], true)
+            && ($call instanceof Expr\MethodCall || ($call->class instanceof Node\Name && $call->class->getLast() === 'Route'));
+    }
+
+    /**
+     * Whether the route still lacks a parameter without the value taken out of the call.
+     *
+     * @param array<string, list<list<string>>> $routes
+     * @param list<string> $named
+     */
+    private static function wouldLack(array $routes, string $name, int $plain, array $named): bool
+    {
+        foreach ($routes as $route => $each) {
+            if ($route !== '' && str_ends_with($name, (string) $route)) {
+                foreach ($each as $parameters) {
+                    if (count(array_diff($parameters, $named)) > $plain) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, list<list<string>>> $routes
+     * @return array{string, list<int>}
+     */
+    private static function convertOnce(string $code, bool $blade, array $routes): array
     {
         if (!preg_match('/route\w*\s*\(/i', $code)) {
             return [$code, []];
@@ -68,7 +161,7 @@ final class RouteFragmentRule implements CodeRule
         $lines = [];
         foreach ($blade ? [...BladeSegments::of($code), ...self::componentAttributes($code)] : [[0, $code, 0]] as [$offset, $php, $prefix]) {
             foreach (SourceEdits::walk(SourceEdits::parse($php) ?? []) as $node) {
-                if (!$node instanceof Expr\CallLike || ($new = self::rewrite($node, $php)) === null) {
+                if (!$node instanceof Expr\CallLike || ($new = self::rewrite($node, $php, $routes)) === null) {
                     continue;
                 }
                 $at = $node->getStartFilePos() + $offset - $prefix;
@@ -83,8 +176,11 @@ final class RouteFragmentRule implements CodeRule
         return [$edits->isEmpty() ? $code : $edits->applyTo($code), array_values(array_unique($lines))];
     }
 
-    /** @return string|null the call written again; '' when it needs a person; null when there is nothing to do */
-    private static function rewrite(Expr\CallLike $call, string $code): ?string
+    /**
+     * @param array<string, list<list<string>>> $routes
+     * @return string|null the call written again; '' when it needs a person; null when there is nothing to do
+     */
+    private static function rewrite(Expr\CallLike $call, string $code, array $routes): ?string
     {
         $name = match (true) {
             $call instanceof Expr\FuncCall && $call->name instanceof Node\Name => strtolower($call->name->getLast()),
@@ -130,6 +226,10 @@ final class RouteFragmentRule implements CodeRule
         if ($plainBefore === 0 && (!$first instanceof Scalar\String_ || preg_match('/(?:^|\.)(?:show|edit|update|destroy|delete)$/', $first->value))) {
             return '';
         }
+        $keys = array_map(static fn (Node\ArrayItem $i) => $i->key instanceof Scalar\String_ ? $i->key->value : '', $items);
+        if ($first instanceof Scalar\String_ && self::wouldLack($routes, $first->value, $plainBefore, $keys)) {
+            return '';
+        }
 
         $text = SourceEdits::text(...);
         $start = $call->getStartFilePos();
@@ -137,7 +237,7 @@ final class RouteFragmentRule implements CodeRule
             $quote = $text($code, $value)[0];
             if ($value instanceof Scalar\String_ && preg_match('/^(\w+)=([\w.,-]*)$/', $value->value, $m)) {
                 $pair = "{$quote}{$m[1]}{$quote} => {$quote}{$m[2]}{$quote}";
-            } elseif ($value instanceof Expr\BinaryOp\Concat && $value->left instanceof Scalar\String_ && preg_match('/^(\w+)=$/', $value->left->value, $m)) {
+            } elseif ($value instanceof Expr\BinaryOp\Concat && $value->left instanceof Scalar\String_ && preg_match('/^(\w+)=$/', $value->left->value, $m) && self::isPlain($value->right)) {
                 $pair = "{$quote}{$m[1]}{$quote} => " . $text($code, $value->right); // 'id=' . $invoice->id
             } else {
                 return '';
@@ -178,6 +278,18 @@ final class RouteFragmentRule implements CodeRule
             $name === 'link_to_route' && $call instanceof Expr\FuncCall, $name === 'linkroute' && in_array($class, ['Html', 'HTML'], true) => 'link',
             default => null,
         };
+    }
+
+    /** Without a call in it, which may have encoded the value already ('q=' . urlencode($q)). */
+    private static function isPlain(Expr $value): bool
+    {
+        foreach (SourceEdits::walk([$value]) as $node) {
+            if ($node instanceof Expr\CallLike) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function isFragment(Expr $value): bool

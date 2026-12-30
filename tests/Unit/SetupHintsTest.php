@@ -117,7 +117,15 @@ final class SetupHintsTest extends TestCase
         file_put_contents("{$this->dir}/composer.lock", $lock($own));
         self::assertSame(['app/Model.php', 'app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'), 'the namespace is its own');
         file_put_contents("{$this->dir}/composer.lock", $lock($own, ['name' => 'acme/frame', 'autoload' => ['psr-4' => ['Frame\\' => 'src/']]]));
+        self::assertSame(['app/Model.php', 'app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'), 'the other one has nothing in it');
+        mkdir("{$this->dir}/vendor/acme/frame/src/Database", 0777, true);
         self::assertSame(['app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'));
+        mkdir("{$this->dir}/vendor/acme/legacy/src/Fields");
+        file_put_contents("{$this->dir}/vendor/acme/legacy/src/Fields/Text.php", '<?php');
+        foreach (['use Frame\\Database\\{Model, Factory};', 'use Frame\\Database;', 'use Frame\\Database\\Fields;', 'use function Frame\\Database\\make;', 'use Frame\\Database\\Fields\\Text as T;'] as $import) {
+            file_put_contents("{$this->dir}/app/Uses.php", "<?php\n{$import}\n");
+            self::assertSame(['app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'), $import);
+        }
     }
 
     public function testAPackageUsedWithoutNamingItsClassesIsUsed(): void

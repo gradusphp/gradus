@@ -208,6 +208,7 @@ final class UpgradeRunner
                 $this->io->section('Commits made');
                 $this->io->listing($this->commits);
             }
+            $this->dropSettledNotes();
             if ($this->notes !== []) {
                 $this->io->note(array_values(array_unique($this->notes)));
             }
@@ -1026,6 +1027,7 @@ final class UpgradeRunner
         $reached = [...$step->via, $next];
         $lockedBefore = self::locked($path);
         $this->settledHosts = [];
+        $this->standInsTried = [];
         $indirectBefore = PackageUsages::indirect($path);
         // Rules that must read the app while it still runs on the old version (and its PHP, when this step also
         // brings a new PHP: an old major may not even boot on it).
@@ -1109,6 +1111,7 @@ final class UpgradeRunner
         $phpunitHeldBy = null;
         $skeletonPhpunit = null;
         $decidedHere = [];
+        $standingIn = [];
         try {
         for ($attempt = 0; !$result->ok() && !$allowInsecure && $attempt < 12; $attempt++) {
             // The skeleton's PHPUnit is a preference, not a need: a dev package that only runs an older PHPUnit the
@@ -1122,7 +1125,8 @@ final class UpgradeRunner
             }
             // Before the packages that need it are moved to another major: an abandoned one with an exact stand-in.
             if (($standIns = $this->standInsFor($flat, $lockedBefore, $project, $next, $floor)) !== []) {
-                foreach ($standIns as $name => [$constraint, $dev]) {
+                foreach ($standIns as $name => [$constraint, $dev, $for]) {
+                    $standingIn[$name] = $for;
                     $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
                     $composer->require($bin, [$name => $constraint], $dev);
                 }
@@ -1284,6 +1288,11 @@ final class UpgradeRunner
             }
             throw new UpgradeFailed("Composer could not resolve Laravel {$next} (composer.json restored):\n" . $result->tail(30)
                 . "\n\nThis needs a decision: a package without a compatible release, or two packages that exclude each other.");
+        }
+        foreach ($standingIn as $name => $for) {
+            if ($this->dropIdleStandIn($name, $for, $bin, $allowInsecure)) {
+                unset($require[$name], $requireDev[$name]);
+            }
         }
         $used = $this->keepUsedPackages($indirectBefore, $bin, $allowInsecure);
         $kept = $used + $this->addCompanions(new StepContext($step, $reached, $php, $php, $lockedBefore, self::locked($path), $bin), $bin, $allowInsecure);
@@ -1880,7 +1889,7 @@ final class UpgradeRunner
      */
     private function replacementsFor(Project $project, int $major, string $php, string $bin): array
     {
-        $replacing = PackageReplacement::forStep(array_keys($project->dependencies), $major);
+        $replacing = PackageReplacement::forStep(array_keys($project->dependencies), $major, own: $project->localPackages);
         $constraints = ['require' => [], 'dev' => []];
         foreach ($replacing as $r) {
             $dev = $project->dependencies[$r->package]->dev;
@@ -1904,7 +1913,7 @@ final class UpgradeRunner
      * stops at them. Each is tried once: when it does not help, the loop goes on as without it.
      *
      * @param array<string, string> $lockedBefore
-     * @return array<string, array{string, bool}> package => [constraint, for development only]
+     * @return array<string, array{string, bool, string}> package => [constraint, for development only, the package it stands in for]
      */
     private function standInsFor(string $flat, array $lockedBefore, Project $project, int $major, string $php): array
     {
@@ -1920,12 +1929,44 @@ final class UpgradeRunner
                 continue;
             }
             $constraint = PackageCompatibility::caret($release);
-            $found[$r->replacement] = [$constraint, $dev];
+            $found[$r->replacement] = [$constraint, $dev, $r->package];
             $this->io->writeln("  {$r->replacement} {$constraint}: stands in for {$r->package}, which other packages need and Laravel {$major} does not install.");
-            $this->toReview[] = "{$r->replacement} is now required by the app, in place of {$r->package}, which came through another package: {$r->why}.";
+            $note = "{$r->replacement} is now required by the app, in place of {$r->package}, which came through another package: {$r->why}.";
+            if (!in_array($note, $this->toReview, true)) {
+                $this->toReview[] = $note;
+            }
         }
 
         return $found;
+    }
+
+    /** A stand-in nobody needs in the end (the package that asked for the old one moved on after all) goes again. */
+    private function dropIdleStandIn(string $name, string $for, string $bin, bool $allowInsecure): bool
+    {
+        if (self::requirersOf($this->path, [$name, $for]) !== [] || $this->usagesOf($name) !== []) {
+            return false;
+        }
+        $before = array_map(fn (string $f) => (string) file_get_contents("{$this->path}/{$f}"), ['composer.json' => 'composer.json', 'composer.lock' => 'composer.lock']);
+        $this->composer->remove($bin, [$name], false);
+        $this->composer->remove($bin, [$name], true);
+        if (!$this->composer->update($bin, $allowInsecure, [$name])->ok()) {
+            foreach ($before as $file => $content) {
+                file_put_contents("{$this->path}/{$file}", $content);
+            }
+
+            return false;
+        }
+        $this->io->writeln("  {$name} removed again: nothing needs it any more.");
+        $this->toReview = array_values(array_filter($this->toReview, static fn (string $n) => !str_starts_with($n, "{$name} is now required")));
+
+        return true;
+    }
+
+    /** Notes about something a person, or the agent, has fixed since they were written. */
+    private function dropSettledNotes(): void
+    {
+        $this->notes = array_values(array_filter($this->notes, fn (string $n) => !preg_match('/^\[forms-in-table-rows\] (\S+\.blade\.php):\d+: /', $n, $m)
+            || FormsInTableRowsRule::misplaced((string) @file_get_contents("{$this->path}/{$m[1]}")) !== []));
     }
 
     /**
@@ -2736,6 +2777,7 @@ final class UpgradeRunner
             $this->notes[] = 'Most pages had these before the upgrade, and none has them now: ' . implode(', ', array_slice($lost, 0, 8)) . (count($lost) > 8 ? ' and ' . (count($lost) - 8) . ' more' : '')
                 . '. A new version of a package may just show them another way, or a view of it the app had customized may no longer be used: look at the app in a browser.';
         }
+        $this->dropSettledNotes();
         if ($this->notes !== []) {
             // Information, not problems: what Gradus did on its own, and what to keep in mind later.
             $this->io->section('Good to know');

@@ -47,7 +47,7 @@ final class PackageUsages
                 if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
                     continue;
                 }
-                $code = (string) file_get_contents($file->getPathname());
+                $code = self::withoutGroupedImports((string) file_get_contents($file->getPathname()));
                 foreach ($needles as $needle) {
                     if (str_contains($code, $needle)) {
                         $files[] = substr($file->getPathname(), strlen($path) + 1);
@@ -69,7 +69,7 @@ final class PackageUsages
     }
 
     /**
-     * A namespace that another installed package fills too says nothing (laravel/legacy-factories has a few classes in
+     * A namespace whose folder another installed package fills too says nothing (laravel/legacy-factories has a few classes in
      * Illuminate\Database\Eloquent, where every model of the app has its parent): there, only the package's own classes count.
      *
      * @param array<string, mixed> $json its composer.json
@@ -78,20 +78,24 @@ final class PackageUsages
      */
     private static function withoutSharedNamespaces(string $path, string $package, array $json, array $needles): array
     {
-        $others = array_diff_key(self::installedNamespaces($path) ?? [], [$package => true]);
-        $others = array_map(static fn (string $ns) => trim($ns, '\\') . '\\', $others === [] ? [] : array_merge(...array_values($others)));
         $patterns = [];
         foreach ((array) ($json['autoload']['psr-4'] ?? []) as $prefix => $dirs) {
             $namespace = trim((string) $prefix, '\\');
-            if (!in_array($namespace, $needles, true) || array_filter($others, static fn (string $o) => str_starts_with("{$namespace}\\", $o)) === []) {
+            if (!in_array($namespace, $needles, true) || !self::isFilledByAnother($path, $package, $namespace)) {
                 continue;
             }
             $classes = [];
+            $folders = [];
             foreach ((array) $dirs as $dir) {
                 $root = rtrim("{$path}/vendor/{$package}/{$dir}", '/');
                 foreach (is_dir($root) ? AppFolders::files($root) : [] as $file) {
                     if ($file->isFile() && $file->getExtension() === 'php') {
-                        $classes[] = str_replace('/', '\\', substr($file->getPathname(), strlen($root) + 1, -4));
+                        $class = str_replace('/', '\\', substr($file->getPathname(), strlen($root) + 1, -4));
+                        $classes[] = $class;
+                        for ($folder = $class; ($end = strrpos($folder, '\\')) !== false;) {
+                            $folder = substr($folder, 0, $end);
+                            $folders[$folder] = true;
+                        }
                     }
                 }
             }
@@ -99,12 +103,41 @@ final class PackageUsages
                 continue;
             }
             $needles = array_values(array_diff($needles, [$namespace]));
+            // Imported whole (use Acme\Forms; use Acme\Forms\Fields;), or a function of it: which class it is for does not show.
+            $quoted = preg_quote($namespace, '/');
+            $patterns[] = '/^\s*use\s+(?:function\s+\\\\?' . $quoted . '\\\\|\\\\?' . $quoted . '(?:' . implode('|', array_map(static fn (string $f) => preg_quote("\\{$f}", '/'), array_keys($folders ?: ['?' => true]))) . ')?\s*(?:;|\s+as\s))/m';
             foreach (array_chunk($classes, 200) as $chunk) {
                 $patterns[] = '/(?<!\w)' . preg_quote($namespace, '/') . '\\\\(?:' . implode('|', array_map(static fn (string $c) => preg_quote($c, '/'), $chunk)) . ')(?![\w\\\\])/';
             }
         }
 
         return [$needles, $patterns];
+    }
+
+    private static function isFilledByAnother(string $path, string $package, string $namespace): bool
+    {
+        $lock = json_decode((string) @file_get_contents("{$path}/composer.lock"), true) ?: [];
+        foreach ([...$lock['packages'] ?? [], ...$lock['packages-dev'] ?? []] as $other) {
+            foreach ($other['name'] === $package ? [] : (array) ($other['autoload']['psr-4'] ?? []) as $prefix => $dirs) {
+                if ((string) $prefix !== '' && str_starts_with("{$namespace}\\", (string) $prefix)) {
+                    $folder = str_replace('\\', '/', substr("{$namespace}\\", strlen((string) $prefix)));
+                    foreach ((array) $dirs as $dir) {
+                        if (is_dir(rtrim(rtrim("{$path}/vendor/{$other['name']}/{$dir}", '/') . "/{$folder}", '/'))) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** use A\{B, C\D as E}; written as one import for each. */
+    private static function withoutGroupedImports(string $code): string
+    {
+        return (string) preg_replace_callback('/^([ \t]*use\s+(?:function\s+|const\s+)?)([\w\\\\]+\\\\)\{([^}]*)\}\s*;/m', static fn (array $m): string => implode("\n",
+            array_map(static fn (string $name) => $m[1] . $m[2] . trim($name) . ';', array_filter(explode(',', $m[3]), static fn (string $n) => trim($n) !== ''))), $code);
     }
 
     /**

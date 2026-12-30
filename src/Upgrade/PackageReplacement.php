@@ -37,13 +37,15 @@ final class PackageReplacement
      * renamed or abandoned ones (from: null) whenever they are found.
      *
      * @param list<string> $installed direct requirements of the app
+     * @param list<string> $own packages that come from the app's own repositories: a version of theirs of an abandoned
+     *     package, already made to work, is not swapped for somebody else's
      * @return list<self>
      */
-    public static function forStep(array $installed, int $laravel, ?string $file = null): array
+    public static function forStep(array $installed, int $laravel, ?string $file = null, array $own = []): array
     {
         return array_values(array_filter(
             array_intersect_key(self::all($file), array_flip($installed)),
-            static fn (self $r) => !$r->keep && ($r->from === null || $r->from <= $laravel),
+            static fn (self $r) => !$r->keep && !($r->dropIn && in_array($r->package, $own, true)) && ($r->from === null || $r->from <= $laravel),
         ));
     }
 
