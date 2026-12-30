@@ -25,6 +25,7 @@ Without `--agent`, the run stops at the first of these, with every commit so far
 
 Some things are **listed for review, never changed**:
 
+- Forms opened between the cells of a table row, in apps whose tests submit forms: browsers cope, but on PHP 8.4 or later the tests no longer find their fields.
 - Behavior Laravel changed on purpose, such as the HTTP client's default timeout or `->change()` migrations. These appear under "Review before merging".
 - Optional parameters declared before required ones, which PHP 8 deprecates. Fixing them changes the order of the parameters, and so every call.
 

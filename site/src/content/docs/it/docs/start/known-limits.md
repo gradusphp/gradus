@@ -25,6 +25,7 @@ Senza `--agent`, l'upgrade si ferma al primo di questi casi, conservando tutti i
 
 Alcune cose vengono **elencate da rivedere, mai modificate**:
 
+- I form aperti tra le celle di una riga di tabella, nelle app i cui test inviano form: i browser li gestiscono, ma da PHP 8.4 in poi i test non ne trovano più i campi.
 - I comportamenti che Laravel ha cambiato di proposito, come il timeout predefinito del client HTTP o le migration con `->change()`. Compaiono sotto "Review before merging".
 - I parametri opzionali dichiarati prima di quelli obbligatori, deprecati da PHP 8. Correggerli cambia l'ordine dei parametri, e quindi tutte le chiamate.
 

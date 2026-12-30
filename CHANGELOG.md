@@ -3,6 +3,20 @@
 All notable changes to Gradus are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything may change between minor versions).
 
+## [Unreleased]
+
+### Added
+- Anchors and queries passed to `route()` as a parameter without a key (`route('jobs.show', [$job, '#tasks'])`): Laravel 12
+  and 13 encode them since November 2026, and the links stop working without an error. They go where they belong, in
+  redirects and `link_to_route()` too.
+- `laravelcollective/html` → `konekt/html`, the same code kept up to date, also when it comes through another package.
+- Forms opened between table cells are listed on PHP 8.4 and later: tests that submit them no longer find their fields.
+
+### Fixed
+- An abandoned package that still has a release for the new Laravel (`laravel/legacy-factories`) was reported as having none,
+  and a local fork was recommended. It now stays, and is listed for review.
+- The files that use a package no longer include those that only use another package with the same namespace.
+
 ## [0.1.0] - 2026-12-28
 
 First public preview.

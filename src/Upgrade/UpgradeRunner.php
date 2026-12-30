@@ -98,6 +98,8 @@ use Gradus\Upgrade\Rule\VendorMethodParametersRule;
 use Gradus\Upgrade\Rule\FlysystemThreeRule;
 use Gradus\Upgrade\Rule\TranslationLoadPathsRule;
 use Gradus\Upgrade\Rule\DomCrawlerBooleanAttributesRule;
+use Gradus\Upgrade\Rule\FormsInTableRowsRule;
+use Gradus\Upgrade\Rule\RouteFragmentRule;
 use Gradus\Upgrade\Rule\VendorMethodVisibilityRule;
 use Gradus\Upgrade\Rule\VendorPropertyTypesRule;
 use Gradus\Upgrade\Rule\VendorReturnTypesRule;
@@ -120,6 +122,8 @@ final class UpgradeRunner
     private int $ruleProposals = 0;
     /** @var list<string> */
     private array $toReview = [];
+    /** @var array<string, true> "major package" of the abandoned packages whose stand-in was tried */
+    private array $standInsTried = [];
     /** @var list<string> pages whose body changed by itself before any upgrade step */
     private array $unstable = [];
 
@@ -1116,6 +1120,15 @@ final class UpgradeRunner
                 $result = $composer->update($bin, $allowInsecure);
                 continue;
             }
+            // Before the packages that need it are moved to another major: an abandoned one with an exact stand-in.
+            if (($standIns = $this->standInsFor($flat, $lockedBefore, $project, $next, $floor)) !== []) {
+                foreach ($standIns as $name => [$constraint, $dev]) {
+                    $dev ? $requireDev[$name] = $constraint : $require[$name] = $constraint;
+                    $composer->require($bin, [$name => $constraint], $dev);
+                }
+                $result = $composer->update($bin, $allowInsecure);
+                continue;
+            }
             // A local fork asks for the major of a sister package that this step leaves behind, or for a package of its own
             // that only accepts the old Laravel (nativephp/electron 0.6 → laravel/prompts 0.1): its next major, where one exists.
             $through = [];
@@ -1564,9 +1577,9 @@ final class UpgradeRunner
     {
         return [new CarbonDiffInRule(), new CarbonFormatLocalizedRule(), new CarbonNumericStringsRule(), new CarbonWeekRule(), new DoctrineSchemaRule(), new PhpUnitAttributesRule(), new LaravelExcel4Rule(), new TranslationKeysRule(), new LaravelNineBuiltinMiddlewareRule(),
             new InterventionImageCacheRule(), new InterventionImageBindingRule(), new RawExpressionQueriesRule(), new PassportRoutesRule(), new PassportKeyPermissionsRule(), new PassportThirteenRule(), new PassportMiddlewareResponsesRule(), new PassportMigrationsRule(), new PassportGuardRule(), new FirstPartyMigrationsRule(), new CashierColumnsRule(), new DispatchNowRule(), new PackageNamespaceRule(), new ContractMethodsRule(),
-            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new FilamentDefaultActionsRule(), new FilamentAppCodeRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new FilamentAssetsRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
+            new BladeVueEventsRule(), new LoopLineBreaksRule(), new EmptyRouteParameterRule(), new RouteFragmentRule(), new JetstreamComponentsRule(), new JetstreamViewsRule(), new FilamentPanelRule(), new FilamentDefaultActionsRule(), new FilamentAppCodeRule(), new LivewireConfigRule(), new LivewireModelRule(), new LivewireAlpineRule(), new FilamentAssetsRule(), new LivewireSortableRule(), new LivewireRootRule(), new LivewireMethodNamesRule(), new LivewireIdRule(), new LivewirePropertiesRule(), new LarapexChartsRule(), new FlasherConfigRule(), new BackpackSixRule(), new LivewireEventsRule(), new CurrentPasswordValidationRule(), new PostgresSearchPathRule(), new ActivitylogFiveRule(), new PackageMigrationsRule(), new PublicPathBindingRule(), new UlidAndRedirectHomeRule(),
             new UnsignedFloatColumnsRule(), new OrderedUuidsRule(), new EagerLimitRule(), new PasswordRehashRule(), new LogoutOtherDevicesRule(), new BackupConfigRule(), new ArrayFirstLastRule(), new PaginationViewNamesRule(), new GuestRedirectRule(), new FlysystemThreeRule(), new TranslationLoadPathsRule(),
-            new DomCrawlerBooleanAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new LocalDiskRootRule(), new ServedDisksRule()];
+            new DomCrawlerBooleanAttributesRule(), new FormsInTableRowsRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorPropertyTypesRule(), new VendorMethodParametersRule(), new RemovedProvidersRule(), new ConfigConstantsRule(), new MonologRecordRule(), new ModelBootObserversRule(), new AuthenticationRedirectRule(), new LocalDiskRootRule(), new ServedDisksRule()];
     }
 
     /**
@@ -1754,7 +1767,7 @@ final class UpgradeRunner
         $this->notes[] = 'composer.json config.platform.php is ' . $this->platformVersion($step->from) . ", so the lock installs on PHP {$step->from} to {$step->to}. Raise it once every server runs PHP {$step->to}.";
 
         $context = new StepContext($step, [], $step->from, $step->to, $lockedBefore, self::locked($path), $newBin);
-        $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule()], $context);
+        $this->applyRules([new PdoMysqlConstantsRule(), new ArrayFirstLastRule(), new LaravelExcel4Rule(), new PhpUnitAttributesRule(), new FormsInTableRowsRule(), new VendorReturnTypesRule(), new VendorMethodVisibilityRule(), new VendorMethodParametersRule()], $context);
         $this->applyRector($step, $newBin);
         $this->vendorDeprecations($step, $newBin);
     }
@@ -1887,6 +1900,35 @@ final class UpgradeRunner
     }
 
     /**
+     * Stand-ins (data/replacements.json, dropIn) for abandoned packages the app has only through others, where Composer
+     * stops at them. Each is tried once: when it does not help, the loop goes on as without it.
+     *
+     * @param array<string, string> $lockedBefore
+     * @return array<string, array{string, bool}> package => [constraint, for development only]
+     */
+    private function standInsFor(string $flat, array $lockedBefore, Project $project, int $major, string $php): array
+    {
+        $found = [];
+        foreach (PackageReplacement::dropInsFor($flat, $lockedBefore, array_keys($project->dependencies), $major) as $r) {
+            if (isset($this->standInsTried["{$major} {$r->package}"])) {
+                continue;
+            }
+            $this->standInsTried["{$major} {$r->package}"] = true;
+            $dev = PackageUsages::indirect($this->path)[$r->package]['dev'] ?? false;
+            $release = $this->compatibility->check([$r->replacement => new Dependency($r->replacement, '*', null, $dev)], $major, $php)[$r->replacement]->latestCompatible ?? null;
+            if ($release === null) {
+                continue;
+            }
+            $constraint = PackageCompatibility::caret($release);
+            $found[$r->replacement] = [$constraint, $dev];
+            $this->io->writeln("  {$r->replacement} {$constraint}: stands in for {$r->package}, which other packages need and Laravel {$major} does not install.");
+            $this->toReview[] = "{$r->replacement} is now required by the app, in place of {$r->package}, which came through another package: {$r->why}.";
+        }
+
+        return $found;
+    }
+
+    /**
      * Direct requirements whose chosen major only pulls in releases blocked for security advisories ("Root
      * composer.json requires X ^2.2 -> … these were not loaded, because they are affected by security advisories"),
      * with the newest compatible major to move them to.
@@ -2001,15 +2043,17 @@ final class UpgradeRunner
             // Abandoned, and its authors name the successor on Packagist: take it, as for data/replacements.json —
             // unless the data says that successor is not a drop-in (laravelcollective/html → spatie/laravel-html), or the app
             // uses the package and the successor has other namespaces: its code would look for classes that are gone.
-            $kept = false;
-            if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && !($replacements[$name]->keep ?? false) && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
+            $ownReplacement = $replacements[$name] ?? null; // decided in the data: kept, or replaced from a later major on
+            $abandonedButWorks = $verdict->status === PackageVerdict::ABANDONED && !$verdict->hasNoRelease();
+            $noted = false;
+            if (in_array($verdict->status, [PackageVerdict::ABANDONED, PackageVerdict::BLOCKED], true) && $ownReplacement === null && preg_match('/suggested replacement: ([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/', $verdict->note, $m)
                 && !isset($project->dependencies[$m[1]])) {
                 $successor = $m[1];
                 $isDev = $verdict->dependency->dev;
                 $found = $this->compatibility->check([$successor => new Dependency($successor, '*', null, $isDev)], $major, $php)[$successor] ?? null;
                 if ($found !== null && $found->bestVersion !== null && ($uses = $this->usagesOf($name)) !== [] && !$this->sameApi($name, $successor)) {
                     // Abandoned is not broken: with a release for this Laravel the package stays. Without one, it is a decision.
-                    if ($kept = $verdict->status === PackageVerdict::ABANDONED && $verdict->bestVersion !== null) {
+                    if ($noted = $abandonedButWorks) {
                         $this->toReview[] = "{$name} is abandoned but still has a release for Laravel {$major}, so it stays. Its authors name {$successor}, which has another API: moving to it means rewriting " . count($uses) . ' file(s) (' . implode(', ', array_slice($uses, 0, 3)) . (count($uses) > 3 ? '…' : '') . ').';
                     }
                 } elseif ($found !== null && $found->bestVersion !== null) {
@@ -2021,7 +2065,10 @@ final class UpgradeRunner
                     continue;
                 }
             }
-            if (!$kept && in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+            if ($abandonedButWorks && !$noted) {
+                $this->toReview[] = "{$name} is abandoned but still has a release for Laravel {$major}, so it stays" . ($ownReplacement?->keep ? " ({$ownReplacement->why})." : '. Plan to replace it: a later Laravel may have none.');
+            }
+            if ($verdict->hasNoRelease()) {
                 // How far the app can go with it: a target the package supports is part of the choice.
                 $reachable = null;
                 // Majors the plan skips have no secure release: stopping there is no way out.
@@ -2031,7 +2078,7 @@ final class UpgradeRunner
                         continue;
                     }
                     $atLower = $this->compatibility->check([$name => $verdict->dependency], $lower, $php)[$name] ?? null;
-                    if ($atLower !== null && !in_array($atLower->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+                    if ($atLower !== null && !$atLower->hasNoRelease()) {
                         $reachable = $lower;
                         break;
                     }

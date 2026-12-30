@@ -30,4 +30,10 @@ final class PackageVerdict
         public readonly ?string $latestCompatible = null,
     ) {
     }
+
+    /** No release to move to. An abandoned package that still has one works: it stays, with a line in the review. */
+    public function hasNoRelease(): bool
+    {
+        return $this->status === self::BLOCKED || ($this->status === self::ABANDONED && $this->bestVersion === null);
+    }
 }

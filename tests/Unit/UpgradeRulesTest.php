@@ -1709,6 +1709,90 @@ final class UpgradeRulesTest extends TestCase
         }
     }
 
+    public function testAnchorsPassedToRouteAsAParameter(): void
+    {
+        $php = static fn (string $code): string => substr(\Gradus\Upgrade\Rule\RouteFragmentRule::convert("<?php {$code};", false)[0], 6, -1);
+        foreach ([
+            "route('a.b', [\$x, '#t'])" => "route('a.b', [\$x]).'#t'",
+            "route('a.b', [\$x, 'k' => 1, '#t'], false)" => "route('a.b', [\$x, 'k' => 1], false).'#t'",
+            "route('a.b', [\$x, '#t', 'k' => 1])" => "route('a.b', [\$x, 'k' => 1]).'#t'",
+            "route('home', ['#t'])" => "route('home').'#t'",
+            "route('home', '#t', false)" => "route('home', [], false).'#t'",
+            "route('a.b', [\$x, '#c-' . \$c->id])" => "route('a.b', [\$x]).'#c-' . \$c->id",
+            "route('a.b', [\$x, \"#c-{\$c->id}\"])" => "route('a.b', [\$x]).\"#c-{\$c->id}\"",
+            "url()->route('a.b', [\$x, '#t'])" => "url()->route('a.b', [\$x]).'#t'",
+            "redirect()->route('a.b', [\$x, '#t'])->with('ok', 1)" => "redirect()->route('a.b', [\$x])->withFragment('#t')->with('ok', 1)",
+            "to_route('a.b', [\$x, '#t'])" => "to_route('a.b', [\$x])->withFragment('#t')",
+            "link_to_route('a.b', __('t'), [\$x, '#t'], ['class' => 'c'])" => "link_to(route('a.b', [\$x]).'#t', __('t'), ['class' => 'c'])",
+            "Html::linkRoute('a.b', 't', [\$x, '#t'])" => "Html::link(route('a.b', [\$x]).'#t', 't')",
+            "route('posts.index', ['page=2'])" => "route('posts.index', ['page' => '2'])",
+            "route('posts.index', 'page=2')" => "route('posts.index', ['page' => '2'])",
+            "route('admin.invoices.download', 'id=' . \$p->id)" => "route('admin.invoices.download', ['id' => \$p->id])",
+        ] as $before => $after) {
+            self::assertSame($after, $php($before));
+            self::assertSame($after, $php($after), 'once is enough');
+        }
+        foreach (["route('a.b', [\$x, 'k' => '#t'])", "\$request->route('id')", "route('a.b', \$x)", "route('a.b', ['a', 'b'])", "route(...)", "Route::get('/', 'x')->name('#t')"] as $same) {
+            self::assertSame([$same, []], [$php($same), \Gradus\Upgrade\Rule\RouteFragmentRule::convert("<?php {$same};", false)[1]]);
+        }
+        // A tag called #php, two anchors, a signed address, a method nobody knows: left to a person.
+        foreach (["route('tags.show', '#php')", "route('a.b', [\$x, '#t', \$y])", "route('a.b', [\$x, '#t', '#u'])", "URL::signedRoute('a.b', [\$x, '#t'])", "\$this->redirectRoute('a.b', [\$x, '#t'])", "route('a.b', [\$x, 'q=' . \$q . '&p=' . \$p])", "route(\$name, '#t')"] as $unsure) {
+            self::assertSame(["<?php\n\n{$unsure};", [3]], \Gradus\Upgrade\Rule\RouteFragmentRule::convert("<?php\n\n{$unsure};", false));
+        }
+
+        $blade = <<<'BLADE'
+            <a href="{{ route('a.b', [$x, '#t']) }}">
+            <x-link :href="route('a.b', [$x, '#t'])" title="a > b"/>
+            <my-link :href="route('a.b', [x, '#t'])"></my-link>
+            <script>const u = route('a.b', [x, '#t']);</script>
+            BLADE;
+        self::assertSame(<<<'BLADE'
+            <a href="{{ route('a.b', [$x]).'#t' }}">
+            <x-link :href="route('a.b', [$x]).'#t'" title="a > b"/>
+            <my-link :href="route('a.b', [x, '#t'])"></my-link>
+            <script>const u = route('a.b', [x, '#t']);</script>
+            BLADE, \Gradus\Upgrade\Rule\RouteFragmentRule::convert($blade, true)[0], 'neither Vue\'s nor Ziggy\'s');
+    }
+
+    public function testFormsOpenedBetweenTableCellsAreListed(): void
+    {
+        $lines = \Gradus\Upgrade\Rule\FormsInTableRowsRule::misplaced(...);
+        self::assertSame([2], $lines("<tr class=\"{{ \$a->b ? 'x' : 'y' }}\">\n  <form method=\"post\">\n  <td><input></td></form></tr>"));
+        self::assertSame([4], $lines("<tr>\n<td>1</td>\n<?php \$no++;?>\n{{ Form::open(['route' => 'x']) }}\n<td></td>"));
+        self::assertSame([3], $lines("<table>\n@foreach (\$a->b() as \$c) {{-- x --}}\n<form>"));
+        self::assertSame([5001], $lines(str_repeat("<tr><td>{{ \$a->b('x') }}</td>  </tr>\n", 5000) . '<tr> <form>'), 'a long page is read to its end');
+        self::assertSame([], $lines("<tr><td><form><input></form></td>\n</tr></table>\n<form>"));
+
+        $rule = new \Gradus\Upgrade\Rule\FormsInTableRowsRule();
+        $step = static fn (string $phpBefore, string $php, string $before, string $after) => new StepContext(new UpgradeStep(UpgradeStep::PHP, $phpBefore, $php, ''), [], $phpBefore, $php, ['symfony/dom-crawler' => $before], ['symfony/dom-crawler' => $after]);
+        self::assertTrue($rule->appliesTo($step('8.3', '8.5', 'v7.4.1', 'v7.4.1')));
+        self::assertTrue($rule->appliesTo($step('8.4', '8.4', 'v7.3.0', 'v8.0.1')));
+        self::assertFalse($rule->appliesTo($step('8.4', '8.5', 'v7.4.1', 'v7.4.1')), 'already so before');
+        self::assertFalse($rule->appliesTo($step('8.2', '8.3', 'v7.4.1', 'v7.4.1')));
+
+        $this->file('resources/views/a.blade.php', "<tr>\n<form>");
+        $this->file('tests/ATest.php', '<?php $this->get("/")->assertOk();');
+        self::assertSame([], $rule->apply($this->dir, $step('8.3', '8.5', 'v7.4.1', 'v7.4.1'))->notes, 'no test submits a form');
+        $this->file('tests/BTest.php', '<?php $this->submitForm("Save");');
+        $notes = $rule->apply($this->dir, $step('8.3', '8.5', 'v7.4.1', 'v7.4.1'))->notes;
+        self::assertCount(1, $notes);
+        self::assertStringStartsWith('resources/views/a.blade.php:2: ', $notes[0]);
+    }
+
+    public function testAStandInForAnAbandonedPackageOfOthers(): void
+    {
+        $output = 'luthfi/formfield 1.1.1 requires laravelcollective/html ^6.0 -> satisfiable by laravelcollective/html[v6.4.1].';
+        $names = static fn (string $output, array $locked, array $direct, int $laravel) => array_map(static fn (PackageReplacement $r) => $r->replacement, PackageReplacement::dropInsFor($output, $locked, $direct, $laravel));
+        $locked = ['laravelcollective/html' => 'v6.3.0', 'luthfi/formfield' => '1.1.1'];
+        self::assertSame(['konekt/html'], $names($output, $locked, ['luthfi/formfield'], 12));
+        self::assertSame([], $names($output, $locked, ['luthfi/formfield'], 10), 'it still has a release there');
+        self::assertSame([], $names('acme/laravelcollective/html-x', $locked, [], 12), 'not what Composer stops at');
+        self::assertSame([], $names($output, ['luthfi/formfield' => '3.1.0'], [], 12), 'the app does not have it');
+        self::assertSame([], $names($output, $locked, ['laravelcollective/html'], 12), 'required by the app: replaced before');
+        self::assertSame(['konekt/html'], array_map(static fn (PackageReplacement $r) => $r->replacement, PackageReplacement::forStep(['laravelcollective/html'], 11)));
+        self::assertSame([], PackageReplacement::forStep(['laravelcollective/html'], 10));
+    }
+
     public function testLoopsWithALineBreakAroundAs(): void
     {
         $convert = \Gradus\Upgrade\Rule\LoopLineBreaksRule::convert(...);

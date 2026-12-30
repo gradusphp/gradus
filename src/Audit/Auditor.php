@@ -116,12 +116,12 @@ final class Auditor
         $locked = $audit->project->dependencies;
         $decisions = [];
         foreach ($audit->packages as $name => $verdict) {
-            if (!in_array($verdict->status, [PackageVerdict::BLOCKED, PackageVerdict::ABANDONED], true)) {
+            if (!$verdict->hasNoRelease()) {
                 continue;
             }
             $known = $replacements[$name] ?? null;
             $autoSuccessor = str_contains($verdict->note, 'suggested replacement:') && !($known?->keep ?? false);
-            if (($known !== null && !$known->keep) || $autoSuccessor) {
+            if (($known !== null && !$known->keep && ($known->from === null || $known->from <= $audit->targetLaravel)) || $autoSuccessor) {
                 continue; // replaced by Gradus itself
             }
             $installed = ($locked[$name]->installed ?? null) !== null && is_dir("{$audit->project->path}/vendor/{$name}");

@@ -26,7 +26,12 @@ final class PackageUsages
         [$named, $global] = self::listedClasses("{$path}/vendor/{$package}", $json);
         $needles = [...$needles, ...$named];
         $needles = array_values(array_filter($needles, static fn (string $n) => strlen($n) > 3));
+        [$needles, $own] = self::withoutSharedNamespaces($path, $package, $json, $needles);
         [$patterns, $configs] = self::traces("{$path}/vendor/{$package}", $json);
+        $patterns = [...$patterns, ...$own];
+        if (($uses = \Gradus\Upgrade\PackageReplacement::all()[$package]->uses ?? null) !== null) {
+            $patterns[] = "/{$uses}/";
+        }
         if ($global !== []) {
             $patterns[] = '/(?<![\w\\\\$>:])\\\\?(?:' . implode('|', array_map('preg_quote', $global)) . ')(?=::|\s*\(|\s*;|\s+as\b)/';
         }
@@ -61,6 +66,45 @@ final class PackageUsages
         sort($files);
 
         return $files;
+    }
+
+    /**
+     * A namespace that another installed package fills too says nothing (laravel/legacy-factories has a few classes in
+     * Illuminate\Database\Eloquent, where every model of the app has its parent): there, only the package's own classes count.
+     *
+     * @param array<string, mixed> $json its composer.json
+     * @param list<string> $needles
+     * @return array{list<string>, list<string>} the needles that are only its own, and patterns for the classes in the others
+     */
+    private static function withoutSharedNamespaces(string $path, string $package, array $json, array $needles): array
+    {
+        $others = array_diff_key(self::installedNamespaces($path) ?? [], [$package => true]);
+        $others = array_map(static fn (string $ns) => trim($ns, '\\') . '\\', $others === [] ? [] : array_merge(...array_values($others)));
+        $patterns = [];
+        foreach ((array) ($json['autoload']['psr-4'] ?? []) as $prefix => $dirs) {
+            $namespace = trim((string) $prefix, '\\');
+            if (!in_array($namespace, $needles, true) || array_filter($others, static fn (string $o) => str_starts_with("{$namespace}\\", $o)) === []) {
+                continue;
+            }
+            $classes = [];
+            foreach ((array) $dirs as $dir) {
+                $root = rtrim("{$path}/vendor/{$package}/{$dir}", '/');
+                foreach (is_dir($root) ? AppFolders::files($root) : [] as $file) {
+                    if ($file->isFile() && $file->getExtension() === 'php') {
+                        $classes[] = str_replace('/', '\\', substr($file->getPathname(), strlen($root) + 1, -4));
+                    }
+                }
+            }
+            if ($classes === []) {
+                continue;
+            }
+            $needles = array_values(array_diff($needles, [$namespace]));
+            foreach (array_chunk($classes, 200) as $chunk) {
+                $patterns[] = '/(?<!\w)' . preg_quote($namespace, '/') . '\\\\(?:' . implode('|', array_map(static fn (string $c) => preg_quote($c, '/'), $chunk)) . ')(?![\w\\\\])/';
+            }
+        }
+
+        return [$needles, $patterns];
     }
 
     /**

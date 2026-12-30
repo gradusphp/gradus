@@ -391,6 +391,7 @@ final class PackageCompatibilityTest extends TestCase
 
         self::assertSame(PackageVerdict::ABANDONED, $verdict->status);
         self::assertStringContainsString('new/pkg', $verdict->note);
+        self::assertFalse($verdict->hasNoRelease(), 'abandoned, but it installs: no decision, no fork');
     }
     public function testRequiredBumpPicksTheSmallestMajorThatWorks(): void
     {

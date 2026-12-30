@@ -75,7 +75,7 @@ const L = {
     rule: 'Rule', deprecatedIn: 'PHP', runsOn: 'Runs on', why: 'Why', mode: 'Mode', applied: 'applied', proposed: 'proposed',
     rectorLaravel: 'Removed Laravel APIs (rector-laravel, curated)', rectorLaravelIntro: 'Applied on the Laravel step named in the first column.',
     packagesTitle: 'Package namespaces', packageCol: 'Package', major: 'Major',
-    replTitle: 'Packages replaced or removed', replIntro: 'Renamed, abandoned for a successor, or merged into the framework.', replacement: 'Replaced by', from: 'From Laravel', removed: 'removed', asSoon: 'as soon as it blocks',
+    replTitle: 'Packages replaced or removed', replIntro: 'Renamed, abandoned for a successor, or merged into the framework.', replacement: 'Replaced by', from: 'From Laravel', removed: 'removed', kept: 'none (kept)', asSoon: 'as soon as it blocks',
     migTitle: 'Migrations for your agent', migIntro: 'Package majors that need code changes no version bump can make. With `--agent` they go to your agent with these instructions; without, the run stops and lists what is left. *Checks* are patterns of code known to break: the step fails while any remains.', guide: 'Upgrade guide', instructions: 'Instructions', checks: 'Checks',
     decTitle: 'Known decisions', decIntro: 'Choices Gradus leaves to you, with its recommendation. See [Decisions](/docs/guides/decisions/).', options: 'Options', recommended: 'Recommended',
   },
@@ -113,7 +113,7 @@ const L = {
     rule: 'Regola', deprecatedIn: 'PHP', runsOn: 'Gira su', why: 'Perché', mode: 'Modo', applied: 'applicata', proposed: 'proposta',
     rectorLaravel: 'API di Laravel rimosse (rector-laravel, selezionate)', rectorLaravelIntro: 'Applicate nel passo di Laravel indicato nella prima colonna.',
     packagesTitle: 'Namespace dei pacchetti', packageCol: 'Pacchetto', major: 'Major',
-    replTitle: 'Pacchetti sostituiti o rimossi', replIntro: 'Rinominati, abbandonati per un successore, o entrati nel framework.', replacement: 'Sostituito da', from: 'Da Laravel', removed: 'rimosso', asSoon: 'appena blocca',
+    replTitle: 'Pacchetti sostituiti o rimossi', replIntro: 'Rinominati, abbandonati per un successore, o entrati nel framework.', replacement: 'Sostituito da', from: 'Da Laravel', removed: 'rimosso', kept: 'nessuno (resta)', asSoon: 'appena blocca',
     migTitle: 'Migrazioni per il tuo agente', migIntro: 'Major di pacchetti che richiedono modifiche al codice che nessun aggiornamento di versione può fare. Con `--agent` vanno al tuo agente con queste istruzioni; senza, l\'esecuzione si ferma ed elenca cosa resta. I *controlli* sono schemi di codice che si sa che si rompe: il passo fallisce finché ne resta uno.', guide: 'Guida di upgrade', instructions: 'Istruzioni', checks: 'Controlli',
     decTitle: 'Decisioni note', decIntro: 'Scelte che Gradus lascia a te, con la sua raccomandazione. Vedi [Decisioni](/it/docs/guides/decisions/).', options: 'Opzioni', recommended: 'Consigliata',
   },
@@ -200,7 +200,7 @@ function rules(lang) {
   out += `\n## ${l.replTitle}\n\n${l.replIntro}\n\n| ${l.packageCol} | ${l.replacement} | ${l.from} | ${l.why} |\n|---|---|---|---|\n`;
   for (const [pkg, r] of Object.entries(data('replacements.json'))) {
     if (pkg.startsWith('_')) continue;
-    out += `| \`${pkg}\` | ${r.replacement ? `\`${r.replacement}\`` : l.removed} | ${r.from ?? l.asSoon} | ${esc(r.why)} |\n`;
+    out += `| \`${pkg}\` | ${r.replacement ? `\`${r.replacement}\`` : r.keep ? l.kept : l.removed} | ${r.from ?? l.asSoon} | ${esc(r.why)} |\n`;
   }
 
   out += `\n## ${l.migTitle}\n\n${l.migIntro}\n\n`;

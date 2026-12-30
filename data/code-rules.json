@@ -80,6 +80,16 @@
         "change": "route('name', '') → rtrim(str_replace('_none_', '', route('name', '_none_')), '/'), in PHP and in Blade's PHP.",
         "same": "It gives the address up to the parameter, as before: Laravel 12 takes an empty parameter for a missing one, and the page fails."
     },
+    "route-fragment": {
+        "when": "Laravel 12 and 13",
+        "change": "An anchor passed to route() as a parameter without a key goes after the address: route('jobs.show', [$job, '#tasks']) → route('jobs.show', [$job]).'#tasks'; redirects get ->withFragment('#tasks'), link_to_route() becomes link_to(route(…).'#tasks', …), and 'page=2' becomes 'page' => '2'. In PHP and in Blade's PHP; unclear cases are listed.",
+        "same": "Laravel wrote those parameters in the address as they were; since November 2026 (12.x and 13.x, a security fix) it encodes them, and the link opens the page at its top without any error."
+    },
+    "forms-in-table-rows": {
+        "when": "PHP 8.4 or later with symfony/dom-crawler 7.4 or later, in apps whose tests submit forms",
+        "change": "Nothing: it lists the templates with a form opened between the cells of a table row.",
+        "same": "Browsers handle that markup, but the parser the tests now use leaves the fields out of the form: the tests fail although the page works."
+    },
     "carbon3-format-localized": {
         "when": "Laravel 12 (Carbon 3)",
         "change": "->formatLocalized('%A %d %B') becomes ->translatedFormat('l d F') in an app that calls setlocale(), and ->format('l d F') in one that never does. %c, %x and %X are listed.",

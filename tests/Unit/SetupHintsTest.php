@@ -104,6 +104,22 @@ final class SetupHintsTest extends TestCase
         self::assertSame(['app/A.php', 'app/B.php'], PackageUsages::find($this->dir, 'acme/parser'));
     }
 
+    public function testANamespaceSharedWithAnotherPackageSaysNothing(): void
+    {
+        mkdir("{$this->dir}/vendor/acme/legacy/src", 0777, true);
+        mkdir("{$this->dir}/app");
+        file_put_contents("{$this->dir}/vendor/acme/legacy/composer.json", (string) json_encode(['autoload' => ['psr-4' => ['Frame\\Database\\' => 'src/']]]));
+        file_put_contents("{$this->dir}/vendor/acme/legacy/src/Factory.php", '<?php');
+        file_put_contents("{$this->dir}/app/Model.php", "<?php\nuse Frame\\Database\\Model;\nuse Frame\\Database\\Factory\\Other;\n");
+        file_put_contents("{$this->dir}/app/Uses.php", "<?php\nuse Frame\\Database\\Factory;\n");
+        $lock = static fn (array ...$packages) => (string) json_encode(['packages' => $packages]);
+        $own = ['name' => 'acme/legacy', 'autoload' => ['psr-4' => ['Frame\\Database\\' => 'src/']]];
+        file_put_contents("{$this->dir}/composer.lock", $lock($own));
+        self::assertSame(['app/Model.php', 'app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'), 'the namespace is its own');
+        file_put_contents("{$this->dir}/composer.lock", $lock($own, ['name' => 'acme/frame', 'autoload' => ['psr-4' => ['Frame\\' => 'src/']]]));
+        self::assertSame(['app/Uses.php'], PackageUsages::find($this->dir, 'acme/legacy'));
+    }
+
     public function testAPackageUsedWithoutNamingItsClassesIsUsed(): void
     {
         $vendor = "{$this->dir}/vendor/acme/vite";
