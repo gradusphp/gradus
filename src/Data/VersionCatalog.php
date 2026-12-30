@@ -107,6 +107,20 @@ final class VersionCatalog
         return $this->laravel($laravelMajor)['php'];
     }
 
+    /**
+     * The PHP an upgrade to this Laravel ends on unless another is chosen: the newest one released at least six months
+     * ago. Before that many packages do not install on it yet (six weeks after PHP 8.6, three of thirteen test apps
+     * could not reach it), and asking everyone to install it would be for nothing.
+     */
+    public function settledPhpFor(int $laravelMajor, ?\DateTimeImmutable $today = null): string
+    {
+        $supported = $this->phpSupportedBy($laravelMajor);
+        $limit = ($today ?? new \DateTimeImmutable('today'))->modify('-6 months')->format('Y-m-d');
+        $settled = array_values(array_filter($supported, fn (string $v) => ($this->php($v)['released'] ?? '') <= $limit));
+
+        return $settled !== [] ? end($settled) : end($supported);
+    }
+
     /** @return list<string> Known PHP minor versions, ascending. */
     public function phpVersions(): array
     {

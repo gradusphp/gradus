@@ -34,7 +34,7 @@ final class UpgradeCommand extends Command
             ->addArgument('path', InputArgument::OPTIONAL, 'Path to the Laravel project: a git working copy, never production', '.')
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Target Laravel major. Default: latest')
-            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest the target supports. Must still receive security fixes')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'Final PHP version, if not the newest one out for six months. Must still receive security fixes')
             ->addOption('decide', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Answer a decision the upgrade stops on: --decide=<id>=<option> (the stop message lists both; multiple values allowed)')
             ->addOption('baseline', null, InputOption::VALUE_REQUIRED, 'What the baseline compares: full (status, redirects and what pages show; the default) or status (status codes, redirects and errors only: less noise, but silent changes go unseen)', 'full')
             ->addOption('recorded-baseline', null, InputOption::VALUE_NONE, 'Compare with the baseline as it was recorded, instead of recording it again on the current version before the first step')

@@ -1716,7 +1716,7 @@ final class UpgradeRunner
                     }
                     $this->restoreComposerFiles();
                     throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
-                        . ".\nConsider --target-php with an older PHP that is still supported.");
+                        . ".\nEnd on an older PHP that still gets security fixes: start again with --target-php={$step->from}.");
                 }
                 $this->io->writeln('Not ready for PHP ' . $step->to . ': ' . implode(', ', $failing) . '. Moving ' . self::describe($bumps) . '.');
                 foreach (self::splitByDev($inspector->inspect($path), $bumps) as $dev => $constraints) {

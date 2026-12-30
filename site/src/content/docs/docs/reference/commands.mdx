@@ -62,7 +62,7 @@ gradus doctor [path] [options]
 |---|---|
 | `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Default: the one given to init for this copy, else the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
-| `--target-php=…` | Final PHP version, if not the newest the target supports |
+| `--target-php=…` | Final PHP version, if not the newest one out for six months |
 | `--php-binary=…` | PHP binary for a version: --php-binary=8.5=/usr/bin/php8.5 (can be repeated) |
 | `--agent=…` | Also check this coding agent (claude, codex, gemini, opencode) |
 | `--baseline-dir=…` | Baseline to check. Default: &lt;path&gt;/.gradus/baseline |
@@ -92,7 +92,7 @@ gradus php:install [versions] [options]
 | `--ext=…` | Extensions to install on those versions: --ext=redis --ext=imagick (can be repeated) |
 | `--for=…` | A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses) |
 | `--php=…` | With --for: the PHP the app runs on today. Default: the one given to init for the copy, else the lowest composer.json allows |
-| `--target-php=…` | With --for: the final PHP, if not the newest the target supports |
+| `--target-php=…` | With --for: the final PHP, if not the newest one out for six months |
 | `-y, --yes` | Run the commands without asking<br/>**When to use it:** For scripts and provisioning. On Linux the commands use sudo, which still asks for your password unless the session already has it. |
 | `--dry-run` | Only show the commands |
 
@@ -118,7 +118,7 @@ gradus audit [path] [options]
 |---|---|
 | `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
-| `--target-php=…` | Final PHP version (e.g. 8.4), if not the newest the target supports. Must still receive security fixes<br/>**When to use it:** When the hosting only offers some PHP versions, or a package is not ready for the newest PHP. |
+| `--target-php=…` | Final PHP version (e.g. 8.4), if not the newest one out for six months. Must still receive security fixes<br/>**When to use it:** When the hosting only offers some PHP versions, or a package is not ready for the newest PHP. |
 | `-f, --format=…` | console, json, markdown, or a client report: pdf, html (default: `console`)<br/>**When to use it:** pdf or html for a client who does not read code; json for CI and agents (a stable format). |
 | `-o, --output=…` | Write the report to this file instead of stdout |
 | `--allow-insecure-intermediate` | Plan every Laravel major as its own step, even those Composer blocks because all their releases have known vulnerabilities (sandbox only) |
@@ -153,7 +153,7 @@ gradus upgrade [path] [options]
 |---|---|
 | `--php=…` | The PHP version production runs today (e.g. 8.1), not the one to reach. Optional but recommended: without it, the lowest composer.json allows |
 | `--target=…` | Target Laravel major. Default: latest |
-| `--target-php=…` | Final PHP version, if not the newest the target supports. Must still receive security fixes |
+| `--target-php=…` | Final PHP version, if not the newest one out for six months. Must still receive security fixes |
 | `--decide=…` | Answer a decision the upgrade stops on: --decide=&lt;id&gt;=&lt;option&gt; (the stop message lists both; multiple values allowed) (can be repeated)<br/>**When to use it:** Answer in advance the decisions audit already shows, so an unattended run does not pause on them. |
 | `--baseline=…` | What the baseline compares: full (status, redirects and what pages show; the default) or status (status codes, redirects and errors only: less noise, but silent changes go unseen) (default: `full`)<br/>**When to use it:** Keep full. Use status only when an app's pages change on their own so much that no comparison is stable (feeds, dashboards of live data). |
 | `--recorded-baseline` | Compare with the baseline as it was recorded, instead of recording it again on the current version before the first step<br/>**When to use it:** Rarely: when the app on the current version cannot be served any more on this machine. |

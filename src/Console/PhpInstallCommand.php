@@ -31,7 +31,7 @@ final class PhpInstallCommand extends Command
             ->addOption('ext', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Extensions to install on those versions: --ext=redis --ext=imagick')
             ->addOption('for', null, InputOption::VALUE_REQUIRED, 'A working copy: install what its upgrade plan needs (missing PHP versions, and the extensions the app uses)')
             ->addOption('php', null, InputOption::VALUE_REQUIRED, 'With --for: the PHP the app runs on today. Default: the one given to init for the copy, else the lowest composer.json allows')
-            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'With --for: the final PHP, if not the newest the target supports')
+            ->addOption('target-php', null, InputOption::VALUE_REQUIRED, 'With --for: the final PHP, if not the newest one out for six months')
             ->addOption('yes', 'y', InputOption::VALUE_NONE, 'Run the commands without asking')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only show the commands');
     }

@@ -13,7 +13,7 @@ Plan an hour or two for a typical app; most of it is Gradus working on its own.
 gradus init ~/code/myapp --copy-database --php=8.1
 ```
 
-**In `--php`, give the PHP version that runs in production today** (`php -v` on the server: for PHP 8.1.27 write `8.1`). It is not the version you want to reach: Gradus picks that one, the newest the target Laravel supports; to stop earlier, pass `--target-php` to `audit` and `upgrade`.
+**In `--php`, give the PHP version that runs in production today** (`php -v` on the server: for PHP 8.1.27 write `8.1`). It is not the version you want to reach: Gradus picks that one, the newest the target Laravel supports among those out for at least six months; for another one, pass `--target-php` to `audit` and `upgrade`.
 
 `--php` is **optional but recommended**. Without it, Gradus uses the lowest version the app's `composer.json` allows: if production runs a newer one, the plan would start from a PHP your servers do not use. Use the same value with `audit` and `upgrade` too.
 

@@ -62,7 +62,7 @@ gradus doctor [path] [options]
 |---|---|
 | `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Predefinita: quella data a init per questa copia, altrimenti la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
-| `--target-php=…` | Versione PHP finale, se non la più recente supportata dal Laravel di arrivo |
+| `--target-php=…` | Versione PHP finale, se non la più recente uscita da almeno sei mesi |
 | `--php-binary=…` | Binario PHP per una versione: --php-binary=8.5=/usr/bin/php8.5 (ripetibile) |
 | `--agent=…` | Controlla anche questo agente (claude, codex, gemini, opencode) |
 | `--baseline-dir=…` | Baseline da controllare. Predefinita: &lt;path&gt;/.gradus/baseline |
@@ -92,7 +92,7 @@ gradus php:install [versions] [options]
 | `--ext=…` | Estensioni da installare su quelle versioni: --ext=redis --ext=imagick (ripetibile) |
 | `--for=…` | Una copia di lavoro: installa ciò che serve al suo piano di upgrade (le versioni di PHP mancanti e le estensioni che usa l'app) |
 | `--php=…` | Con --for: il PHP su cui gira oggi l'app. Predefinito: quello dato a init per la copia, altrimenti il più basso ammesso da composer.json |
-| `--target-php=…` | Con --for: il PHP finale, se non il più recente supportato dal Laravel di arrivo |
+| `--target-php=…` | Con --for: il PHP finale, se non il più recente uscito da almeno sei mesi |
 | `-y, --yes` | Esegue i comandi senza chiedere<br/>**Quando usarla:** Per script e provisioning. Su Linux i comandi usano sudo, che chiede comunque la tua password se la sessione non ce l'ha già. |
 | `--dry-run` | Mostra soltanto i comandi |
 
@@ -118,7 +118,7 @@ gradus audit [path] [options]
 |---|---|
 | `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
-| `--target-php=…` | Versione PHP finale (es. 8.4), se non la più recente supportata dal Laravel di arrivo. Deve ricevere ancora patch di sicurezza<br/>**Quando usarla:** Quando l'hosting offre solo alcune versioni di PHP, o un pacchetto non è pronto per il PHP più recente. |
+| `--target-php=…` | Versione PHP finale (es. 8.4), se non la più recente uscita da almeno sei mesi. Deve ricevere ancora patch di sicurezza<br/>**Quando usarla:** Quando l'hosting offre solo alcune versioni di PHP, o un pacchetto non è pronto per il PHP più recente. |
 | `-f, --format=…` | console, json, markdown, oppure un report per il cliente: pdf, html (predefinito: `console`)<br/>**Quando usarla:** pdf o html per un cliente che non legge codice; json per la CI e gli agenti (formato stabile). |
 | `-o, --output=…` | Scrive il report in questo file invece che sullo standard output |
 | `--allow-insecure-intermediate` | Pianifica ogni major di Laravel come passo a sé, anche quelle che Composer blocca perché tutte le loro release hanno vulnerabilità note (solo in sandbox) |
@@ -153,7 +153,7 @@ gradus upgrade [path] [options]
 |---|---|
 | `--php=…` | La versione di PHP attualmente in produzione (es. 8.1), non quella da raggiungere. Facoltativa ma consigliata: senza, la più bassa ammessa da composer.json |
 | `--target=…` | Major di Laravel di arrivo. Predefinita: l'ultima |
-| `--target-php=…` | Versione PHP finale, se non la più recente supportata dal Laravel di arrivo. Deve ricevere ancora patch di sicurezza |
+| `--target-php=…` | Versione PHP finale, se non la più recente uscita da almeno sei mesi. Deve ricevere ancora patch di sicurezza |
 | `--decide=…` | Risponde a una decisione su cui l'upgrade si è fermato: --decide=&lt;id&gt;=&lt;opzione&gt; (il messaggio di stop li elenca entrambi; si può ripetere) (ripetibile)<br/>**Quando usarla:** Risponde in anticipo alle decisioni che audit mostra già, così un'esecuzione non sorvegliata non si ferma su quelle. |
 | `--baseline=…` | Cosa confronta la baseline: full (stato, redirect e contenuto delle pagine; il predefinito) o status (solo codici di stato, redirect ed errori: meno rumore, ma i cambiamenti silenziosi non si vedono) (predefinito: `full`)<br/>**Quando usarla:** Lascia full. Usa status solo quando le pagine di un'app cambiano da sole al punto che nessun confronto è stabile (feed, cruscotti con dati in tempo reale). |
 | `--recorded-baseline` | Confronta con la baseline così come è stata registrata, invece di registrarla di nuovo sulla versione attuale prima del primo passo<br/>**Quando usarla:** Di rado: quando l'app sulla versione attuale non si può più servire su questo computer. |

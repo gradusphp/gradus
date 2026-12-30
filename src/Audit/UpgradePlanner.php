@@ -40,10 +40,10 @@ final class UpgradePlanner
     /**
      * @param list<int> $insecureMajors majors with no release free of known advisories (Composer blocks them)
      * @param bool $allowInsecureIntermediate keep such majors as their own steps instead of merging them into the next one
-     * @param string|null $targetPhp stop PHP at this version instead of the newest the target supports (see validateTargetPhp())
+     * @param string|null $targetPhp end on this PHP instead of VersionCatalog::settledPhpFor() (see validateTargetPhp())
      * @return list<UpgradeStep>
      */
-    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel, array $insecureMajors = [], bool $allowInsecureIntermediate = false, ?string $targetPhp = null): array
+    public function plan(int $fromLaravel, string $fromPhp, int $toLaravel, array $insecureMajors = [], bool $allowInsecureIntermediate = false, ?string $targetPhp = null, ?\DateTimeImmutable $today = null): array
     {
         if ($toLaravel < $fromLaravel) {
             throw new \InvalidArgumentException("Target Laravel {$toLaravel} is older than the current {$fromLaravel}.");
@@ -59,6 +59,7 @@ final class UpgradePlanner
 
         $steps = [];
         $php = $fromPhp;
+        $best = $targetPhp ?? $this->catalog->settledPhpFor($toLaravel, $today);
 
         // The app must run on a supported PHP before touching the framework.
         $current = $this->catalog->phpSupportedBy($fromLaravel);
@@ -93,8 +94,8 @@ final class UpgradePlanner
                     // Crossing insecure majors: the lowest PHP the target major runs, deployed together with it.
                     $overlap = [$nextPhp[0]];
                 }
-                // With a chosen final PHP, intermediate steps do not overshoot it: the highest version up to it, else the lowest needed.
-                $withinTarget = $targetPhp === null ? $overlap : array_values(array_filter($overlap, static fn (string $v) => version_compare($v, $targetPhp, '<=')));
+                // Intermediate steps do not overshoot the final PHP: the highest version up to it, else the lowest needed.
+                $withinTarget = array_values(array_filter($overlap, static fn (string $v) => version_compare($v, $best, '<=')));
                 $target = $withinTarget !== [] ? end($withinTarget) : $overlap[0];
                 $steps[] = new UpgradeStep(
                     UpgradeStep::PHP,
@@ -120,11 +121,9 @@ final class UpgradePlanner
             $major = $next;
         }
 
-        $finalPhp = $this->catalog->phpSupportedBy($toLaravel);
-        $best = $targetPhp ?? end($finalPhp);
         if (version_compare($php, $best, '<')) {
             $steps[] = new UpgradeStep(UpgradeStep::PHP, $php, $best, $targetPhp === null
-                ? "Highest PHP supported by Laravel {$toLaravel}: longest security support."
+                ? "The newest PHP for Laravel {$toLaravel} that packages had six months to get ready for: longest security support."
                 : "PHP {$best} chosen with --target-php (supported by Laravel {$toLaravel}, still receiving security fixes).");
         }
 

@@ -50,7 +50,10 @@ The order may change with your feedback: [open an issue](https://github.com/grad
 
 ## PHP 8.6
 
-Gradus 0.1.0 takes apps up to PHP 8.5, the newest version it has been tested with. Laravel 13 supports PHP 8.6 too, but Gradus has no rules for it yet. If you run `gradus data:sync`, the new data can make 8.6 the end of the plan: pass `--target-php=8.5` to stay on the tested version.
+Upgrades end on **PHP 8.5** unless you ask for more. Gradus picks the newest PHP that has been out for at least six months, because many packages need that time to support it. PHP 8.6 came out in November 2026.
+
+To go to PHP 8.6 now, pass `--target-php=8.6` to `audit`, `doctor` and `upgrade`. In December 2026 we tried it on the 13 test apps that finish without an agent: ten finished, and three were stopped by packages that were not ready (`ezyang/htmlpurifier`, `brianium/paratest` with the PHPUnit the app uses, `hoa/consistency`). When a package stops it, Gradus names it, and the commits up to PHP 8.5 are done.
+
 
 ## Databases
 

@@ -52,6 +52,23 @@ final class UpgradePlannerTest extends TestCase
         ], self::labels($steps));
     }
 
+    public function testAPhpJustReleasedIsAChoiceUntilPackagesHadTimeForIt(): void
+    {
+        $laravel = [12 => ['8.2', '8.3', '8.4', '8.5'], 13 => ['8.3', '8.4', '8.5', '8.6']];
+        $catalog = new VersionCatalog(
+            array_map(static fn (array $php) => ['released' => '2025-01-01', 'bugfix_until' => '2030-01-01', 'security_until' => '2030-01-01', 'php' => $php, 'latest' => '1.0.0'], $laravel),
+            array_map(static fn (string $released) => ['released' => $released, 'active_until' => '2030-01-01', 'security_until' => '2030-12-31', 'latest' => '1.0'], ['8.4' => '2024-11-21', '8.5' => '2025-11-20', '8.6' => '2026-11-19']),
+            '2026-12-30T00:00:00Z',
+        );
+        $planner = new UpgradePlanner($catalog);
+        $plan = static fn (string $php, ?string $target, string $today) => self::labels($planner->plan(12, $php, 13, targetPhp: $target, today: new \DateTimeImmutable($today)));
+
+        self::assertSame(['Laravel 12 → 13', 'PHP 8.4 → 8.5'], $plan('8.4', null, '2026-12-30'));
+        self::assertSame(['Laravel 12 → 13', 'PHP 8.4 → 8.6'], $plan('8.4', '8.6', '2026-12-30'));
+        self::assertSame(['Laravel 12 → 13', 'PHP 8.4 → 8.6'], $plan('8.4', null, '2027-05-19'));
+        self::assertSame(['Laravel 12 → 13'], $plan('8.6', null, '2026-12-30'), 'never back to an older PHP');
+    }
+
     public function testNoPhpStepWhenAlreadyCompatibleAllTheWay(): void
     {
         self::assertSame(['Laravel 12 → 13'], self::labels($this->planner->plan(12, '8.5', 13)));

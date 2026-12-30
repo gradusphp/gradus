@@ -13,7 +13,7 @@ Per un'app tipica conta un'ora o due; per la maggior parte del tempo Gradus lavo
 gradus init ~/code/myapp --copy-database --php=8.1
 ```
 
-**In `--php` devi dichiarare la versione di PHP che gira attualmente in produzione** (`php -v` sul server: per PHP 8.1.27 scrivi `8.1`). Non è la versione a cui vuoi arrivare: quella la sceglie Gradus, ed è la più recente supportata dal Laravel di arrivo; se vuoi fermarti prima, la indichi con `--target-php` su `audit` e `upgrade`.
+**In `--php` devi dichiarare la versione di PHP che gira attualmente in produzione** (`php -v` sul server: per PHP 8.1.27 scrivi `8.1`). Non è la versione a cui vuoi arrivare: quella la sceglie Gradus, ed è la più recente supportata dal Laravel di arrivo tra quelle uscite da almeno sei mesi; se ne vuoi un'altra, la indichi con `--target-php` su `audit` e `upgrade`.
 
 `--php` è **facoltativo ma consigliato**. Senza, Gradus usa la versione più bassa che il `composer.json` dell'app ammette: se in produzione hai una versione più alta, il piano partirebbe da un PHP che i tuoi server non usano. Usa lo stesso valore anche in `audit` e `upgrade`.
 

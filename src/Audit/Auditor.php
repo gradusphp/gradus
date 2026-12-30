@@ -49,17 +49,24 @@ final class Auditor
         if ($targetPhp !== null) {
             $planner->validateTargetPhp($targetLaravel, $targetPhp, $today ?? new \DateTimeImmutable('today'));
         }
-        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel, $insecureMajors, $allowInsecureIntermediate, $targetPhp);
+        $steps = $planner->plan($project->laravelMajor, $currentPhp, $targetLaravel, $insecureMajors, $allowInsecureIntermediate, $targetPhp, $today);
         if ($allowInsecureIntermediate && $insecureMajors !== []) {
             $notes[] = 'Intermediate Laravel ' . implode(', ', $insecureMajors) . ' kept as separate steps (--allow-insecure-intermediate): install them with `composer update --no-security-blocking`, only in a sandbox copy, and never deploy them.';
         }
 
         $targetPhpRange = $this->catalog->phpSupportedBy($targetLaravel);
-        $targetPhp ??= end($targetPhpRange);
+        $chosenPhp = $targetPhp !== null;
+        if (!$chosenPhp) {
+            $settledPhp = $this->catalog->settledPhpFor($targetLaravel, $today);
+            $targetPhp = version_compare($currentPhp, $settledPhp, '>') ? $currentPhp : $settledPhp;
+        }
 
         $latestPhp = $this->catalog->latestPhp();
         $newestForTarget = end($targetPhpRange);
-        if ($targetPhp !== $newestForTarget) {
+        if (!$chosenPhp && version_compare($targetPhp, $newestForTarget, '<')) {
+            $released = $this->catalog->php($newestForTarget)['released'] ?? '?';
+            $notes[] = "Laravel {$targetLaravel} also runs on PHP {$newestForTarget}, out since {$released}: some packages do not install on it yet, so the plan ends on PHP {$targetPhp}. To go there: --target-php={$newestForTarget}.";
+        } elseif ($targetPhp !== $newestForTarget) {
             $until = $this->catalog->php($targetPhp)['security_until'] ?? '?';
             $notes[] = "PHP {$targetPhp} chosen as final version (security fixes until {$until}); Laravel {$targetLaravel} also runs on PHP {$newestForTarget}, a later step whenever you are ready.";
         } elseif (version_compare($latestPhp, $targetPhp, '>')) {

@@ -316,7 +316,7 @@ One Laravel major at a time. PHP is raised only when the next major requires it,
 
 Intermediate majors that no longer have any release free of known vulnerabilities (checked against Packagist's security advisories) are crossed in the same step as the next major, e.g. `Laravel 10 → 12 (via 11)`: Composer refuses to install them, and they would never be deployed anyway. Code changes are still applied one major at a time, one commit each, so a regression can be traced to its major. On a large app where you want to verify every major on its own, pass `--allow-insecure-intermediate`: the plan keeps each major as a step and tells you which ones need `composer update --no-security-blocking`. Do that only in a sandbox copy, and never deploy an intermediate state.
 
-By default PHP ends on the newest version the target Laravel supports. `--target-php=8.4` ends on another one instead, as long as the target supports it and it still receives security fixes: useful when hosting only offers some versions, or when a package (e.g. PhpSpreadsheet 1.x) is not ready for the newest PHP yet. PHP steps along the way never go past the chosen version.
+By default PHP ends on the newest version the target Laravel supports, among those out for at least six months (packages need that time to support a new PHP). `--target-php=8.4` ends on another one instead, as long as the target supports it and it still receives security fixes: useful when hosting only offers some versions, or when a package (e.g. PhpSpreadsheet 1.x) is not ready for a newer PHP yet. It also reaches a PHP that just came out (`--target-php=8.6`). PHP steps along the way never go past the chosen version.
 
 Package checks use each package's Packagist metadata: its `illuminate/*` and PHP constraints, its conflicts, and the dependencies it shares with the target `laravel/framework` release (e.g. `symfony/console`). Clashes that only appear when resolving the whole tree are caught later by a Composer dry run.
 
@@ -365,7 +365,7 @@ Gradus 0.1 is a public preview. In short:
 - it upgrades the PHP side only, not npm, Mix or Vite;
 - the baseline compares GET pages, while forms, jobs and mails are checked by your tests;
 - `init --copy-database` copies MySQL, MariaDB and SQLite databases;
-- it goes up to PHP 8.5: PHP 8.6 is not tested yet (after `data:sync`, pass `--target-php=8.5`);
+- it ends on PHP 8.5, the newest PHP out for six months: PHP 8.6 is a choice (`--target-php=8.6`), and some packages do not support it yet;
 - on Windows, Gradus runs in WSL 2 only;
 - code that uses Doctrine DBAL's own objects (Laravel 11) and what the rules cannot tell in Livewire 2 → 3 need your agent or you;
 - it does not look for unused packages, broken routes, risky database settings or dead code yet (see the [roadmap](#roadmap)).
@@ -376,7 +376,6 @@ The full list: [Known limits](https://getgradus.dev/docs/start/known-limits/). E
 
 **Next**
 
-- **PHP 8.6**: rules for what it changes, tested on the same real apps.
 - **Broken routes**: routes pointing to controllers or methods that no longer exist, listed and never removed (they may be a feature to fix).
 - **Unused packages**: found conservatively, and removed before the upgrade only if you ask, each one verified.
 - **Database settings** that are risky or block a server upgrade: reported only. Gradus never connects to production.
