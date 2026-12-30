@@ -57,6 +57,17 @@ final class PhpInstallerTest extends TestCase
         self::assertSame(['brew install php@8.4', "brew install php@{$newest}", 'brew install shivammathur/php/php@8.1'], $plan->commands());
         self::assertStringContainsString("move from 8.4 to {$newest}", $plan->warnings[0]);
 
+        // Homebrew links the main PHP under its alias too: that is not a copy of its own. Extensions follow the same PHP.
+        symlink("{$dir}/Cellar/php/8.4.12", "{$dir}/opt/php@8.4");
+        $commands = (new PhpInstaller('brew', [], brewPrefix: $dir))->plan([$newest], [$newest => ['redis']])->commands();
+        self::assertSame(['brew install php@8.4', "brew install php@{$newest}"], array_slice($commands, 0, 2));
+        self::assertStringEndsWith("pecl {$dir}/opt/php/bin/pecl redis", $commands[2]);
+        unlink("{$dir}/opt/php@8.4");
+        mkdir("{$dir}/Cellar/php@8.4/8.4.29/bin", 0777, true);
+        touch("{$dir}/Cellar/php@8.4/8.4.29/bin/php");
+        symlink("{$dir}/Cellar/php@8.4/8.4.29", "{$dir}/opt/php@8.4");
+        self::assertSame(["brew install php@{$newest}"], (new PhpInstaller('brew', [], brewPrefix: $dir))->plan([$newest])->commands());
+
         // Without a main PHP nothing is replaced.
         unlink("{$dir}/opt/php");
         $plan = (new PhpInstaller('brew', [], brewPrefix: $dir))->plan([$newest]);

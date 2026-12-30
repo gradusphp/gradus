@@ -66,10 +66,10 @@ final class Auditor
         if (!$chosenPhp && version_compare($targetPhp, $newestForTarget, '<')) {
             $released = $this->catalog->php($newestForTarget)['released'] ?? '?';
             $notes[] = "Laravel {$targetLaravel} also runs on PHP {$newestForTarget}, out since {$released}: some packages do not install on it yet, so the plan ends on PHP {$targetPhp}. To go there: --target-php={$newestForTarget}.";
-        } elseif ($targetPhp !== $newestForTarget) {
+        } elseif ($chosenPhp && $targetPhp !== $newestForTarget) {
             $until = $this->catalog->php($targetPhp)['security_until'] ?? '?';
             $notes[] = "PHP {$targetPhp} chosen as final version (security fixes until {$until}); Laravel {$targetLaravel} also runs on PHP {$newestForTarget}, a later step whenever you are ready.";
-        } elseif (version_compare($latestPhp, $targetPhp, '>')) {
+        } elseif ($targetPhp === $newestForTarget && version_compare($latestPhp, $targetPhp, '>')) {
             $notes[] = "PHP {$latestPhp} is out but Laravel {$targetLaravel} does not support it yet; the plan stops at PHP {$targetPhp}.";
         }
         if ($project->usesLegacySkeleton && $targetLaravel >= 11) {

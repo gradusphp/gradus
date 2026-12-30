@@ -1614,6 +1614,22 @@ final class UpgradeRunner
         return array_values(array_diff($found, $packages));
     }
 
+    /** What to do when a package has no release for a step's PHP: the older PHP the target Laravel also runs on, if any. */
+    private function olderPhpToEndOn(UpgradeStep $step): string
+    {
+        $laravel = $this->laravelMajorNow();
+        foreach ($this->state->steps as $planned) {
+            $laravel = $planned->kind === UpgradeStep::LARAVEL ? max($laravel, (int) $planned->to) : $laravel;
+        }
+        foreach (array_reverse($this->catalog->phpSupportedBy($laravel)) as $php) {
+            if (version_compare($php, $step->to, '<') && version_compare($php, $step->from, '>=') && ($this->catalog->php($php)['security_until'] ?? '9') > date('Y-m-d')) {
+                return "End on PHP {$php}, which Laravel {$laravel} runs on and still gets security fixes: start again with --target-php={$php}.";
+            }
+        }
+
+        return "Laravel {$laravel} needs a newer PHP than {$step->from}: replace or update the package that holds it back first.";
+    }
+
     /** The first PHP after $from and before $to that the app's current Laravel supports, or null. */
     private function phpBetween(string $from, string $to): ?string
     {
@@ -1716,7 +1732,7 @@ final class UpgradeRunner
                     }
                     $this->restoreComposerFiles();
                     throw new UpgradeFailed("These packages do not allow PHP {$step->to} and no newer release of the package requiring them fixes it: " . implode(', ', $failing)
-                        . ".\nEnd on an older PHP that still gets security fixes: start again with --target-php={$step->from}.");
+                        . ".\n" . $this->olderPhpToEndOn($step));
                 }
                 $this->io->writeln('Not ready for PHP ' . $step->to . ': ' . implode(', ', $failing) . '. Moving ' . self::describe($bumps) . '.');
                 foreach (self::splitByDev($inspector->inspect($path), $bumps) as $dev => $constraints) {

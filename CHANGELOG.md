@@ -7,7 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: anything ma
 
 ### Added
 - PHP 8.6, with `--target-php=8.6`: `is_integer()`, `is_long()`, `is_double()` and `doubleval()` become the functions they are aliases of. An app
-  function named like PHP's new `clamp()`, session handlers PHP 8.6 warns about and its other deprecations are listed.
+  function named like PHP's new `clamp()`, session handlers PHP 8.6 warns about and its most common other deprecations are listed.
 
 ### Changed
 - An upgrade ends on the newest PHP that has been out for at least six months (8.5 today), instead of the newest one: many

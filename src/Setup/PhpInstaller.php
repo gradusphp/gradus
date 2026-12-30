@@ -64,12 +64,14 @@ final class PhpInstaller
                 $plan->add('Add the PHP package repository (' . $recipe['label'] . ')', $this->fill($command, []));
             }
         }
+        $replaced = [];
         foreach ($versions as $v) {
             if (isset($recipe['php_min']) && version_compare($v, $recipe['php_min'], '<')) {
                 $plan->manual[] = "PHP {$v} has no {$recipe['label']} package: install it by hand and pass --php-binary={$v}=/path/to/php.";
                 continue;
             }
-            if ($this->platform === 'brew' && $this->replacesMainPhp($v, $plan)) {
+            if ($this->platform === 'brew' && ($main = $this->replacesMainPhp($v, $plan)) !== null) {
+                $replaced[$v] = $main;
                 continue;
             }
             foreach ($recipe['php'] as $command) {
@@ -94,13 +96,15 @@ final class PhpInstaller
                 }
                 $packages[$map[$ext]] = true;
             }
-            $core = isset($installed[$v], $recipe['extension_core']) && self::fromHomebrewCore($installed[$v]);
+            // A PHP about to take the place of Homebrew's own main one comes from Homebrew too.
+            $binary = $installed[$v] ?? $replaced[$v] ?? null;
+            $core = $binary !== null && isset($recipe['extension_core']) && self::fromHomebrewCore($binary);
             foreach (array_keys($packages) as $pkg) {
                 if (isset($installed[$v])) {
                     $plan->expect[$installed[$v]][] = $pkg;
                 }
                 foreach ($core ? $recipe['extension_core'] : $recipe['extension'] as $command) {
-                    $plan->add("PHP {$v}: {$pkg}", $this->fill($command, ['v' => $v, 'pkg' => $pkg, 'bin_dir' => isset($installed[$v]) ? dirname($installed[$v]) : '']));
+                    $plan->add("PHP {$v}: {$pkg}", $this->fill($command, ['v' => $v, 'pkg' => $pkg, 'bin_dir' => $binary !== null ? dirname($binary) : '']));
                 }
             }
         }
@@ -112,24 +116,25 @@ final class PhpInstaller
     /**
      * Homebrew has no package of its own for the newest PHP: php@8.6 is another name of `php`, its main one, and
      * installing it replaces the version `php` holds. That version is installed first under its own name, and what
-     * changes is said.
+     * changes is said. Returns the path of the main PHP, or null when nothing is replaced.
      */
-    private function replacesMainPhp(string $v, InstallPlan $plan): bool
+    private function replacesMainPhp(string $v, InstallPlan $plan): ?string
     {
         $prefix = $this->brewPrefix ?? (is_dir('/opt/homebrew/opt') ? '/opt/homebrew' : '/usr/local');
         $main = realpath("{$prefix}/opt/php/bin/php");
         if ($main === false || !preg_match('~/php/(\d+\.\d+)\.~', $main, $m) || version_compare($m[1], $v, '>=')
             || version_compare($v, \Gradus\Data\VersionCatalog::default()->latestPhp(), '<')) {
-            return false;
+            return null;
         }
         $tap = self::fromHomebrewCore($main) ? '' : 'shivammathur/php/';
-        if (!is_file("{$prefix}/opt/php@{$m[1]}/bin/php")) {
+        // opt/php@8.5 may be only another name of the main one (Homebrew links a formula's aliases there).
+        if (!str_contains((string) realpath("{$prefix}/opt/php@{$m[1]}/bin/php"), "/php@{$m[1]}/")) {
             $plan->add("PHP {$m[1]} under its own name, to keep it", ['brew', 'install', "{$tap}php@{$m[1]}"]);
         }
         $plan->add("PHP {$v}, in place of {$m[1]} as Homebrew's main PHP", ['brew', 'install', "{$tap}php@{$v}"]);
         $plan->warnings[] = "Homebrew has PHP {$v} only as its main PHP, so `php` in the terminal, and the sites Valet runs on it, move from {$m[1]} to {$v}. To go back: brew unlink php && brew link --force --overwrite php@{$m[1]} (Valet: valet use php@{$m[1]}).";
 
-        return true;
+        return "{$prefix}/opt/php/bin/php";
     }
 
     /** True for a PHP installed from Homebrew's own formulae (its install receipt names the tap). */

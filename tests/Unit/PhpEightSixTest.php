@@ -61,6 +61,44 @@ final class PhpEightSixTest extends TestCase
         self::assertSame("@if (is_int(\$x))\n{{ floatval(\$x) }}\n@endif\n@foreach (array_filter(\$a, fn (\$v) => is_int(\$v)) as \$b)\n@endforeach\n<script>if (is_integer(x)) {}</script>\n<p>is_long(</p>", $this->read('resources/views/price.blade.php'));
     }
 
+    public function testEveryPlaceOfPhpInATemplateAndNoTextInIt(): void
+    {
+        $this->apply(['resources/views/a.blade.php' => <<<'BLADE'
+            {{ __("Call is_long (x) first") }} {{ \is_long($x) }} @php($y = doubleval($x)) {{ collect($r)->map("doubleval") }}
+            {{ $a ?:is_long($x) }} <x-foo title="is_long(1)" :a="is_integer($x)" /> <?php echo is_integer($x); ?> <?= is_double($x) ?>
+            @php
+                $z = is_long($x);
+            @endphp
+            @{{ is_long(x) }} {{-- is_long($x) --}} {!! doubleval($x) !!} @include('a', ['b' => is_long($x)])
+            BLADE]);
+
+        self::assertSame(<<<'BLADE'
+            {{ __("Call is_long (x) first") }} {{ \is_int($x) }} @php($y = floatval($x)) {{ collect($r)->map("floatval") }}
+            {{ $a ?:is_int($x) }} <x-foo title="is_long(1)" :a="is_int($x)" /> <?php echo is_int($x); ?> <?= is_float($x) ?>
+            @php
+                $z = is_int($x);
+            @endphp
+            @{{ is_long(x) }} {{-- is_long($x) --}} {!! floatval($x) !!} @include('a', ['b' => is_int($x)])
+            BLADE, $this->read('resources/views/a.blade.php'));
+    }
+
+    public function testSessionHandlersThroughTheAppsInterfacesAndTraits(): void
+    {
+        $notes = implode("\n", $this->apply([
+            'app/A.php' => "<?php\nnamespace App;\ninterface Store extends \\SessionHandlerInterface {}\ntrait Ids { function create_sid() {} function validateId(\$i) {} }\ntrait Other {}\n",
+            'app/B.php' => "<?php\nnamespace App;\nclass ViaInterface implements Store {}\n",
+            'app/C.php' => "<?php\nnamespace App;\nclass WithOther implements \\SessionHandlerInterface { use Other; }\n",
+            'app/D.php' => "<?php\nnamespace App;\nclass WithIds implements \\SessionHandlerInterface { use Ids; }\n",
+            'app/E.php' => "<?php\nclass E { function __construct() { yield 1; } }\nusort(\$r, 'strcoll');\nmb_regex_encoding();\n",
+        ])->notes);
+
+        self::assertStringContainsString('app/B.php:3, app/C.php:3: a session handler without', $notes);
+        self::assertStringNotContainsString('app/D.php', $notes);
+        self::assertStringContainsString('app/E.php:2: __construct() is a generator', $notes);
+        self::assertStringContainsString('app/E.php:3: strcoll()', $notes);
+        self::assertStringContainsString('app/E.php:4: the mb_ereg and mb_regex functions', $notes);
+    }
+
     public function testAFunctionOfTheAppWithThatNameIsNotPhps(): void
     {
         $outcome = $this->apply([
